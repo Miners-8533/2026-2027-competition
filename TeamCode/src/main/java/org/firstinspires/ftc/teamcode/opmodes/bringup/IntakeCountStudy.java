@@ -7,7 +7,6 @@ import com.qualcomm.hardware.broadcom.BroadcomColorSensor;
 import com.qualcomm.hardware.broadcom.BroadcomColorSensorImpl;
 import com.qualcomm.hardware.rev.RevColorSensorV3;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
-import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
@@ -15,7 +14,9 @@ import org.firstinspires.ftc.teamcode.drive.MecanumDrive;
 import org.firstinspires.ftc.teamcode.math.Pose2d;
 import org.firstinspires.ftc.teamcode.math.PoseVelocity2d;
 import org.firstinspires.ftc.teamcode.math.Vector2d;
+import org.firstinspires.ftc.teamcode.subsystems.BeamBreak;
 import org.firstinspires.ftc.teamcode.subsystems.ElementCounter;
+import org.firstinspires.ftc.teamcode.subsystems.EntryCounter;
 import org.firstinspires.ftc.teamcode.subsystems.Flywheel;
 import org.firstinspires.ftc.teamcode.subsystems.HiveTarget;
 import org.firstinspires.ftc.teamcode.subsystems.Mechanisms;
@@ -30,7 +31,13 @@ import java.util.Locale;
 import java.util.concurrent.locks.LockSupport;
 
 /**
- * CS pass study (2026-11-10 as the CS4 Pass Study; CS5 added 2026-11-12; reworked 2026-11-14): can CS5, a second REV Color Sensor V3 named "CS5" nearer the INTAKE than the
+ * INTAKE COUNT STUDY (2026-12-03, the user: the CS Pass Study, shown again and renamed, now also proving the beam break of the reworked intake). Three counts of the same elements go side by side:
+ * the operator's B presses (the ground truth), CS5 (a live edge count on the thread's samples, with the same rise and re-arm as the entry counter, measured from the empty level taken in the first
+ * second), and the BEAM BREAK in the singulated second stage ({@link BeamBreak}, read once per loop by the mechanisms, its count in the {@code beam_blocked} and {@code beam_count} columns and in
+ * the BEAM BREAK lines). Feed a known number of elements (1, 2, 3, 4 singly and in a clump), press B for each, and compare the three in the FED lines and the summary. CS5 is read here on its own
+ * thread whatever {@code EntryCounter.CS5_PRESENT} says; the beam break needs {@code BeamBreak.BEAM_BREAK_PRESENT} true and a digital device named {@code BeamBreak.DEVICE_NAME} in the configuration.
+ *
+ * Earlier name and purpose, kept: CS pass study (2026-11-10 as the CS4 Pass Study; CS5 added 2026-11-12; reworked 2026-11-14): can CS5, a second REV Color Sensor V3 named "CS5" nearer the INTAKE than the
  * counter's sensors (the first sensor an element reaches), see and count the elements that come in, at match loop times, WITHOUT slowing the loop?
  *
  * The robot runs like a match: the real mechanisms (intake IN the whole time, the flywheel spinning at a slow SETPOINT, the pusher, the element counter on CS1 to CS4 for fullness and
@@ -50,7 +57,8 @@ import java.util.concurrent.locks.LockSupport;
  * new proximity, bit 3 = new color), cs1..cs4 alpha, color shift and distance from the counter, then the usual mechanism columns. A CS5 THREAD line every FAST_STATS_SEC says how it really ran: the
  * mean and maximum interval, the intervals over 20 ms, the read time, the thread's share of the time (read time over elapsed: the hub time it takes), the fresh shares and the errors.
  * The empty baseline is the first 1 s of the run (keep the track EMPTY and the arm at HOLD until the first line). CS PASS SUMMARY gives the main loop's mean and maximum, to put next to the thread's.
- * There is NO ground truth: compare the samples with the counter's count and the salvos' "N held". A drops a MARK line in the log.
+ * The ground truth is the B presses (below). A drops a MARK line in the log. Since 2026-12-03 CS5 is in the reworked intake's singulated second stage, so its empty level is NOT RECORDED: the
+ * first second of the run measures it.
  *
  * Feed pollen (by hand or from the floor with the intake IN). The track is cleared by salvos at the slow SETPOINT (500 ticks/s): AUTO_CLEAR fires one when the element counter reads FULL
  * (CLEAR_AT_COUNT), or press Y.
@@ -61,9 +69,8 @@ import java.util.concurrent.locks.LockSupport;
  *             D-pad up / down  flywheel setpoint +/- 20 ticks/s     Back  clear a pusher fault
  */
 @Config
-@Disabled   // hidden from the Driver Station (2026-11-20, user: only Solo, Daryl, TeleOp - Competition, Pusher Calibration Test and Pit Check are shown); remove this line and the import to use it again
-@TeleOp(name = "CS Pass Study", group = "Bring-up")
-public class CSPassStudy extends LinearOpMode {
+@TeleOp(name = "Intake Count Study", group = "Bring-up")
+public class IntakeCountStudy extends LinearOpMode {
 
     /** The flywheel's slow speed while the elements come in (ticks/s). */
     public static double SETPOINT = 500.0;
@@ -151,6 +158,10 @@ public class CSPassStudy extends LinearOpMode {
         double winSumMs = 0.0, winMaxMs = 0.0, runSumMs = 0.0, runMaxMs = 0.0, winReadMs = 0.0, runReadMs = 0.0, winReadMax = 0.0, runReadMax = 0.0;
         long lastTs = 0L;
         int lastDrainCount = 0;
+        // the live edge count (EntryCounter's rule, 2026-12-03): a rise to EDGE_HI over the empty level counts one, re-armed at EDGE_LO; the empty level is the baseline's proximity median
+        volatile int edgeCount = 0;
+        double emptyProx = Double.NaN;
+        boolean edgeArmed = true;
         String colorText = "";
         // the empty baseline: the first BASELINE_SEC of the run
         final List<double[]> baseline = new ArrayList<>();
@@ -258,6 +269,16 @@ public class CSPassStudy extends LinearOpMode {
                 lastTs = t;
                 double tSec = (t - originNs) / 1e9;
                 if (!baselineDone && tSec <= BASELINE_SEC) baseline.add(new double[]{prox[i], g[i], b[i], r[i], ir[i]});
+                if (baselineDone && !Double.isNaN(emptyProx)) {
+                    double over = prox[i] - emptyProx;
+                    if (edgeArmed && over >= EntryCounter.EDGE_HI) {
+                        edgeArmed = false;
+                        edgeCount++;
+                        RunLog.event(String.format(Locale.US, "CS5 EDGE #%d at study clock %.1f s (proximity %d, empty %.0f)", edgeCount, tSec, prox[i], emptyProx));
+                    } else if (!edgeArmed && over <= EntryCounter.EDGE_LO) {
+                        edgeArmed = true;
+                    }
+                }
                 n++;
             }
             tail = h;
@@ -286,6 +307,7 @@ public class CSPassStudy extends LinearOpMode {
                 Arrays.sort(v);
                 med[k] = m % 2 == 1 ? v[m / 2] : 0.5 * (v[m / 2 - 1] + v[m / 2]);
             }
+            emptyProx = med[0];
             RunLog.event(String.format(Locale.US, "CS5 BASELINE (empty, the first %.1f s, %d samples): proximity %.0f, green %.0f, blue %.0f, red %.0f, ir %.0f", BASELINE_SEC, m, med[0], med[1], med[2], med[3], med[4]));
         }
 
@@ -323,7 +345,7 @@ public class CSPassStudy extends LinearOpMode {
 
     @Override
     public void runOpMode() {
-        RunLog.open(RunLog.Kind.BRINGUP, "CS Pass Study", hardwareMap);
+        RunLog.open(RunLog.Kind.BRINGUP, "Intake Count Study", hardwareMap);
         origFeedForward = Flywheel.FEED_FORWARD;
         try {
             runStudy();
@@ -350,6 +372,8 @@ public class CSPassStudy extends LinearOpMode {
         mechanisms.setIntakeAlwaysOn(true);
         if (mechanisms.entries != null) mechanisms.entries.disable();   // this opmode reads CS5 on its own thread
 
+        final BeamBreak beam = mechanisms.beamBreak;   // null when switched off or not in the configuration
+
         RevColorSensorV3 s5 = hardwareMap.tryGet(RevColorSensorV3.class, "CS5");
         if (s5 == null) {
             telemetry.addLine("CS5 is not a REV Color Sensor V3 in the configuration: nothing to study");
@@ -373,6 +397,12 @@ public class CSPassStudy extends LinearOpMode {
             telemetry.addData("CS5 rate", rateText);
             telemetry.addData("CS5 now", cs5Now);
             telemetry.addData("Counter", mechanisms.counter == null ? "not configured" : mechanisms.counter.isValid() ? "reading   " + mechanisms.counter.stackString() : "NOT READING");
+            if (beam == null) {
+                telemetry.addData("Beam break", "NOT THERE (switched off, or no digital device named '%s' in the configuration)", BeamBreak.DEVICE_NAME);
+            } else {
+                telemetry.addData("Beam break (pin)", "%s, so it reads %s (a broken beam is HIGH: %s). Pass a hand through it: it should show BLOCKED only then.", beam.rawState() ? "HIGH" : "LOW",
+                        beam.rawState() == BeamBreak.BLOCKED_IS_HIGH ? "BLOCKED" : "clear", BeamBreak.BLOCKED_IS_HIGH);
+            }
             telemetry.addData("CS5 thread period", "%.1f ms (CS5_PERIOD_MS in the Dashboard)", CS5_PERIOD_MS);
             telemetry.addLine("Keep the track EMPTY and the arm at HOLD; keep still while the Pinpoint calibrates (the first " + BASELINE_SEC + " s after Start is the CS5 empty baseline). Then Start.");
             telemetry.update();
@@ -382,7 +412,7 @@ public class CSPassStudy extends LinearOpMode {
         mechanisms.setManualSetpoint(SETPOINT);
         mechanisms.setSpinRequested(true);
         RunLog.started();
-        RunLog.event("SETUP CS pass study: CS5 (nearest the intake) on its own thread, one 15-byte burst read per cycle, period " + CS5_PERIOD_MS + " ms, " + rateText + "; CS1 to CS4 read by the element counter exactly as in the TeleOp (one every "
+        RunLog.event("SETUP intake count study (the CS pass study with the beam break): CS5 (nearest the intake) on its own thread, one 15-byte burst read per cycle, period " + CS5_PERIOD_MS + " ms, " + rateText + "; CS1 to CS4 read by the element counter exactly as in the TeleOp (one every "
                 + ElementCounter.READ_PERIOD_MS + " ms), the main loop reads no color sensor; loop target " + LOOP_TARGET_MS + " ms, setpoint " + SETPOINT
                 + ", flywheel hold power " + String.format(Locale.US, "%.3f", Math.max(0.0, Math.min(origFeedForward, STUDY_FEED_FORWARD_FRACTION * SETPOINT / Flywheel.OPEN_LOOP_TOP_SPEED))) + " (was " + origFeedForward + ")"
                 + ", auto clear " + AUTO_CLEAR + " at " + CLEAR_AT_COUNT + ", " + mechanisms.describe());
@@ -443,7 +473,8 @@ public class CSPassStudy extends LinearOpMode {
             }
             if (gamepad1.bWasPressed()) {
                 fed++;
-                RunLog.event(String.format(Locale.US, "FED %d at study clock %.3f s (counter %d)", fed, sinceStart.seconds(), mechanisms.counter != null ? mechanisms.counter.count() : -1));
+                RunLog.event(String.format(Locale.US, "FED %d at study clock %.3f s (CS5 edges %d, beam break %s, counter %d)", fed, sinceStart.seconds(), cs5.edgeCount,
+                        beam == null ? "-" : String.valueOf(beam.count()), mechanisms.counter != null ? mechanisms.counter.count() : -1));
             }
             if (gamepad1.dpadUpWasPressed()) SETPOINT += STEP;
             if (gamepad1.dpadDownWasPressed()) SETPOINT = Math.max(0.0, SETPOINT - STEP);
@@ -469,7 +500,9 @@ public class CSPassStudy extends LinearOpMode {
             mechanisms.setSpinRequested(true);
             mechanisms.update(pose);
 
-            telemetry.addData("Elements fed (B, once per element)", fed);
+            telemetry.addData("Elements: fed (B) | CS5 edges | beam break", "%d | %d | %s", fed, cs5.edgeCount, beam == null ? "-" : String.valueOf(beam.count()));
+            if (beam != null) telemetry.addData("Beam break", "%s now, shortest block %s ms", beam.isBlocked() ? "BLOCKED" : "clear",
+                    Double.isNaN(beam.shortestBlockedMs()) ? "-" : String.format(Locale.US, "%.0f", beam.shortestBlockedMs()));
             telemetry.addData("CS5 (latest sample)", cs5.colorText.isEmpty() ? "-" : cs5.colorText);
             telemetry.addData("CS5 thread", "%d samples; %s", cs5.head, cs5.runStats());
             telemetry.addData("Loop", "%.1f ms mean, %.0f ms max, %d over 80 ms (target %.0f)", loops > 0 ? loopSum / loops : 0.0, loopMax, slowLoops, LOOP_TARGET_MS);
@@ -477,7 +510,7 @@ public class CSPassStudy extends LinearOpMode {
                     mechanisms.getSalvosDone(), SETPOINT);
             telemetry.addData("Auto clear", "%s at %d", AUTO_CLEAR ? "ON" : "off", CLEAR_AT_COUNT);
             mechanisms.log(telemetry);
-            telemetry.addLine("Y salvo, X auto clear, A mark, B = one element fed, D-pad up/down speed, LT outtake, Back clear fault");
+            telemetry.addLine("Keep the track EMPTY at Start (the first second is the CS5 empty level). Y salvo, X auto clear, A mark, B = one element fed, D-pad up/down speed, LT outtake, Back clear fault");
             telemetry.update();
 
             if (sinceStart.seconds() - lastStatsT >= FAST_STATS_SEC) {
@@ -502,6 +535,8 @@ public class CSPassStudy extends LinearOpMode {
         }
         cs5.stop();
         RunLog.event("CS5 THREAD SUMMARY: " + cs5.runStats());
+        RunLog.event(String.format(Locale.US, "COUNT SUMMARY: fed (B) %d, CS5 edges %d, beam break %s (shortest block %s ms)", fed, cs5.edgeCount, beam == null ? "not there" : String.valueOf(beam.count()),
+                beam == null || Double.isNaN(beam.shortestBlockedMs()) ? "-" : String.format(Locale.US, "%.0f", beam.shortestBlockedMs())));
         RunLog.event(String.format(Locale.US, "CS PASS SUMMARY: loop %.1f ms mean, %.0f ms max over %d loops (%d over 80 ms), CS5 period %.1f ms; counter %d, salvos %d, elements fed (B) %d", loops > 0 ? loopSum / loops : 0.0, loopMax, loops,
                 slowLoops, CS5_PERIOD_MS, mechanisms.counter != null ? mechanisms.counter.count() : -1, mechanisms.getSalvosDone(), fed));
         drive.stop();

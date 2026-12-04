@@ -173,6 +173,9 @@ public class Mechanisms {
     public final EntryCounter entries;
     /** CS2 at the top of the feed ramp (2026-11-18): recorded through every salvo, nothing counts or acts on it yet. Null without a CS2. Set by fromHardware. */
     public LaunchSensor launchSensor;
+    /** The digital beam break in the reworked intake's second stage (2026-12-03): read, counted and logged only; null when it is switched off or not in the hub configuration. */
+    public BeamBreak beamBreak;
+    private int beamAtLastSalvo = 0;
     private boolean launchSensorStartLogged = false;
     /** Checks the pusher's zero against CS4 after a salvo; null without the pusher or the counter. */
     private final PusherCheck pusherCheck;
@@ -323,12 +326,13 @@ public class Mechanisms {
         if (flywheelPosition != null && commandRampAtInit) flywheelPosition.set(FlywheelPosition.Element.POLLEN);   // the autos and the tuners: held from INIT, like the ramp (the TeleOp commands it at Start)
         Mechanisms m = new Mechanisms(intake, flywheel, pusher, ramp, counter, entries, flywheelPosition);
         m.launchSensor = LaunchSensor.tryCreate(hardwareMap);   // CS2 at the top of the feed ramp: recorded only
+        m.beamBreak = BeamBreak.tryCreate(hardwareMap);   // the beam break in the intake's second stage: counted and recorded only
         return m;
     }
 
     public String describe() {
         return "intake " + (intake != null) + ", flywheel " + (flywheel != null)
-                + ", pusher " + (pusher != null) + ", ramp " + (ramp != null) + ", element counter " + (counter != null) + ", flywheel position servo " + (flywheelPosition != null);
+                + ", pusher " + (pusher != null) + ", ramp " + (ramp != null) + ", element counter " + (counter != null) + ", flywheel position servo " + (flywheelPosition != null) + ", beam break " + (beamBreak != null);
     }
 
     // ---- commands ----
@@ -1096,6 +1100,7 @@ public class Mechanisms {
             entries.setPaused(salvoActive);   // no CS5 reads through a salvo: the hub goes to the CS2 launch reads and the main loop (2026-11-19)
             updateEntries();
         }
+        if (beamBreak != null) beamBreak.update();   // one digital read per loop (it comes with the bulk read)
         if (launchSensor != null) {
             launchSensor.touch(launchQueued || salvoActive);   // fast reads from a queued launch to a moment after the salvo; slow ones otherwise
             if (!launchSensorStartLogged && launchSensor.isStarted()) {
@@ -1317,7 +1322,10 @@ public class Mechanisms {
                             flywheel.getFilteredVelocity(), lastSetpoint, heldText(), pusher.getLastCommand(),
                             entries == null ? "" : String.format(Locale.US, " | CS5 shadow count: %d entries since the last salvo started (%d in all, %d peaks rejected by the valley rule)", entriesNow - entriesAtLastSalvo, entriesNow, entries.rejected()),
                             launchedNow, heldByEntries, counterHeldNow, launchedTotal)
-                            + (entries == null ? "" : " | load order " + loadOrderText() + " (the first letter leaves first)"));
+                            + (entries == null ? "" : " | load order " + loadOrderText() + " (the first letter leaves first)")
+                            + (beamBreak == null ? "" : String.format(Locale.US, " | BEAM BREAK count: %d since the last salvo started (%d in all, shortest block %s ms)", beamBreak.count() - beamAtLastSalvo, beamBreak.count(),
+                            Double.isNaN(beamBreak.shortestBlockedMs()) ? "none yet" : String.format(Locale.US, "%.0f", beamBreak.shortestBlockedMs()))));
+                    beamAtLastSalvo = beamBreak == null ? 0 : beamBreak.count();
                     entriesAtLastSalvo = entriesNow;
                     heldBeforeSalvo = heldByEntries;   // put back by salvoNotCompleted if the pusher gives up on this salvo
                     loadBeforeSalvo.clear();
@@ -1748,12 +1756,12 @@ public class Mechanisms {
     }
 
     /** The column names of {@link #sampleRow()}, for {@link RunLog#setSampler}. */
-    public static final String SAMPLE_COLUMNS = "setpoint,fly_target,fly_vel,fly_ready,pusher_state,pusher_deg,pusher_vel,pusher_amps,intake_mode,ramp,count,slots,launch,warnings,overrides,check,fly_power,fly_amps,pusher_lock,pusher_hold,intake_amps,cs5_entries,cs5_held,cs5_full,cs5_prox,cs5f,launched_total,cs5_load,cs2f";
+    public static final String SAMPLE_COLUMNS = "setpoint,fly_target,fly_vel,fly_ready,pusher_state,pusher_deg,pusher_vel,pusher_amps,intake_mode,ramp,count,slots,launch,warnings,overrides,check,fly_power,fly_amps,pusher_lock,pusher_hold,intake_amps,cs5_entries,cs5_held,cs5_full,cs5_prox,cs5f,launched_total,cs5_load,cs2f,beam_blocked,beam_count";
 
     /** One log row of the mechanisms' state, from values already read this loop (no hub reads). */
     public String sampleRow() {
         String launch = launchQueued ? "queued" : salvoActive ? "salvo" : rejectActive ? "reject" : "idle";
-        return String.format(Locale.US, "%.0f,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%d,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%d,%s,%s",
+        return String.format(Locale.US, "%.0f,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%d,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%d,%s,%s,%s,%s",
                 lastSetpoint,
                 flywheel == null ? "" : String.format(Locale.US, "%.0f", flywheel.getTargetVelocity()),
                 flywheel == null ? "" : String.format(Locale.US, "%.0f", flywheel.getVelocity()),
@@ -1779,7 +1787,9 @@ public class Mechanisms {
                 entries == null || !entries.isStarted() ? "" : entries.drainSamples(),
                 launchedTotal,
                 entries == null || !entries.isStarted() ? "" : getLoadOrder(),
-                launchSensor == null || !launchSensor.isStarted() ? "" : launchSensor.drainSamples());
+                launchSensor == null || !launchSensor.isStarted() ? "" : launchSensor.drainSamples(),
+                beamBreak == null ? "" : (beamBreak.isBlocked() ? "1" : "0"),
+                beamBreak == null ? "" : String.valueOf(beamBreak.count()));
     }
 
     public void log(Telemetry telemetry) {

@@ -11,6 +11,7 @@ import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.ColorSensor;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
+import com.qualcomm.robotcore.hardware.DigitalChannel;
 import com.qualcomm.robotcore.hardware.DistanceSensor;
 import com.qualcomm.robotcore.hardware.HardwareDevice;
 import com.qualcomm.robotcore.hardware.NormalizedColorSensor;
@@ -23,6 +24,7 @@ import com.qualcomm.robotcore.util.RobotLog;
 import org.firstinspires.ftc.robotcore.external.navigation.CurrentUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 import org.firstinspires.ftc.teamcode.drive.ChassisProfile;
+import org.firstinspires.ftc.teamcode.subsystems.BeamBreak;
 import org.firstinspires.ftc.teamcode.subsystems.ElementCounter;
 import org.firstinspires.ftc.teamcode.subsystems.EntryCounter;
 import org.firstinspires.ftc.teamcode.subsystems.FlywheelPosition;
@@ -176,6 +178,7 @@ public class PitCheck extends LinearOpMode {
         for (String name : ElementCounter.NAMES) expected.add(name);
         expected.add("CS5");   // the entry counter's sensor (EntryCounter.CS5_PRESENT): used by the code when its switch is on, still not stale when it is off
         expected.add(FlywheelPosition.SERVO_NAME);   // the flywheel position servo (pollen / nectar), optional
+        expected.add(BeamBreak.DEVICE_NAME);   // the beam break in the intake's second stage (BeamBreak.BEAM_BREAK_PRESENT)
         expected.add(PollenCamera.DEVICE_NAME);   // the pollen camera, a Limelight 3A (PollenCamera.LIMELIGHT_PRESENT, OFF by default): used by the code when its switch is on, not stale when it is off
         expected.add("pinpoint");
         StringBuilder ports = new StringBuilder();
@@ -199,11 +202,10 @@ public class PitCheck extends LinearOpMode {
      */
     private void checkOptionalDevices() {
         RevColorSensorV3 cs5 = hardwareMap.tryGet(RevColorSensorV3.class, "CS5");
-        if (!EntryCounter.CS5_PRESENT) {
-            record("CS5 (entry counter)", Verdict.PASS, "switched OFF (EntryCounter.CS5_PRESENT false): " + (cs5 == null ? "not configured either" : "configured, not read; the TeleOp shows ? HELD and has no FULL"));
-        } else if (cs5 == null) {
-            record("CS5 (entry counter)", Verdict.FAIL, "the switch is ON but 'CS5' is not configured (a REV color sensor on its own I2C bus), or set EntryCounter.CS5_PRESENT false");
-        } else {
+        // CS5 is read here whatever its switch says (2026-12-03: the new CS5 sits in the reworked intake's second stage; the pit check is where its reading is verified before the switch goes on)
+        String cs5Reading = null;
+        boolean cs5Usable = false;
+        if (cs5 != null) {
             int lo = Integer.MAX_VALUE, hi = Integer.MIN_VALUE;
             for (int k = 0; k < 10; k++) {
                 int v = cs5.rawOptical();
@@ -211,14 +213,61 @@ public class PitCheck extends LinearOpMode {
                 hi = Math.max(hi, v);
                 sleep(30);
             }
-            if (hi <= 0) record("CS5 (entry counter)", Verdict.FAIL, "proximity reads " + lo + " to " + hi + ": no usable reading, check the cable and that it is on its own I2C bus");
-            else record("CS5 (entry counter)", Verdict.PASS, String.format(Locale.US, "proximity %d to %d with the intake mouth empty (about 65 in the logs of 2026-11-19; a 20-count jump means something is in front of it)", lo, hi));
+            cs5Usable = hi > 0;
+            cs5Reading = String.format(Locale.US, "proximity %d to %d with the sensor's view empty (it was about 65 at the old place, the intake entrance, in the logs of 2026-11-19; the new place in the second stage has its own empty level: NOT RECORDED)", lo, hi);
+        }
+        if (!EntryCounter.CS5_PRESENT) {
+            record("CS5 (entry counter)", Verdict.PASS, "switched OFF (EntryCounter.CS5_PRESENT false): " + (cs5 == null ? "not configured either"
+                    : "configured, and " + (cs5Usable ? "it answers: " + cs5Reading : "it does NOT answer (proximity reads 0): check the cable and that it is on its own I2C bus") + "; the code does not read it, the TeleOp shows ? HELD and has no FULL"));
+        } else if (cs5 == null) {
+            record("CS5 (entry counter)", Verdict.FAIL, "the switch is ON but 'CS5' is not configured (a REV color sensor on its own I2C bus), or set EntryCounter.CS5_PRESENT false");
+        } else if (!cs5Usable) {
+            record("CS5 (entry counter)", Verdict.FAIL, cs5Reading + ": no usable reading, check the cable and that it is on its own I2C bus");
+        } else {
+            record("CS5 (entry counter)", Verdict.PASS, cs5Reading + "; a 20-count jump means something is in front of it");
         }
         RevColorSensorV3 cs2 = hardwareMap.tryGet(RevColorSensorV3.class, "CS2");
         record("CS2 (launch sensor)", Verdict.PASS, LaunchSensor.CS2_PRESENT ? (cs2 == null ? "the switch is ON but 'CS2' is not configured: the launches are not recorded" : "switch ON: the code records launches with it (checked above that it answers)")
                 : "switched OFF (LaunchSensor.CS2_PRESENT false): the code does not read it, the launches are not recorded; nothing else depends on it");
         if (hardwareMap.tryGet(Servo.class, FlywheelPosition.SERVO_NAME) != null) record("Flywheel position servo", Verdict.PASS, "'" + FlywheelPosition.SERVO_NAME + "' is configured (pollen / nectar position)");
         else record("Flywheel position servo", Verdict.PASS, "'" + FlywheelPosition.SERVO_NAME + "' is not configured: the robot runs without it (no pollen / nectar position)");
+        checkBeamBreak();
+    }
+
+    /**
+     * The digital beam break in the intake's second stage (2026-12-03). Automatic: it is configured, and with the intake EMPTY it reads CLEAR (a reading of BLOCKED means something is in the beam or the polarity
+     * is reversed: flip BeamBreak.BLOCKED_IS_HIGH). Then, if you press A, you break the beam by hand for 8 s and the check counts the blocks.
+     */
+    private void checkBeamBreak() {
+        if (!BeamBreak.BEAM_BREAK_PRESENT) {
+            record("Beam break", Verdict.PASS, "switched OFF (BeamBreak.BEAM_BREAK_PRESENT false): the code does not read it");
+            return;
+        }
+        DigitalChannel beam = hardwareMap.tryGet(DigitalChannel.class, BeamBreak.DEVICE_NAME);
+        if (beam == null) {
+            record("Beam break", Verdict.FAIL, "no digital device named '" + BeamBreak.DEVICE_NAME + "' in the configuration: add the beam break to Configure Robot under that name (or change BeamBreak.DEVICE_NAME), save and re-activate");
+            return;
+        }
+        beam.setMode(DigitalChannel.Mode.INPUT);
+        boolean state = beam.getState();
+        boolean blocked = state == BeamBreak.BLOCKED_IS_HIGH;
+        if (blocked) {
+            record("Beam break", Verdict.FAIL, "reads BLOCKED with the intake empty (the pin is " + (state ? "HIGH" : "LOW") + ", BLOCKED_IS_HIGH " + BeamBreak.BLOCKED_IS_HIGH + "): something is in the beam, or the polarity is reversed: flip BeamBreak.BLOCKED_IS_HIGH");
+        } else {
+            record("Beam break", Verdict.PASS, "reads clear with the intake empty (the pin is " + (state ? "HIGH" : "LOW") + ", BLOCKED_IS_HIGH " + BeamBreak.BLOCKED_IS_HIGH + ")");
+        }
+        if (!askRun("Beam break", "Break the beam by hand, a few times (a pollen or a finger), within 8 s after you press A; the blocks are counted.")) return;
+        int blocks = 0;
+        boolean was = blocked;
+        ElapsedTime timer = new ElapsedTime();
+        while (motionTick() && timer.seconds() < 8.0) {
+            boolean b = beam.getState() == BeamBreak.BLOCKED_IS_HIGH;
+            if (b && !was) blocks++;
+            was = b;
+            show("Beam break", String.format(Locale.US, "%s, %d block(s) counted, %.0f s left", b ? "BLOCKED" : "clear", blocks, 8.0 - timer.seconds()));
+        }
+        if (blocks > 0) record("Beam break count", Verdict.PASS, blocks + " block(s) counted in 8 s");
+        else record("Beam break count", Verdict.FAIL, "no block counted: the beam did not read BLOCKED when broken (cable, port, or the polarity flag), or nothing broke it");
     }
 
     private void checkBattery() {
