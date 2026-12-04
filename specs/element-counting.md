@@ -20,6 +20,8 @@ The Novi Qualifier of 2026-11-21 was played this way. Sections 2, 5 and 6 descri
 
 Sensor physics and measured signatures: [robot_design/sensors.md](../robot_design/sensors.md).
 
+**The reworked intake and the beam break (2026-12-03, the user).** The intake was reworked into a singulated second stage with CS5 in it and a digital beam break. The beam break counts the elements that go through that stage. It is **read, counted and logged only** (`subsystems/BeamBreak`): `beam_blocked` and `beam_count` in every sample row, `BEAM BREAK` event lines, and a per-salvo line next to CS5's entry count. Nothing in the match code acts on it, and CS5's entry count stays the count the robot uses; the logs are what will say whether the beam break should count, or check the count. Its configuration name (`beamBreak`) is a placeholder, its hub and port are NOT RECORDED, and which level means blocked is NOT VERIFIED (`BeamBreak.BLOCKED_IS_HIGH`). It is read once per loop, so a block shorter than a loop (about 25 to 30 ms) can be missed; the log keeps the shortest block seen. CS5's new position is NOT RECORDED in its geometry, its empty level there has not been measured, and CS5 stays switched off until the Pit Check has been run on it. See section 2.9.
+
 ## 1. Slot count (CS1 to CS4)
 
 ### 1.1 Reading
@@ -317,11 +319,22 @@ Two further guards exist and are switched off: requiring the slot count to agree
 - A check of the main loop's time with the color reads on, against a run with them off.
 - Whatever is to act on the load order: where the pusher stops between elements, the flywheel position per element, the opponent-nectar warning from CS5 in place of the slot sensors. None of it is designed here.
 
+### 2.9 The beam break (shadow count, 2026-12-03)
+
+- **What it is:** a digital beam break in the singulated second stage. A block is the beam going from clear to blocked; each block is one count (`BeamBreak.count()`). The first reading after the opmode starts is the baseline, not a count.
+- **Not used for anything yet.** It does not change the held count, FULL, the jostles or any launch. It is the second opinion that the logs will compare with CS5's entry count.
+- **Switch:** `BeamBreak.BEAM_BREAK_PRESENT`, true. A name that is not in the hub configuration also means "not there" (one log line), so the robot runs without it.
+- **In the log:** sample columns `beam_blocked` (0 or 1) and `beam_count` (blocks since the opmode started); event lines `BEAM BREAK first reading`, `BEAM BREAK blocked #n`, `BEAM BREAK clear after X ms (shortest so far Y ms)`; and the `SALVO started` line ends with `BEAM BREAK count: n since the last salvo started (m in all, shortest block s ms)`.
+- **Limits:** read once per loop, so a very short block can be missed (the shortest block logged shows whether that happens); two elements that touch count as one block; the polarity is NOT VERIFIED; the placement in the stage is NOT RECORDED.
+- **Checked by:** the Pit Check ([support-opmodes.md](support-opmodes.md) section 1): configured, reads clear with the intake empty, and a hand-break count.
+- **Status:** built 2026-12-03; not run on the robot.
+
 ## 3. Status
 
 - Slot count: used at Hartland with four sensors. With three (CS2 moved to the feed ramp after the runs of 2026-11-17, section 1.8): built 2026-11-18, used since then and at the Novi Qualifier of 2026-11-21, where a stale CS3 baseline held one sensor "occupied" all day (section 1.6).
 - CS2 at the top of the feed ramp: recorded through every salvo in the runs of 2026-11-18 and 19 (section 6.1). Switched off since 2026-11-20 (the top of this page). Nothing counts launches yet.
 - Entry count: added after Hartland. Peak counting and a first version of the FULL actions ran in practice on 2026-11-14. Edge counting, the count as the robot's only count, the count carried between opmodes and the FULL sequence ran in ten practice TeleOps on 2026-11-17 (six in count-only mode, four acting on FULL), with the re-arm at 2. The re-arm at 4 ran in thirteen logs on 2026-11-18. Rise 7 on one sample with the re-arm at 5 (2026-11-19) ran in four Solo autos that night and has not been examined. **Switched off since 2026-11-20** (the top of this page): not used at the Novi Qualifier. What the FULL sequence did in those runs has not been examined beyond the count.
+- Beam break: built 2026-12-03 with the reworked intake (section 2.9); read, counted and logged only; not run on the robot.
 - Kinds and the load order: built 2026-11-17 from the one recorded run that holds CS5's color (31 pollen). Not run on the robot, and never tried on nectar.
 
 ## 4. Verification by replay

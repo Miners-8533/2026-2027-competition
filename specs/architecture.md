@@ -170,7 +170,7 @@ The Pinpoint keeps its own pose in the device for as long as it is powered, whic
 | The opmode thread | everything, unless listed below |
 | Run log writer | writes queued lines to the file and flushes once a second |
 | CS5 entry counter | samples CS5 every 25 ms and runs the counting rule; starts with the first mechanisms update, stops when updates stop |
-| CS5 reader in the CS Pass Study | that study only |
+| CS5 reader in the Intake Count Study (was the CS Pass Study) | that study only |
 
 The opmode thread never waits on these. Results cross over through small thread-safe queues and counters; the log is written only from the opmode thread's requests.
 
@@ -212,7 +212,7 @@ No behavior the drivers can see changes.
 | Grid routes, driven as smooth paths | built; on since 2026-11-18 for both dashes; not run on the robot |
 | Launch-ready pusher position | the autos' request ran in every auto at the Novi Qualifier; the TeleOp's (for a target lock or a dash) ran in two matches there and is off since 2026-11-21 |
 | Pusher re-home after a skipped check | built 2026-11-19; ran after every salvo at the Novi Qualifier, where a stale CS3 baseline kept the check itself from running (re-measured 2026-11-21, not run since) |
-| Pollen vision: the camera's geometry, the calibration fit and plan, the Pollen Camera Calibration opmode | a prototype, built 2026-12-03; the PC checks pass; the camera is not on the robot and is switched off; not run |
+| Pollen vision: the camera's geometry, the calibration fit and plan, the Pollen Camera Calibration opmode | a prototype, built 2026-12-03; the PC checks pass; the camera is on the robot since 2026-12-03 but switched off until its mount numbers are given; not run |
 | Jostle strokes by time; a time limit for the whole wall squaring | built 2026-11-19, 20; ran at the Novi Qualifier |
 | Drive-to-pose static friction term | added later; opt-in; not run |
 | Drive-to-pose gain tuning on this robot | never done |

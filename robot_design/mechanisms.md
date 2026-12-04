@@ -32,6 +32,8 @@ floor or flower -> [ramp] -> intake -> CS5 -> track: CS1, CS3, CS4 -> feed ramp 
 
 The intake failed mechanically once (2026-11-05) with no sign in the data of the time; its current is now readable for that reason.
 
+**Reworked 2026-12-03 (user).** The intake now has a singulated second stage with the new `CS5` and a digital beam break (`beamBreak`) in it, so the path in the diagram above has these two sensors where CS5 alone stood. The stage's geometry (where each sensor sits, how the elements are singulated, any added motor or servo): **NOT RECORDED**. Whether the pusher or the track capacity changed with it: **NOT RECORDED**; the numbers on this page are from before the rework.
+
 ## Pusher
 
 One arm, with some thickness, that rotates around the curved track and pushes the stack to the flywheel.

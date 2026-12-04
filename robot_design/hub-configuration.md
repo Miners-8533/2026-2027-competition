@@ -52,16 +52,22 @@ Every motor is run as a plain duty cycle (the hubs' closed-loop encoder modes ar
 | `CS2` | REV Color Sensor V3, at the top of the feed ramp since the move reported 2026-11-18 (same hub, bus and name as before) | Expansion | 2 | 0x52 |
 | `CS3` | REV Color Sensor V3 | Expansion | 3 | 0x52 |
 | `CS4` | REV Color Sensor V3, nearest the flywheel | Control | 3 | 0x52 |
-| `CS5` | REV Color Sensor V3, at the intake entrance | **NOT RECORDED** | **NOT RECORDED** | 0x52 |
+| `CS5` | REV Color Sensor V3, a NEW sensor in the reworked intake's singulated second stage (2026-12-03, user; it was at the intake entrance before) | **NOT RECORDED** | **NOT RECORDED** | 0x52 |
 
 All five color sensors have the same address, so each must be alone on its bus. By elimination `CS5` is on Control Hub bus 2 or Expansion Hub bus 0 (an inference: Control Hub bus 0 holds the built-in IMU). Record which.
+
+### Digital
+
+| Name | Part | Hub | Port | Note |
+|---|---|---|---|---|
+| `beamBreak` | the digital beam break in the intake's singulated second stage (added 2026-12-03, user) | **NOT RECORDED** | **NOT RECORDED** | the NAME is a placeholder (`BeamBreak.DEVICE_NAME`): configure it as a digital device under that name or change the constant. Whether a broken beam reads HIGH is NOT VERIFIED (`BeamBreak.BLOCKED_IS_HIGH`, false): the Pit Check says what it reads with the intake empty |
 
 ### Configured but not used by the code
 
 | Name | What | Note |
 |---|---|---|
 | `imu` | the Control Hub's built-in IMU, bus 0 | the Pinpoint supplies the heading |
-| `limelight` | a Limelight 3A, the pollen camera (a prototype, 2026-12-03). It plugs into the Control Hub's USB 3.0 port and appears as an "Ethernet Device" on a scan | **the camera is not mounted yet**; the code reads it only with `PollenCamera.LIMELIGHT_PRESENT` true (false now). Where it is mounted: NOT RECORDED ([specs/vision.md](../specs/vision.md)) |
+| `limelight` | a Limelight 3A, the pollen camera (a prototype, 2026-12-03). It plugs into the Control Hub's USB 3.0 port and appears as an "Ethernet Device" on a scan | **on the robot since 2026-12-03 (user)**, with its mount numbers still to be measured (lens forward, left, height, pitch: NOT RECORDED); the code reads it only with `PollenCamera.LIMELIGHT_PRESENT` true (false now: waiting for the mount numbers). Where it is mounted: NOT RECORDED ([specs/vision.md](../specs/vision.md)) |
 
 `fly_follow` (a second flywheel motor) must **not** be configured. The motor was removed from the robot and Pit Check reports the name as stale.
 
@@ -75,11 +81,12 @@ All five color sensors have the same address, so each must be alone on its bus. 
 | `CS1`, `CS3`, `CS4` | the element counter is left out unless all three are present (`CS2` has not been in the track since 2026-11-18 and is not needed for it) |
 | `CS2` | no recording of the launches; nothing else depends on it. The code does not read it at all since 2026-11-20 (`LaunchSensor.CS2_PRESENT` false) |
 | `CS5` | no entry count: the robot never declares itself full and the screen shows `? HELD`. The code does not read it at all since 2026-11-20 (`EntryCounter.CS5_PRESENT` false), so that is the present state whether it is configured or not |
+| `beamBreak` | no beam-break count: nothing else depends on it (it is read, counted and logged only; added 2026-12-03). The name is a placeholder, so a robot configured under another name runs without it and the log says `BEAM BREAK not in the hub configuration` |
 | `fly_pos` | the flywheel position is not commanded |
 
 So a misspelled name looks like "the mechanism does nothing", not like an error. The INIT screen of the competition TeleOp lists the mechanisms it found.
 
-**Pit Check covers** the drive motors, `intake`, `fly_motor_enc`, `gate`, the two ramp servos, `pinpoint`, `CS1` to `CS4`, and a stale `fly_follow`. From 2026-11-20 it also reports `CS5`, `CS2` as the launch sensor, and `fly_pos`: whether each is configured, and for the two sensors the state of its switch in the code. A sensor whose switch is off passes whether it is configured or not; `CS5` fails only when its switch is on and the device is missing; `fly_pos` is optional and passes either way. None of the three is exercised: with its switch on, confirm `CS5` from the log line `CS5 ENTRY COUNTER started`.
+**Pit Check covers** the drive motors, `intake`, `fly_motor_enc`, `gate`, the two ramp servos, `pinpoint`, `CS1` to `CS4`, and a stale `fly_follow`. From 2026-12-03 it also checks the beam break (configured, reads clear with the intake empty, and counts the blocks you make by hand) and reads `CS5`'s proximity whatever its switch says. From 2026-11-20 it also reports `CS5`, `CS2` as the launch sensor, and `fly_pos`: whether each is configured, and for the two sensors the state of its switch in the code. A sensor whose switch is off passes whether it is configured or not; `CS5` fails only when its switch is on and the device is missing; `fly_pos` is optional and passes either way. None of the three is exercised: with its switch on, confirm `CS5` from the log line `CS5 ENTRY COUNTER started`.
 
 ## Setting up and checking a hub
 

@@ -1,6 +1,6 @@
 # Pollen vision (prototype)
 
-**Status: a prototype, started 2026-12-03. No match opmode uses any of it. The camera is not on the robot yet: `PollenCamera.LIMELIGHT_PRESENT` is false, and nothing here has run on the robot.** The geometry, the calibration plan and the fit are checked on a PC ([tools.md](tools.md) section 7).
+**Status: a prototype, started 2026-12-03. No match opmode uses any of it. The Limelight 3A is on the robot since 2026-12-03, but its mount numbers are NOT RECORDED, so `PollenCamera.LIMELIGHT_PRESENT` stays false (the user: until the mount numbers are given), and nothing here has run on the robot.** The geometry, the calibration plan and the fit are checked on a PC ([tools.md](tools.md) section 7).
 
 ## 1. The aim
 
@@ -32,7 +32,7 @@ What the code relies on, from Limelight's documentation (read 2026-12-03):
 
 **The wrapper** (`PollenCamera`) is the only code that talks to the Limelight. With the switch off, or with no device of that name, it does not exist and nothing talks to the camera. It never waits for the camera (the SDK polls it on its own thread at 100 Hz) and never throws: a camera that stops answering gives an invalid frame. A frame holds whether it is valid, when it reached the hub, the four latencies, the pipeline it came from, and the blobs (angles from the picture's center, the size, and the pixel width and height when sent).
 
-**The mount values are placeholders** until the camera is mounted: lens 3 in ahead of the robot's origin, 0 in to the left, 16 in up; pitched 25 deg down, yaw 0, roll 0. The lens position is to come from CAD or a tape, the three angles from the calibration.
+**The mount values are placeholders** (the camera is on the robot since 2026-12-03, but where is NOT RECORDED): lens 3 in ahead of the robot's origin, 0 in to the left, 16 in up; pitched 25 deg down, yaw 0, roll 0. The lens position is to come from CAD or a tape, the three angles from the calibration.
 
 **How far down it must look** (lens 16 in up, 3 in ahead of the origin; a pollen straight ahead, at least 4 deg inside the picture):
 
@@ -114,7 +114,7 @@ With the assumed 25 deg tilt, 25 of the 30 looks have the pollen at least 4 deg 
 
 ## 6. What comes next
 
-1. Mount the camera; record the lens position in [robot_design/](../robot_design/README.md); set up the yellow color pipeline in the web interface (fixed exposure; hue for the pollen's yellow; fullness and aspect ratio of a ball; "Send Raw Corners" on).
+1. The camera is mounted (2026-12-03); record the lens position (NOT RECORDED) in [robot_design/](../robot_design/README.md); set up the yellow color pipeline in the web interface (fixed exposure; hue for the pollen's yellow; fullness and aspect ratio of a ball; "Send Raw Corners" on).
 2. Run the calibration opmode once without the camera (it drives and logs the predicted picture), then with it; enter the three angles.
 3. The map: sightings into field positions, merged, aged out, dropped outside our half. Logged only at first.
 4. Drive to the nearest mapped pollen in a test opmode.

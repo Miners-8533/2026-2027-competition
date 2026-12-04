@@ -7,13 +7,19 @@ Everything the software can measure. The wiring is in [hub-configuration.md](hub
 | goBILDA Pinpoint with two pods | field position, heading, velocity | all driving, aiming and distance to the hive |
 | `CS1`, `CS3`, `CS4` (REV Color Sensor V3) | color and distance at three places along the track | which elements are held; where the pusher arm is |
 | `CS2` (REV Color Sensor V3) | color and distance at the top of the feed ramp (moved there, reported 2026-11-18; it was the second place along the track) | meant to count the elements a salvo launches (team, 2026-11-18); for now its proximity is recorded through every salvo and nothing is counted |
-| `CS5` (REV Color Sensor V3) | proximity at the intake entrance | counting elements as they enter |
+| `CS5` (REV Color Sensor V3) | proximity in the intake's singulated second stage (a NEW sensor, 2026-12-03; it was at the intake entrance) | counting elements as they enter (switched off in the code since 2026-11-20; its empty level and thresholds at the new place are NOT RECORDED) |
+| `beamBreak` (digital beam break) | whether an element is in the beam of the intake's second stage | counting the elements that go through that stage: read, counted and logged next to CS5's entry count; nothing in the match code acts on it yet (added 2026-12-03) |
+| `limelight` (Limelight 3A) | pollen position in a picture | a prototype, on the robot since 2026-12-03 and switched off until its mount numbers are measured; no match code uses it |
 | Pusher motor encoder | arm angle and speed | every pusher move |
 | Flywheel motor encoder | wheel speed | launch readiness |
 | Motor currents (pusher, flywheel, intake, each drive wheel) | amps | jam detection, fault diagnosis, broken-belt detection |
 | Hub battery voltage | volts | logging and diagnosis |
 
-There is no camera in use, no limit or home switch, and no encoder on the drive wheels. The servos have no feedback.
+No camera is in use by any match code (the Limelight is on the robot but switched off), there is no limit or home switch, and no encoder on the drive wheels. The servos have no feedback.
+
+## The reworked intake (2026-12-03, user)
+
+The intake was rebuilt with a **singulated second stage**: the elements pass through it one at a time. It carries two sensors that are new on the robot: the new `CS5` and a digital beam break (`beamBreak`). Where each sits in the stage, how the stage singulates, and what CS5 reads there when empty: **NOT RECORDED**. The robot's code reads the beam break and counts each time it goes from clear to blocked ([element-counting.md](../specs/element-counting.md)); CS5 is still switched off in the code (`EntryCounter.CS5_PRESENT` false) until its reading at the new place is checked in the Pit Check.
 
 ## The color sensors along the track: CS1 to CS4
 

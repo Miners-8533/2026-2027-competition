@@ -9,7 +9,7 @@ Opmodes that are not run in matches: checks, tuners, studies and build aids. Eac
 | Pit Check (robot on blocks) | Bring-up | yes | pitcheck |
 | Launch Tuner | Bring-up | hidden | bringup |
 | Launch Grid Tuner | Bring-up | hidden | bringup |
-| CS Pass Study | Bring-up | hidden | bringup |
+| Intake Count Study (the CS Pass Study, renamed 2026-12-03) | Bring-up | yes | bringup |
 | Flywheel Step Study | Bring-up | hidden | bringup |
 | Color Sensor Study | Bring-up | hidden | bringup |
 | Color Sensors Test (CS1-CS4) | Bring-up | hidden | none (device log) |
@@ -26,7 +26,7 @@ Opmodes that are not run in matches: checks, tuners, studies and build aids. Eac
 | Drive Characterization | Tuning | hidden | drivetest |
 | Auton Verify - Forward 48 and back, Lateral 48 and back | Auto verify | hidden | none |
 
-**Common rules.** No opmode uses Start for a function. **Six support opmodes use Back,** which the match opmodes never do: Launch Tuner and Launch Grid Tuner (clear a pusher fault; held 1 s, reseed the pose), CS Pass Study (clear a pusher fault), Pit Check (stop everything and end), Pinpoint Push Test (apply the settings again and restart) and Color Sensors Test (clear the baseline). Anything that moves waits for a button. Opmodes that seed the pose need the robot on the start spot and still at INIT.
+**Common rules.** No opmode uses Start for a function. **Six support opmodes use Back,** which the match opmodes never do: Launch Tuner and Launch Grid Tuner (clear a pusher fault; held 1 s, reseed the pose), Intake Count Study (clear a pusher fault), Pit Check (stop everything and end), Pinpoint Push Test (apply the settings again and restart) and Color Sensors Test (clear the baseline). Anything that moves waits for a button. Opmodes that seed the pose need the robot on the start spot and still at INIT.
 
 ## 1. Pit Check
 
@@ -49,7 +49,8 @@ Opmodes that are not run in matches: checks, tuners, studies and build aids. Eac
 | Battery | at least 12.0 V on every hub | automatic |
 | Pinpoint | status READY and a device loop time of 300 to 1500 us | automatic |
 | CS1 to CS4 | each answers; CS1, CS3 and CS4 match their stored empty readings (CS2, on the feed ramp, has none) | automatic |
-| CS5, CS2 as the launch sensor, the flywheel position servo | whether each is configured, and the state of each sensor's switch in the code (`EntryCounter.CS5_PRESENT`, `LaunchSensor.CS2_PRESENT`): a switched-off sensor is reported as switched off, not failed; with the CS5 switch on its raw proximity is read ten times | automatic |
+| CS5, CS2 as the launch sensor, the flywheel position servo | whether each is configured, and the state of each sensor's switch in the code (`EntryCounter.CS5_PRESENT`, `LaunchSensor.CS2_PRESENT`): a switched-off sensor is reported as switched off, not failed; CS5's raw proximity is read ten times whether or not its switch is on (a switched-off sensor that answers passes with its range shown, which is how to check it before switching it on) | automatic |
+| Beam break (added 2026-12-03) | whether `BeamBreak.DEVICE_NAME` is configured as a digital device; that it reads clear with the intake empty (a "blocked" reading there means the polarity, `BeamBreak.BLOCKED_IS_HIGH`, is the wrong way round or the beam is obstructed); then 8 s in which the hand is passed through the beam and the blocks are counted | configured and empty reading automatic; the hand-break count by eye |
 | Flywheel | spins at 0.3 power for 1.5 s: the encoder must read at least 100 ticks/s the right way | encoder automatic; launching direction by eye |
 | Pusher | turns about 60 deg forward and back: encoder sign, and return to the start | sign and return automatic; pushing direction by eye |
 | Intake | pulses in, then out, at half power; the motor current is shown | by eye |
@@ -240,7 +241,7 @@ Each study was built to answer one question from logged data.
 |---|---|---|---|
 | Launch Salvo Speed Study (removed 2026-11-17) | How fast should the pusher turn a salvo? | A copy of the competition TeleOp in which the driver's D-pad changed the pusher's power live | 0.37 turned a salvo in 1.0 s against 1.2 s at 0.30 with no change in flywheel dip; the team chose 0.30 |
 | Flywheel Step Study | How fast does the flywheel follow a setpoint change? | The flywheel alone steps through a list of setpoints; each change is timed until the speed is in the launch band and has stayed there | not yet run on the robot |
-| CS Pass Study | Can CS5 count entering elements without slowing the loop? | The real mechanisms with the intake in; CS5 read on its own thread; the operator presses a button per element fed as ground truth | yes at a 20 to 25 ms period with a small read; this led to the entry counter |
+| Intake Count Study (was CS Pass Study) | Can CS5 count entering elements without slowing the loop? (2026-11-14) And, since 2026-12-03: do CS5 and the beam break in the reworked intake count the elements that really went in? | The real mechanisms with the intake in; CS5 read on its own thread; the operator presses a button per element fed as ground truth | the 2026-11-14 answer: yes at a 20 to 25 ms period with a small read, which led to the entry counter; the 2026-12-03 question is open (not run) |
 | Color Sensor Study | What do the track sensors CS1, CS3 and CS4 read after the track or lighting changes? | Four guided steps: empty baseline, an empty pusher sweep, a full baseline with 4 pollen, a slow reject | prints the new empty readings to paste into the element counter |
 
 ### 3.1 The match loop exists once
@@ -250,7 +251,7 @@ Each study was built to answer one question from logged data.
 **The rule from here on.** The match loop is written once and no opmode copies it.
 
 - A study that needs match behavior with a variation is the competition TeleOp started with a **study option** chosen at INIT. The option may add bindings only on controls the TeleOp leaves free, add log columns, and change tunable values. It may not change the loop. The log's `SETUP` line names the option, so no study run can be mistaken for a match run. No study needs this today, so the option is not built.
-- A study that needs only part of the robot (the Flywheel Step Study, the CS Pass Study, the Color Sensor Study) stays its own small opmode built on the subsystems.
+- A study that needs only part of the robot (the Flywheel Step Study, the Intake Count Study, the Color Sensor Study) stays its own small opmode built on the subsystems.
 
 **Color Sensors Test** is an older tool that measures the empty baseline and scores the classification thresholds against hand-set labels; the Color Sensor Study replaced it for baselines.
 
@@ -261,7 +262,7 @@ All on gamepad 1.
 | Opmode | Details |
 |---|---|
 | Flywheel Step Study | Setpoints in ticks/s: 1350, 1650, 1350, 1450, 1350, 1375, 1325, 1650, 1450, 1650, 1325; the list is run 2 times. The loop is padded to 28 ms, about the length of the TeleOp's loop (the TeleOp itself is not padded). A step has settled when the speed has stayed in the launch band 0.3 s; it ends 1.5 s after that, or after 8 s with `NEVER SETTLED`. A runs the sequence (again: restarts it); B stops it and the wheel. With it stopped, D-pad up / down steps the setpoint by 100 and right / left by 25; from off, any D-pad press spins up to 1350. One `STEP` line per change and a `STEP TABLE` at the end |
-| CS Pass Study | Intake IN throughout, flywheel at 500 ticks/s, loop padded to 28 ms. CS5 on its own thread every 20 ms, one 15-byte burst read per cycle; a `CS5 THREAD` line every 5 s. Sticks drive robot-oriented, right bumper precision. B = one element fed (a `FED n` line, the ground truth). Y salvo; X automatic clear on / off (while on, a salvo fires by itself when the slot count reads 4 or more, and not within 2 s of the last salvo); A mark; D-pad up / down setpoint by 20; left trigger intake OUT; Back clears a pusher fault |
+| Intake Count Study | **Since 2026-12-03 (not run):** the three counts go side by side. B = one element fed is the ground truth; CS5 gets a live edge count on the thread's samples (the entry counter's rise `EDGE_HI` and re-arm `EDGE_LO` over the empty level measured in the first second, so start with the track EMPTY; `CS5 EDGE #n` lines); the beam break is read by the mechanisms (`beam_blocked`, `beam_count`, `BEAM BREAK` lines). The screen shows `fed | CS5 edges | beam break`, the beam break's state and shortest block; each `FED` line and the final `COUNT SUMMARY` carry all three. At INIT it shows the beam break's pin level, so the polarity can be checked by hand before Start. CS5 is read whatever its switch says. Feed 1, 2, 3, 4 singly and in clumps. Otherwise as before: Intake IN throughout, flywheel at 500 ticks/s, loop padded to 28 ms. CS5 on its own thread every 20 ms, one 15-byte burst read per cycle; a `CS5 THREAD` line every 5 s. Sticks drive robot-oriented, right bumper precision. B = one element fed (a `FED n` line, the ground truth). Y salvo; X automatic clear on / off (while on, a salvo fires by itself when the slot count reads 4 or more, and not within 2 s of the last salvo); A mark; D-pad up / down setpoint by 20; left trigger intake OUT; Back clears a pusher fault |
 | Color Sensor Study | A starts the step shown, and stops a running one. D-pad left / right goes to the previous / next step, between steps only. Right bumper logs a note. Holding X runs the intake IN to load pollen, between steps only. The baselines hold still about 8 s; the sweep and the slow reject turn the pusher backward one full turn at 0.15 power, open loop, and are given up after 25 s, or after 2 s if the arm has not moved 5 deg. One sensor is read every 25 ms. The pusher must be at HOLD at INIT |
 | Color Sensors Test | A captures the empty baseline; Back clears it. B turns the sensor LEDs on / off. X switches between one sensor per loop and all four every loop. D-pad up / down selects a sensor and left / right sets its label; left bumper sets every label to NOTHING. Y starts / stops recording against the labels; right bumper clears the counts |
 | Launcher Offset Finder | At INIT, D-pad right / left chooses the BLUE / RED default start. Sticks drive as in the TeleOp; left bumper is precision. Right trigger: intake IN, even when full; left trigger: OUT. A launches. Y marks a good salvo; D-pad left / right marks one that landed left / right. X held 1 s reseeds. The speed is for the nearest of all four cells; the flywheel runs from Start; there is no speed trim. Each launch logs a `LAUNCH` line with the pose, the nearest cell, the distance, the bearing and how far to the left of the robot's front line the cell's center sits. A mark logs `MARK good`, `MARK landed LEFT` or `MARK landed RIGHT`, then ` | AT THE LAST LAUNCH: <that launch line> | NOW: <the same for the present pose>` |
