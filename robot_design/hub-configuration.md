@@ -49,7 +49,7 @@ Every motor is run as a plain duty cycle (the hubs' closed-loop encoder modes ar
 |---|---|---|---|---|
 | `pinpoint` | goBILDA Pinpoint odometry computer | Control | 1 | 0x31 |
 | `CS1` | REV Color Sensor V3, nearest the intake of the four | Expansion | 1 | 0x52 |
-| `CS2` | **REV Color Sensor V2 since 2026-12-03** (user; it was a V3; the configuration was updated), at the top of the feed ramp since the move reported 2026-11-18 (same hub, bus and name as before). Its readings are expected to be very different from the V3's; no baseline is stored for it | Expansion | 2 | 0x52 |
+| `CS2` | **REV Color Sensor V2 since 2026-12-03** (user; it was a V3; the configuration was updated), **back on the track since 2026-12-03** (user; "like it was originally"; it had been at the top of the feed ramp since 2026-11-18); the same hub, bus and name. The code still treats it as off the track. Its readings are expected to be very different from the V3's; no baseline is stored for it | Expansion | 2 | 0x52 |
 | `CS3` | REV Color Sensor V3 | Expansion | 3 | 0x52 |
 | `CS4` | REV Color Sensor V3, nearest the flywheel | Control | 3 | 0x52 |
 | `CS5` | REV Color Sensor V3, a NEW sensor in the reworked intake's singulated second stage (2026-12-03, user; it was at the intake entrance before) | Control | 2 (read from the Pit Check of 2026-12-03: module 173, bus 2) | 0x52 |
@@ -80,7 +80,7 @@ All five color sensors have the same address, so each must be alone on its bus. 
 | `depolLeft`, `depolRight` | the ramp is left out unless both are present |
 | `CS1`, `CS3`, `CS4` | the element counter is left out unless all three are present (`CS2` has not been in the track since 2026-11-18 and is not needed for it) |
 | `CS2` | no recording of the launches; nothing else depends on it. The code does not read it at all since 2026-11-20 (`LaunchSensor.CS2_PRESENT` false). Its reader (`LaunchSensor`) is written for a REV Color Sensor V3 (fast proximity preset, raw reads), so with the V2 of 2026-12-03 it would find no device: switching the CS2 switch on needs that reader reworked first |
-| `CS5` | no entry count: the robot never declares itself full and the screen shows `? HELD`. The code does not read it at all since 2026-11-20 (`EntryCounter.CS5_PRESENT` false), so that is the present state whether it is configured or not |
+| `CS5` | no entry count: the robot never declares itself full and the screen shows `? HELD`. (CS5 was off in the code from 2026-11-20 to 2026-12-03; since then `EntryCounter.CS5_PRESENT` is true and the count is by color, so a robot without CS5 configured runs with this row's effects again) |
 | `beamBreak` | no beam-break count: nothing else depends on it (it is read, counted and logged only; added 2026-12-03). A robot configured under another name (the first Intake Count Study run, 2026-12-03, ran with the device not configured under this name) runs without it and the log says `BEAM BREAK not in the hub configuration` |
 | `fly_pos` | the flywheel position is not commanded |
 

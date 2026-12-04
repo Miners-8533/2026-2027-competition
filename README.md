@@ -2,7 +2,7 @@
 
 The robot code for **FIRST Tech Challenge team 8533, the CSPA Miners**, for the 2026-27 game BIOBUZZ. It is built on the FTC SDK 12.0 (the original SDK readme is kept in [README-FTC-SDK.md](README-FTC-SDK.md)); our code is in `TeamCode/`.
 
-**The robot (ROBOT_1):** a mecanum drive with a goBILDA Pinpoint odometry computer; an intake, a flywheel launcher with a position servo, a rotating **pusher** arm around a curved track that holds up to 4 pollen and feeds the flywheel, and a deployable **ramp** (the depollinator for gathering from a flower). Five REV color sensors: CS1, CS3 and CS4 along the track tell what sits where and see the pusher arm; CS2 at the top of the feed ramp and CS5 at the intake entrance are fitted but switched off in the code at present.
+**The robot (ROBOT_1):** a mecanum drive with a goBILDA Pinpoint odometry computer; an intake, a flywheel launcher with a position servo, a rotating **pusher** arm around a curved track that holds up to 4 pollen and feeds the flywheel, and a deployable **ramp** (the depollinator for gathering from a flower). Five REV color sensors: CS1, CS3 and CS4 along the track tell what sits where and see the pusher arm; CS5 in the intake's singulated second stage counts the elements as they enter, on the summed color (since 2026-12-03, not yet run in a match); CS2 is back on the track since 2026-12-03 as a REV Color Sensor V2 but the code still treats it as off the track, and its launch-sensor recording is switched off.
 
 ## What it does
 - **TeleOp - Competition:**

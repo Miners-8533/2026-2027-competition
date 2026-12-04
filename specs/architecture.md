@@ -204,7 +204,7 @@ No behavior the drivers can see changes.
 | Boomerang (2026-11-21) | ran in five playoff matches at the Novi Qualifier and finished every time; its launch spot moved 2 in afterwards, not run |
 | Daryl's new finish; Blaser's Gambit (2026-11-21) | each run three times on 2026-11-21 outside a match; Daryl finished once, Blaser's Gambit has not finished its actions |
 | Triple Tip (2026-11-20); Garden Side and Flower Side as rebuilt 2026-11-21 | built; not run |
-| CS5 entry count, FULL sequence, COUNT ONLY choice | added later; ran in practice to 2026-11-19; **CS5 is switched off since 2026-11-20**: no held count is shown (`? HELD`) and nothing is ever FULL. CS2's recording is switched off too |
+| CS5 entry count, FULL sequence, COUNT ONLY choice | added later; ran in practice to 2026-11-19; CS5 was switched off from 2026-11-20 to 2026-12-03 (no held count, nothing ever FULL, as at the Novi Qualifier) and is ON again since 2026-12-03, counting by color (not run in a match). CS2's recording is switched off |
 | Drive hold during a salvo | added later; ran in every match at the Novi Qualifier |
 | Flywheel position hold; flywheel encoder recovery | added later; not run |
 | Launch grid | on from Start in the TeleOp (2026-11-18) and in the shown autos (2026-11-19 to 21); used in every match at the Novi Qualifier |
