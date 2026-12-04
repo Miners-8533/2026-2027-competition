@@ -66,6 +66,7 @@ import java.util.concurrent.locks.LockSupport;
  * Gamepad 1:  left stick / right stick X  drive / turn (robot oriented, RB precision)     Left trigger (hold): outtake (clear a jam)
  *             Y  fire a salvo now      X  AUTO_CLEAR on / off      A  MARK (a note in the log)
  *             B  FED: press once for EACH element as it goes into the intake (a FED line with the study clock; the ground truth for the CS5 counts: your reaction is 0.2 to 0.4 s late, the number is exact)
+ *             Left bumper  intake on / off (2026-12-03: off, to hold an element in front of CS5 and the beam break by hand; on again before feeding)
  *             D-pad up / down  flywheel setpoint +/- 20 ticks/s     Back  clear a pusher fault
  */
 @Config
@@ -91,6 +92,16 @@ public class IntakeCountStudy extends LinearOpMode {
      * Set it in the Dashboard before Start to try another value without a rebuild.
      */
     public static double CS5_PERIOD_MS = 20.0;
+    /**
+     * THE FOUR CS5 COUNTING RULES under test (2026-12-03, the user: "just proximity, just color, and one that is both"), all run on the same samples at the same time:
+     * PROXIMITY = a rise of PROX_HI over the empty proximity counts one, re-armed at PROX_LO; COLOR = the same on the SUM of the green, blue and red rises over their empty levels (COLOR_HI, COLOR_LO);
+     * EITHER = counts when either rises, re-armed when both are back down; BOTH = counts only when both are up together, re-armed when either is back down. The first numbers come from the hand tests
+     * of 2026-12-03 (a quiet sum was at most +30; the elements held in front gave +80 to +870; proximity rose only 5 to 31 over 95).
+     */
+    public static double PROX_HI = EntryCounter.EDGE_HI;
+    public static double PROX_LO = EntryCounter.EDGE_LO;
+    public static double COLOR_HI = 60.0;
+    public static double COLOR_LO = 30.0;
     /** Seconds between the CS5 THREAD lines in the log. */
     public static double FAST_STATS_SEC = 5.0;
     /** How long at the start of the run the empty baseline is taken from, seconds. */
@@ -159,9 +170,15 @@ public class IntakeCountStudy extends LinearOpMode {
         long lastTs = 0L;
         int lastDrainCount = 0;
         // the live edge count (EntryCounter's rule, 2026-12-03): a rise to EDGE_HI over the empty level counts one, re-armed at EDGE_LO; the empty level is the baseline's proximity median
-        volatile int edgeCount = 0;
-        double emptyProx = Double.NaN;
-        boolean edgeArmed = true;
+        final String[] RULES = {"PROX", "COLOR", "EITHER", "BOTH"};
+        final int[] ruleCount = new int[4];
+        final boolean[] ruleArmed = {true, true, true, true};
+        double emptyProx = Double.NaN, emptyG = Double.NaN, emptyB = Double.NaN, emptyR = Double.NaN;
+        double peakProxRise = 0.0, peakColorRise = 0.0;   // within the present rise, for the log line
+
+        String countsText() {
+            return String.format(Locale.US, "prox %d, color %d, either %d, both %d", ruleCount[0], ruleCount[1], ruleCount[2], ruleCount[3]);
+        }
         String colorText = "";
         // the empty baseline: the first BASELINE_SEC of the run
         final List<double[]> baseline = new ArrayList<>();
@@ -270,13 +287,20 @@ public class IntakeCountStudy extends LinearOpMode {
                 double tSec = (t - originNs) / 1e9;
                 if (!baselineDone && tSec <= BASELINE_SEC) baseline.add(new double[]{prox[i], g[i], b[i], r[i], ir[i]});
                 if (baselineDone && !Double.isNaN(emptyProx)) {
-                    double over = prox[i] - emptyProx;
-                    if (edgeArmed && over >= EntryCounter.EDGE_HI) {
-                        edgeArmed = false;
-                        edgeCount++;
-                        RunLog.event(String.format(Locale.US, "CS5 EDGE #%d at study clock %.1f s (proximity %d, empty %.0f)", edgeCount, tSec, prox[i], emptyProx));
-                    } else if (!edgeArmed && over <= EntryCounter.EDGE_LO) {
-                        edgeArmed = true;
+                    double dp = prox[i] - emptyProx;
+                    double dc = (g[i] - emptyG) + (b[i] - emptyB) + (r[i] - emptyR);
+                    boolean pHi = dp >= PROX_HI, pLo = dp <= PROX_LO, cHi = dc >= COLOR_HI, cLo = dc <= COLOR_LO;
+                    boolean[] hi = {pHi, cHi, pHi || cHi, pHi && cHi};
+                    boolean[] lo = {pLo, cLo, pLo && cLo, pLo || cLo};
+                    for (int q = 0; q < 4; q++) {
+                        if (ruleArmed[q] && hi[q]) {
+                            ruleArmed[q] = false;
+                            ruleCount[q]++;
+                            RunLog.event(String.format(Locale.US, "CS5 EDGE %s #%d at study clock %.1f s (proximity %d = %+.0f over empty, color sum %+.0f over empty: green %+.0f blue %+.0f red %+.0f)",
+                                    RULES[q], ruleCount[q], tSec, prox[i], dp, dc, g[i] - emptyG, b[i] - emptyB, r[i] - emptyR));
+                        } else if (!ruleArmed[q] && lo[q]) {
+                            ruleArmed[q] = true;
+                        }
                     }
                 }
                 n++;
@@ -308,6 +332,9 @@ public class IntakeCountStudy extends LinearOpMode {
                 med[k] = m % 2 == 1 ? v[m / 2] : 0.5 * (v[m / 2 - 1] + v[m / 2]);
             }
             emptyProx = med[0];
+            emptyG = med[1];
+            emptyB = med[2];
+            emptyR = med[3];
             RunLog.event(String.format(Locale.US, "CS5 BASELINE (empty, the first %.1f s, %d samples): proximity %.0f, green %.0f, blue %.0f, red %.0f, ir %.0f", BASELINE_SEC, m, med[0], med[1], med[2], med[3], med[4]));
         }
 
@@ -441,6 +468,7 @@ public class IntakeCountStudy extends LinearOpMode {
         ElapsedTime loopTimer = new ElapsedTime();
         ElapsedTime sinceSalvo = new ElapsedTime();
         int marks = 0, fed = 0;
+        boolean intakeOn = true;
         double loopSum = 0, loopMax = 0;
         long loops = 0;
         long slowLoops = 0;
@@ -473,8 +501,14 @@ public class IntakeCountStudy extends LinearOpMode {
             }
             if (gamepad1.bWasPressed()) {
                 fed++;
-                RunLog.event(String.format(Locale.US, "FED %d at study clock %.3f s (CS5 edges %d, beam break %s, counter %d)", fed, sinceStart.seconds(), cs5.edgeCount,
+                RunLog.event(String.format(Locale.US, "FED %d at study clock %.3f s (CS5 edges: %s | beam break %s | counter %d)", fed, sinceStart.seconds(), cs5.countsText(),
                         beam == null ? "-" : String.valueOf(beam.count()), mechanisms.counter != null ? mechanisms.counter.count() : -1));
+            }
+            if (gamepad1.leftBumperWasPressed()) {
+                intakeOn = !intakeOn;   // 2026-12-03: intake off so an element can be held in front of CS5 and the beam break by hand
+                mechanisms.setIntakeAlwaysOn(intakeOn);
+                mechanisms.setIntakeRequested(intakeOn);
+                RunLog.event("INTAKE " + (intakeOn ? "ON" : "OFF") + " by hand (left bumper)");
             }
             if (gamepad1.dpadUpWasPressed()) SETPOINT += STEP;
             if (gamepad1.dpadDownWasPressed()) SETPOINT = Math.max(0.0, SETPOINT - STEP);
@@ -500,7 +534,9 @@ public class IntakeCountStudy extends LinearOpMode {
             mechanisms.setSpinRequested(true);
             mechanisms.update(pose);
 
-            telemetry.addData("Elements: fed (B) | CS5 edges | beam break", "%d | %d | %s", fed, cs5.edgeCount, beam == null ? "-" : String.valueOf(beam.count()));
+            telemetry.addData("Elements fed (B)", fed);
+            telemetry.addData("CS5 edges", cs5.countsText());
+            telemetry.addData("Beam break count", beam == null ? "-" : String.valueOf(beam.count()));
             if (beam != null) telemetry.addData("Beam break", "%s now, shortest block %s ms", beam.isBlocked() ? "BLOCKED" : "clear",
                     Double.isNaN(beam.shortestBlockedMs()) ? "-" : String.format(Locale.US, "%.0f", beam.shortestBlockedMs()));
             telemetry.addData("CS5 (latest sample)", cs5.colorText.isEmpty() ? "-" : cs5.colorText);
@@ -508,9 +544,10 @@ public class IntakeCountStudy extends LinearOpMode {
             telemetry.addData("Loop", "%.1f ms mean, %.0f ms max, %d over 80 ms (target %.0f)", loops > 0 ? loopSum / loops : 0.0, loopMax, slowLoops, LOOP_TARGET_MS);
             telemetry.addData("Counter", "%d held, salvos %d, setpoint %.0f", mechanisms.counter != null ? mechanisms.counter.count() : -1,
                     mechanisms.getSalvosDone(), SETPOINT);
+            telemetry.addData("Intake (left bumper)", intakeOn ? "ON" : "OFF: hold an element in front of CS5 / the beam break by hand");
             telemetry.addData("Auto clear", "%s at %d", AUTO_CLEAR ? "ON" : "off", CLEAR_AT_COUNT);
             mechanisms.log(telemetry);
-            telemetry.addLine("Keep the track EMPTY at Start (the first second is the CS5 empty level). Y salvo, X auto clear, A mark, B = one element fed, D-pad up/down speed, LT outtake, Back clear fault");
+            telemetry.addLine("Keep the track EMPTY at Start (the first second is the CS5 empty level). Y salvo, X auto clear, A mark, LB intake on/off, B = one element fed, D-pad up/down speed, LT outtake, Back clear fault");
             telemetry.update();
 
             if (sinceStart.seconds() - lastStatsT >= FAST_STATS_SEC) {
@@ -535,7 +572,7 @@ public class IntakeCountStudy extends LinearOpMode {
         }
         cs5.stop();
         RunLog.event("CS5 THREAD SUMMARY: " + cs5.runStats());
-        RunLog.event(String.format(Locale.US, "COUNT SUMMARY: fed (B) %d, CS5 edges %d, beam break %s (shortest block %s ms)", fed, cs5.edgeCount, beam == null ? "not there" : String.valueOf(beam.count()),
+        RunLog.event(String.format(Locale.US, "COUNT SUMMARY: fed (B) %d, CS5 edges (%s), beam break %s (shortest block %s ms)", fed, cs5.countsText(), beam == null ? "not there" : String.valueOf(beam.count()),
                 beam == null || Double.isNaN(beam.shortestBlockedMs()) ? "-" : String.format(Locale.US, "%.0f", beam.shortestBlockedMs())));
         RunLog.event(String.format(Locale.US, "CS PASS SUMMARY: loop %.1f ms mean, %.0f ms max over %d loops (%d over 80 ms), CS5 period %.1f ms; counter %d, salvos %d, elements fed (B) %d", loops > 0 ? loopSum / loops : 0.0, loopMax, loops,
                 slowLoops, CS5_PERIOD_MS, mechanisms.counter != null ? mechanisms.counter.count() : -1, mechanisms.getSalvosDone(), fed));

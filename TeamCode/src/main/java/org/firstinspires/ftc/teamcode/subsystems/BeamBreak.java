@@ -13,7 +13,7 @@ import java.util.Locale;
  * (the {@code beam_blocked} and {@code beam_count} columns and one line per salvo, next to CS5's entry count); NOTHING in the match code acts on it yet (user, 2026-12-03: it counts the elements through the
  * stage, and CS5 stays the count the robot uses until the logs say otherwise).
  *
- * The configuration name is a PLACEHOLDER ({@link #DEVICE_NAME}, a digital device on either hub): its hub and port are NOT RECORDED (robot_design/hub-configuration.md). The polarity is NOT VERIFIED:
+ * The configuration name is {@link #DEVICE_NAME}: a Digital Device on the Control Hub's digital input 3 (the user, 2026-12-03; robot_design/hub-configuration.md). The polarity is NOT VERIFIED:
  * {@link #BLOCKED_IS_HIGH} says whether a broken beam reads HIGH; the Pit Check reports what the beam reads with the intake empty, and refuses a "blocked" reading there.
  *
  * It is read once per loop (a digital input comes with the hub's bulk read, so it costs no extra hub traffic), so a block shorter than one loop (about 25 to 30 ms) can be missed; the shortest block seen is
@@ -24,7 +24,7 @@ public final class BeamBreak {
 
     /** The switch: false = the robot runs as if the beam break were not there (nothing is read). On by default: a name that is not in the hub configuration also means "not there", with a log line. */
     public static boolean BEAM_BREAK_PRESENT = true;
-    /** The name of the digital device in the hub configuration (a digital channel). PLACEHOLDER: set it to the real name. */
+    /** The name of the digital device in the hub configuration (a digital channel); on the Control Hub's digital input 3. */
     public static String DEVICE_NAME = "beamBreak";
     /** True if a broken beam (an element in it) reads HIGH. NOT VERIFIED on the robot. */
     public static boolean BLOCKED_IS_HIGH = false;

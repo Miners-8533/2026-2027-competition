@@ -227,7 +227,7 @@ public class PitCheck extends LinearOpMode {
             record("CS5 (entry counter)", Verdict.PASS, cs5Reading + "; a 20-count jump means something is in front of it");
         }
         RevColorSensorV3 cs2 = hardwareMap.tryGet(RevColorSensorV3.class, "CS2");
-        record("CS2 (launch sensor)", Verdict.PASS, LaunchSensor.CS2_PRESENT ? (cs2 == null ? "the switch is ON but 'CS2' is not configured: the launches are not recorded" : "switch ON: the code records launches with it (checked above that it answers)")
+        record("CS2 (launch sensor)", Verdict.PASS, LaunchSensor.CS2_PRESENT ? (cs2 == null ? (hardwareMap.tryGet(NormalizedColorSensor.class, "CS2") != null ? "the switch is ON but 'CS2' is not a REV Color Sensor V3 (it is a V2 since 2026-12-03): the launch-sensor reader needs a V3, so the launches are not recorded" : "the switch is ON but 'CS2' is not configured: the launches are not recorded") : "switch ON: the code records launches with it (checked above that it answers)")
                 : "switched OFF (LaunchSensor.CS2_PRESENT false): the code does not read it, the launches are not recorded; nothing else depends on it");
         if (hardwareMap.tryGet(Servo.class, FlywheelPosition.SERVO_NAME) != null) record("Flywheel position servo", Verdict.PASS, "'" + FlywheelPosition.SERVO_NAME + "' is configured (pollen / nectar position)");
         else record("Flywheel position servo", Verdict.PASS, "'" + FlywheelPosition.SERVO_NAME + "' is not configured: the robot runs without it (no pollen / nectar position)");
