@@ -53,4 +53,4 @@ These are not recorded anywhere in the repository. Each is marked NOT RECORDED o
 9. Where each color sensor sits along the track in inches or degrees (only their order is recorded).
 10. CAD views, photos or drawings of any mechanism.
 11. The pollen camera (a Limelight 3A, on the robot since 2026-12-03 and switched off in the code until its mount is measured): where its lens is from the robot's origin (forward, left, height) and which Control Hub port it uses. Its three angles come from the calibration opmode ([specs/vision.md](../specs/vision.md)).
-12. The reworked intake (2026-12-03): the hub, port and I2C bus of the new `CS5` and of the digital beam break (`beamBreak`), where each sits in the singulated second stage, and what each reads when the stage is empty and when an element is in it.
+12. The reworked intake (2026-12-03): where the new `CS5` and the digital beam break (`beamBreak`, Control Hub digital input 3; CS5 is on Control Hub bus 2) sit in the singulated second stage, and what each reads when the stage is empty and when an element is in it.

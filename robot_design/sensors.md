@@ -6,7 +6,7 @@ Everything the software can measure. The wiring is in [hub-configuration.md](hub
 |---|---|---|
 | goBILDA Pinpoint with two pods | field position, heading, velocity | all driving, aiming and distance to the hive |
 | `CS1`, `CS3`, `CS4` (REV Color Sensor V3) | color and distance at three places along the track | which elements are held; where the pusher arm is |
-| `CS2` (REV Color Sensor V3) | color and distance at the top of the feed ramp (moved there, reported 2026-11-18; it was the second place along the track) | meant to count the elements a salvo launches (team, 2026-11-18); for now its proximity is recorded through every salvo and nothing is counted |
+| `CS2` (REV Color Sensor V2 since 2026-12-03, user; a V3 before; its readings are expected to be very different) | color and distance at the top of the feed ramp (moved there, reported 2026-11-18; it was the second place along the track) | meant to count the elements a salvo launches (team, 2026-11-18); for now its proximity is recorded through every salvo and nothing is counted |
 | `CS5` (REV Color Sensor V3) | proximity in the intake's singulated second stage (a NEW sensor, 2026-12-03; it was at the intake entrance) | counting elements as they enter (switched off in the code since 2026-11-20; its empty level and thresholds at the new place are NOT RECORDED) |
 | `beamBreak` (digital beam break) | whether an element is in the beam of the intake's second stage | counting the elements that go through that stage: read, counted and logged next to CS5's entry count; nothing in the match code acts on it yet (added 2026-12-03) |
 | `limelight` (Limelight 3A) | pollen position in a picture | a prototype, on the robot since 2026-12-03 and switched off until its mount numbers are measured; no match code uses it |
@@ -23,7 +23,7 @@ The intake was rebuilt with a **singulated second stage**: the elements pass thr
 
 ## The color sensors along the track: CS1 to CS4
 
-Four REV Color Sensor V3. Until 2026-11-17 they were numbered in the order an element passes them. **`CS2` has since been moved to the feed ramp** (next section), so the order an element passes them is now:
+Four REV Color Sensor V3 (CS2 became a V2 on 2026-12-03, user; every number below for CS2 is for the V3). Until 2026-11-17 they were numbered in the order an element passes them. **`CS2` has since been moved to the feed ramp** (next section), so the order an element passes them is now:
 
 ```
 intake -> CS1 -> CS3 -> CS4 -> feed ramp (CS2) -> flywheel

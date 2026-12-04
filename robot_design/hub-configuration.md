@@ -49,18 +49,18 @@ Every motor is run as a plain duty cycle (the hubs' closed-loop encoder modes ar
 |---|---|---|---|---|
 | `pinpoint` | goBILDA Pinpoint odometry computer | Control | 1 | 0x31 |
 | `CS1` | REV Color Sensor V3, nearest the intake of the four | Expansion | 1 | 0x52 |
-| `CS2` | REV Color Sensor V3, at the top of the feed ramp since the move reported 2026-11-18 (same hub, bus and name as before) | Expansion | 2 | 0x52 |
+| `CS2` | **REV Color Sensor V2 since 2026-12-03** (user; it was a V3; the configuration was updated), at the top of the feed ramp since the move reported 2026-11-18 (same hub, bus and name as before). Its readings are expected to be very different from the V3's; no baseline is stored for it | Expansion | 2 | 0x52 |
 | `CS3` | REV Color Sensor V3 | Expansion | 3 | 0x52 |
 | `CS4` | REV Color Sensor V3, nearest the flywheel | Control | 3 | 0x52 |
-| `CS5` | REV Color Sensor V3, a NEW sensor in the reworked intake's singulated second stage (2026-12-03, user; it was at the intake entrance before) | **NOT RECORDED** | **NOT RECORDED** | 0x52 |
+| `CS5` | REV Color Sensor V3, a NEW sensor in the reworked intake's singulated second stage (2026-12-03, user; it was at the intake entrance before) | Control | 2 (read from the Pit Check of 2026-12-03: module 173, bus 2) | 0x52 |
 
-All five color sensors have the same address, so each must be alone on its bus. By elimination `CS5` is on Control Hub bus 2 or Expansion Hub bus 0 (an inference: Control Hub bus 0 holds the built-in IMU). Record which.
+All five color sensors have the same address, so each must be alone on its bus. `CS5` is on Control Hub bus 2 (the Pit Check of 2026-12-03 reports module 173, bus 2).
 
 ### Digital
 
 | Name | Part | Hub | Port | Note |
 |---|---|---|---|---|
-| `beamBreak` | the digital beam break in the intake's singulated second stage (added 2026-12-03, user) | **NOT RECORDED** | **NOT RECORDED** | the NAME is a placeholder (`BeamBreak.DEVICE_NAME`): configure it as a digital device under that name or change the constant. Whether a broken beam reads HIGH is NOT VERIFIED (`BeamBreak.BLOCKED_IS_HIGH`, false): the Pit Check says what it reads with the intake empty |
+| `beamBreak` | the digital beam break in the intake's singulated second stage (added 2026-12-03, user; `BeamBreak.DEVICE_NAME`) | Control Hub | digital input 3 (a Digital Device) | **It needs 5 V and is getting 3.3 V (the user, 2026-12-03): it is to be rewired, and until then it does not work as expected; the Intake Count Study runs of 2026-12-03 saw no blocks.** Whether a broken beam reads HIGH is NOT VERIFIED (`BeamBreak.BLOCKED_IS_HIGH`, false): the Pit Check says what it reads with the intake empty |
 
 ### Configured but not used by the code
 
@@ -79,9 +79,9 @@ All five color sensors have the same address, so each must be alone on its bus. 
 | `intake`, `fly_motor_enc`, `gate` | that mechanism is silently left out; everything else runs |
 | `depolLeft`, `depolRight` | the ramp is left out unless both are present |
 | `CS1`, `CS3`, `CS4` | the element counter is left out unless all three are present (`CS2` has not been in the track since 2026-11-18 and is not needed for it) |
-| `CS2` | no recording of the launches; nothing else depends on it. The code does not read it at all since 2026-11-20 (`LaunchSensor.CS2_PRESENT` false) |
+| `CS2` | no recording of the launches; nothing else depends on it. The code does not read it at all since 2026-11-20 (`LaunchSensor.CS2_PRESENT` false). Its reader (`LaunchSensor`) is written for a REV Color Sensor V3 (fast proximity preset, raw reads), so with the V2 of 2026-12-03 it would find no device: switching the CS2 switch on needs that reader reworked first |
 | `CS5` | no entry count: the robot never declares itself full and the screen shows `? HELD`. The code does not read it at all since 2026-11-20 (`EntryCounter.CS5_PRESENT` false), so that is the present state whether it is configured or not |
-| `beamBreak` | no beam-break count: nothing else depends on it (it is read, counted and logged only; added 2026-12-03). The name is a placeholder, so a robot configured under another name runs without it and the log says `BEAM BREAK not in the hub configuration` |
+| `beamBreak` | no beam-break count: nothing else depends on it (it is read, counted and logged only; added 2026-12-03). A robot configured under another name (the first Intake Count Study run, 2026-12-03, ran with the device not configured under this name) runs without it and the log says `BEAM BREAK not in the hub configuration` |
 | `fly_pos` | the flywheel position is not commanded |
 
 So a misspelled name looks like "the mechanism does nothing", not like an error. The INIT screen of the competition TeleOp lists the mechanisms it found.
