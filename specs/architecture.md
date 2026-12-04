@@ -27,7 +27,7 @@ drive base   mecanum drive · localizer (Pinpoint) · pose hand-over · chassis 
 foundation   math (pose, vector, rotation) · PID · run log · loop profiler · settings dump
 ```
 
-**Packages.** `math`, `motion` (actions and closed-loop moves), `drive` (drive base and the features that plan or aim), `subsystems` (mechanisms and counts), `opmodes`, `util` (logging and profiling).
+**Packages.** `math`, `motion` (actions and closed-loop moves), `drive` (drive base and the features that plan or aim), `subsystems` (mechanisms and counts), `opmodes`, `util` (logging and profiling), `vision` (the pollen camera's geometry and calibration: a prototype, pure maths, [vision.md](vision.md)).
 
 **Dependencies as they are.** Only `math` is independent. `drive`, `motion`, `subsystems` and `util` refer to each other: the hive cell positions live with the mechanisms but are used by the aiming code; actions use both the drive and the mechanisms; the settings dump lists classes from every package including two opmodes. The diagram is the intended reading order, not an enforced rule.
 
@@ -212,6 +212,7 @@ No behavior the drivers can see changes.
 | Grid routes, driven as smooth paths | built; on since 2026-11-18 for both dashes; not run on the robot |
 | Launch-ready pusher position | the autos' request ran in every auto at the Novi Qualifier; the TeleOp's (for a target lock or a dash) ran in two matches there and is off since 2026-11-21 |
 | Pusher re-home after a skipped check | built 2026-11-19; ran after every salvo at the Novi Qualifier, where a stale CS3 baseline kept the check itself from running (re-measured 2026-11-21, not run since) |
+| Pollen vision: the camera's geometry, the calibration fit and plan, the Pollen Camera Calibration opmode | a prototype, built 2026-12-03; the PC checks pass; the camera is not on the robot and is switched off; not run |
 | Jostle strokes by time; a time limit for the whole wall squaring | built 2026-11-19, 20; ran at the Novi Qualifier |
 | Drive-to-pose static friction term | added later; opt-in; not run |
 | Drive-to-pose gain tuning on this robot | never done |

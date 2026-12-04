@@ -29,6 +29,7 @@ import org.firstinspires.ftc.teamcode.subsystems.FlywheelPosition;
 import org.firstinspires.ftc.teamcode.subsystems.LaunchSensor;
 import org.firstinspires.ftc.teamcode.subsystems.Flywheel;
 import org.firstinspires.ftc.teamcode.subsystems.Intake;
+import org.firstinspires.ftc.teamcode.subsystems.PollenCamera;
 import org.firstinspires.ftc.teamcode.subsystems.Pusher;
 import org.firstinspires.ftc.teamcode.subsystems.Ramp;
 import org.firstinspires.ftc.teamcode.util.RunLog;
@@ -175,6 +176,7 @@ public class PitCheck extends LinearOpMode {
         for (String name : ElementCounter.NAMES) expected.add(name);
         expected.add("CS5");   // the entry counter's sensor (EntryCounter.CS5_PRESENT): used by the code when its switch is on, still not stale when it is off
         expected.add(FlywheelPosition.SERVO_NAME);   // the flywheel position servo (pollen / nectar), optional
+        expected.add(PollenCamera.DEVICE_NAME);   // the pollen camera, a Limelight 3A (PollenCamera.LIMELIGHT_PRESENT, OFF by default): used by the code when its switch is on, not stale when it is off
         expected.add("pinpoint");
         StringBuilder ports = new StringBuilder();
         for (String name : expected) {

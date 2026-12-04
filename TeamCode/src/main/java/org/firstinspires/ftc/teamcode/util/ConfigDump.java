@@ -18,6 +18,7 @@ import org.firstinspires.ftc.teamcode.motion.SquareOnWall;
 import org.firstinspires.ftc.teamcode.opmodes.AutonSolo;
 import org.firstinspires.ftc.teamcode.opmodes.DuoAutos;
 import org.firstinspires.ftc.teamcode.opmodes.TeleOpCompetition;
+import org.firstinspires.ftc.teamcode.opmodes.bringup.PollenCameraCalibration;
 import org.firstinspires.ftc.teamcode.opmodes.tuning.DriveAcceptance;
 import org.firstinspires.ftc.teamcode.subsystems.ElementCounter;
 import org.firstinspires.ftc.teamcode.subsystems.EntryCounter;
@@ -25,6 +26,7 @@ import org.firstinspires.ftc.teamcode.subsystems.Flywheel;
 import org.firstinspires.ftc.teamcode.subsystems.FlywheelPosition;
 import org.firstinspires.ftc.teamcode.subsystems.Intake;
 import org.firstinspires.ftc.teamcode.subsystems.Mechanisms;
+import org.firstinspires.ftc.teamcode.subsystems.PollenCamera;
 import org.firstinspires.ftc.teamcode.subsystems.Pusher;
 import org.firstinspires.ftc.teamcode.subsystems.PusherCheck;
 import org.firstinspires.ftc.teamcode.subsystems.Ramp;
@@ -48,7 +50,8 @@ public final class ConfigDump {
             AutoLaunch.class, DriveHealth.class, FieldGeometry.class, GridDash.class, GridFollower.class, HiveDash.class, HoldPosition.class, ParkDash.class, MecanumDrive.class, PinpointLocalizer.class, TargetLock.class,
             AimAtCell.class, DriveToPose.class, Jostle.class, SquareOnWall.class,
             AutonSolo.class, DuoAutos.class, TeleOpCompetition.class, DriveAcceptance.class,
-            ElementCounter.class, EntryCounter.class, Flywheel.class, FlywheelPosition.class, Intake.class, Mechanisms.class, Pusher.class, PusherCheck.class, Ramp.class,
+            ElementCounter.class, EntryCounter.class, Flywheel.class, FlywheelPosition.class, Intake.class, Mechanisms.class, PollenCamera.class, Pusher.class, PusherCheck.class, Ramp.class,
+            PollenCameraCalibration.class,
             LoopProfiler.class};
 
     private static Map<String, String> previous = null;

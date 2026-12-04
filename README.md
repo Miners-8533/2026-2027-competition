@@ -14,7 +14,7 @@ The robot code for **FIRST Tech Challenge team 8533, the CSPA Miners**, for the 
   - **Hive Dash** and **Park Dash** (hold a D-pad direction and the robot drives to a cell's launch spot or a park corner on precomputed routes): built, not used in a match so far;
   - a backup mode for a lost pose.
 - **Seven autos**, blue or red picked at INIT: **Solo** (launch the preload, take the garden, launch, take a flower, launch, take the other flower, launch, park), **Boomerang** and **Triple Tip** (Solo with the later salvos into the first cell), and four for an alliance whose partner also launches: **Duo Daryl**, **Duo Flower Side**, **Duo Garden Side** and **Blaser's Gambit**. Solo and Boomerang have run in matches; what each does and whether it has run is in [specs/autos.md](specs/autos.md).
-- **Support opmodes:** Pit Check (the hardware check, robot on blocks) and the Ramp Test are shown on the Driver Station; the tuners and studies are kept hidden ([specs/support-opmodes.md](specs/support-opmodes.md)).
+- **Support opmodes:** Pit Check (the hardware check, robot on blocks), the Ramp Test and the Pollen Camera Calibration (a prototype for finding pollen with a Limelight, [specs/vision.md](specs/vision.md)) are shown on the Driver Station; the tuners and studies are kept hidden ([specs/support-opmodes.md](specs/support-opmodes.md)).
 - Every run writes a log to the hub; tools in `tools/logs/` pull the logs and analyse them, including a competition-day report per match.
 
 ## Layout
@@ -23,7 +23,7 @@ The robot code for **FIRST Tech Challenge team 8533, the CSPA Miners**, for the 
 | `TeamCode/src/main/java/org/firstinspires/ftc/teamcode/` | `opmodes/` (the opmodes), `subsystems/` (intake, flywheel, pusher, ramp, element counter, and `Mechanisms`, the coordinator), `drive/` (mecanum drive, Pinpoint localizer, target lock, Hive Dash, hold position, hive routing), `motion/` (drive-to-pose, the auto actions), `util/` (the run log, the Dashboard config dump), `math/` |
 | `specs/` | what the software does and how it behaves, as built, with the status of each feature (start with [specs/README.md](specs/README.md)) |
 | `robot_design/` | the physical robot: devices, wiring, dimensions, measured constants, and the hub setup checklist ([robot_design/README.md](robot_design/README.md)) |
-| `tools/` | PC tools ([specs/tools.md](specs/tools.md)): `logs/` (pull and analyse the run logs), `hive/` (route, auto path and launch grid checks), `dash/` (the dash simulator, the route table generator, the drive model), `launchgrid/` (builds the launch grid data from tuning runs), `entry/` (replays the entry counting rule), `video/` (match video analysis and the official scores) |
+| `tools/` | PC tools ([specs/tools.md](specs/tools.md)): `logs/` (pull and analyse the run logs), `hive/` (route, auto path and launch grid checks), `dash/` (the dash simulator, the route table generator, the drive model), `launchgrid/` (builds the launch grid data from tuning runs), `entry/` (replays the entry counting rule), `vision/` (checks and the calibration report of the pollen camera prototype), `video/` (match video analysis and the official scores) |
 | `FtcRobotController/` | the FTC SDK app (unchanged) |
 
 ## Build and run

@@ -15,6 +15,7 @@ Opmodes that are not run in matches: checks, tuners, studies and build aids. Eac
 | Color Sensors Test (CS1-CS4) | Bring-up | hidden | none (device log) |
 | Pusher Calibration Test | Bring-up | hidden for now (2026-11-21) | bringup |
 | Ramp Test | Bring-up | yes | bringup |
+| Pollen Camera Calibration (a prototype, 2026-12-03) | Bring-up | yes | bringup |
 | Launcher Offset Finder | Bring-up | hidden | bringup |
 | Pinpoint Push Test | Bring-up | hidden | bringup |
 | Pinpoint Offset Check | Bring-up | hidden | bringup |
@@ -88,6 +89,68 @@ Opmodes that are not run in matches: checks, tuners, studies and build aids. Eac
 - The log (kind `bringup`, about 25 rows a second) has the raw readings by pusher angle, a `RESULT` line for every stretch in which a sensor sees something, and `PROFILE` lines with the strongest signal per bin of pusher angle. CS4 is compared with where the pusher check parks the arm.
 
 **Status:** ran on 2026-11-21 at the Novi Qualifier; the CS4 and CS3 baselines in the code came from those runs ([element-counting.md](element-counting.md) section 1.6). Hidden for now.
+
+### 1.3 Pollen Camera Calibration
+
+**Purpose (2026-12-03, a prototype; [vision.md](vision.md)).** Record, for one pollen at a known field position, where it really is from the robot beside what the Limelight reports, at 30 looks from 64 in down to 18 in. The camera's three mounting angles are fitted from that, and it shows how a pollen on the tiles appears in the picture. The robot drives the whole run by itself.
+
+**Setup, as for an auto.** The robot at the standard rear-wall start (the Solo auto's). ONE pollen on the tile seam crossing in the middle of our half, field (0, 48) for blue, (0, -48) for red. The garden beside the start empty, nothing else yellow on that half. Keep the robot still from INIT to Start.
+
+**Controls (gamepad 1).**
+
+| Control | Effect |
+|---|---|
+| D-pad right / left, in INIT | BLUE / RED |
+| Right bumper (hold) | the deadman: the robot drives only while it is held; letting go stops it and the step in progress is done again |
+| X | skip the current step |
+
+No Start, no Back, no sticks. The intake, the flywheel and the pusher are never built, so the robot cannot swallow the pollen.
+
+**The run.**
+
+1. **First look:** 8 in ahead of the start (the robot cannot turn with its back on the wall), turned to the pollen, 64 in away.
+2. **Seam stops:** it goes to the seam the pollen is on and stops 54, 45, 36, 27 and 18 in from it.
+3. **At every stop, five looks:** it turns in place so the pollen is 20 and 10 deg to either side of straight ahead, and straight ahead. For each look it waits until it has been still for 0.4 s (below 0.5 in/s and 2 deg/s), then averages 10 camera frames (at most 2 s).
+4. **Turning test:** at 36 in it swings 18 deg to either side of the pollen, 4 swings at 0.22 power and 4 at 0.4, with the camera watched on every loop.
+5. **Home:** it drives back to 2 in ahead of the start and backs onto the wall at 0.2 power until it has stopped. How far the pose then reads from the wall line and from square is the drift of the run.
+6. **Fit:** the fit of [vision.md](vision.md) section 4.1 is run on the looks in which the blob was at least 4 deg inside the picture, and shown: the three angles to enter, how far the pollen was from where it was said to be, the residual, and whether the camera's ty has the other sign.
+
+**Without the camera** (the switch off, as it is until the camera is mounted, or no device configured) the whole run is driven and logged the same, with where the pollen should appear for the assumed mount in place of what the camera saw. Nothing is fitted.
+
+**INIT screen.** The alliance; the Pinpoint pose against the start pose; the camera (off, not configured, or its status and what it sees now); the assumed mount; the plan (looks, stops, the nearest approach, in how many looks the pollen should be well inside the picture); whether the plan passed its safety check.
+
+**Safety.** The plan is checked before Start (section 4.2 of [vision.md](vision.md)) and the robot does not drive a refused plan. While driving, a pose more than 3 in outside the allowed rectangle, or nearer the pollen than the keep-out less 2 in, stops the run. Legs are driven at no more than 0.5 power, each with a 6 s limit.
+
+**Options.** Take the blob nearest the prediction in place of the camera's first (off). Save a picture on the camera at the center look of every stop, `cal_stop1` and so on, for tuning the pipeline in the web interface (off).
+
+**Log** (kind `bringup`).
+
+- `CALSETUP ...`: the alliance, the start, the pollen, the plan, the camera.
+- `CALMOUNT,<lens forward>,<left>,<height>,<pitch down>,<yaw>,<roll>,<picture width deg>,<height deg>,<pollen diameter>,<pollen x>,<pollen y>,<ty_up or ty_down>`: what the opmode assumed.
+- `CAL SAMPLE <n> <label> | pose ... | pollen <ahead>, <left> (<range>, bearing) | predicted tx, ty | camera ...`: one per look, to read.
+- `CALDATA,<n>,<label>,<x>,<y>,<heading deg>,<pollen ahead>,<pollen left>,<predicted tx>,<predicted ty>,<frames with a blob>,<frames>,<tx>,<ty>,<tx sd>,<ty sd>,<size>,<width px>,<height px>,<most blobs>,<capture ms>,<targeting ms>,<parse ms>,<stale ms>,<tx from the crosshair>,<ty from the crosshair>,<1 = used for the fit>`: the same for the PC tool.
+- `CAL TURN start / done`, `CAL DRIFT ...`, `CAL FIT ...`, `CAL paused ...`, `CAL step skipped ...`, `CAL STOPPED: ...`.
+- A row on every loop: `x`, `y`, `hdg_deg`, `vx`, `vy`, `w_dps`, `cmd_fwd`, `cmd_left`, `cmd_turn`, `phase`, `step`, `pred_tx`, `pred_ty`, `ll_new` (1 = a new camera frame), `ll_valid`, `ll_n` (blobs), `ll_tx`, `ll_ty`, `ll_ta`, `ll_cap_ms`, `ll_tgt_ms`, `ll_parse_ms`, `ll_stale_ms`.
+
+The PC tool reads these and gives the report ([tools.md](tools.md) section 7).
+
+| Name | Value |
+|---|---|
+| Start y / pollen | 16 in / (0, 48) |
+| First look ahead of the start | 8 in |
+| Seam stops: far / near / how many | 54 in / 18 in / 5 |
+| Sweep: either side / looks | 20 deg / 5 |
+| Still for / below | 0.4 s / 0.5 in/s and 2 deg/s |
+| Frames per look / time limit | 10 / 2.0 s |
+| Edge margin for the fit | 4 deg |
+| Turning test: range / swing / powers / swings each | 36 in / 18 deg / 0.22 and 0.4 / 4 |
+| Leg power / time limit / tolerance | 0.5 / 6 s / 1.5 in and 1.5 deg |
+| Keep-out margin | 3 in |
+| Allowed rectangle, blue frame | x -64 to 0, y 8 to 62; stop 3 in outside |
+| Backing onto the wall: power / at most | 0.2 / 1.5 s |
+| Pollen position prior | 0.25 deg per in |
+
+**Status:** built 2026-12-03; the app builds; never run on the robot, with or without the camera.
 
 ## 2. Launch tuning
 

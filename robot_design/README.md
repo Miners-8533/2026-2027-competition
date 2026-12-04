@@ -52,3 +52,4 @@ These are not recorded anywhere in the repository. Each is marked NOT RECORDED o
 8. Robot height and weight.
 9. Where each color sensor sits along the track in inches or degrees (only their order is recorded).
 10. CAD views, photos or drawings of any mechanism.
+11. The pollen camera (a Limelight 3A, not mounted yet): where its lens is from the robot's origin (forward, left, height) and which Control Hub port it uses. Its three angles come from the calibration opmode ([specs/vision.md](../specs/vision.md)).

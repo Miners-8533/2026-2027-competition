@@ -72,3 +72,14 @@ Convert a tuning run's log to CSV; build the generated table from all CSV files 
 ## 6. Video tools
 
 Match video analysis: align the robot log, the broadcast video and the official score on one match clock; read the on-screen score; detect hive tips and pollen landings; export a cycle dashboard; fetch official results from the FIRST events service. These consume logs and produce reports. Nothing on the robot depends on them.
+
+## 7. Vision tools
+
+For the pollen camera prototype ([vision.md](vision.md)). Both need only a JDK; neither needs the robot or the camera.
+
+| Tool | Does |
+|---|---|
+| Pollen camera check (`tools/vision/run-check.cmd`) | the geometry (round trips, signs, Limelight's own distance formula), the calibration plan's safety check and its clearance from the hive, where the pollen should appear at every viewpoint for five camera tilts, the fit finding a known mount again from made-up samples with noise, the delay fit; then the log reader's self test |
+| Calibration report (`tools/vision/fit-log.cmd <bringup log>`) | from a Pollen Camera Calibration log: the three angles to enter and where the pollen really was, every look's error after the fit in the picture and on the floor, the pollen's reported size against how wide it should look, and from the turning test the camera's delay against the latency the camera reports. It runs the same fit class as the robot |
+
+The report reads the log lines `CALMOUNT`, `CALDATA` and the sample rows by their column names ([support-opmodes.md](support-opmodes.md) section 1.3): renaming one breaks it.

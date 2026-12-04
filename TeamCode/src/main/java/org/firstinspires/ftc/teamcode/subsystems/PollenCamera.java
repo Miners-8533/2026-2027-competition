@@ -1,0 +1,219 @@
+package org.firstinspires.ftc.teamcode.subsystems;
+
+import com.acmerobotics.dashboard.config.Config;
+import com.qualcomm.hardware.limelightvision.LLResult;
+import com.qualcomm.hardware.limelightvision.LLResultTypes;
+import com.qualcomm.hardware.limelightvision.LLStatus;
+import com.qualcomm.hardware.limelightvision.Limelight3A;
+import com.qualcomm.robotcore.hardware.HardwareMap;
+
+import org.firstinspires.ftc.teamcode.util.RunLog;
+import org.firstinspires.ftc.teamcode.vision.PollenCameraModel;
+
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * THE POLLEN CAMERA (2026-12-03, a PROTOTYPE, not used by any match opmode; specs/vision.md): a Limelight 3A on top of the robot, looking forward and a little down, running a color pipeline that finds
+ * yellow pollen on the tiles. This class is the only code that talks to the Limelight; it hands out plain frames, and the geometry is in vision/PollenCameraModel.
+ *
+ * SWITCHED OFF BY DEFAULT ({@link #LIMELIGHT_PRESENT} false): the camera is not on the robot yet. With the switch off nothing talks to the device, whether it is configured or not, and tryCreate returns null,
+ * exactly as with the CS5 and CS2 switches. The mount values below are PLACEHOLDERS until the camera is mounted and the Pollen Camera Calibration opmode has run.
+ *
+ * From Limelight's documentation (read 2026-12-03): the 3A is a 640x480, 90 frames a second, ROLLING SHUTTER color sensor with a 54.5 x 42 deg picture and no lights of its own; it plugs into the Control
+ * Hub's USB 3.0 port and is configured as an "Ethernet Device" (named "limelight"); a color pipeline reports each blob's angles from the picture's center, positive to the right and up, as view-plane angles;
+ * the plain tx / ty are measured from the CROSSHAIR, which the web interface can move, so this class uses the "no crosshair" angles; a blob's corners (so its pixel size) are sent only when "Send Raw
+ * Corners" is on in the pipeline's Output tab; a result carries its capture and targeting latency, and the SDK adds the parse latency and how long ago the result reached the hub (staleness).
+ */
+@Config
+public final class PollenCamera {
+
+    /** The master switch: false = the robot runs as if there were no camera. OFF until the camera is mounted (2026-12-03). */
+    public static boolean LIMELIGHT_PRESENT = false;
+    /** The name in the hub configuration (the Limelight shows up as an "Ethernet Device" on a scan; rename it to this). */
+    public static final String DEVICE_NAME = "limelight";
+    /** The Limelight pipeline (0 to 9) that finds yellow pollen, and how often the hub asks the camera for its result. */
+    public static int PIPELINE_INDEX = 0, POLL_HZ = 100;
+    /**
+     * The sign of a single blob's ty: true = positive when the blob is ABOVE the picture's center (the theory page of the documentation), false = positive below it (its results specification).
+     * The calibration's fit reports which one the camera really uses; set this to match.
+     */
+    public static boolean TY_UP_POSITIVE = true;
+
+    // ---- the mount: PLACEHOLDERS (2026-12-03, the camera is not mounted yet). The lens position comes from CAD or a tape; the three angles come from the Pollen Camera Calibration opmode. ----
+    /** Where the lens is in the robot frame: ahead of the robot's origin, to its left, above the tiles (inches). */
+    public static double LENS_FWD_IN = 3.0, LENS_LEFT_IN = 0.0, LENS_HEIGHT_IN = 16.0;
+    /** How the camera is turned: down, to the left, and rolled (its left side higher), degrees. */
+    public static double PITCH_DOWN_DEG = 25.0, YAW_DEG = 0.0, ROLL_DEG = 0.0;
+    /** The picture's full angles of view (the Limelight 3A's data sheet). */
+    public static double HFOV_DEG = 54.5, VFOV_DEG = 42.0;
+    /** A pollen is a 2.8 in ball (the AndyMark product page); it is seen at the height of its center. */
+    public static double POLLEN_DIAMETER_IN = 2.8;
+
+    /** One yellow blob of a frame. The angles are from the picture's center (no crosshair), tx positive to the right, ty positive UP (after TY_UP_POSITIVE). */
+    public static final class Blob {
+        public double txDeg, tyDeg;
+        /** The same from the crosshair, as the camera sent them (for the log: they differ from the above only when someone has calibrated a crosshair). */
+        public double txCrossDeg, tyCrossDeg;
+        /** The blob's size as the camera gives it (its "ta"), and its width and height in pixels: NaN unless "Send Raw Corners" is on in the pipeline. */
+        public double area, widthPx = Double.NaN, heightPx = Double.NaN;
+    }
+
+    /** What the camera last reported. Never null from {@link #latest()}. */
+    public static final class Frame {
+        /** False when the camera sent nothing yet, or a result with no target. */
+        public boolean valid;
+        /** When the result reached the hub (the hub's clock, ns): a new value means a new picture. */
+        public long hubNanos;
+        /** Milliseconds: exposure to the start of the camera's processing, the processing, the hub's parsing, and since the result arrived. Their sum is about the age of the picture. */
+        public double captureMs, targetingMs, parseMs, stalenessMs;
+        public int pipelineIndex = -1;
+        public String pipelineType = "";
+        public Blob[] blobs = new Blob[0];
+
+        public double ageMs() {
+            return captureMs + targetingMs + parseMs + stalenessMs;
+        }
+    }
+
+    private final Limelight3A limelight;
+    private boolean started = false;
+
+    private PollenCamera(Limelight3A limelight) {
+        this.limelight = limelight;
+    }
+
+    /** The camera, or null when it is switched off or not in the hub configuration (a log line says which). */
+    public static PollenCamera tryCreate(HardwareMap hardwareMap) {
+        if (!LIMELIGHT_PRESENT) {
+            RunLog.event("LIMELIGHT SWITCHED OFF (PollenCamera.LIMELIGHT_PRESENT is false): no pollen camera, nothing talks to the device");
+            return null;
+        }
+        Limelight3A ll = hardwareMap.tryGet(Limelight3A.class, DEVICE_NAME);
+        if (ll == null) {
+            RunLog.event("LIMELIGHT NOT CONFIGURED: the switch is on but there is no Limelight 3A named '" + DEVICE_NAME + "' in the hub configuration (scan with the camera plugged in; it shows as an Ethernet Device)");
+            return null;
+        }
+        return new PollenCamera(ll);
+    }
+
+    /** Starts the hub's polling of the camera and selects the pollen pipeline. Nothing is read before this. */
+    public void start() {
+        try {
+            limelight.setPollRateHz(POLL_HZ);
+            limelight.pipelineSwitch(PIPELINE_INDEX);
+            limelight.start();
+            started = true;
+            RunLog.event(String.format(Locale.US, "LIMELIGHT started: pipeline %d asked for, polled at %d Hz | %s", PIPELINE_INDEX, POLL_HZ, statusText()));
+        } catch (RuntimeException e) {
+            RunLog.event("LIMELIGHT start FAILED: " + e);
+        }
+    }
+
+    public void stop() {
+        try {
+            if (started) limelight.stop();
+        } catch (RuntimeException ignored) {
+            // the opmode is ending
+        }
+        started = false;
+    }
+
+    public boolean isConnected() {
+        try {
+            return limelight.isConnected();
+        } catch (RuntimeException e) {
+            return false;
+        }
+    }
+
+    /** One line about the camera itself: its name, frames per second, temperature, the pipeline it is running. */
+    public String statusText() {
+        try {
+            LLStatus s = limelight.getStatus();
+            return String.format(Locale.US, "%s, %s, %.0f fps, %.0f C, cpu %.0f %%, pipeline %d (%s)", limelight.isConnected() ? "connected" : "NOT CONNECTED", s.getName(), s.getFps(), s.getTemp(), s.getCpu(),
+                    s.getPipelineIndex(), s.getPipelineType());
+        } catch (RuntimeException e) {
+            return "no status (" + e + ")";
+        }
+    }
+
+    /** Saves the picture the camera sees now under this name on the camera (the web interface can then run a pipeline on it). False when it could not. */
+    public boolean snapshot(String name) {
+        try {
+            return limelight.captureSnapshot(name);
+        } catch (RuntimeException e) {
+            return false;
+        }
+    }
+
+    /** The camera's latest result. It does not wait: the SDK polls the camera on its own thread, and this reads what it last got. Never throws, never null. */
+    public Frame latest() {
+        Frame f = new Frame();
+        try {
+            LLResult r = limelight.getLatestResult();
+            if (r == null) return f;
+            f.hubNanos = r.getControlHubTimeStampNanos();
+            f.captureMs = r.getCaptureLatency();
+            f.targetingMs = r.getTargetingLatency();
+            f.parseMs = r.getParseLatency();
+            f.stalenessMs = r.getStaleness();
+            f.pipelineIndex = r.getPipelineIndex();
+            f.pipelineType = String.valueOf(r.getPipelineType());
+            if (!r.isValid()) return f;
+            List<LLResultTypes.ColorResult> colors = r.getColorResults();
+            double sign = TY_UP_POSITIVE ? 1.0 : -1.0;
+            if (colors == null || colors.isEmpty()) {
+                // a valid result without a color list (another pipeline type, or an older camera software): the result's own best target
+                Blob b = new Blob();
+                b.txDeg = r.getTxNC();
+                b.tyDeg = r.getTyNC();
+                b.txCrossDeg = r.getTx();
+                b.tyCrossDeg = r.getTy();
+                b.area = r.getTa();
+                f.blobs = new Blob[]{b};
+            } else {
+                f.blobs = new Blob[colors.size()];
+                for (int i = 0; i < f.blobs.length; i++) {
+                    LLResultTypes.ColorResult c = colors.get(i);
+                    Blob b = new Blob();
+                    b.txDeg = c.getTargetXDegreesNoCrosshair();
+                    b.tyDeg = sign * c.getTargetYDegreesNoCrosshair();
+                    b.txCrossDeg = c.getTargetXDegrees();
+                    b.tyCrossDeg = c.getTargetYDegrees();
+                    b.area = c.getTargetArea();
+                    List<List<Double>> corners = c.getTargetCorners();
+                    if (corners != null && corners.size() >= 3) {
+                        double minX = Double.MAX_VALUE, maxX = -Double.MAX_VALUE, minY = Double.MAX_VALUE, maxY = -Double.MAX_VALUE;
+                        for (List<Double> p : corners) {
+                            if (p == null || p.size() < 2) continue;
+                            minX = Math.min(minX, p.get(0));
+                            maxX = Math.max(maxX, p.get(0));
+                            minY = Math.min(minY, p.get(1));
+                            maxY = Math.max(maxY, p.get(1));
+                        }
+                        if (maxX >= minX) {
+                            b.widthPx = maxX - minX;
+                            b.heightPx = maxY - minY;
+                        }
+                    }
+                    f.blobs[i] = b;
+                }
+            }
+            f.valid = true;
+        } catch (RuntimeException e) {
+            f.valid = false;   // a camera that stops answering must never stop the robot
+        }
+        return f;
+    }
+
+    /** The mount as the values above have it. */
+    public static PollenCameraModel.Mount mount() {
+        return new PollenCameraModel.Mount(LENS_FWD_IN, LENS_LEFT_IN, LENS_HEIGHT_IN, PITCH_DOWN_DEG, YAW_DEG, ROLL_DEG);
+    }
+
+    /** The geometry for a pollen on the tiles with the mount above. */
+    public static PollenCameraModel model() {
+        return new PollenCameraModel(mount(), POLLEN_DIAMETER_IN / 2.0);
+    }
+}

@@ -61,7 +61,7 @@ All five color sensors have the same address, so each must be alone on its bus. 
 | Name | What | Note |
 |---|---|---|
 | `imu` | the Control Hub's built-in IMU, bus 0 | the Pinpoint supplies the heading |
-| `limelight` | a Limelight on Ethernet | kept on purpose for later; no code uses it |
+| `limelight` | a Limelight 3A, the pollen camera (a prototype, 2026-12-03). It plugs into the Control Hub's USB 3.0 port and appears as an "Ethernet Device" on a scan | **the camera is not mounted yet**; the code reads it only with `PollenCamera.LIMELIGHT_PRESENT` true (false now). Where it is mounted: NOT RECORDED ([specs/vision.md](../specs/vision.md)) |
 
 `fly_follow` (a second flywheel motor) must **not** be configured. The motor was removed from the robot and Pit Check reports the name as stale.
 
