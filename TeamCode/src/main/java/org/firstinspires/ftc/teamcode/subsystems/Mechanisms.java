@@ -105,6 +105,9 @@ public class Mechanisms {
     /** A FIFTH element is UNDER CS5 when the proximity stays this many counts above the empty level for FIFTH_DWELL_SEC (the empty noise is 0.5, a passing element +8 to +44), or when an entry is counted while FULL. */
     public static double FIFTH_DWELL_COUNTS = 8.0;
     public static double FIFTH_DWELL_SEC = 0.3;
+    /** The same two levels when the count is by COLOR (EntryCounter.COUNT_BY_COLOR, 2026-12-03), in counts of the summed green, blue and red over the empty level: the count's own rise and re-arm. */
+    public static double FIFTH_DWELL_COLOR = 60.0;
+    public static double FIFTH_CLEAR_COLOR = 30.0;
     /** The fifth-element watch is ARMED only after the sensor has read within FIFTH_CLEAR_COUNTS of empty for this long since FULL (an element resting under CS5 after the intake stopped is one of the four, not a fifth: the 15:12 TeleOp pushed held elements out). */
     public static double FIFTH_ARM_EMPTY_SEC = 0.5;
     /** The clearing ends when the proximity has been within FIFTH_CLEAR_COUNTS of the empty level for FIFTH_CLEAR_HOLD_SEC (after at least FIFTH_MIN_OUT_SEC of OUT); it gives up after FIFTH_CLEAR_MAX_SEC and waits FIFTH_RETRY_SEC. */
@@ -1643,11 +1646,13 @@ public class Mechanisms {
             return;
         }
         double empty = entries.baseline();
-        int prox = entries.latestProx();
-        if (Double.isNaN(empty) || Double.isInfinite(empty) || prox < 0) return;
-        double above = prox - empty;
+        double signal = entries.latestSignal();   // the proximity, or the summed color when the count is by color (2026-12-03): the thresholds follow it
+        if (Double.isNaN(empty) || Double.isInfinite(empty) || Double.isNaN(signal) || signal < 0) return;
+        double above = signal - empty;
+        final double clearCounts = entries.countsByColor() ? FIFTH_CLEAR_COLOR : FIFTH_CLEAR_COUNTS;
+        final double dwellCounts = entries.countsByColor() ? FIFTH_DWELL_COLOR : FIFTH_DWELL_COUNTS;
         if (!fifthArmed) {
-            if (above <= FIFTH_CLEAR_COUNTS) {
+            if (above <= clearCounts) {
                 if (fifthArmEmptyStartNs == 0L) fifthArmEmptyStartNs = now;
                 else if ((now - fifthArmEmptyStartNs) / 1e9 >= FIFTH_ARM_EMPTY_SEC) {
                     fifthArmed = true;
@@ -1660,7 +1665,7 @@ public class Mechanisms {
         }
         if (!clearingFifth) {
             if (now < fifthRetryUntilNs) return;
-            if (above >= FIFTH_DWELL_COUNTS) {
+            if (above >= dwellCounts) {
                 if (fifthDwellStartNs == 0L) fifthDwellStartNs = now;
                 else if ((now - fifthDwellStartNs) / 1e9 >= FIFTH_DWELL_SEC) startClearingFifth(String.format(Locale.US, "an element has been under CS5 for %.1f s (+%.0f counts)", (now - fifthDwellStartNs) / 1e9, above));
             } else {
@@ -1669,7 +1674,7 @@ public class Mechanisms {
             return;
         }
         double outFor = (now - fifthClearStartNs) / 1e9;
-        if (above <= FIFTH_CLEAR_COUNTS) {
+        if (above <= clearCounts) {
             if (fifthClearOkStartNs == 0L) fifthClearOkStartNs = now;
             else if ((now - fifthClearOkStartNs) / 1e9 >= FIFTH_CLEAR_HOLD_SEC && outFor >= FIFTH_MIN_OUT_SEC) {
                 clearingFifth = false;
@@ -1756,12 +1761,12 @@ public class Mechanisms {
     }
 
     /** The column names of {@link #sampleRow()}, for {@link RunLog#setSampler}. */
-    public static final String SAMPLE_COLUMNS = "setpoint,fly_target,fly_vel,fly_ready,pusher_state,pusher_deg,pusher_vel,pusher_amps,intake_mode,ramp,count,slots,launch,warnings,overrides,check,fly_power,fly_amps,pusher_lock,pusher_hold,intake_amps,cs5_entries,cs5_held,cs5_full,cs5_prox,cs5f,launched_total,cs5_load,cs2f,beam_blocked,beam_count";
+    public static final String SAMPLE_COLUMNS = "setpoint,fly_target,fly_vel,fly_ready,pusher_state,pusher_deg,pusher_vel,pusher_amps,intake_mode,ramp,count,slots,launch,warnings,overrides,check,fly_power,fly_amps,pusher_lock,pusher_hold,intake_amps,cs5_entries,cs5_held,cs5_full,cs5_prox,cs5f,launched_total,cs5_load,cs2f,beam_blocked,beam_count,cs5s";
 
     /** One log row of the mechanisms' state, from values already read this loop (no hub reads). */
     public String sampleRow() {
         String launch = launchQueued ? "queued" : salvoActive ? "salvo" : rejectActive ? "reject" : "idle";
-        return String.format(Locale.US, "%.0f,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%d,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%d,%s,%s,%s,%s",
+        return String.format(Locale.US, "%.0f,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%d,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%d,%s,%s,%s,%s,%s",
                 lastSetpoint,
                 flywheel == null ? "" : String.format(Locale.US, "%.0f", flywheel.getTargetVelocity()),
                 flywheel == null ? "" : String.format(Locale.US, "%.0f", flywheel.getVelocity()),
@@ -1789,7 +1794,8 @@ public class Mechanisms {
                 entries == null || !entries.isStarted() ? "" : getLoadOrder(),
                 launchSensor == null || !launchSensor.isStarted() ? "" : launchSensor.drainSamples(),
                 beamBreak == null ? "" : (beamBreak.isBlocked() ? "1" : "0"),
-                beamBreak == null ? "" : String.valueOf(beamBreak.count()));
+                beamBreak == null ? "" : String.valueOf(beamBreak.count()),
+                entries == null || !entries.isStarted() ? "" : entries.drainColorSums());
     }
 
     public void log(Telemetry telemetry) {

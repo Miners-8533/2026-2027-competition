@@ -90,7 +90,16 @@ public final class EntryCounter {
      * FULL, a jostle that cannot end on "full", no held count handed from the auto to the TeleOp. Set it false BEFORE unplugging or removing the sensor; true again when it is back. Built-in: it is read once, at the
      * start of an opmode (Dashboard or code).
      */
-    public static boolean CS5_PRESENT = false;   // OFF by default from 2026-11-20 (user)
+    public static boolean CS5_PRESENT = true;   // OFF from 2026-11-20 (user); ON again 2026-12-03 (user: color counting, in the competition TeleOp)
+    /**
+     * COUNT BY COLOR (2026-12-03, the user, from the Intake Count Study of 2026-12-03): the edge rule runs on the SUM of CS5's green, blue and red counts (raw, from the 15-byte burst read, now on EVERY read)
+     * instead of the proximity. In its new place (the reworked intake's singulated stage) CS5's proximity rose only +4 to +9 over its empty level of 95 when elements passed at the intake's speed, and
+     * the color sum rose +63 to +300 against a quiet noise of at most +25 (4 elements fed: color counted 4, proximity 1). False: the proximity rule as before. Read when the thread starts.
+     */
+    public static boolean COUNT_BY_COLOR = true;
+    /** The color rule's rise (counts over the empty color sum) that makes an entry, and the level the signal must come back to before the next one. FIRST NUMBERS from the 2026-12-03 runs: the weakest real passes gave +63, +72 and +80. */
+    public static double COLOR_EDGE_HI = 60.0;
+    public static double COLOR_EDGE_LO = 30.0;
     /**
      * (2026-11-17, not run on the robot) True: the thread reads CS5's color while an element passes and says what each entry is (EntryClassifier). False: the 2-byte proximity read only, exactly as before,
      * and every kind is UNKNOWN. Read live.
@@ -153,6 +162,9 @@ public final class EntryCounter {
     private final ConcurrentLinkedQueue<EntryClassifier.Result> kinds = new ConcurrentLinkedQueue<>();
     private EntryClassifier classifier;   // used only by the counter thread, kept across a restart like the pipeline
     private volatile boolean colorOff = false;
+    /** True when this run counts on the summed color (set when the thread is built). */
+    private volatile boolean byColor = false;
+    private volatile double lastSignal = Double.NaN;
     private volatile String colorFault = "";
     private volatile long colorReads = 0L, colorErrors = 0L;
     private volatile String colorReference = "";
@@ -160,9 +172,11 @@ public final class EntryCounter {
     private static final int RING = 2048;
     private final long[] ringT = new long[RING];
     private final int[] ringV = new int[RING];
+    private final int[] ringS = new int[RING];   // the summed color of each sample (counting by color)
     private volatile long ringHead = 0L;
     private long ringTail = 0L;
     private long ringDropped = 0L;
+    private long ringTailS = 0L;
     private volatile long entries = 0L;
     private volatile int lastProx = -1;
     private volatile long lastSampleNs = 0L;
@@ -222,6 +236,9 @@ public final class EntryCounter {
 
     /** The counting rule and its levels as they are set now, for the log's start line (2026-11-18: the line named the peak rule's settings while the edge rule was counting). */
     public static String ruleText() {
+        if (USE_EDGE && COUNT_BY_COLOR) {
+            return String.format(Locale.US, "color edge counting: an entry at +%.0f counts of the summed green, blue and red over the empty level for %d samples, the next one after the sum is back at +%.0f (proximity is only logged)", COLOR_EDGE_HI, EDGE_CONFIRM, COLOR_EDGE_LO);
+        }
         return USE_EDGE
                 ? String.format(Locale.US, "edge counting: an entry at +%.0f counts over the empty level for %d samples, the next one after the signal is back at +%.0f", EDGE_HI, EDGE_CONFIRM, EDGE_LO)
                 : String.format(Locale.US, "peaks of at least %.0f counts, smoothing %d, a group with a peak of +%.0f or more within %.1f s counts once", PROMINENCE, SMOOTH, MERGE_HEIGHT, MERGE_GAP_SEC);
@@ -275,10 +292,12 @@ public final class EntryCounter {
         started = true;
         running = true;
         originNs = System.nanoTime();
-        pipe = USE_EDGE ? EntryPipeline.edge(EDGE_HI, EDGE_LO, EDGE_CONFIRM, BASELINE_SEC)
+        byColor = USE_EDGE && COUNT_BY_COLOR && colorPresetOk;
+        pipe = byColor ? EntryPipeline.edgeColor(COLOR_EDGE_HI, COLOR_EDGE_LO, EDGE_CONFIRM, BASELINE_SEC)
+                : USE_EDGE ? EntryPipeline.edge(EDGE_HI, EDGE_LO, EDGE_CONFIRM, BASELINE_SEC)
                 : new EntryPipeline(PROMINENCE, SMOOTH, MIN_SEPARATION_SEC, MERGE_HEIGHT, MERGE_GAP_SEC, VALLEY_MAX, BASELINE_SEC);
         // the kinds need the edge rule: its entry is counted while the element is still in front of the sensor (a peak is counted after it has gone)
-        classifier = USE_EDGE && colorPresetOk ? new EntryClassifier(CLASS_NEAR, CLASS_TAIL_SAMPLES, CLASS_MAX_SEC, CLASS_REF_SAMPLES,
+        classifier = USE_EDGE && colorPresetOk ? new EntryClassifier(byColor ? COLOR_EDGE_LO : CLASS_NEAR, CLASS_TAIL_SAMPLES, CLASS_MAX_SEC, CLASS_REF_SAMPLES,
                 new EntryClassifier.Limits(CLASS_MIN_SIGNAL, CLASS_RED_MIN, CLASS_BLUE_MIN, CLASS_POLLEN_GREEN_MIN, CLASS_POLLEN_BLUE_MAX)) : null;
         thread = new Thread(this::run, "CS5 entry counter");
         thread.setDaemon(true);
@@ -342,8 +361,8 @@ public final class EntryCounter {
             try {
                 // the color rides on the same transaction as the proximity (a burst in place of the 2-byte read): while an element is in front, through the first second (the empty color level), and
                 // one read in IDLE_COLOR_EVERY with nothing in front
-                boolean wantColor = classifier != null && CLASSIFY && !colorOff
-                        && (classifier.wantsColor() || !pipe.baselineDone() || idleReads + 1 >= Math.max(1, IDLE_COLOR_EVERY));
+                boolean wantColor = byColor || (classifier != null && CLASSIFY && !colorOff
+                        && (classifier.wantsColor() || !pipe.baselineDone() || idleReads + 1 >= Math.max(1, IDLE_COLOR_EVERY)));
                 int v = -1, green = 0, blue = 0, red = 0;
                 boolean color = false;
                 if (wantColor) {
@@ -360,7 +379,7 @@ public final class EntryCounter {
                         idleReads = 0;
                     } catch (Throwable ce) {
                         colorErrors++;
-                        if (++colorFailsInARow >= 3) {
+                        if (++colorFailsInARow >= 3 && !byColor) {   // counting by color cannot fall back to the proximity: it goes on trying, and the counter reads as not answering
                             colorOff = true;
                             colorFault = "three color reads in a row failed (" + ce + "): the color is off for this run, every kind is UNKNOWN";
                         }
@@ -368,15 +387,19 @@ public final class EntryCounter {
                 } else {
                     idleReads++;
                 }
+                if (byColor && v < 0) throw new IllegalStateException("no color burst this cycle (counting by color)");
                 if (v < 0) v = sensor.rawOptical();
+                final double signal = byColor ? (double) green + blue + red : v;
                 long t1 = System.nanoTime();
                 consecutiveErrors = 0;
                 lastProx = v;
+                lastSignal = signal;
                 lastSampleNs = t1;
                 samples++;
                 int ri = (int) (ringHead % RING);
                 ringT[ri] = t0;
                 ringV[ri] = v;
+                ringS[ri] = (int) Math.min(Integer.MAX_VALUE, Math.round(signal));
                 ringHead = ringHead + 1;
                 double tSec = (t0 - originNs) / 1e9;
                 synchronized (statLock) {
@@ -401,14 +424,14 @@ public final class EntryCounter {
                 }
                 lastStart = t0;
                 long counted = 0L;
-                for (EntryGrouper.Entry g : pipe.push(tSec, v)) {
+                for (EntryGrouper.Entry g : pipe.push(tSec, signal)) {
                     long n = entries + 1;
                     queue.add(new Entry(n, g.time, g.height, v, g.peaks, g.detail, originNs + (long) (g.time * 1e9)));
                     entries = n;
                     counted = n;
                 }
                 if (classifier != null && CLASSIFY && !colorOff) {
-                    double above = pipe.baselineDone() && !Double.isInfinite(pipe.emptyLevel()) ? v - pipe.emptyLevel() : Double.NaN;
+                    double above = pipe.baselineDone() && !Double.isInfinite(pipe.emptyLevel()) ? signal - pipe.emptyLevel() : Double.NaN;
                     EntryClassifier.Result kind = classifier.push(tSec, above, counted, color, green, blue, red);
                     if (kind != null) kinds.add(kind);
                     if (color) colorReference = classifier.referenceText();
@@ -469,6 +492,16 @@ public final class EntryCounter {
         return lastProx;
     }
 
+    /** True when this run counts on the summed color (the signal, the empty level and the thresholds are in color counts). */
+    public boolean countsByColor() {
+        return byColor;
+    }
+
+    /** The latest sample of the signal the count is made on: the summed color when counting by color, else the proximity. NaN before the first sample. */
+    public double latestSignal() {
+        return lastSignal;
+    }
+
     public boolean isStarted() {
         return started;
     }
@@ -520,6 +553,30 @@ public final class EntryCounter {
             sb.append(ringV[i]).append("@-").append(tenths / 10).append('.').append(tenths % 10);
         }
         ringTail = h;
+        return sb.toString();
+    }
+
+    /**
+     * The summed color of the samples since the last call as "sum@-ms" (the same form as {@link #drainSamples}, for the log's cs5s column), "" when not counting by color or when there are none.
+     * Called from the main loop only (Mechanisms.sampleRow), after {@link #drainSamples} in the same row.
+     */
+    public String drainColorSums() {
+        long h = ringHead;
+        if (!byColor) {
+            ringTailS = h;
+            return "";
+        }
+        if (h - ringTailS > RING) ringTailS = h - RING;
+        if (h == ringTailS) return "";
+        long now = System.nanoTime();
+        StringBuilder sb = new StringBuilder();
+        for (long k = ringTailS; k < h; k++) {
+            int i = (int) (k % RING);
+            if (sb.length() > 0) sb.append(' ');
+            long tenths = Math.max(0L, (now - ringT[i]) / 100_000L);
+            sb.append(ringS[i]).append("@-").append(tenths / 10).append('.').append(tenths % 10);
+        }
+        ringTailS = h;
         return sb.toString();
     }
 

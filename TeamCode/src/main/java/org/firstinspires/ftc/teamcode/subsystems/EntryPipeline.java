@@ -22,6 +22,8 @@ public final class EntryPipeline {
     /** EDGE MODE (2026-11-15, the robot's mode): a seconds figure for the stuck-high note. */
     public static final double STUCK_SEC = 10.0;
     private final boolean edgeMode;
+    /** True: the signal is the summed color (counting by color, 2026-12-03): the empty level is the MEDIAN of the first second, not its upper end (the color noise is +-10 to 25 counts, the proximity's 1). */
+    private final boolean useMedian;
     private final double edgeHi, edgeLo;
     private final int edgeConfirm;
     private boolean edgeArmed = true;
@@ -50,7 +52,20 @@ public final class EntryPipeline {
         return new EntryPipeline(true, hi, lo, confirm, baselineSec);
     }
 
+    /**
+     * EDGE MODE on the SUMMED COLOR (green + blue + red, raw counts; 2026-12-03, the user): the same rule as {@link #edge}, with the empty level taken as the median of the first second.
+     * The recorded hand tests and the intake-speed feed of 2026-12-03 gave rises of +63 to +300 on the real passes against a quiet noise of +-25, so hi 60 and lo 30.
+     */
+    public static EntryPipeline edgeColor(double hi, double lo, int confirm, double baselineSec) {
+        return new EntryPipeline(true, hi, lo, confirm, baselineSec, true);
+    }
+
     private EntryPipeline(boolean edge, double hi, double lo, int confirm, double baselineSec) {
+        this(edge, hi, lo, confirm, baselineSec, false);
+    }
+
+    private EntryPipeline(boolean edge, double hi, double lo, int confirm, double baselineSec, boolean median) {
+        this.useMedian = median;
         this.edgeMode = edge;
         this.edgeHi = hi;
         this.edgeLo = lo;
@@ -62,6 +77,7 @@ public final class EntryPipeline {
     }
 
     public EntryPipeline(double prominence, int smooth, double minSepSec, double mergeHeight, double mergeGapSec, double valleyMax, double baselineSec) {
+        this.useMedian = false;
         this.edgeMode = false;
         this.edgeHi = 0.0;
         this.edgeLo = 0.0;
@@ -167,9 +183,9 @@ public final class EntryPipeline {
         double mad = n % 2 == 1 ? dev[n / 2] : 0.5 * (dev[n / 2 - 1] + dev[n / 2]);
         // the empty level is the UPPER end of the empty readings (the 90th percentile of the first second), not the median: the empty proximity flickers between two neighbouring counts (65 and 66 in the study, 66 and 67 on
         // other days), the thresholds are counts above it, and with the median a 1-count difference in which of the two it landed on moved the study from 31 entries to 28 (edge mode, hi 6, lo 2)
-        empty = s[Math.min(n - 1, (int) Math.ceil(0.9 * n) - 1)];
+        empty = useMedian ? med : s[Math.min(n - 1, (int) Math.ceil(0.9 * n) - 1)];
         noise = Math.max(1.4826 * mad, 0.5);
-        note = String.format(Locale.US, "empty proximity %.0f (the median of the first second %.0f), noise %.2f counts (%d samples in the first %.1f s; an element in front of the sensor then would read as the empty level)", empty, med, noise, n, baselineSec);
+        note = String.format(Locale.US, "empty %s %.0f (the median of the first second %.0f), noise %.2f counts (%d samples in the first %.1f s; an element in front of the sensor then would read as the empty level)", useMedian ? "color sum" : "proximity", empty, med, noise, n, baselineSec);
     }
 
     /** Lowers the empty level when the last 2 s were quiet and clearly lower (never raises it). */
