@@ -124,8 +124,8 @@ A servo, `fly_pos`, moves the flywheel between a position for launching pollen a
 
 | Item | Value |
 |---|---|
-| Pollen position | 0.45 |
-| Nectar position | 0.30 |
+| Pollen position | 0.45 (confirmed still good by the user, 2026-12-05) |
+| Nectar position | 0.30 (confirmed still good by the user, 2026-12-05) |
 | Travel time | 0.25 s to nectar, 0.10 s to pollen (timed by hand) |
 | Feedback | none; the servo sags when no opmode drives it, so its position is unknown until first commanded |
 
