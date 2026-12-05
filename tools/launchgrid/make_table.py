@@ -49,6 +49,8 @@ def norm_deg(a):
     return (a + 180.0) % 360.0 - 180.0
 
 
+# Spots the user ruled NO SHOT without firing (kept as no shot even in the wall column where an untested no shot is otherwise dropped): BLUE_REAR 10 (2026-12-05, "definitely a no shot").
+USER_NO_SHOT = {"BLUE_REAR": {10}, "BLUE_AUDIENCE": set()}
 ANGLE_CHANGE_DATE = "2026-12-04"   # data files named before this date were measured at the old launch angle
 PAIRS = []                          # (distance to the cell, new speed - old speed) of each spot re-measured after the angle change
 
@@ -83,7 +85,7 @@ def load(cell_name="BLUE_REAR"):
             if good and salvos == 0:
                 dropped.append((n, "GOOD but no salvo was fired (unverified)"))
                 continue
-            if not good and salvos == 0 and abs(x) > 50.0:
+            if not good and salvos == 0 and abs(x) > 50.0 and n not in USER_NO_SHOT.get(cell_name, set()):
                 dropped.append((n, "NO SHOT with no salvo fired in the wall column (the robot was stopped short, not tested)"))
                 continue
             spots.append(dict(n=n, x=x, y=y, heading=h, good=good, speed=int(r["speed_ticks_s"]) if good else None, old=not r["_new"], dist=float(r["distance_in"])))

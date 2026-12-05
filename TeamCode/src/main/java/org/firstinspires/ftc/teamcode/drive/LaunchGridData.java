@@ -16,63 +16,54 @@ public final class LaunchGridData {
             {-59.3, 24.8, 1410, 4.58, 1, 0},  // spot 4
             {-60.2, 12.0, 1410, 3.99, 1, 0},  // spot 5
             {-58.8, 0.3, 1410, 0.34, 1, 0},  // spot 6
-            {-57.8, -11.4, 1472, -1.84, 1, 1},  // spot 7 SEEDED (old-angle speed + shift)
-            {-57.2, -36.6, 1541, 0.38, 1, 1},  // spot 8 SEEDED (old-angle speed + shift)
-            {-58.4, -47.5, 1639, 1.39, 1, 1},  // spot 9 SEEDED (old-angle speed + shift)
-            {-58.4, -58.0, 1707, 1.44, 1, 1},  // spot 10 SEEDED (old-angle speed + shift)
-            {-48.8, -58.1, 1690, 3.47, 1, 1},  // spot 11 SEEDED (old-angle speed + shift)
-            {-48.0, -48.6, 1592, 2.06, 1, 1},  // spot 12 SEEDED (old-angle speed + shift)
-            {-47.9, -35.4, 1493, 1.34, 1, 1},  // spot 13 SEEDED (old-angle speed + shift)
-            {-47.7, -24.4, 1427, 2.59, 1, 1},  // spot 14 SEEDED (old-angle speed + shift)
-            {-47.5, -12.4, 1355, 3.05, 1, 1},  // spot 15 SEEDED (old-angle speed + shift)
+            {-57.8, -11.4, 1487, -1.84, 1, 1},  // spot 7 SEEDED (old-angle speed + shift)
+            {-57.9, -36.0, 1584, -2.05, 1, 0},  // spot 8
+            {-58.4, -47.5, 1631, 1.39, 1, 1},  // spot 9 SEEDED (old-angle speed + shift)
+            {-58.8, -57.7, 0, 0.00, 0, 0},  // spot 10 no shot
+            {-48.4, -58.6, 0, 0.00, 0, 0},  // spot 11 no shot
+            {-48.0, -48.6, 1578, 2.06, 1, 1},  // spot 12 SEEDED (old-angle speed + shift)
+            {-47.6, -36.3, 1498, -3.78, 1, 0},  // spot 13
+            {-47.7, -24.4, 1438, 2.59, 1, 1},  // spot 14 SEEDED (old-angle speed + shift)
+            {-48.2, -11.9, 1410, -1.41, 1, 0},  // spot 15
             {-48.6, 0.8, 0, 0.00, 0, 0},  // spot 16 no shot
-            {-48.0, 11.2, 0, 0.00, 0, 0},  // spot 17 no shot
-            {-48.4, 23.6, 1326, 4.27, 1, 1},  // spot 18 SEEDED (old-angle speed + shift)
-            {-47.8, 35.9, 1371, 7.46, 1, 1},  // spot 19 SEEDED (old-angle speed + shift)
-            {-47.5, 48.8, 1436, 11.70, 1, 1},  // spot 20 SEEDED (old-angle speed + shift)
-            {-48.7, 57.3, 1488, 10.49, 1, 1},  // spot 21 SEEDED (old-angle speed + shift)
-            {-37.0, 58.1, 1450, 11.93, 1, 1},  // spot 22 SEEDED (old-angle speed + shift)
-            {-36.8, 47.4, 1381, 14.28, 1, 1},  // spot 23 SEEDED (old-angle speed + shift)
-            {-35.6, 36.6, 0, 0.00, 0, 0},  // spot 24 no shot
+            {-48.0, 11.2, 1385, 3.55, 1, 0},  // spot 17
+            {-48.2, 23.3, 1386, 4.96, 1, 0},  // spot 18
+            {-48.5, 35.7, 1390, 9.76, 1, 0},  // spot 19
+            {-47.5, 48.8, 1450, 11.70, 1, 1},  // spot 20 SEEDED (old-angle speed + shift)
+            {-48.5, 57.6, 1463, 7.35, 1, 0},  // spot 21
+            {-36.3, 58.5, 1441, 8.87, 1, 0},  // spot 22
+            {-36.8, 47.4, 1409, 14.28, 1, 1},  // spot 23 SEEDED (old-angle speed + shift)
+            {-35.3, 36.5, 1345, 8.34, 1, 0},  // spot 24
             {-35.3, 24.4, 0, 0.00, 0, 0},  // spot 25 no shot
-            {-35.9, 12.6, 0, 0.00, 0, 0},  // spot 26 no shot
+            {-35.9, 12.8, 0, 0.00, 0, 0},  // spot 26 no shot
             {-36.8, 0.5, 0, 0.00, 0, 0},  // spot 27 no shot
-            {-36.2, -11.6, 0, 0.00, 0, 0},  // spot 28 no shot
+            {-35.9, -11.8, 1346, -2.21, 1, 0},  // spot 28
             {-35.2, -24.4, 0, 0.00, 0, 0},  // spot 29 no shot
-            {-35.8, -35.7, 0, 0.00, 0, 0},  // spot 30 no shot
+            {-36.2, -35.8, 1455, -5.95, 1, 0},  // spot 30
     };
     /** The Delaunay triangles of BLUE_REAR (indexes into the table above). */
     public static final int[][] BLUE_REAR_TRI = {
-            {24, 25, 28},
-            {29, 11, 10},
-            {11, 9, 10},
             {25, 27, 28},
-            {27, 14, 28},
             {15, 6, 14},
-            {14, 13, 28},
             {13, 29, 28},
+            {27, 13, 28},
+            {13, 27, 14},
             {13, 6, 7},
             {6, 13, 14},
-            {24, 17, 25},
-            {11, 12, 7},
-            {12, 11, 29},
-            {12, 13, 7},
-            {13, 12, 29},
-            {8, 11, 7},
-            {11, 8, 9},
-            {6, 8, 7},
+            {24, 25, 28},
+            {23, 24, 28},
+            {29, 11, 10},
+            {11, 9, 10},
+            {8, 7, 4},
             {9, 8, 4},
+            {11, 8, 9},
             {26, 27, 25},
-            {26, 15, 14},
-            {27, 26, 14},
-            {17, 16, 25},
             {16, 26, 25},
             {26, 16, 15},
-            {16, 17, 4},
-            {23, 18, 24},
-            {18, 17, 24},
-            {8, 5, 4},
-            {5, 8, 6},
+            {26, 15, 14},
+            {27, 26, 14},
+            {7, 5, 4},
+            {6, 5, 7},
             {5, 6, 15},
             {5, 16, 4},
             {16, 5, 15},
@@ -80,51 +71,61 @@ public final class LaunchGridData {
             {20, 19, 21},
             {22, 23, 21},
             {19, 22, 21},
-            {22, 18, 23},
-            {18, 22, 19},
-            {2, 18, 19},
-            {18, 2, 17},
-            {2, 1, 0},
-            {1, 2, 19},
             {1, 20, 0},
             {20, 1, 19},
+            {12, 11, 29},
+            {12, 13, 7},
+            {13, 12, 29},
+            {8, 12, 7},
+            {12, 8, 11},
+            {22, 18, 23},
+            {18, 22, 19},
+            {18, 24, 23},
+            {1, 2, 19},
+            {2, 18, 19},
+            {2, 1, 0},
+            {18, 17, 24},
+            {24, 17, 25},
+            {17, 16, 25},
+            {16, 17, 4},
+            {2, 3, 18},
+            {3, 17, 18},
             {17, 3, 4},
-            {2, 3, 17},
             {3, 0, 4},
             {3, 2, 0},
     };
 
     /** BLUE_AUDIENCE: x, y (in), flywheel speed (ticks/s), aim residual (deg), status (1 a shot works, 0 no shot), estimated (1 = estimated from the nearest measured spots, not measured). MEASURED with the Launch Grid Tuner (tools/launchgrid/data) */
     public static final double[][] BLUE_AUDIENCE = {
-            {35.1, 59.3, 1436, -0.21, 1, 1},  // spot 1 SEEDED (old-angle speed + shift)
-            {36.3, 47.7, 1362, 4.35, 1, 1},  // spot 2 SEEDED (old-angle speed + shift)
+            {35.1, 59.3, 1441, -0.21, 1, 1},  // spot 1 SEEDED (old-angle speed + shift)
+            {36.3, 47.7, 1389, 4.35, 1, 1},  // spot 2 SEEDED (old-angle speed + shift)
             {35.6, 36.5, 0, 0.00, 0, 0},  // spot 3 no shot
             {35.6, 24.6, 0, 0.00, 0, 0},  // spot 4 no shot
             {35.5, 12.7, 0, 0.00, 0, 0},  // spot 5 no shot
             {36.3, 0.9, 0, 0.00, 0, 0},  // spot 6 no shot
             {36.7, -11.3, 0, 0.00, 0, 0},  // spot 7 no shot
-            {35.6, -24.8, 1390, 11.52, 1, 1},  // spot 8 SEEDED (old-angle speed + shift)
-            {36.3, -36.1, 1455, 7.94, 1, 1},  // spot 9 SEEDED (old-angle speed + shift)
+            {35.6, -24.8, 1413, 11.52, 1, 1},  // spot 8 SEEDED (old-angle speed + shift)
+            {36.3, -36.1, 1456, 7.94, 1, 1},  // spot 9 SEEDED (old-angle speed + shift)
             {47.8, -57.8, 1666, 6.66, 1, 1},  // spot 10 SEEDED (old-angle speed + shift)
-            {47.1, -48.2, 1592, 6.92, 1, 1},  // spot 11 SEEDED (old-angle speed + shift)
-            {48.4, -36.2, 1516, 7.11, 1, 1},  // spot 12 SEEDED (old-angle speed + shift)
-            {48.7, -24.6, 1429, 9.24, 1, 1},  // spot 13 SEEDED (old-angle speed + shift)
-            {47.7, -12.6, 1376, 10.66, 1, 1},  // spot 14 SEEDED (old-angle speed + shift)
+            {47.1, -48.2, 1577, 6.92, 1, 1},  // spot 11 SEEDED (old-angle speed + shift)
+            {48.4, -36.2, 1506, 7.11, 1, 1},  // spot 12 SEEDED (old-angle speed + shift)
+            {48.7, -24.6, 1440, 9.24, 1, 1},  // spot 13 SEEDED (old-angle speed + shift)
+            {47.7, -12.6, 1407, 10.66, 1, 1},  // spot 14 SEEDED (old-angle speed + shift)
             {47.8, -0.6, 0, 0.00, 0, 0},  // spot 15 no shot
             {48.2, 11.1, 0, 0.00, 0, 0},  // spot 16 no shot
             {48.6, 23.3, 0, 0.00, 0, 0},  // spot 17 no shot
-            {48.3, 36.5, 1354, 5.85, 1, 1},  // spot 18 SEEDED (old-angle speed + shift)
-            {48.4, 48.8, 1438, 4.63, 1, 1},  // spot 19 SEEDED (old-angle speed + shift)
-            {48.2, 57.6, 1469, 3.77, 1, 1},  // spot 20 SEEDED (old-angle speed + shift)
-            {57.7, 57.6, 1495, 0.61, 1, 1},  // spot 21 SEEDED (old-angle speed + shift)
-            {57.3, 47.7, 1451, 3.59, 1, 1},  // spot 22 SEEDED (old-angle speed + shift)
-            {57.2, 35.9, 1403, 3.64, 1, 1},  // spot 23 SEEDED (old-angle speed + shift)
-            {59.6, 0.6, 1389, 9.09, 1, 1},  // spot 24 SEEDED (old-angle speed + shift)
-            {57.7, -11.8, 1414, 8.64, 1, 1},  // spot 25 SEEDED (old-angle speed + shift)
-            {57.6, -23.8, 1481, 8.25, 1, 1},  // spot 26 SEEDED (old-angle speed + shift)
-            {57.2, -35.4, 1538, 7.85, 1, 1},  // spot 27 SEEDED (old-angle speed + shift)
-            {57.8, -47.6, 1637, 7.57, 1, 1},  // spot 28 SEEDED (old-angle speed + shift)
-            {57.7, -57.7, 1664, 8.60, 1, 1},  // spot 29 SEEDED (old-angle speed + shift)
+            {48.3, 36.5, 1386, 5.85, 1, 1},  // spot 18 SEEDED (old-angle speed + shift)
+            {48.4, 48.8, 1451, 4.63, 1, 1},  // spot 19 SEEDED (old-angle speed + shift)
+            {48.2, 57.6, 1466, 3.77, 1, 1},  // spot 20 SEEDED (old-angle speed + shift)
+            {57.7, 57.6, 1481, 0.61, 1, 1},  // spot 21 SEEDED (old-angle speed + shift)
+            {57.3, 47.7, 1453, 3.59, 1, 1},  // spot 22 SEEDED (old-angle speed + shift)
+            {57.2, 35.9, 1421, 3.64, 1, 1},  // spot 23 SEEDED (old-angle speed + shift)
+            {59.6, 0.6, 1413, 9.09, 1, 1},  // spot 24 SEEDED (old-angle speed + shift)
+            {57.7, -11.8, 1430, 8.64, 1, 1},  // spot 25 SEEDED (old-angle speed + shift)
+            {57.6, -23.8, 1480, 8.25, 1, 1},  // spot 26 SEEDED (old-angle speed + shift)
+            {57.2, -35.4, 1519, 7.85, 1, 1},  // spot 27 SEEDED (old-angle speed + shift)
+            {57.8, -47.6, 1629, 7.57, 1, 1},  // spot 28 SEEDED (old-angle speed + shift)
+            {57.7, -57.7, 1670, 8.60, 1, 1},  // spot 29 SEEDED (old-angle speed + shift)
     };
     /** The Delaunay triangles of BLUE_AUDIENCE (indexes into the table above). */
     public static final int[][] BLUE_AUDIENCE_TRI = {

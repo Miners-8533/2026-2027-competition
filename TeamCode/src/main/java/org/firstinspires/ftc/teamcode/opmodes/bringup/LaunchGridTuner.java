@@ -118,8 +118,12 @@ public class LaunchGridTuner extends LinearOpMode {
      * 2026-12-05: the near cell's spots 1-6 are left out of NEAR_SPOTS because they were measured at the new angle that day (see NEAR_SPOTS).
      * A spot that is not visited gets an ESTIMATE from its measured neighbours when the table is made (tools/launchgrid/make_table.py), marked as estimated.
      */
-    /** (2026-12-05, user: do not repeat the spots with good measurements) spots 1-6 of this cell were re-measured at the new angle on 2026-12-05 (14:29, pollen and nectar), so they are no longer in the sweep; put "1-6," back in front to repeat them. */
-    public static String NEAR_SPOTS = "8,10,11,13,15,17-19,21,22,24,26,28,30", FAR_SPOTS = "1,3,5,7,9,10,12,14,16,18,20-25,27,29";
+    /**
+     * (2026-12-05, user: do not repeat the spots with good measurements) the near cell was re-measured at the new angle on 2026-12-05 (spots 1-6, 8, 11, 13, 15, 17-19, 21, 22, 24, 26, 28, 30; pollen and nectar). What is left is the
+     * spots the user was not sure about: 7, 9, 12 and 14 (the others not measured are estimated: 20 and 23; 10 is a no shot; 16, 25, 27 and 29 are old no-shot rows kept until someone retests them).
+     * The full default sweep before that was "1-6,8,10,11,13,15,17-19,21,22,24,26,28,30".
+     */
+    public static String NEAR_SPOTS = "7,9,12,14", FAR_SPOTS = "1,3,5,7,9,10,12,14,16,18,20-25,27,29";
     public static String NEAR_EXTRA_SPOTS = "", FAR_EXTRA_SPOTS = "58,10;56,20";
     public static double ANGLE_STEP_DEG = 0.5;
     public static double SPEED_STEP = 20.0;
