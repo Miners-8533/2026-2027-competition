@@ -42,6 +42,7 @@ Every motor is run as a plain duty cycle (the hubs' closed-loop encoder modes ar
 | `depolLeft` | ramp, left | Control | servo 5 | positional |
 | `depolRight` | ramp, right | Control | servo 4 | positional, same mode as the left |
 | `fly_pos` | flywheel position | **NOT RECORDED** | **NOT RECORDED** | positional |
+| `feedWheel` | feed wheel under CS1 (a prototype, 2026-12-04; goBILDA servo, model NOT RECORDED) | **NOT RECORDED** | **NOT RECORDED** (NOT CONFIGURED YET; the name is a proposal) | **continuous rotation** |
 
 ### I2C
 
@@ -82,6 +83,7 @@ All five color sensors have the same address, so each must be alone on its bus. 
 | `CS2` | no recording of the launches; nothing else depends on it. The code does not read it at all since 2026-11-20 (`LaunchSensor.CS2_PRESENT` false). Its reader (`LaunchSensor`) is written for a REV Color Sensor V3 (fast proximity preset, raw reads), so with the V2 of 2026-12-03 it would find no device: switching the CS2 switch on needs that reader reworked first |
 | `CS5` | no entry count: the robot never declares itself full and the screen shows `? HELD`. (CS5 was off in the code from 2026-11-20 to 2026-12-03; since then `EntryCounter.CS5_PRESENT` is true and the count is by color, so a robot without CS5 configured runs with this row's effects again) |
 | `beamBreak` | no beam-break count: nothing else depends on it (it is read, counted and logged only; added 2026-12-03). A robot configured under another name (the first Intake Count Study run, 2026-12-03, ran with the device not configured under this name) runs without it and the log says `BEAM BREAK not in the hub configuration` |
+| `feedWheel` | no feed wheel: the robot runs without it (a prototype driven only by the Intake Count Study, added 2026-12-04; `FeedWheel.DEVICE_NAME`, switch `FeedWheel.FEED_WHEEL_PRESENT`) |
 | `fly_pos` | the flywheel position is not commanded |
 
 So a misspelled name looks like "the mechanism does nothing", not like an error. The INIT screen of the competition TeleOp lists the mechanisms it found.

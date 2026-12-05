@@ -15,7 +15,7 @@ floor or flower -> [ramp] -> intake -> CS5 -> track: CS1, CS3, CS4 -> feed ramp 
 - The **track** is a curved channel the elements ride along. With the pusher arm at its HOLD position the track holds **4 pollen**, which is also the most a robot may control (rule G407).
 - The stack fills from the flywheel end: the first element in comes to rest at CS4.
 - The **feed ramp** is the fixed end of the track that turns the elements up into the flywheel. It is not the deployable ramp.
-- There is **no mechanical detent** at the entrance. With the intake stopped and the arm not across the entrance, held elements can roll back out.
+- There is **no mechanical detent** at the entrance. With the intake stopped and the arm not across the entrance, held elements can roll back out. The **feed wheel** (below, a prototype since 2026-12-04) is meant to bias them forward, as a soft substitute for a detent.
 - The track was recolored on 2026-11-05, which changed what the color sensors read when it is empty.
 
 **Starting configuration:** ramp stowed, pusher arm at HOLD, four pollen preloaded in the track, the whole robot inside the 18 in cube.
@@ -33,6 +33,23 @@ floor or flower -> [ramp] -> intake -> CS5 -> track: CS1, CS3, CS4 -> feed ramp 
 The intake failed mechanically once (2026-11-05) with no sign in the data of the time; its current is now readable for that reason.
 
 **Reworked 2026-12-03 (user).** The intake now has a singulated second stage with the new `CS5` and a digital beam break (`beamBreak`) in it, so the path in the diagram above has these two sensors where CS5 alone stood. The stage's geometry (where each sensor sits, how the elements are singulated, any added motor or servo): **NOT RECORDED**. Whether the pusher or the track capacity changed with it: **NOT RECORDED**; the numbers on this page are from before the rework.
+
+## Feed wheel (prototype, 2026-12-04)
+
+A highly compliant wheel at the start of the rotary transport, **under CS1** (user: "more or less"), driven by a **continuous-rotation goBILDA servo**. Its job is to help elements into the transport and, above all, to bias them on toward the hold, so that nothing sits under or rolls back under CS1 while the track is not full. The hypothesis it serves (not verified): with the wheel running, an element that CS1 sees persistently means the track is **full** ([specs/support-opmodes.md](../specs/support-opmodes.md), Intake Count Study).
+
+| Item | Value |
+|---|---|
+| Configuration name | `feedWheel` (proposed; **NOT CONFIGURED YET**) |
+| Actuator | one continuous-rotation goBILDA servo; **model NOT RECORDED** (the user will pick, leaning to a speed servo) |
+| Wheel | highly compliant; diameter, durometer, surface speed: **NOT RECORDED** |
+| Hub and servo port | **NOT RECORDED** |
+| Direction that moves elements toward the hold | **NOT RECORDED** (the code's `FeedWheel.REVERSED` is the switch, NOT VERIFIED) |
+| Position | under CS1; its place against CS5, CS2 and the beam break: **NOT RECORDED** (the user expects it may change what CS5 and CS2 read) |
+| Interaction with the pusher arm | the arm passes through the wheel, which is compliant and lets it pass; some interaction is expected (user). Effect on the salvo time or the arm's current: **NOT RECORDED** |
+| Feedback | none: a continuous-rotation servo has no position or stall signal |
+
+Intended behavior (user, 2026-12-04): runs whenever the intake runs in, runs backwards while the intake runs out, stops while the pusher is locked; it does **not** stop on a full count until the count to full has been shown reliable. Only the Intake Count Study drives it so far (D-pad left toggles it); the TeleOp and the autos do not know it.
 
 ## Pusher
 
