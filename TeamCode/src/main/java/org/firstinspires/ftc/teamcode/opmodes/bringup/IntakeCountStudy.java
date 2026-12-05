@@ -5,9 +5,13 @@ import com.acmerobotics.dashboard.config.Config;
 import com.acmerobotics.dashboard.telemetry.MultipleTelemetry;
 import com.qualcomm.hardware.broadcom.BroadcomColorSensor;
 import com.qualcomm.hardware.broadcom.BroadcomColorSensorImpl;
+import com.qualcomm.hardware.lynx.LynxModule;
+import com.qualcomm.hardware.lynx.commands.core.LynxGetSingleDIOInputCommand;
 import com.qualcomm.hardware.rev.RevColorSensorV3;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
+import com.qualcomm.robotcore.hardware.DigitalChannel;
+import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
 import org.firstinspires.ftc.teamcode.drive.MecanumDrive;
@@ -34,6 +38,8 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.locks.LockSupport;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * INTAKE COUNT STUDY (2026-12-03, the user: the CS Pass Study, shown again and renamed, now also proving the beam break of the reworked intake). Three counts of the same elements go side by side:
@@ -69,6 +75,7 @@ import java.util.concurrent.locks.LockSupport;
  * PRODUCTION color pipeline ({@link EntryPipeline#edgeColor}) and classifier ({@link EntryClassifier}, EntryCounter's constants) on its own CS5 samples and matches each entry to a press by time
  * (MATCH_WINDOW_SEC; judged MATCH_SETTLE_SEC after it). Log lines: `KIND OK` / `KIND WRONG` per entry (truth, CS5's kind, its shares and rise), `KIND EXTRA ENTRY`, `KIND MISSED`, `LOAD ORDER` before each
  * salvo (the order fed against the order CS5 gave, and what CS1 to CS4 read), and a `KIND SUMMARY` confusion matrix that singles out NECTAR READ AS POLLEN, the error that jams. The salvos are launched
+ * 2026-12-05: the beam break is also read right after each CS5 burst, by the CS5 thread (BEAM_THREAD, BEAM_IN_CS5_THREAD; its own thread with BEAM_POLL_MS when that is false): BEAM THREAD lines, beam_thr / beam_thr_n columns.
  * at the flywheel position of the load (POSITION_BY_LOAD, 2026-12-05: the pollen position for a pollen-only load, the nectar position for a nectar-only load; a mixed load, or nothing fed, at LAUNCH_AT_NECTAR_POSITION).
  *
  * THE FEED WHEEL AND A FULL FLAG FROM CS1 (2026-12-04, the user; a hypothesis under test): a compliant wheel under CS1 ({@link FeedWheel}, the servo `feedWheel`, a prototype; D-pad left turns it on and off)
@@ -123,6 +130,18 @@ public class IntakeCountStudy extends LinearOpMode {
     public static double COLOR_LO = 30.0;
     /** Seconds between the CS5 THREAD lines in the log. */
     public static double FAST_STATS_SEC = 5.0;
+    /**
+     * A thread that reads the beam break fast (2026-12-05, the user: the once-per-loop read of about 45 ms misses the short blocks, 6 of 14 CS5 entries had no beam block in the run of 12:15), logged beside the
+     * loop's own beam break lines so both can be analysed. False: no thread, as before. Read at Start.
+     */
+    public static boolean BEAM_THREAD = true;
+    /**
+     * True (default): no thread of its own; the CS5 thread reads the beam break right after each of its bursts (one more hub command, about 1 to 3 ms, every CS5_PERIOD_MS), so the two signals share one
+     * clock and the hub gets no extra traffic from a poller. False: the beam break gets its own thread polling every BEAM_POLL_MS.
+     */
+    public static boolean BEAM_IN_CS5_THREAD = true;
+    /** Milliseconds between the reads of the beam break's own thread (BEAM_IN_CS5_THREAD false; each read is one hub command, about 1 to 3 ms); 0 = back to back. */
+    public static double BEAM_POLL_MS = 3.0;
     /** How long at the start of the run the empty baseline is taken from, seconds. */
     public static double BASELINE_SEC = 1.0;
     /** Fire a salvo by itself when the element counter reports CLEAR_AT_COUNT or more. */
@@ -264,6 +283,8 @@ public class IntakeCountStudy extends LinearOpMode {
                         return;
                     }
                 }
+                BeamThread bIn = beamInCs5;
+                if (bIn != null) bIn.sampleOnce();   // the beam break on the CS5 clock (BEAM_IN_CS5_THREAD)
                 double period = CS5_PERIOD_MS;
                 if (period > 0.0) {
                     next += (long) (period * 1e6);
@@ -422,6 +443,175 @@ public class IntakeCountStudy extends LinearOpMode {
         }
     }
 
+    /**
+     * The BEAM THREAD (2026-12-05): reads the beam break's digital input every BEAM_POLL_MS on its own thread and keeps each change of state (with the time of the read) in a ring that the main loop drains into
+     * the log as `BEAM THREAD blocked #n at study clock ...` and `BEAM THREAD clear after ... ms` lines. It sends the hub's single digital-input command itself (LynxGetSingleDIOInputCommand to the module and pin
+     * named in the channel's connection info), so it never touches the bulk cache the main loop's reads share and every read is a fresh one; if that cannot be set up it falls back to channel.getState(), which
+     * the bulk cache answers, and says so in the log. The loop's own BeamBreak keeps counting as before (BEAM BREAK lines and the beam_blocked / beam_count columns).
+     */
+    private final class BeamThread implements Runnable {
+        static final int RING = 4096;
+        final DigitalChannel channel;
+        final LynxModule module;   // null: the cached channel.getState() fallback
+        final int pin;
+        final String how;
+        volatile long originNs = System.nanoTime();
+        final long[] evT = new long[RING];
+        final boolean[] evBlocked = new boolean[RING];
+        final int[] evN = new int[RING];
+        volatile long evHead = 0L;   // events written (the thread)
+        long evTail = 0L;            // events drained (the OpMode thread)
+        long evDropped = 0L;
+        volatile boolean running = true;
+        volatile int count = 0;
+        volatile boolean blockedNow = false;
+        volatile long samples = 0L, errors = 0L, late = 0L;
+        volatile double sumGapMs = 0.0, maxGapMs = 0.0, sumReadMs = 0.0, maxReadMs = 0.0;
+        // the drain side
+        long blockedAtNs = 0L;
+        int durations = 0;
+        double shortestMs = Double.NaN, longestMs = Double.NaN, sumMs = 0.0;
+        Thread thread;
+
+        BeamThread(DigitalChannel channel, HardwareMap hw) {
+            this.channel = channel;
+            LynxModule m = null;
+            int p = -1;
+            String info = "";
+            try {
+                info = channel.getConnectionInfo();
+                Matcher mt = Pattern.compile("module (\\d+); digital port (\\d+)").matcher(info);
+                if (mt.find()) {
+                    int addr = Integer.parseInt(mt.group(1));
+                    p = Integer.parseInt(mt.group(2));
+                    for (LynxModule lm : hw.getAll(LynxModule.class)) if (lm.getModuleAddress() == addr) m = lm;
+                }
+            } catch (Throwable ignored) {
+                m = null;
+            }
+            module = m;
+            pin = p;
+            how = module != null ? String.format(Locale.US, "DIRECT hub command (module %d, digital pin %d)", module.getModuleAddress(), pin)
+                    : "CACHED channel.getState() (the module and pin could not be read from '" + info + "'): reads come from the bulk cache, so they are not faster than the loop's";
+        }
+
+        boolean readHigh() throws Exception {
+            if (module != null) return new LynxGetSingleDIOInputCommand(module, pin).sendReceive().getValue();
+            return channel.getState();
+        }
+
+        void markOrigin() {
+            originNs = System.nanoTime();
+        }
+
+        void start() {
+            originNs = System.nanoTime();
+            thread = new Thread(this, "beam break reader");
+            thread.setDaemon(true);
+            thread.start();
+        }
+
+        private long lastStart = 0L;
+        private Boolean prev = null;
+
+        /** One read of the beam: its state, the read's time and statistics, and a ring entry when the state changed. Called by the CS5 thread after each burst, or by this class's own thread. Never throws. */
+        void sampleOnce() {
+            long t0 = System.nanoTime();
+            try {
+                boolean high = readHigh();
+                long t1 = System.nanoTime();
+                boolean blk = high == BeamBreak.BLOCKED_IS_HIGH;
+                if (lastStart != 0L) {
+                    double gap = (t0 - lastStart) / 1e6;
+                    sumGapMs += gap;
+                    if (gap > maxGapMs) maxGapMs = gap;
+                    double asked = BEAM_IN_CS5_THREAD ? CS5_PERIOD_MS : BEAM_POLL_MS;
+                    if (asked > 0.0 && gap > 2.0 * asked + 1.0) late++;
+                }
+                lastStart = t0;
+                double rd = (t1 - t0) / 1e6;
+                sumReadMs += rd;
+                if (rd > maxReadMs) maxReadMs = rd;
+                samples = samples + 1;
+                if (prev == null) {
+                    prev = blk;
+                    blockedNow = blk;
+                } else if (blk != prev) {
+                    prev = blk;
+                    blockedNow = blk;
+                    if (blk) count = count + 1;
+                    int i = (int) (evHead % RING);
+                    evT[i] = t0;
+                    evBlocked[i] = blk;
+                    evN[i] = count;
+                    evHead = evHead + 1;
+                }
+            } catch (Throwable e) {
+                errors = errors + 1;
+            }
+        }
+
+        @Override
+        public void run() {
+            long next = System.nanoTime();
+            while (running) {
+                sampleOnce();
+                double period = BEAM_POLL_MS;
+                if (period > 0.0) {
+                    next += (long) (period * 1e6);
+                    long now = System.nanoTime();
+                    if (next <= now) next = now;
+                    else LockSupport.parkNanos(next - now);
+                } else {
+                    next = System.nanoTime();
+                }
+            }
+        }
+
+        /** Logs the changes of state since the last call (the OpMode thread). */
+        void drainToLog() {
+            long h = evHead;
+            if (h - evTail > RING) {
+                evDropped += h - evTail - RING;
+                evTail = h - RING;
+            }
+            for (long k = evTail; k < h; k++) {
+                int i = (int) (k % RING);
+                double ts = (evT[i] - originNs) / 1e9;
+                if (evBlocked[i]) {
+                    blockedAtNs = evT[i];
+                    RunLog.event(String.format(Locale.US, "BEAM THREAD blocked #%d at study clock %.4f s", evN[i], ts));
+                } else if (blockedAtNs != 0L) {
+                    double ms = (evT[i] - blockedAtNs) / 1e6;
+                    blockedAtNs = 0L;
+                    durations++;
+                    sumMs += ms;
+                    shortestMs = Double.isNaN(shortestMs) ? ms : Math.min(shortestMs, ms);
+                    longestMs = Double.isNaN(longestMs) ? ms : Math.max(longestMs, ms);
+                    RunLog.event(String.format(Locale.US, "BEAM THREAD clear after %.1f ms (at study clock %.4f s; shortest %.1f, longest %.1f)", ms, ts, shortestMs, longestMs));
+                }
+            }
+            evTail = h;
+        }
+
+        String stats() {
+            long n = samples;
+            return String.format(Locale.US, "%s: %d reads, interval %.1f ms mean %.1f ms max (%d over twice the period), read %.2f ms mean %.1f ms max, errors %d, blocks %d%s, block lengths %s ms (shortest) to %s ms (longest), %s",
+                    how, n, n > 1 ? sumGapMs / (n - 1) : 0.0, maxGapMs, late, n > 0 ? sumReadMs / n : 0.0, maxReadMs, errors, count, evDropped > 0 ? " (events dropped " + evDropped + ")" : "",
+                    Double.isNaN(shortestMs) ? "-" : String.format(Locale.US, "%.1f", shortestMs), Double.isNaN(longestMs) ? "-" : String.format(Locale.US, "%.1f", longestMs),
+                    BEAM_IN_CS5_THREAD ? "read in the CS5 thread after each burst (CS5 period " + CS5_PERIOD_MS + " ms)" : BEAM_POLL_MS > 0.0 ? "own thread, period asked " + BEAM_POLL_MS + " ms" : "own thread, back to back");
+        }
+
+        void stop() {
+            running = false;
+            try {
+                if (thread != null) thread.join(500);
+            } catch (InterruptedException ignored) {
+                Thread.currentThread().interrupt();
+            }
+        }
+    }
+
     // ---- THE KIND TEST (2026-12-04, the user: how well do we classify what is in the track, and in what order) ----
     // The PRODUCTION counting pipeline (EntryPipeline.edgeColor) and classifier (EntryClassifier, with EntryCounter's constants) run on this study's own CS5 samples; every entry and its kind is matched to the
     // operator's presses (B pollen, A red nectar, X blue nectar) by time, and the result is a confusion matrix of true kind against CS5's kind, with the extra entries and the missed elements counted apart.
@@ -568,6 +758,8 @@ public class IntakeCountStudy extends LinearOpMode {
     }
 
     private Cs5Thread cs5Thread;
+    /** The beam break read by the CS5 thread after each burst (null when the beam break has a thread of its own, or none). */
+    private volatile BeamThread beamInCs5;
     private FeedWheel feedWheel;
     private Cs1Watch cs1w = new Cs1Watch();
     /** B presses since the last salvo: the ground truth for how many elements are in the track (a log column, and what the CS1 flag is judged against). */
@@ -768,10 +960,17 @@ public class IntakeCountStudy extends LinearOpMode {
         long originNs = System.nanoTime();
         cs5Thread = new Cs5Thread(s5, originNs);
         final Cs5Thread cs5 = cs5Thread;
+        BeamThread beamThr = null;
+        if (BEAM_THREAD && beam != null) {
+            DigitalChannel beamChannel = hardwareMap.tryGet(DigitalChannel.class, BeamBreak.DEVICE_NAME);
+            if (beamChannel != null) beamThr = new BeamThread(beamChannel, hardwareMap);
+        }
+        final BeamThread bt = beamThr;
+        RunLog.event("BEAM THREAD " + (bt != null ? "on: " + bt.how + (BEAM_IN_CS5_THREAD ? ", read in the CS5 thread after each burst" : ", own thread, period " + BEAM_POLL_MS + " ms") : "off (BEAM_THREAD " + BEAM_THREAD + ", beam break " + (beam == null ? "not there" : "there") + ")"));
         final ElementCounter counter = mechanisms.counter;
         StringBuilder cols = new StringBuilder("study_t,cs5_n,cs5f,cs5c,");
         for (int i = 1; i <= ElementCounter.N; i++) cols.append("cs").append(i).append("_alpha,cs").append(i).append("_shift,cs").append(i).append("_dist,");
-        cols.append("auto_clear,wheel_pw,cs1_occ,cs1_full,held_truth,cs5_color_held,").append(Mechanisms.SAMPLE_COLUMNS);
+        cols.append("auto_clear,wheel_pw,cs1_occ,cs1_full,held_truth,cs5_color_held,beam_thr,beam_thr_n,").append(Mechanisms.SAMPLE_COLUMNS);
         RunLog.setSampler(cols.toString(), 1, () -> {
             StringBuilder sb = new StringBuilder(String.format(Locale.US, "%.3f,", sinceStart.seconds()));
             String[] samples = cs5.drain();
@@ -785,6 +984,8 @@ public class IntakeCountStudy extends LinearOpMode {
             }
             sb.append(AUTO_CLEAR ? 1 : 0).append(',');
             sb.append(String.format(Locale.US, "%.2f,%d,%d,%d,%d,", wheelPw, cs1w.occ ? 1 : 0, cs1w.full ? 1 : 0, heldTruth, cs5HeldNow));
+            if (bt == null) sb.append(",,");
+            else sb.append(bt.blockedNow ? 1 : 0).append(',').append(bt.count).append(',');
             sb.append(mechanisms.sampleRow());
             return sb.toString();
         });
@@ -800,7 +1001,12 @@ public class IntakeCountStudy extends LinearOpMode {
         long slowLoops = 0;
         int lastSalvos = 0;
         sinceStart.reset();
+        if (bt != null && BEAM_IN_CS5_THREAD) {
+            bt.markOrigin();
+            beamInCs5 = bt;
+        }
         cs5.start();
+        if (bt != null && !BEAM_IN_CS5_THREAD) bt.start();
         double lastStatsT = 0.0;
         double windowLoopSum = 0.0, windowLoopMax = 0.0;
         long windowLoops = 0;
@@ -827,7 +1033,7 @@ public class IntakeCountStudy extends LinearOpMode {
                 presses.add(new Press(sinceStart.seconds(), pressedKind));
                 if (heldTruth == ElementCounter.CAPACITY) cs1w.truthReached(sinceStart.seconds());
                 RunLog.event(String.format(Locale.US, "FED %d (%c) at study clock %.3f s, in the track now (truth) %d (CS5 edges: %s | beam break %s | counter %d | CS1 full flag %s)", fed, pressedKind, sinceStart.seconds(), heldTruth, cs5.countsText(),
-                        beam == null ? "-" : String.valueOf(beam.count()), mechanisms.counter != null ? mechanisms.counter.count() : -1, cs1w.full ? "UP" : "down"));
+                        beam == null ? "-" : beam.count() + (bt == null ? "" : " (thread " + bt.count + ")"), mechanisms.counter != null ? mechanisms.counter.count() : -1, cs1w.full ? "UP" : "down"));
             }
             if (gamepad1.dpadLeftWasPressed()) {
                 wheelOn = !wheelOn;
@@ -877,6 +1083,7 @@ public class IntakeCountStudy extends LinearOpMode {
             mechanisms.update(pose);
             cs5HeldNow = cs5.ruleCount[1] - cs5Base;
             reconcile(sinceStart.seconds());
+            if (bt != null) bt.drainToLog();
             if (counter != null && counter.isValid()) {
                 boolean driving = Math.hypot(gamepad1.left_stick_x, gamepad1.left_stick_y) > DRIVING_STICK || Math.abs(gamepad1.right_stick_x) > DRIVING_STICK;
                 int cond = (wheelPw != 0.0 ? 2 : 0) + (driving ? 1 : 0);
@@ -909,6 +1116,7 @@ public class IntakeCountStudy extends LinearOpMode {
                 lastStatsT = sinceStart.seconds();
                 RunLog.event(String.format(Locale.US, "CS5 THREAD: %s | main loop in this window: %.1f ms mean, %.0f ms max over %d loops", cs5.windowStats(),
                         windowLoops > 0 ? windowLoopSum / windowLoops : 0.0, windowLoopMax, windowLoops));
+                if (bt != null) RunLog.event("BEAM THREAD (the run so far): " + bt.stats());
                 windowLoopSum = 0.0;
                 windowLoopMax = 0.0;
                 windowLoops = 0;
@@ -926,10 +1134,16 @@ public class IntakeCountStudy extends LinearOpMode {
             RunLog.tick();
         }
         cs5.stop();
+        if (bt != null) {
+            bt.stop();
+            bt.drainToLog();
+            RunLog.event("BEAM THREAD SUMMARY: " + bt.stats());
+        }
         if (wheel != null) wheel.stop();
         cs1w.summarize();
         summarizeKinds();
         RunLog.event("CS5 THREAD SUMMARY: " + cs5.runStats());
+        RunLog.event(String.format(Locale.US, "BEAM COUNTS: fed %d, beam break read once per loop %s, beam thread %s, CS5 colour edges %d", fed, beam == null ? "-" : String.valueOf(beam.count()), bt == null ? "-" : String.valueOf(bt.count), cs5.ruleCount[1]));
         RunLog.event(String.format(Locale.US, "COUNT SUMMARY: fed (B) %d, CS5 edges (%s), beam break %s (shortest block %s ms)", fed, cs5.countsText(), beam == null ? "not there" : String.valueOf(beam.count()),
                 beam == null || Double.isNaN(beam.shortestBlockedMs()) ? "-" : String.format(Locale.US, "%.0f", beam.shortestBlockedMs())));
         RunLog.event(String.format(Locale.US, "CS PASS SUMMARY: loop %.1f ms mean, %.0f ms max over %d loops (%d over 80 ms), CS5 period %.1f ms; counter %d, salvos %d, elements fed (B) %d", loops > 0 ? loopSum / loops : 0.0, loopMax, loops,
