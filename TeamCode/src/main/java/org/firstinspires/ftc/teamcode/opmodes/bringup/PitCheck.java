@@ -30,7 +30,6 @@ import org.firstinspires.ftc.teamcode.subsystems.ElementCounter;
 import org.firstinspires.ftc.teamcode.subsystems.EntryCounter;
 import org.firstinspires.ftc.teamcode.subsystems.FeedWheel;
 import org.firstinspires.ftc.teamcode.subsystems.FlywheelPosition;
-import org.firstinspires.ftc.teamcode.subsystems.LaunchSensor;
 import org.firstinspires.ftc.teamcode.subsystems.Flywheel;
 import org.firstinspires.ftc.teamcode.subsystems.Intake;
 import org.firstinspires.ftc.teamcode.subsystems.PollenCamera;
@@ -203,8 +202,8 @@ public class PitCheck extends LinearOpMode {
     }
 
     /**
-     * The devices the robot runs without (2026-11-20): CS5 (the entry counter, EntryCounter.CS5_PRESENT, OFF by default), CS2 as the launch sensor (LaunchSensor.CS2_PRESENT, OFF by default; CS2 itself is
-     * checked above with the color sensors) and the flywheel position servo. Each is reported as present, absent or switched off; none fails the check when its switch is off.
+     * The devices the robot runs without (2026-11-20): CS5 (the entry counter, EntryCounter.CS5_PRESENT, OFF by default), the beam break (BeamBreak.BEAM_BREAK_PRESENT), the feed wheel and the flywheel position servo (CS2 is a track sensor again since 2026-12-05 and is
+     * checked above with the other color sensors). Each is reported as present, absent or switched off; none fails the check when its switch is off.
      */
     private void checkOptionalDevices() {
         RevColorSensorV3 cs5 = hardwareMap.tryGet(RevColorSensorV3.class, "CS5");
@@ -233,9 +232,6 @@ public class PitCheck extends LinearOpMode {
             record("CS5 (entry counter)", Verdict.PASS, cs5Reading + "; the robot counts on the summed color, not this proximity: the next checks read that");
         }
         if (cs5 != null && cs5Usable) checkCs5Color(cs5);
-        RevColorSensorV3 cs2 = hardwareMap.tryGet(RevColorSensorV3.class, "CS2");
-        record("CS2 (launch sensor)", Verdict.PASS, LaunchSensor.CS2_PRESENT ? (cs2 == null ? (hardwareMap.tryGet(NormalizedColorSensor.class, "CS2") != null ? "the switch is ON but 'CS2' is not a REV Color Sensor V3 (it is a V2 since 2026-12-03): the launch-sensor reader needs a V3, so the launches are not recorded" : "the switch is ON but 'CS2' is not configured: the launches are not recorded") : "switch ON: the code records launches with it (checked above that it answers)")
-                : "switched OFF (LaunchSensor.CS2_PRESENT false): the code does not read it, the launches are not recorded; nothing else depends on it");
         if (hardwareMap.tryGet(Servo.class, FlywheelPosition.SERVO_NAME) != null) record("Flywheel position servo", Verdict.PASS, "'" + FlywheelPosition.SERVO_NAME + "' is configured (pollen / nectar position)");
         else record("Flywheel position servo", Verdict.PASS, "'" + FlywheelPosition.SERVO_NAME + "' is not configured: the robot runs without it (no pollen / nectar position)");
         checkBeamBreak();
@@ -405,11 +401,6 @@ public class PitCheck extends LinearOpMode {
             double sum = c.red + c.green + c.blue + 1e-9;
             double r = c.red / sum, g = c.green / sum, b = c.blue / sum;
             String reading = String.format(Locale.US, "alpha %.3f, distance %.2f cm, shares %.2f/%.2f/%.2f", c.alpha, dist, r, g, b);
-            if (!ElementCounter.inTrack(i)) {   // CS2, at the top of the feed ramp since 2026-11-18: it has no stored empty reading, and its distance means nothing once the launch sensor's fast setting is on
-                if (c.alpha <= 0.0) record(name, Verdict.FAIL, "no usable reading (" + reading + "): check the cable and that it is on its own I2C bus");
-                else record(name, Verdict.PASS, "answers (" + reading + "); on the feed ramp, not compared with an empty reading");
-                continue;
-            }
             if (c.alpha <= 0.0 || Double.isNaN(dist) || dist > 100.0) {
                 record(name, Verdict.FAIL, "no usable reading (" + reading + "): check the cable and that it is on its own I2C bus");
             } else if (!ElementCounter.looksEmpty(i, r, g, b, c.alpha, dist)) {

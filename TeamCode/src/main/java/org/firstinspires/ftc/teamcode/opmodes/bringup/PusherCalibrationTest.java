@@ -10,7 +10,6 @@ import com.qualcomm.robotcore.util.ElapsedTime;
 
 import org.firstinspires.ftc.teamcode.subsystems.ElementCounter;
 import org.firstinspires.ftc.teamcode.subsystems.EntryCounter;
-import org.firstinspires.ftc.teamcode.subsystems.LaunchSensor;
 import org.firstinspires.ftc.teamcode.subsystems.Pusher;
 import org.firstinspires.ftc.teamcode.subsystems.PusherCheck;
 import org.firstinspires.ftc.teamcode.util.RunLog;
@@ -24,19 +23,19 @@ import java.util.Locale;
  * PUSHER CALIBRATION TEST (2026-11-19, the user's request, after the pusher check stopped finding the arm at CS4; built, not yet run on the robot): turns the pusher slowly through its travel with NO ELEMENTS
  * in the robot and records what the arm looks like to EACH color sensor, CS1 to CS5, at every pusher angle.
  *
- *   1. BASELINE   the track empty, the pusher at HOLD, the robot still for STILL_SEC: the empty reading of every sensor (CS1, CS3, CS4: distance, alpha and color shares through the counter; CS2 and CS5: the
- *                 proximity of their own threads).
+ *   1. BASELINE   the track empty, the pusher at HOLD, the robot still for STILL_SEC: the empty reading of every sensor (CS1 to CS4: distance, alpha and color shares through the counter; CS5: the
+ *                 proximity of its own thread).
  *   2. FORWARD    the pusher turns FORWARD (the way a salvo turns) at SWEEP_POWER, open loop (about 120 deg/s), SWEEP_DEG past HOLD (420: the pusher check's sweep, so the arm passes CS4 once at about 327 deg and
  *                 again a turn later) and stops.
  *   3. BACK       the pusher turns back to where step 2 started (HOLD).
  *
- * For every sensor and every pusher angle the log has the raw readings, and every stretch where a sensor sees something (the counter's own presence rule for CS1, CS3, CS4; a proximity rise of PROX_RISE for
- * CS2 and CS5) is listed with the angle range, the peak angle and what the counter would call it (RESULT lines, also on the screen). The PROFILE lines give the strongest signal of each BIN_DEG of pusher
- * angle (the shift of the color shares for CS1, CS3, CS4; the proximity rise for CS2 and CS5), so what the arm looks like to a sensor is there even where the presence rule said no. CS4 is compared with where the
+ * For every sensor and every pusher angle the log has the raw readings, and every stretch where a sensor sees something (the counter's own presence rule for CS1 to CS4; a proximity rise of PROX_RISE for
+ * CS5) is listed with the angle range, the peak angle and what the counter would call it (RESULT lines, also on the screen). The PROFILE lines give the strongest signal of each BIN_DEG of pusher
+ * angle (the shift of the color shares for CS1 to CS4; the proximity rise for CS5), so what the arm looks like to a sensor is there even where the presence rule said no. CS4 is compared with where the
  * pusher check parks the arm (PusherCheck.ARM_CENTER_DEG). Nothing else moves: no drive, no flywheel, no intake.
  *
- * CS5 and CS2: their switches (EntryCounter.CS5_PRESENT, LaunchSensor.CS2_PRESENT) are off in the competition code, so this test turns both ON while it runs and restores them when it ends; a sensor that is not in the
- * hub configuration is still shown as not configured.
+ * CS5: its switch (EntryCounter.CS5_PRESENT) can be off in the competition code, so this test turns it ON while it runs and restores it when it ends; a sensor that is not in the
+ * hub configuration is still shown as not configured. (CS2 is read through the counter like CS1, CS3 and CS4 since it went back into the track, 2026-12-05.)
  *
  * Gamepad 1 (no Start or Back): A starts the step shown (and stops a running one), D-pad left / right goes to the previous / next step (between steps), right bumper logs a NOTE.
  *
@@ -55,19 +54,19 @@ public class PusherCalibrationTest extends LinearOpMode {
     public static double STILL_SEC = 4.0;
     public static double STILL_SETTLE_SEC = 1.0;
     public static double LEAD_SEC = 1.0, TAIL_SEC = 1.0;
-    /** CS2 and CS5 see the arm when their proximity is at least this many counts above the empty median. */
+    /** CS5 sees the arm when its proximity is at least this many counts above the empty median. */
     public static double PROX_RISE = 4.0;
     /** The width of a PROFILE bin (degrees of pusher angle). */
     public static double BIN_DEG = 10.0;
-    /** One of CS1, CS3, CS4 is read this often (ms), cycling; as in the Color Sensor Study. */
+    /** One of CS1 to CS4 is read this often (ms), cycling; as in the Color Sensor Study. */
     public static double SENSOR_READ_PERIOD_MS = 25.0;
     public static long SAMPLE_PERIOD_MS = 40;
 
     private static final String[] NAMES = {"CS1", "CS2", "CS3", "CS4", "CS5"};
     private static final int NS = NAMES.length;
-    /** Sensors read through the ElementCounter (the color ones along the track); CS2 and CS5 are proximity threads. */
-    private static final boolean[] COLOR = {true, false, true, true, false};
-    private static final int CS2 = 1, CS4 = 3, CS5 = 4;
+    /** Sensors read through the ElementCounter (the color ones along the track); CS5 is a proximity thread. */
+    private static final boolean[] COLOR = {true, true, true, true, false};
+    private static final int CS4 = 3, CS5 = 4;
 
     private enum Step {
         BASELINE("1. Empty baseline", false, 0, "Track EMPTY, pusher at HOLD, robot still. A: record the empty readings."),
@@ -91,7 +90,6 @@ public class PusherCalibrationTest extends LinearOpMode {
 
     private ElementCounter counter;
     private EntryCounter cs5;
-    private LaunchSensor cs2;
     private Pusher pusher;
 
     private Step step = Step.BASELINE;
@@ -128,11 +126,10 @@ public class PusherCalibrationTest extends LinearOpMode {
     public void runOpMode() {
         RunLog.open(RunLog.Kind.BRINGUP, "Pusher Calibration Test", hardwareMap);
         double savedReadPeriod = ElementCounter.READ_PERIOD_MS;
-        // the CS5 and CS2 switches are OFF in the competition code (2026-11-20); this test needs to see the arm on both, so it turns them on for its own run and puts them back at the end
-        boolean savedCs5 = EntryCounter.CS5_PRESENT, savedCs2 = LaunchSensor.CS2_PRESENT;
+        // the CS5 switch can be OFF in the competition code; this test needs to see the arm on it, so it turns it on for its own run and puts it back at the end
+        boolean savedCs5 = EntryCounter.CS5_PRESENT;
         EntryCounter.CS5_PRESENT = true;
-        LaunchSensor.CS2_PRESENT = true;
-        RunLog.event(String.format(Locale.US, "SETUP the CS5 and CS2 switches are forced ON for this test (they were CS5 %s, CS2 %s) and restored at the end", savedCs5 ? "on" : "off", savedCs2 ? "on" : "off"));
+        RunLog.event(String.format(Locale.US, "SETUP the CS5 switch is forced ON for this test (it was %s) and restored at the end", savedCs5 ? "on" : "off"));
         try {
             test();
         } catch (Throwable t) {
@@ -141,9 +138,7 @@ public class PusherCalibrationTest extends LinearOpMode {
         } finally {
             ElementCounter.READ_PERIOD_MS = savedReadPeriod;
             EntryCounter.CS5_PRESENT = savedCs5;
-            LaunchSensor.CS2_PRESENT = savedCs2;
             if (cs5 != null) cs5.stop();
-            if (cs2 != null) cs2.stop();
             RunLog.close();
         }
     }
@@ -179,16 +174,15 @@ public class PusherCalibrationTest extends LinearOpMode {
         return sb.toString();
     }
 
-    /** The latest proximity of CS2 or CS5, or -1 when that sensor is not configured. */
+    /** The latest proximity of CS5, or -1 when that sensor is not configured. */
     private int prox(int i) {
-        if (i == CS2) return cs2 == null ? -1 : cs2.latestProx();
         if (i == CS5) return cs5 == null ? -1 : cs5.latestProx();
         return -1;
     }
 
     private boolean present(int i) {
         if (COLOR[i]) return true;
-        return i == CS2 ? cs2 != null && cs2.isStarted() : cs5 != null && cs5.isStarted();
+        return cs5 != null && cs5.isStarted();
     }
 
     // ---- the steps ----
@@ -241,7 +235,7 @@ public class PusherCalibrationTest extends LinearOpMode {
 
     // ---- reads ----
 
-    /** A fresh reading of a color sensor (CS1, CS3, CS4): the read counter moved. */
+    /** A fresh reading of a color sensor (CS1 to CS4): the read counter moved. */
     private void freshColor(int i) {
         double[] r = {counter.lastAlpha(i), counter.lastDistCm(i), counter.lastShare(i, 0), counter.lastShare(i, 1), counter.lastShare(i, 2)};
         if (step == Step.BASELINE) {
@@ -253,7 +247,7 @@ public class PusherCalibrationTest extends LinearOpMode {
         }
     }
 
-    /** A proximity reading of CS2 or CS5, taken every loop. */
+    /** A proximity reading of CS5, taken every loop. */
     private void freshProx(int i) {
         int p = prox(i);
         if (p < 0 || !present(i)) return;
@@ -383,13 +377,12 @@ public class PusherCalibrationTest extends LinearOpMode {
         counter = ElementCounter.tryCreate(hardwareMap);
         if (counter == null) {
             while (!isStopRequested()) {
-                telemetry.addLine("The color sensors CS1, CS3 and CS4 are not all configured. Fix the hub configuration.");
+                telemetry.addLine("The color sensors CS1 to CS4 are not all configured. Fix the hub configuration.");
                 telemetry.update();
             }
             return;
         }
         cs5 = EntryCounter.tryCreate(hardwareMap);
-        cs2 = LaunchSensor.tryCreate(hardwareMap);
         pusher = new Pusher(hardwareMap, Pusher.Reference.ASSUME_AT_HOLD);
         pusher.setAutoCorrect(false);   // nothing moves the arm except the sweeps
 
@@ -397,7 +390,6 @@ public class PusherCalibrationTest extends LinearOpMode {
             counter.update();
             pusher.update();
             if (cs5 != null) cs5.touch();
-            if (cs2 != null) cs2.touch(false);
             telemetry.addLine("Pusher Calibration Test. The pusher is at HOLD now (its zero is assumed here), the track and the ramp are EMPTY. Keep the robot still until Start.");
             addSensorLines();
             telemetry.update();
@@ -405,15 +397,14 @@ public class PusherCalibrationTest extends LinearOpMode {
         if (isStopRequested()) return;
         RunLog.started();
         RunLog.setSampler(columns(), SAMPLE_PERIOD_MS, this::row);
-        RunLog.event(String.format(Locale.US, "SETUP sensor read period %.0f ms, log rows every %d ms, still %.0f s, sweep power %.2f for %.0f deg, CS2 %s, CS5 %s, pusher check parks at %.1f deg",
-                ElementCounter.READ_PERIOD_MS, SAMPLE_PERIOD_MS, STILL_SEC, SWEEP_POWER, SWEEP_DEG, cs2 == null ? "not configured" : "configured", cs5 == null ? "not configured" : "configured",
+        RunLog.event(String.format(Locale.US, "SETUP sensor read period %.0f ms, log rows every %d ms, still %.0f s, sweep power %.2f for %.0f deg, CS5 %s, pusher check parks at %.1f deg",
+                ElementCounter.READ_PERIOD_MS, SAMPLE_PERIOD_MS, STILL_SEC, SWEEP_POWER, SWEEP_DEG, cs5 == null ? "not configured" : "configured",
                 PusherCheck.ARM_CENTER_DEG));
 
         while (opModeIsActive()) {
             counter.update();
             pusher.update();
             if (cs5 != null) cs5.touch();
-            if (cs2 != null) cs2.touch(recording && step.sweep);   // the CS2 thread reads fast while a sweep runs
             for (int i = 0; i < NS; i++) {
                 if (!COLOR[i]) continue;
                 int n = counter.readCount(i);
@@ -423,7 +414,6 @@ public class PusherCalibrationTest extends LinearOpMode {
                 }
             }
             if (recording) {
-                freshProx(CS2);
                 freshProx(CS5);
             }
 
