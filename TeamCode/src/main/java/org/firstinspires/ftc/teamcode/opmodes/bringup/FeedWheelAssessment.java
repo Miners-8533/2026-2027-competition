@@ -110,6 +110,8 @@ public final class FeedWheelAssessment {
         double[] powers = parsePowers(RUN_POWERS);
         RunLog.event(String.format(Locale.US, "WHEEL ASSESS SETUP: sensor %s; still %.1f s; %d parked positions (pulse %.2f s at %.2f, settle %.2f s, read %.2f s); running at %s for %.1f s each, backwards at %.2f for %.1f s; after stop %.1f s; element phase %s; FeedWheel.POWER %.2f, REVERSED %s, intake and flywheel off",
                 SENSOR_NAME, STILL_SEC, PARK_POSITIONS, PULSE_SEC, PULSE_POWER, PARK_SETTLE_SEC, PARK_SEC, Arrays.toString(powers), RUN_SEC, REVERSE_POWER, REVERSE_SEC, AFTER_STOP_SEC, ELEMENT_PHASE, FeedWheel.POWER, FeedWheel.REVERSED));
+        wheel.runSigned(0.0);   // the study had the wheel running with the intake (12:57 run: the still phase read with the wheel at -0.50)
+        op.sleep((long) (PARK_SETTLE_SEC * 1000));
         status("STILL", "wheel stopped");
         Phase still = new Phase("still", "still", 0.0);
         if (!sample(still, STILL_SEC)) return finish(false);

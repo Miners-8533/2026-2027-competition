@@ -120,9 +120,13 @@ public class ElementCounter {
     // CS2 re-measured 2026-12-05 (user: it is a V3 again, back between CS1 and CS3; the old values 0.109, 5.20 cm, 0.220/0.448/0.332 read as OTHER with the track empty, shift 0.055 over the 0.05 ON threshold).
     // PROVISIONAL, from the Intake Count Study run of 12:10:53 (robot-logs/2026-12-05/121053_bringup.log: 108 rows of an empty track, alpha 0.125 to 0.130, 5.7 to 6.1 cm); the shares are not in that log, they are the
     // ones that give its shift of 0.055 against the old values, with red at 0.22 as the four Pit Check readings of that morning (0.22/0.41/0.36 to 0.37). Measure it properly with Color Sensors Test.
-    private static final double[] BASE_ALPHA = {0.209, 0.126, 0.575, 0.128};
-    private static final double[] BASE_DIST = {3.60, 5.80, 3.51, 4.53};
-    private static final double[][] BASE_SHARES = {{0.238, 0.410, 0.352}, {0.220, 0.409, 0.371}, {0.230, 0.428, 0.343}, {0.248, 0.415, 0.337}};
+    // CS1 re-measured 2026-12-05 (user: update the baseline), from the Feed Wheel Assessment of 12:57 (robot-logs/2026-12-05/125718_bringup.log, the track empty, the wheel stopped at 12 positions and running at three powers,
+    // the clearest 40% of 901 stopped readings, none of the 2292 readings read as an element): alpha 0.035, 8.26 cm, 0.211/0.422/0.367. The stored values (0.209, 3.60 cm, 0.238/0.410/0.352) were from before CS1's view
+    // changed: against them the empty CS1 sat at a shift of about 0.033, over the 0.03 OFF threshold, so once anything had lit CS1 it never read empty again (93% of the 611 CS1-occupied readings with nothing in the track
+    // of the 12:58 run were this empty view). The feed wheel is NOT seen by CS1.
+    private static final double[] BASE_ALPHA = {0.035, 0.126, 0.575, 0.128};
+    private static final double[] BASE_DIST = {8.26, 5.80, 3.51, 4.53};
+    private static final double[][] BASE_SHARES = {{0.211, 0.422, 0.367}, {0.220, 0.409, 0.371}, {0.230, 0.428, 0.343}, {0.248, 0.415, 0.337}};
 
     private final NormalizedColorSensor[] color = new NormalizedColorSensor[N];
     private final DistanceSensor[] distance = new DistanceSensor[N];
