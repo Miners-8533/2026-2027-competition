@@ -72,12 +72,17 @@ public class ElementCounter {
     /** Pollen: green at least this many times blue (a dim or far pollen reads about 1.5; the empty views read 1.25-1.45), modest red. */
     public static double POLLEN_MIN_GREEN_OVER_BLUE = 1.5;
     public static double POLLEN_MAX_RED = 0.35;
-    /** Red nectar: red share at least this (0.36-0.38 when it sits further from the sensor, 0.40-0.47 close), red not below green, little blue. */
-    public static double RED_NECTAR_MIN_RED = 0.35;
-    public static double RED_NECTAR_MAX_BLUE = 0.30;
+    // RELAXED 2026-12-05 (user), from the 13:29 Intake Count Study run, where nectar sits at two distances from CS2 and CS3 (CS3: 3.1 cm and alpha 0.24 near, 3.7 cm and alpha 0.15 far) and the far
+    // reads fell under the old limits: red nectar read red 0.30 / green 0.39 / blue 0.30 (the limit was red 0.35, red not below green), blue nectar 0.19 / 0.38 / 0.43 (the limit was blue 0.44 and 0.08 over green).
+    // Replayed on that run's known-load windows: red nectar right 41% -> 79%, blue 67% -> 84%, pollen 99% -> 99%, no read of one kind classified as another. Old values: red 0.35, blue < 0.30, red not below green;
+    // blue 0.44, gap 0.08. The empty views (red 0.21-0.25, blue 0.34-0.37), the pusher arm and pollen (green 0.47 and up) stay outside. One run: check against more nectar.
+    /** Red nectar: red share at least this (0.30-0.31 far from the sensor, 0.37 nearer, 0.42-0.51 close), red not below blue (less 0.01), green at most RED_NECTAR_MAX_GREEN (pollen's is 0.47 and up), blue under RED_NECTAR_MAX_BLUE. */
+    public static double RED_NECTAR_MIN_RED = 0.28;
+    public static double RED_NECTAR_MAX_BLUE = 0.34;
+    public static double RED_NECTAR_MAX_GREEN = 0.42;
     /** Blue nectar: blue share at least this, and at least BLUE_NECTAR_MIN_BLUE_OVER_GREEN above the green share, with little red. */
-    public static double BLUE_NECTAR_MIN_BLUE = 0.44;
-    public static double BLUE_NECTAR_MIN_BLUE_OVER_GREEN = 0.08;
+    public static double BLUE_NECTAR_MIN_BLUE = 0.40;
+    public static double BLUE_NECTAR_MIN_BLUE_OVER_GREEN = 0.04;
     public static double BLUE_NECTAR_MAX_RED = 0.25;
     /** Pusher arm: bluish with GREEN CLOSE TO BLUE (about 0.23 / 0.38 / 0.39); a dim blue nectar has blue well above green. */
     // 2026-11-19 (user, the new normal at CS4): the arm now reads rgb 0.21 to 0.22 / 0.41 to 0.42 / 0.36 to 0.37 at 2.5 to 3.0 cm (Pusher Calibration Test), so the blue floor is 0.34, the green to blue gap 0.10, there is
@@ -194,7 +199,7 @@ public class ElementCounter {
     public static Slot classify(int sensor, double red, double green, double blue, double distCm) {
         if ((ARM_ANY_SENSOR || sensor == ARM_SENSOR) && (!ARM_REQUIRE_DISTANCE || distCm >= ARM_MIN_DIST_CM)
                 && blue >= ARM_MIN_BLUE && blue <= ARM_MAX_BLUE && red <= ARM_MAX_RED && Math.abs(green - blue) <= ARM_MAX_GREEN_BLUE_GAP) return Slot.PUSHER_ARM;
-        if (red >= RED_NECTAR_MIN_RED && red >= green - 0.01 && blue < RED_NECTAR_MAX_BLUE) return Slot.RED_NECTAR;
+        if (red >= RED_NECTAR_MIN_RED && red >= blue - 0.01 && green <= RED_NECTAR_MAX_GREEN && blue < RED_NECTAR_MAX_BLUE) return Slot.RED_NECTAR;
         if (blue >= BLUE_NECTAR_MIN_BLUE && blue - green >= BLUE_NECTAR_MIN_BLUE_OVER_GREEN && red <= BLUE_NECTAR_MAX_RED) return Slot.BLUE_NECTAR;
         if (green >= POLLEN_MIN_GREEN_OVER_BLUE * blue && red <= POLLEN_MAX_RED) return Slot.POLLEN;
         return Slot.OTHER;
@@ -366,6 +371,23 @@ public class ElementCounter {
         int n = 0;
         for (int i = 0; i < N; i++) if (slot[i] == kind) n++;
         return n;
+    }
+
+    /** True for a slot read as nectar of either colour (the colour does not matter for the flywheel position, the capacity or the jam risk). OTHER is NOT counted: it is also the edge of a pollen. */
+    public static boolean isNectar(Slot s) {
+        return s == Slot.RED_NECTAR || s == Slot.BLUE_NECTAR;
+    }
+
+    /** How many sensors read nectar, whichever colour (a nectar spans more than one sensor, so this is a sensor count, not an element count). */
+    public int nectarSensors() {
+        int n = 0;
+        for (int i = 0; i < N; i++) if (isNectar(slot[i])) n++;
+        return n;
+    }
+
+    /** True while any sensor reads nectar of either colour. */
+    public boolean hasNectar() {
+        return nectarSensors() > 0;
     }
 
     // ---- raw readings, for the Color Sensor Study log ----
