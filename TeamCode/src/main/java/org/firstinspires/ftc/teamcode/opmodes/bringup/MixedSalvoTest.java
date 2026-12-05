@@ -29,6 +29,8 @@ import java.util.Locale;
 /**
  * Mixed Salvo Test (written 2026-12-05; builds, NOT run on the robot): fires the production mixed salvo ({@link MixedSalvo}) on a load labelled by hand. It is the same class the TeleOp will use, so what is tested here is what ships.
  *
+ * SENSORS ONLY (2026-12-05, user: "only use the sensors now and do not rely on me labeling"; SENSED_ONLY, default on): there are no labels. The load is the steady reading of CS1 to CS4 (first out first, CS4 first; P pollen, N nectar, ? unclassified, launched as nectar); RB is the single launch button, pressed only when the displayed detection looks right (ignored while the reading is still changing); X logs DETECTION BAD with the steady and instant reading, the stack, the beam break counts and the CS1 flags. B and Y do nothing. Where the text below speaks of labels, read the detected load.
+ *
  * ONE LOOP (2026-12-05, user: "too much granularity on the controls: it should intake at start, then after I label, a single button to launch them all and back to hold, then intake back on"):
  *   INTAKE   the intake runs from Start. Label each element as it goes in: X pollen, B nectar (first in = first out). Y clears the labels.
  *   RB       the one button: the intake stops, the flywheel spins up for the first element's type, and when it is in its band the salvo runs: the arm goes forward in one move per run of one type, stops only where the type changes,
@@ -49,6 +51,11 @@ public class MixedSalvoTest extends LinearOpMode {
 
     public static double TRIGGER_THRESHOLD = 0.3;
     public static int MAX_ELEMENTS = 4;
+    /**
+     * 2026-12-05 (user: "only use the sensors now and do not rely on me labeling"): the load is what the track sensors CS1 to CS4 read (steady for STACK_STEADY_SEC), not X / B labels. RB is the one launch button, pressed only when the detection looks right; X logs
+     * DETECTION BAD with everything the sensors and the beam break read. P pollen, N nectar, ? an unclassified element (launched as a nectar, shown as ?). False: the hand labels of the earlier builds.
+     */
+    public static boolean SENSED_ONLY = true;
     /** The flywheel and pusher currents are read this often (ms) so the log shows an element leaving. */
     public static double SIGNAL_REFRESH_MS = 40.0;
     /** RB waits this long for the flywheel's band (and the servo) before it gives up and goes back to the intake. */
@@ -150,6 +157,9 @@ public class MixedSalvoTest extends LinearOpMode {
     private final ElapsedTime waitClock = new ElapsedTime();
     private double nectarSeenSince = Double.NaN;
     private String lastStack = "", pendingStack = "";
+    private String steadySensed = "", pendingSensed = "";
+    private final ElapsedTime sensedClock = new ElapsedTime();
+    private int badCount = 0;
     private final ElapsedTime stackClock = new ElapsedTime(), emptyClock = new ElapsedTime();
     private boolean emptyCheckPending = false;
     private int beamAtLastCheck = 0, beamThrAtLastCheck = 0;
@@ -203,6 +213,25 @@ public class MixedSalvoTest extends LinearOpMode {
         return s.toString();
     }
 
+    /** A sensed order such as "NP?N" as a load: P pollen, N and ? nectar; the arm (A) is not an element. */
+    private static List<FlywheelPosition.Element> loadFromLetters(String letters) {
+        List<FlywheelPosition.Element> l = new ArrayList<>();
+        for (char ch : letters.toCharArray()) {
+            if (ch == 'P') l.add(FlywheelPosition.Element.POLLEN);
+            else if (ch == 'N' || ch == '?') l.add(FlywheelPosition.Element.NECTAR);
+        }
+        return l;
+    }
+
+    /** DETECTION BAD (X): everything the sensors, the beam break and the full flag read at this moment, for the log. */
+    private void logDetectionBad(ElementCounter counter, BeamBreak beam, BeamThread bt, Cs1FullFlag full, Pusher pusher, double clock) {
+        badCount++;
+        RunLog.event(String.format(Locale.US, "DETECTION BAD #%d at clock %.2f s, flow %s: steady load %s, sensed now %s, stack %s, count %d%s, beam break since the last launch %s (thread %s), CS1 flags gated %s raw %s conf %s, arm %.1f deg past a HOLD | %s",
+                badCount, clock, flow, steadySensed.isEmpty() ? "-" : steadySensed, counter != null && counter.isValid() ? (sensedOrder(counter).isEmpty() ? "-" : sensedOrder(counter)) : "NOT READ", counter != null ? counter.slotsCompact() : "-", counter != null ? counter.count() : -1,
+                counter != null && counter.hasGap() ? ", GAP" : "", beam == null ? "-" : String.valueOf(beam.count() - beamAtLastCheck), bt == null ? "-" : String.valueOf(bt.count() - beamThrAtLastCheck),
+                full.isGated() ? "UP" : "down", full.isRaw() ? "UP" : "down", full.isConf() ? "UP" : "down", pusher.getAnglePastHoldDeg(), counter != null && counter.isValid() ? slotDetail(counter) : "-"));
+    }
+
     /** The load the track sensors read, first out first, as a list: P pollen, N and ? (unclassified: the worst case) nectar, the arm and empty slots left out. */
     private static List<FlywheelPosition.Element> sensedList(ElementCounter c) {
         List<FlywheelPosition.Element> l = new ArrayList<>();
@@ -219,6 +248,17 @@ public class MixedSalvoTest extends LinearOpMode {
         int n = 0;
         for (FlywheelPosition.Element e : l) if (e == FlywheelPosition.Element.NECTAR) n++;
         return n >= 3 || (n == 2 && l.get(3) == FlywheelPosition.Element.POLLEN);
+    }
+
+    /**
+     * The same test on what the track sensors read (first out first, CS4 first, so the last letter is the fourth spot): four elements read, no arm, three or more N, or two N with the fourth not a nectar (a ? counts as a pollen here). The 19:17 run: labels NNN
+     * and NN while the track held four and three, because the extra element was rammed in past the stopped intake and never labelled, so the labels never said "problem" and nothing was cleared.
+     */
+    private static boolean fourthProblemSensed(String sensed) {
+        if (sensed.length() != 4 || sensed.indexOf('A') >= 0) return false;
+        int n = 0;
+        for (int i = 0; i < sensed.length(); i++) if (sensed.charAt(i) == 'N') n++;
+        return n >= 3 || (n == 2 && sensed.charAt(3) != 'N');
     }
 
     /** The arc of the arm the elements take: a pollen W_POLLEN_DEG, a nectar W_NECTAR_DEG. */
@@ -253,7 +293,7 @@ public class MixedSalvoTest extends LinearOpMode {
         if (NECTAR_WAIT_ON_UNCLASSIFIED && c != null && c.isValid()) {
             for (int i = 0; i < ElementCounter.N; i++) if (c.slot(i) == ElementCounter.Slot.OTHER) return "a track sensor reads an unclassified element, a possible nectar (" + c.slotsCompact() + ")";
         }
-        if (NECTAR_WAIT_FROM_LABELS && labels.contains(FlywheelPosition.Element.NECTAR)) return "a nectar was labelled (" + MixedSalvo.letters(labels) + ")";
+        if (NECTAR_WAIT_FROM_LABELS && !SENSED_ONLY && labels.contains(FlywheelPosition.Element.NECTAR)) return "a nectar was labelled (" + MixedSalvo.letters(labels) + ")";
         return null;
     }
 
@@ -296,7 +336,7 @@ public class MixedSalvoTest extends LinearOpMode {
             telemetry.addData("Flywheel", fly != null ? "present" : "NOT in the configuration");
             telemetry.addData("Flywheel position servo", servoOk ? "present" : "MISSING or its positions are not set (" + FlywheelPosition.SERVO_NAME + ")");
             telemetry.addData("Track color sensors CS1 to CS4", counter != null ? "present" : "NOT all configured: the order is labels only");
-            telemetry.addLine("Start: the intake runs. Label each element (X pollen, B nectar), then RB launches them all. Hands out of the launcher.");
+            telemetry.addLine(SENSED_ONLY ? "Start: the intake runs. The track sensors read the load; RB launches it when the detection looks right, X = detection bad. Hands out of the launcher." : "Start: the intake runs. Label each element (X pollen, B nectar), then RB launches them all. Hands out of the launcher.");
             telemetry.update();
         }
         if (isStopRequested() || fly == null || !servoOk || !pusher.isCalibrated()) return;
@@ -320,13 +360,13 @@ public class MixedSalvoTest extends LinearOpMode {
         position.set(FlywheelPosition.Element.NECTAR);   // the servo has no signal between opmodes; nothing jams at the nectar position
         boolean intakeOn = true, prevTrigger = false, checkStarted = false, afterCheck = false, widthFullLogged = false, rbAuto = false;
         int clearStep = 0;
-        FlywheelPosition.Element carry = null;
+        FlywheelPosition.Element carry = null, carryKind = null;
         ElapsedTime clearClock = new ElapsedTime();
         int returnTries = 0;
         ElapsedTime checkClock = new ElapsedTime();
         PusherCheck check = counter != null ? new PusherCheck(pusher, counter) : null;
         RunLog.event(String.format(Locale.US, "PUSHER ZERO: ASSUMED at HOLD at this init (arm %.1f deg past HOLD by definition); the pusher check after each salvo: %s; firm HOLD within %.1f deg, up to %d tries", pusher.getAnglePastHoldDeg(), PUSHER_CHECK_AFTER_SALVO && check != null ? "ON" : "off", FIRM_HOLD_TOL_DEG, FIRM_HOLD_TRIES));
-        RunLog.event("INTAKE on from the start: label each element (X pollen, B nectar), then RB launches them all");
+        RunLog.event(SENSED_ONLY ? "INTAKE on from the start: the load is read by the track sensors CS1 to CS4 (no labels); RB launches it when the detection looks right, X logs DETECTION BAD" : "INTAKE on from the start: label each element (X pollen, B nectar), then RB launches them all");
 
         while (opModeIsActive()) {
             if (check != null && check.isActive()) check.update();   // before the pusher's own update
@@ -374,8 +414,29 @@ public class MixedSalvoTest extends LinearOpMode {
                 }
             }
 
+            // sensors only: the load is the steady reading of the track sensors (INTAKE only; frozen from the press of RB until the load is done)
+            if (SENSED_ONLY) {
+                if (counter != null && counter.isValid()) {
+                    String now = sensedOrder(counter);
+                    if (!now.equals(pendingSensed)) {
+                        pendingSensed = now;
+                        sensedClock.reset();
+                    } else if (!now.equals(steadySensed) && sensedClock.seconds() >= STACK_STEADY_SEC) {
+                        steadySensed = now;
+                    }
+                }
+                if (flow == Flow.INTAKE) {
+                    List<FlywheelPosition.Element> detected = loadFromLetters(steadySensed);
+                    if (!detected.equals(order)) {
+                        order.clear();
+                        order.addAll(detected);
+                    }
+                }
+            }
+
             boolean back = gamepad1.back;
             boolean aEdge = gamepad1.aWasPressed(), xEdge = gamepad1.xWasPressed(), bEdge = gamepad1.bWasPressed(), yEdge = gamepad1.yWasPressed();
+            boolean autoPress = rbAuto;
             boolean lbEdge = gamepad1.leftBumperWasPressed(), rbEdge = gamepad1.rightBumperWasPressed() || rbAuto;
             rbAuto = false;
             boolean upEdge = gamepad1.dpadUpWasPressed(), downEdge = gamepad1.dpadDownWasPressed(), leftEdge = gamepad1.dpadLeftWasPressed(), rightEdge = gamepad1.dpadRightWasPressed();
@@ -400,8 +461,11 @@ public class MixedSalvoTest extends LinearOpMode {
                 }
             }
 
-            // the labels (INTAKE only)
-            if (xEdge || bEdge) {
+            // the labels (INTAKE only); with SENSED_ONLY there are none: X says the detection is bad
+            if (SENSED_ONLY) {
+                if (xEdge) logDetectionBad(counter, beam, bt, full, pusher, runClock.seconds());
+                if (bEdge) RunLog.event("B: nothing to do, the load comes from the track sensors (X = detection bad)");
+            } else if (xEdge || bEdge) {
                 if (flow != Flow.INTAKE) {
                     RunLog.event("LABEL ignored: a salvo is running (" + flow + ")");
                 } else if (order.size() >= MAX_ELEMENTS) {
@@ -424,6 +488,8 @@ public class MixedSalvoTest extends LinearOpMode {
                     } else {
                         RunLog.event("BACK + Y ignored: a salvo is running (" + flow + ")");
                     }
+                } else if (SENSED_ONLY) {
+                    RunLog.event("Y: nothing to clear, the load comes from the track sensors (Back + Y takes the arm to the HOLD)");
                 } else if (flow == Flow.INTAKE) {
                     RunLog.event("LABELS cleared (" + (order.isEmpty() ? "empty" : MixedSalvo.letters(order)) + ")");
                     order.clear();
@@ -445,14 +511,30 @@ public class MixedSalvoTest extends LinearOpMode {
             if (rbEdge) {
                 if (flow != Flow.INTAKE) {
                     RunLog.event("RB ignored: a salvo is running (" + flow + ")");
+                } else if (SENSED_ONLY && (counter == null || !counter.isValid())) {
+                    RunLog.event("RB refused: the track sensors are not being read");
+                } else if (SENSED_ONLY && !autoPress && !sensedOrder(counter).equals(steadySensed)) {
+                    RunLog.event(String.format(Locale.US, "RB ignored: the sensors are still changing (now %s, steady %s); press again when the reading holds", sensedOrder(counter).isEmpty() ? "-" : sensedOrder(counter), steadySensed.isEmpty() ? "-" : steadySensed));
+                } else if (SENSED_ONLY && autoPress && !sensedOrder(counter).equals(steadySensed)) {
+                    // after the clear the sensors' reading is the load now, steady or not
+                    steadySensed = sensedOrder(counter);
+                    pendingSensed = steadySensed;
+                    order.clear();
+                    order.addAll(loadFromLetters(steadySensed));
+                    rbAuto = true;   // try again next loop with the load as read now
+                    RunLog.event("RB (after the clear): the load is taken as the sensors read it now: " + (steadySensed.isEmpty() ? "-" : steadySensed));
                 } else if (order.isEmpty()) {
-                    RunLog.event("RB refused: label the elements first (X pollen, B nectar)");
+                    RunLog.event(SENSED_ONLY ? "RB refused: the track sensors read no element" : "RB refused: label the elements first (X pollen, B nectar)");
                 } else if (waitMoving) {
                     RunLog.event("RB ignored: the arm is still moving to the nectar wait position");
-                } else if (CLEAR_FOURTH_ENABLED && fourthProblem(order)) {
-                    RunLog.event(String.format(Locale.US, "CLEAR 4TH: the load %s does not fit (the fourth element would be forced out by the sweep): %s; the first three are launched, stack now %s, count %d", MixedSalvo.letters(order),
+                } else if (SENSED_ONLY && autoPress && CLEAR_FOURTH_ENABLED && fourthProblemSensed(sensedOrder(counter))) {
+                    RunLog.event(String.format(Locale.US, "RB after the clear: the sensors still read %s (a problem load); not clearing again and not launching: press RB when you want it, X if the detection is bad, A/outtake to take an element out", sensedOrder(counter)));
+                } else if (CLEAR_FOURTH_ENABLED && (counter != null && counter.isValid() ? fourthProblemSensed(sensedOrder(counter)) : fourthProblem(order))) {
+                    RunLog.event(String.format(Locale.US, "CLEAR 4TH: the load %s (the track sensors read %s) does not fit (the fourth element would be forced out by the sweep): %s; the first three are launched, stack now %s, count %d", MixedSalvo.letters(order), counter != null && counter.isValid() ? sensedOrder(counter) : "-",
                             CLEAR_RETAIN ? String.format(Locale.US, "feed wheel backward %.1f s with the intake stopped, then the intake out %.2f s, then the wheel forward again", CLEAR_WHEEL_BACK_SEC, CLEAR_INTAKE_OUT_SEC) : String.format(Locale.US, "feed wheel backward and the intake out until CS1 reads clear (at most %.1f s)", CLEAR_EJECT_SEC),
                             counter != null ? counter.slotsCompact() : "-", counter != null ? counter.count() : -1));
+                    String sensedNow = counter != null && counter.isValid() ? sensedOrder(counter) : "";
+                    carryKind = sensedNow.length() == 4 ? (sensedNow.charAt(3) == 'N' ? FlywheelPosition.Element.NECTAR : FlywheelPosition.Element.POLLEN) : order.get(order.size() - 1);
                     clearStep = 0;
                     clearClock.reset();
                     flow = Flow.CLEAR;
@@ -502,7 +584,7 @@ public class MixedSalvoTest extends LinearOpMode {
                     // a nectar in the track (or labelled): the arm waits further into the ramp so the track is longer
                     if (NECTAR_WAIT_ENABLED && !waitMoving && pusher.isStopped()) {
                         String why = nectarReason(counter, order);
-                        boolean sensorOnly = why != null && !(NECTAR_WAIT_FROM_LABELS && order.contains(FlywheelPosition.Element.NECTAR));
+                        boolean sensorOnly = why != null && !(NECTAR_WAIT_FROM_LABELS && !SENSED_ONLY && order.contains(FlywheelPosition.Element.NECTAR));
                         if (why == null) nectarSeenSince = Double.NaN;
                         else if (sensorOnly) {
                             if (Double.isNaN(nectarSeenSince)) nectarSeenSince = runClock.seconds();
@@ -674,7 +756,8 @@ public class MixedSalvoTest extends LinearOpMode {
                             clearClock.reset();
                             RunLog.event("CLEAR 4TH step 3: the intake stops, the wheel runs forward again");
                         } else if (clearStep == 2 && clearClock.seconds() >= CLEAR_SETTLE_SEC) {
-                            carry = order.remove(order.size() - 1);
+                            if (order.size() >= 4) order.remove(order.size() - 1);   // labels for the fourth: it goes; fewer labels (the extra was rammed in unlabelled): none to remove
+                            carry = carryKind;
                             RunLog.event(String.format(Locale.US, "CLEAR 4TH done: the fourth (%s) is held back for after the salvo; labels now %s; stack %s, count %d, CS1 %s", carry == FlywheelPosition.Element.NECTAR ? "N" : "P", MixedSalvo.letters(order),
                                     counter != null ? counter.slotsCompact() : "-", counter != null ? counter.count() : -1, counter != null ? counter.slot(0) : "-"));
                             rbAuto = true;
@@ -687,7 +770,7 @@ public class MixedSalvoTest extends LinearOpMode {
                             clearStep = 2;
                             clearClock.reset();
                         } else if (clearStep == 2 && clearClock.seconds() >= CLEAR_SETTLE_SEC) {
-                            order.remove(order.size() - 1);
+                            if (order.size() >= 4) order.remove(order.size() - 1);
                             RunLog.event(String.format(Locale.US, "CLEAR 4TH done: the fourth is gone; labels now %s; stack %s, count %d", MixedSalvo.letters(order), counter != null ? counter.slotsCompact() : "-", counter != null ? counter.count() : -1));
                             rbAuto = true;
                             flow = Flow.INTAKE;
@@ -699,12 +782,15 @@ public class MixedSalvoTest extends LinearOpMode {
                     break;
             }
             if (finishLoad) {
-                if (carry != null) {
+                if (carry != null && SENSED_ONLY) {
+                    RunLog.event("CLEAR 4TH: the held-back element is in the intake; the sensors will read it once it is in");
+                    carry = null;
+                } else if (carry != null) {
                     order.add(carry);   // the held-back fourth is in the intake: the intake takes it in now and it is the first label of the next load
                     RunLog.event("CLEAR 4TH: the held-back element is labelled again: " + MixedSalvo.letters(order));
                     carry = null;
                 }
-                RunLog.event(String.format(Locale.US, "LOAD DONE: the arm is %.1f deg past a HOLD; the labels are cleared and the intake runs again", pusher.getAnglePastHoldDeg()));
+                RunLog.event(String.format(Locale.US, "LOAD DONE: the arm is %.1f deg past a HOLD; the load is cleared and the intake runs again", pusher.getAnglePastHoldDeg()));
                 intakeOn = true;
                 emptyCheckPending = true;
                 if (beam != null) beamAtLastCheck = beam.count();   // the passes counted for the next load start here
@@ -753,9 +839,15 @@ public class MixedSalvoTest extends LinearOpMode {
             if (counter == null) logSlots = "";
             RunLog.tick();
 
-            telemetry.addData("Step", flow == Flow.INTAKE ? "INTAKE: label each element, RB launches them all" : flow == Flow.SPINUP ? "SPINNING UP for the first element" : flow == Flow.SALVO
+            telemetry.addData("Step", flow == Flow.INTAKE ? (SENSED_ONLY ? "INTAKE: the sensors read the load, RB launches it when it looks right" : "INTAKE: label each element, RB launches them all") : flow == Flow.SPINUP ? "SPINNING UP for the first element" : flow == Flow.SALVO
                     ? String.format(Locale.US, "LAUNCHING group %d of %d (%s)", salvo.getGroup() + 1, salvo.getGroupCount(), salvo.currentType()) : flow == Flow.RETURN ? "BACK TO HOLD" : "HALTED: BACK + Y to go to HOLD");
-            telemetry.addData("Labels (first out first)", order.isEmpty() ? "(none: X pollen, B nectar)" : MixedSalvo.letters(order));
+            if (SENSED_ONLY) {
+                String nowS = counter != null && counter.isValid() ? sensedOrder(counter) : "NOT READ";
+                telemetry.addData("DETECTED LOAD (first out first)", String.format(Locale.US, "%s%s   (P pollen, N nectar, ? unclassified = launched as nectar)   detection-bad presses %d", steadySensed.isEmpty() ? "(none)" : steadySensed,
+                        !nowS.equals(steadySensed) && !(nowS.isEmpty() && steadySensed.isEmpty()) ? "   ...reading now " + (nowS.isEmpty() ? "(none)" : nowS) + " (settling)" : "", badCount));
+            } else {
+                telemetry.addData("Labels (first out first)", order.isEmpty() ? "(none: X pollen, B nectar)" : MixedSalvo.letters(order));
+            }
             telemetry.addData("Track sensors", counter == null ? "not configured" : !counter.isValid() ? "NOT READ RECENTLY" : String.format(Locale.US, "%s   sensed order %s (labels %s)   count %d%s", counter.stackString(),
                     sensedOrder(counter).isEmpty() ? "-" : sensedOrder(counter), order.isEmpty() ? "-" : MixedSalvo.letters(order), counter.count(), counter.hasGap() ? "   GAP" : ""));
             telemetry.addData("CS1 full flag (gated / raw / colour-confirmed)", counter == null ? "no track sensors" : String.format(Locale.US, "%s / %s / %s (CS1 %s, gate %s)", full.isGated() ? "UP" : "down", full.isRaw() ? "UP" : "down", full.isConf() ? "UP" : "down", full.isOccupied() ? "reads an element" : "clear", full.gateOpen() ? "open" : "closed"));
@@ -768,7 +860,8 @@ public class MixedSalvoTest extends LinearOpMode {
             telemetry.addData("Flywheel", "%.0f of %.0f ticks/s   %s", fly.getVelocity(), fly.getTargetVelocity(), fly.getTargetVelocity() <= 0.0 ? "off" : fly.isInLaunchBand() ? "in the band" : "NOT in the band");
             telemetry.addData("Last salvo", lastResult);
             telemetry.addData("Number (Back + D-pad)", "> %s", paramText(selected));
-            telemetry.addLine("X pollen, B nectar, Y clear labels | RB launch all and back to HOLD | A cancel | Back + Y arm to HOLD | D-pad left = all scored, right = one missed");
+            telemetry.addLine(SENSED_ONLY ? "RB launch the detected load and back to HOLD (only when the detection looks right) | X = detection BAD (log) | A cancel | Back + Y arm to HOLD | D-pad left = all scored, right = one missed"
+                    : "X pollen, B nectar, Y clear labels | RB launch all and back to HOLD | A cancel | Back + Y arm to HOLD | D-pad left = all scored, right = one missed");
             telemetry.update();
         }
         if (bt != null) {
