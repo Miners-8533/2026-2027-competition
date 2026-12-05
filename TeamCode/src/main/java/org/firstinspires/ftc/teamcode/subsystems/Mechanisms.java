@@ -49,6 +49,15 @@ import java.util.Locale;
 public class Mechanisms {
 
     public static double LAUNCH_TIMEOUT_SEC = 3.0;
+    /**
+     * Nectar mode (2026-12-05, user): the load decides the flywheel position and speed, from the element counter, with no operator input. While the robot is idle (no launch queued, no salvo running) the load counts as
+     * NECTAR when any sensor reads nectar of either colour (a mixed load counts as nectar), else POLLEN; a launch request keeps whatever was decided, and a salvo keeps it to the end. Nectar moves the flywheel to
+     * FlywheelPosition.NECTAR_POSITION and adds NECTAR_SPEED_DELTA to the launch speed. Off: the pollen position and the pollen speed always (the behaviour before). Not used by the tuning opmodes (they set the speed or the
+     * map switch themselves).
+     */
+    public static boolean NECTAR_MODE = true;
+    /** Ticks/s added to the launch speed (map or grid, and the operator's trim) for a NECTAR load. 0 until the launch map tuner finds it (user, 2026-12-05); Launch Trim saw about +100 over pollen, only a hint. */
+    public static double NECTAR_SPEED_DELTA = 0.0;
     /** True: while a launch is queued or a salvo runs, and for BURST_LOG_AFTER_SEC after it, the log writes a sample row on every loop (see RunLog.setBurst). */
     public static boolean BURST_LOG_SALVOS = true;
     public static double BURST_LOG_AFTER_SEC = 0.6;
@@ -220,6 +229,7 @@ public class Mechanisms {
     private boolean stopScheduled = false;
     private boolean stowPending = false;
     private boolean useLaunchMap = true;
+    private boolean nectarLoad = false;        // the load decided by the counter while idle: true = nectar (position and speed delta)
     private boolean speedSetByOpMode = false;   // the Launch Tuner works the speed out itself: no "launch map empty" warning
     private double manualSetpoint = 1350.0;   // ticks/s; used while the launch map is empty, tuned with the operator's D-pad
     private double speedTrim = 0.0;            // ticks/s added to the launch map's speed, nudged with the operator's D-pad
@@ -1143,9 +1153,22 @@ public class Mechanisms {
                 setOpenCell(near);
             }
         }
+        // nectar mode: decided only while idle, so a salvo of a mixed load does not change its position or speed as the elements leave
+        boolean nectarModeOn = NECTAR_MODE && useLaunchMap && !speedSetByOpMode;
+        if (nectarModeOn && !launchQueued && !salvoActive && counter != null && counter.isValid()) {
+            boolean nectarNow = counter.hasNectar();
+            if (nectarNow != nectarLoad) {
+                nectarLoad = nectarNow;
+                RunLog.event("LOAD TYPE -> " + (nectarLoad ? "NECTAR" : "POLLEN") + " (counter stack " + counter.slotsCompact() + ")");
+            }
+        }
+        if (nectarModeOn && flywheelPosition != null && flywheelPosition.isConfigured()) {
+            flywheelPosition.set(nectarLoad ? FlywheelPosition.Element.NECTAR : FlywheelPosition.Element.POLLEN);   // moves only when the load type (or its position) changed
+        }
+        double nectarDelta = nectarModeOn && nectarLoad ? NECTAR_SPEED_DELTA : 0.0;
         lastDistance = fixedDistanceIn > 0.0 ? fixedDistanceIn : dashDistanceIn > 0.0 ? dashDistanceIn : openCell.distanceFrom(pose);
         boolean mapAvailable = useLaunchMap && !LaunchMap.isEmpty();
-        lastSetpoint = mapAvailable ? Math.max(0.0, LaunchMap.velocityFor(lastDistance) + speedTrim) : manualSetpoint;
+        lastSetpoint = mapAvailable ? Math.max(0.0, LaunchMap.velocityFor(lastDistance) + speedTrim + nectarDelta) : manualSetpoint;
         // the 2-D launch grid: looked up every loop (so its answer can be logged beside the map's), used only when the switch is on and it has a speed for this spot
         // during a Hive Dash it is looked up for the launch spot, so the flywheel is at its speed on arrival (as the map's dash distance does); in backup mode (no pose) there is no grid
         boolean dashSpot = dashDistanceIn > 0.0 && !Double.isNaN(dashSpotX);
@@ -1157,7 +1180,7 @@ public class Mechanisms {
         gridNow = isGridOn() && fixedDistanceIn <= 0.0 ? LaunchGridMap.lookup(gridCell, gridX, gridY) : null;
         gridSpeedUsed = gridNow != null && gridNow.hasValues();
         if (gridSpeedUsed) {
-            lastSetpoint = Math.max(0.0, gridNow.speed + speedTrim);
+            lastSetpoint = Math.max(0.0, gridNow.speed + speedTrim + nectarDelta);
             mapAvailable = true;
         }
         // a dead flywheel encoder: no closed loop, so every launch is the same base power (Flywheel.LOST_BASE_SETPOINT) moved only by the speed trim

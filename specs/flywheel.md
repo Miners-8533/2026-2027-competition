@@ -65,7 +65,7 @@ with base power 0.40 for base speed 1350 ticks/s and top speed 2200 ticks/s. The
 
 **Purpose.** Hold the flywheel in the position the launch speeds were measured at.
 
-- Two named positions, POLLEN and NECTAR. **This branch only ever commands POLLEN.** There is no switch, toggle or automatic change.
+- Two named positions, POLLEN and NECTAR. **Nectar mode (2026-12-05, `Mechanisms.NECTAR_MODE`, default on, built, not run on the robot):** while idle (no launch queued, no salvo running) the element counter decides the load: any sensor reading nectar of either colour (a mixed load too) is a NECTAR load, else POLLEN. The servo follows it, and a NECTAR load adds `NECTAR_SPEED_DELTA` ticks/s to the launch speed (0 until the launch map tuner finds it). A launch request and a salvo keep the decision. The tuning opmodes (those that turn the launch map off or set the speed themselves) are not touched. With the switch off only POLLEN is commanded.
 - Nothing is commanded when the object is built: the servo's position is unknown until the first command.
 - Who commands POLLEN first:
   - the autos and the tuning opmodes, when their mechanisms are built at INIT;
