@@ -68,6 +68,13 @@ public class MixedSalvoTest extends LinearOpMode {
     /** While the flywheel spins up (RB), the arm goes forward to the launch-ready angle of the load ({@link MixedSalvo#launchReadyDeg}: the first element's predicted exit less READY_MARGIN_DEG, at most 141): a shorter first move, and the first element is near the wheel. */
     public static boolean READY_MOVE_ENABLED = true;
     public static boolean NECTAR_WAIT_FROM_LABELS = true;
+    /**
+     * 2026-12-05 (user: one or more nectar causes the move; the logs of 17:45 and 17:48): a sensor reading OTHER (unclassified) also counts as a possible nectar for the wait. CS2 and CS3 read nectar as OTHER often (the 17:45 PNNP load had `..OP` while the wait had not started),
+     * and a pollen reads as pollen well, so an unclassified element is more likely a nectar than not. A phantom OTHER only moves the arm 30 deg forward and back.
+     */
+    public static boolean NECTAR_WAIT_ON_UNCLASSIFIED = true;
+    /** The arm waits within this many degrees of the wait angle (before 2026-12-05 the wait move only started from the HOLD, so an arm resting anywhere else never went to it). */
+    public static double NECTAR_WAIT_TOL_DEG = 8.0;
     /** The track sensors' stack must read the same this long before a change is logged (CS2 and CS3 flicker). */
     public static double STACK_STEADY_SEC = 0.25;
     /** The arm counts as near CS4 within this many degrees of HOLD either way (Mechanisms.ARM_NEAR_*_DEG). */
@@ -95,7 +102,8 @@ public class MixedSalvoTest extends LinearOpMode {
     private double logTurned, logVel, logTarget;
     private String logState = "", logPosition = "", logSlots = "";
     // the track sensors and the nectar wait position
-    private boolean waitMoving = false, atWait = false, waitToHold = false, readyMoving = false;
+    private boolean waitMoving = false, atWait = false, waitToHold = false, readyMoving = false, waitBeyondLogged = false;
+    private final ElapsedTime waitClock = new ElapsedTime();
     private String lastStack = "", pendingStack = "";
     private final ElapsedTime stackClock = new ElapsedTime(), emptyClock = new ElapsedTime();
     private boolean emptyCheckPending = false;
@@ -175,6 +183,9 @@ public class MixedSalvoTest extends LinearOpMode {
     /** Why the arm should wait at the nectar wait position now, or null: the track sensors read a nectar, or (NECTAR_WAIT_FROM_LABELS) a B was labelled. */
     private String nectarReason(ElementCounter c, List<FlywheelPosition.Element> labels) {
         if (c != null && c.isValid() && c.hasNectar()) return "the track sensors read nectar (" + c.slotsCompact() + ")";
+        if (NECTAR_WAIT_ON_UNCLASSIFIED && c != null && c.isValid()) {
+            for (int i = 0; i < ElementCounter.N; i++) if (c.slot(i) == ElementCounter.Slot.OTHER) return "a track sensor reads an unclassified element, a possible nectar (" + c.slotsCompact() + ")";
+        }
         if (NECTAR_WAIT_FROM_LABELS && labels.contains(FlywheelPosition.Element.NECTAR)) return "a nectar was labelled (" + MixedSalvo.letters(labels) + ")";
         return null;
     }
@@ -403,12 +414,29 @@ public class MixedSalvoTest extends LinearOpMode {
                     position.set(spinning && !order.isEmpty() ? first : FlywheelPosition.Element.NECTAR);
                     fly.setTargetVelocity(spinning ? firstSpeed : 0.0);
                     // a nectar in the track (or labelled): the arm waits further into the ramp so the track is longer
-                    if (NECTAR_WAIT_ENABLED && !atWait && !waitMoving && pusher.isStopped() && Math.abs(pusher.getAnglePastHoldDeg()) <= Pusher.HOLD_TOLERANCE_DEG) {
+                    if (NECTAR_WAIT_ENABLED && !waitMoving && pusher.isStopped()) {
                         String why = nectarReason(counter, order);
-                        if (why != null) {
-                            double waitDeg = waitDegFor(counter, order);
+                        double waitDeg = waitDegFor(counter, order);
+                        double nowDeg = pusher.getAnglePastHoldDeg();
+                        if (why != null && !atWait && Math.abs(nowDeg - waitDeg) <= NECTAR_WAIT_TOL_DEG) {
+                            // the arm already rests at the wait position (left there, or reached by hand): count it as waiting, no move
+                            atWait = true;
+                            RunLog.event(String.format(Locale.US, "NECTAR WAIT: %s: the arm already rests at %.1f deg past the HOLD (wait angle %.0f), no move", why, nowDeg, waitDeg));
+                        } else if (why != null && !atWait && nowDeg > waitDeg + NECTAR_WAIT_TOL_DEG) {
+                            if (!waitBeyondLogged) {
+                                waitBeyondLogged = true;
+                                RunLog.event(String.format(Locale.US, "NECTAR WAIT NOT POSSIBLE: %s, but the arm rests at %.1f deg past the HOLD, beyond the wait angle %.0f (Back + Y takes it to the nearest HOLD)", why, nowDeg, waitDeg));
+                            }
+                        } else if (why != null && !atWait && nowDeg >= -NECTAR_WAIT_TOL_DEG) {
+                            waitBeyondLogged = false;
                             RunLog.event(String.format(Locale.US, "NECTAR WAIT: %s: the arm goes from %.1f to %.0f deg past the HOLD (NECTAR_WAIT_DEG %.0f, the load's launch-ready angle %.0f)", why, pusher.getAnglePastHoldDeg(), waitDeg, NECTAR_WAIT_DEG,
                                     MixedSalvo.launchReadyDeg(loadForAngles(counter, order))));
+                            pusher.startPositionMove(pusher.getNearestHoldTicks() + waitDeg * Pusher.TICKS_PER_REV / 360.0);
+                            waitMoving = true;
+                        } else if (atWait && why != null && Math.abs(nowDeg - waitDeg) > NECTAR_WAIT_TOL_DEG && waitClock.seconds() > 1.0) {
+                            // the arm was pushed off the wait position (the elements or the intake): back to it
+                            waitClock.reset();
+                            RunLog.event(String.format(Locale.US, "NECTAR WAIT: the arm has left the wait position (%.1f deg past the HOLD, wait angle %.0f): it goes back", nowDeg, waitDeg));
                             pusher.startPositionMove(pusher.getNearestHoldTicks() + waitDeg * Pusher.TICKS_PER_REV / 360.0);
                             waitMoving = true;
                         }
