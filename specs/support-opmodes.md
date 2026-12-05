@@ -8,7 +8,7 @@ Opmodes that are not run in matches: checks, tuners, studies and build aids. Eac
 |---|---|---|---|
 | Pit Check (robot on blocks) | Bring-up | yes | pitcheck |
 | Launch Tuner | Bring-up | hidden | bringup |
-| Launch Grid Tuner | Bring-up | hidden | bringup |
+| Launch Grid Tuner | Bring-up | yes (again from 2026-12-04, for the retune after the launch angle changed) | bringup |
 | Intake Count Study (the CS Pass Study, renamed 2026-12-03) | Bring-up | yes | bringup |
 | Flywheel Step Study | Bring-up | hidden | bringup |
 | Color Sensor Study | Bring-up | hidden | bringup |
@@ -211,7 +211,22 @@ The alliance is assumed blue: the start is the blue default start against the re
 | Left trigger (hold) | intake OUT |
 | Back | clear a pusher fault; held 1 s, reseed the pose to the start |
 
-**Settings read at INIT.** `START_INDEX`: start the sweep at this position in the list of spots that will be visited, counted from 0, so 0 is its first spot; a value past the end means the last spot. The earlier spots stay in the list, and X can go back to them. `RETEST_SPOTS`: visit only these spots, a comma list of spot numbers with ranges, such as `8-10,22-30`; the spots keep their numbers. `EXTRA_SPOTS`: extra positions as `x,y;x,y`, visited last and numbered from 101; each must pass the grid's rules. `CARRY_TRIMS` (off): start a spot with the previous spot's trims; otherwise they start at 0.
+**The default sweep: 20 spots a cell** (2026-12-04, the user; the full grid has 30 and 29). The launch angle of the robot was changed, so every spot has to be tuned again. The user's rule for the cut: keep the important spots, and spread the rest so that the extremes of the full grid are still explored. The important spots are where the 217 match salvos of the Novi Qualifier (2026-11-21) were launched (blue frame) and the spots beside the autos' launch spots. The spots keep their numbers in the full grid, so the log lines and the data tools are unchanged.
+
+| Cell | Wall column | Middle column | Column nearest the cell | Extra spots | Left out |
+|---|---|---|---|---|---|
+| Near (rear), `NEAR_SPOTS` | 1-6 (y 58 to 0: where nearly every salvo went from), 8, 10 (y -36, -58) | every other spot: 11, 13, 15, 17, 19, 21 (y -58 to 58), and 18 (beside the autos' rear launch spot) | every other spot: 22, 24, 26, 28, 30 (y 58 to -36) | none | 7, 9, 12, 14, 16, 20, 23, 25, 27, 29 |
+| Far (audience), `FAR_SPOTS` | 21-25 (y 58 to -12), 27, 29 (y -36, -58) | every other spot: 10, 12, 14, 16, 18, 20 (y -58 to 58) | every other spot: 1, 3, 5, 7, 9 (y 59 to -36) | (58, 10) and (56, 20), numbered 101 and 102 | 2, 4, 6, 8, 11, 13, 15, 17, 19, 26, 28 |
+
+Every corner of the full grid is visited, and every spot left out lies between two that are.
+
+- **Why the two extra spots.** Half of the salvos into the audience cell went from x 55 to 62, y 5 to 25. The full grid has no spot there (its lattice points beside the audience-wall flower fail on the flower stand), so the grid only interpolated across that gap, with the no-shot spots that blocked launches in the playoffs beside it.
+- **What the Novi launches also show.** Every salvo into the rear cell went from x -67 to -54: on or behind the wall column, where the grid extrapolates. The tuner cannot put a spot nearer the wall than its 3 in margin allows.
+- **A spot that is not visited** gets an estimate from its measured neighbours when the table is made ([tools.md](tools.md)), marked as estimated. The estimate always says a shot works, so a no-shot limit that runs between two visited spots is only known to the nearer one.
+- **Before the new table is made, the runs of 2026-11 must be taken out of `tools/launchgrid/data`:** the table maker takes every run in that folder and a later run only replaces the spots it measured again, so the old launch angle's values would stay for every spot that was left out.
+- A `RETEST_SPOTS` list replaces the default sweep and its extra spots; set `NEAR_SPOTS` or `FAR_SPOTS` empty for the whole grid.
+
+**Settings read at INIT.** `START_INDEX`: start the sweep at this position in the list of spots that will be visited, counted from 0, so 0 is its first spot; a value past the end means the last spot. The earlier spots stay in the list, and X can go back to them. `RETEST_SPOTS`: visit only these spots, a comma list of spot numbers with ranges, such as `8-10,22-30`; the spots keep their numbers; empty (the default) means the cell's default sweep below. `EXTRA_SPOTS`: extra positions as `x,y;x,y`, visited last and numbered from 101; each must pass the grid's rules. `CARRY_TRIMS` (off): start a spot with the previous spot's trims; otherwise they start at 0.
 
 **Visiting order.** A serpentine over the columns (x), the column nearest the start first. Inside a column the spots are taken along y, beginning at the end nearer to where the column before finished.
 

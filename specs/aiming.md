@@ -122,7 +122,7 @@ The spot generator (used by the tuning opmode) keeps a lattice point for a cell 
 3. the shot is within 75 deg of the opening's normal;
 4. the robot, turned to its aim heading there, overlaps no hive support or flower stand (with the route planner's margin) and fits inside the walls less 3 in.
 
-A point that fails only on a wall is slid toward the field center, up to 8 in: on each axis it is moved by as much as the robot's rectangle is over the limit, and that is repeated until it fits. The lattice is centered on the field with a 12 in pitch, giving about 30 spots per cell, visited as a serpentine sweep.
+A point that fails only on a wall is slid toward the field center, up to 8 in: on each axis it is moved by as much as the robot's rectangle is over the limit, and that is repeated until it fits. The lattice is centered on the field with a 12 in pitch, giving about 30 spots per cell, visited as a serpentine sweep. From 2026-12-04 the tuner's default sweep visits 20 of them per cell, with two extra spots for the audience cell ([support-opmodes.md](support-opmodes.md) section 2.2).
 
 ### 4.5 The grid is the launch method of the TeleOp (2026-11-18) and of the shown autos (2026-11-19 to 21); used at the Novi Qualifier
 

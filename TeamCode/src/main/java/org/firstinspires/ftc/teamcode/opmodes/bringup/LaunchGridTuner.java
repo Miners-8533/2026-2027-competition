@@ -5,7 +5,6 @@ import com.acmerobotics.dashboard.config.Config;
 import com.acmerobotics.dashboard.telemetry.MultipleTelemetry;
 import com.acmerobotics.dashboard.telemetry.TelemetryPacket;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
-import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
@@ -66,14 +65,13 @@ import java.util.Locale;
  * first second: keep the intake empty then). Score a run with `python tools/logs/cs5_vs_cs2.py <log>`: CS2's count of the elements that LEFT is the label for what CS5 counted going in, and each salvo is listed with its spot.
  */
 @Config
-@Disabled   // hidden from the Driver Station (2026-11-20, user: only Solo, Daryl, TeleOp - Competition, Pusher Calibration Test and Pit Check are shown); remove this line and the import to use it again
 @TeleOp(name = "Launch Grid Tuner", group = "Bring-up")
 public class LaunchGridTuner extends LinearOpMode {
 
     public static double START_X_IN = -63.4;
     public static double START_Y_IN = 16.0;   // 2026-11-18: the same y as the TeleOp and the autos at the rear wall (it was 16.5, so the earlier grid data sits 0.5 in off in their frame)
     public static double START_HEADING_DEG = 0.0;
-    /** Grid spacing, inches (12: 30 spots for the near cell, 29 for the far). */
+    /** Grid spacing, inches (12: 30 spots for the near cell, 29 for the far, in the FULL grid; the default sweep visits 20 of each, NEAR_SPOTS / FAR_SPOTS). */
     public static double PITCH_IN = 12.0;
     /** A shot more than this many degrees off the opening's normal is not tried (a shot nearly parallel to the face cannot enter the cell). */
     public static double ANGLE_LIMIT_DEG = 75.0;
@@ -98,6 +96,22 @@ public class LaunchGridTuner extends LinearOpMode {
      * least 12 in out, within the angle limit, clear of the supports, the flower stands and the walls less WALL_MARGIN_IN) or the INIT screen says why it is left out. They are numbered 101, 102, ...
      */
     public static String EXTRA_SPOTS = "";
+    /**
+     * THE DEFAULT SWEEP: 20 SPOTS A CELL (2026-12-04, the user, for the retune after the launch angle was changed; it was all 30 and 29). The spots visited while RETEST_SPOTS is empty, by their number in
+     * the FULL grid, so the numbers, the log lines and the data tools stay as they were ("" = every spot of the full grid); and each cell's own extra spots (field positions like EXTRA_SPOTS, numbered 101 ...).
+     * The user's rule (2026-12-04): keep the important spots and spread the rest so the EXTREMES of the full grid are still explored. The important spots are where the 217 match salvos of the Novi
+     * Qualifier (2026-11-21) were launched (blue frame; a red launch turned 180 deg) and the spots beside the autos' launch spots.
+     *  - NEAR (rear) cell: the wall column 1-6 (y 58 to 0, where nearly every salvo went from), then 8 and 10 (y -36 and -58, the far corner); the middle column every other spot, 11, 13, 15, 17,
+     *    19, 21 (y -58 to 58), with 18 beside the autos' rear launch spot; the column nearest the cell every other spot, 22, 24, 26, 28, 30 (y 58 to -36; 26 is straight in front of the cell).
+     *    Left out: 7, 9, 12, 14, 16, 20, 23, 25, 27, 29: each lies between two spots that are visited.
+     *  - FAR (audience) cell: the wall column 21-25 (y 58 to -12), then 27 and 29 (y -36 and -58, the far corner); the middle column every other spot, 10, 12, 14, 16, 18, 20 (y -58 to 58); the
+     *    column nearest the cell every other spot, 1, 3, 5, 7, 9 (y 59 to -36; 5 is straight in front of the cell). Left out: 2, 4, 6, 8, 11, 13, 15, 17, 19, 26, 28. TWO EXTRA spots, (58, 10) and
+     *    (56, 20): half of the salvos into this cell went from x 55 to 62, y 5 to 25, where the full grid has NO spot (the lattice points there fail on the flower stand), so the grid only
+     *    interpolated across that gap, and beside it are the no-shot spots that blocked launches in the playoffs.
+     * A spot that is not visited gets an ESTIMATE from its measured neighbours when the table is made (tools/launchgrid/make_table.py), marked as estimated.
+     */
+    public static String NEAR_SPOTS = "1-6,8,10,11,13,15,17-19,21,22,24,26,28,30", FAR_SPOTS = "1,3,5,7,9,10,12,14,16,18,20-25,27,29";
+    public static String NEAR_EXTRA_SPOTS = "", FAR_EXTRA_SPOTS = "58,10;56,20";
     public static double ANGLE_STEP_DEG = 0.5;
     public static double SPEED_STEP = 20.0;
     public static double MAX_ANGLE_TRIM_DEG = 20.0;
@@ -196,10 +210,27 @@ public class LaunchGridTuner extends LinearOpMode {
         return i >= 0 && i < spotNo.length ? spotNo[i] : i + 1;
     }
 
-    /** Applies RETEST_SPOTS and EXTRA_SPOTS to the full grid: sets pts, spotNo and planNote (and the results when the plan changed). */
+    /** RETEST_SPOTS when it is set; otherwise the cell's default sweep (NEAR_SPOTS / FAR_SPOTS). */
+    private static String spotList(HiveTarget cell) {
+        if (RETEST_SPOTS != null && !RETEST_SPOTS.trim().isEmpty()) return RETEST_SPOTS;
+        String list = cell == HiveTarget.BLUE_AUDIENCE ? FAR_SPOTS : NEAR_SPOTS;
+        return list == null ? "" : list;
+    }
+
+    /** The extra spots: the cell's own with the default sweep (not with a RETEST_SPOTS list), then EXTRA_SPOTS. */
+    private static String extraList(HiveTarget cell) {
+        boolean retest = RETEST_SPOTS != null && !RETEST_SPOTS.trim().isEmpty();
+        String own = retest ? "" : cell == HiveTarget.BLUE_AUDIENCE ? FAR_EXTRA_SPOTS : NEAR_EXTRA_SPOTS;
+        String more = EXTRA_SPOTS == null ? "" : EXTRA_SPOTS.trim();
+        own = own == null ? "" : own.trim();
+        return own.isEmpty() ? more : more.isEmpty() ? own : own + ";" + more;
+    }
+
+    /** Applies the spot list (RETEST_SPOTS, or the cell's default sweep) and the extra spots to the full grid: sets pts, spotNo and planNote (and the results when the plan changed). */
     private void applyPlan(HiveTarget cell, HiveRoute.Params p) {
         StringBuilder note = new StringBuilder();
-        java.util.Set<Integer> want = LaunchGrid.parseSpotList(RETEST_SPOTS, fullPts.size(), note);
+        final String list = spotList(cell), extras = extraList(cell);
+        java.util.Set<Integer> want = LaunchGrid.parseSpotList(list, fullPts.size(), note);
         List<LaunchGrid.Point> out = new ArrayList<>();
         List<Integer> nums = new ArrayList<>();
         for (int i = 0; i < fullPts.size(); i++) {
@@ -208,9 +239,9 @@ public class LaunchGridTuner extends LinearOpMode {
                 nums.add(i + 1);
             }
         }
-        if (EXTRA_SPOTS != null && !EXTRA_SPOTS.trim().isEmpty()) {
+        if (!extras.isEmpty()) {
             int k = 0;
-            for (String tok : EXTRA_SPOTS.split(";")) {
+            for (String tok : extras.split(";")) {
                 String t = tok.trim();
                 if (t.isEmpty()) continue;
                 k++;
@@ -233,7 +264,7 @@ public class LaunchGridTuner extends LinearOpMode {
         spotNo = new int[nums.size()];
         for (int i = 0; i < spotNo.length; i++) spotNo[i] = nums.get(i);
         planNote = note.toString();
-        String sig = cell + "|" + RETEST_SPOTS + "|" + EXTRA_SPOTS + "|" + out.size() + "|" + fullPts.size();
+        String sig = cell + "|" + list + "|" + extras + "|" + out.size() + "|" + fullPts.size();
         if (!sig.equals(planSig)) {
             planSig = sig;
             resetResults();
@@ -303,7 +334,7 @@ public class LaunchGridTuner extends LinearOpMode {
             telemetry.addData("Mechanisms present", mechanisms.describe());
             StringBuilder visit = new StringBuilder();
             for (int i = 0; i < spotNo.length; i++) visit.append(i == 0 ? "" : ",").append(spotNo[i]);
-            telemetry.addData("Will visit (RETEST_SPOTS / EXTRA_SPOTS in the Dashboard)", "%d of the %d spots: %s", pts.size(), fullPts.size(), visit);
+            telemetry.addData("Will visit (NEAR_SPOTS / FAR_SPOTS, or RETEST_SPOTS; and the extras, in the Dashboard)", "%d spots, of the full grid's %d: %s", pts.size(), fullPts.size(), visit);
             if (!planNote.isEmpty()) telemetry.addData("Plan notes", planNote);
             telemetry.addData("Starts at", "number %d (START_INDEX %d in the list above)", no(Math.min(START_INDEX, Math.max(0, pts.size() - 1))), START_INDEX);
             telemetry.addLine("Data: the CS5 entry count and the CS2 launch sensor are logged for every salvo; they start at Start (keep the intake EMPTY for the first second: CS5 takes its empty level then).");
@@ -315,7 +346,8 @@ public class LaunchGridTuner extends LinearOpMode {
         RunLog.started();
         RunLog.event(String.format(Locale.US, "SETUP launch grid for %s (%s), %d spots, pitch %.0f in, angle limit %.0f deg, min distance %.0f in, start pose (%.1f, %.1f, %.0f deg), %s",
                 cell, far ? "FAR" : "NEAR", pts.size(), PITCH_IN, ANGLE_LIMIT_DEG, TargetLock.MIN_DISTANCE_IN, START_X_IN, START_Y_IN, START_HEADING_DEG, mechanisms.describe())
-                + (pts.size() != fullPts.size() || !EXTRA_SPOTS.trim().isEmpty() ? String.format(Locale.US, " | RETEST: visiting %d of the %d spots (RETEST_SPOTS \"%s\", EXTRA_SPOTS \"%s\") %s", pts.size(), fullPts.size(), RETEST_SPOTS, EXTRA_SPOTS, planNote) : ""));
+                + String.format(Locale.US, " | SWEEP: visiting %d spots, of the full grid's %d (spots \"%s\"%s, extra spots \"%s\") %s", pts.size(), fullPts.size(), spotList(cell),
+                RETEST_SPOTS != null && !RETEST_SPOTS.trim().isEmpty() ? " from RETEST_SPOTS" : " the default sweep", extraList(cell), planNote));
         StringBuilder list = new StringBuilder("GRID SPOTS in visiting order:");
         for (int i = 0; i < pts.size(); i++) {
             LaunchGrid.Point q = pts.get(i);
