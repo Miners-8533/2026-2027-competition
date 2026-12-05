@@ -34,11 +34,15 @@ import java.util.Locale;
  * The prediction is the arc-length model fitted by tools/logs/arc_length_fit.py (model B, the 15 deg steps of 2026-11-15): the element in position k leaves when the arm has turned C[its type] minus the widths of the elements behind it, plus
  * ON_ARM_SHORTER_DEG unless it rests on the arm, plus OFFSET (21: the 5 deg steps left that much later than the 15 deg ones).
  *
+ * SPEED (2026-12-05, user: "pollen launched from a nectar position is absolutely no good", and nectar needs about +100 ticks/s): the flywheel speed follows the servo. FLYWHEEL is the POLLEN speed (1410, the near-cell spots 4 to 6) and NECTAR is added while the
+ * servo is at the nectar position (+100), so every type change in a RUN also changes the speed, and RUN waits for the flywheel's band after the servo (up to BAND_TIMEOUT_SEC) as it did. The log has "FLYWHEEL TARGET a -> b" and "FLYWHEEL in its band ... s after the
+ * target changed": how long a pollen-to-nectar spin-up and a nectar-to-pollen coast-down take. Stand where those speeds score (near-cell spot 4, 5 or 6, about 38 in from the cell, aimed at it by hand).
+ *
  * Everything on gamepad 1 (no dashboard needed):
  *   X pollen onto the load, B nectar (the order they went in, first in = first out), Y clears the load and turns the arm FORWARD to the next HOLD (the servo goes to NECTAR first: nothing jams there)
  *   A one step (hold it: a step after each measurement)     BACK + A one step in REVERSE     RB run the whole load     LB flywheel on / off     RT intake toggle, LT (hold) outtake
  *   D-pad left  the front element LEFT (a real launch)     D-pad right  it came out WEAK (pushed out, no real launch)     D-pad down  the front element is TOUCHING the wheel     D-pad up  servo to the other position
- *   BACK + D-pad up / down  choose a number     BACK + D-pad left / right  change it: FLYWHEEL, STEP, OFFSET, MARGIN, REVERSE, BACKOFF, RUN ACCEL, RUN TOP, SERVO WAIT (they keep their values until the robot app restarts)
+ *   BACK + D-pad up / down  choose a number     BACK + D-pad left / right  change it: FLYWHEEL (pollen), STEP, OFFSET, MARGIN, REVERSE, BACKOFF, RUN ACCEL, RUN TOP, SERVO WAIT, NECTAR + (they keep their values until the robot app restarts)
  * Procedure: the arm at HOLD and the track empty, load by hand, type the load, LB, then A (or RB). Hands out of the launcher: the elements really fly.
  */
 @Config
@@ -68,10 +72,10 @@ public class MixedLaunchStudy extends LinearOpMode {
     /** The Pusher gives a move up after MOVE_TIMEOUT_S (3 s); a RUN of one type turns 720 deg in one move (about 2.8 s as tuned, longer with a lower RUN TOP), so it gets this long here. */
     public static double MOVE_TIMEOUT_SEC = 6.0;
 
-    private static final int P_SPEED = 0, P_STEP = 1, P_OFFSET = 2, P_MARGIN = 3, P_REVERSE = 4, P_BACKOFF = 5, P_ACCEL = 6, P_TOP = 7, P_SERVO_WAIT = 8;
-    private static final String[] PARAM_NAME = {"FLYWHEEL ticks/s", "STEP deg", "OFFSET deg", "MARGIN deg", "REVERSE deg", "BACKOFF deg", "RUN ACCEL deg/s2", "RUN TOP deg/s", "SERVO WAIT s"};
+    private static final int P_SPEED = 0, P_STEP = 1, P_OFFSET = 2, P_MARGIN = 3, P_REVERSE = 4, P_BACKOFF = 5, P_ACCEL = 6, P_TOP = 7, P_SERVO_WAIT = 8, P_NECTAR = 9;
+    private static final String[] PARAM_NAME = {"FLYWHEEL ticks/s", "STEP deg", "OFFSET deg", "MARGIN deg", "REVERSE deg", "BACKOFF deg", "RUN ACCEL deg/s2", "RUN TOP deg/s", "SERVO WAIT s", "NECTAR + ticks/s"};
     private static final String[] PARAM_HELP = {
-            "the launch speed",
+            "the POLLEN launch speed (the nectar speed is this + NECTAR; the flywheel goes to it with the servo)",
             "one step of A",
             "added to every predicted exit",
             "RUN stops this far past the predicted exit of the last element before a type change (set it to about half the smallest window)",
@@ -79,12 +83,13 @@ public class MixedLaunchStudy extends LinearOpMode {
             "the arm backs off this far when the flywheel stalls",
             "RUN's arm acceleration (400 = as tuned)",
             "RUN's arm top speed (400 = as tuned)",
-            "RUN waits this long after the servo's travel time"};
-    private static final double[] PARAM_STEP = {25.0, 1.0, 1.0, 1.0, 5.0, 5.0, 100.0, 50.0, 0.05};
-    private static final double[] PARAM_MIN = {0.0, 1.0, -60.0, 0.0, 0.0, 0.0, 100.0, 100.0, 0.0};
-    private static final double[] PARAM_MAX = {2200.0, 30.0, 60.0, 60.0, 60.0, 90.0, 3000.0, 800.0, 1.0};
-    /** The numbers changed from the gamepad (FLYWHEEL starts at 750 ticks/s: user, 2026-11-16). Static: they survive a Stop and Start of the opmode, not a restart of the robot app. MARGIN 6 is only a start: set it from the windows STEP measures. */
-    private static final double[] PARAM = {750.0, 5.0, 21.0, 6.0, 0.0, 30.0, 400.0, 400.0, 0.05};
+            "RUN waits this long after the servo's travel time",
+            "added to the launch speed while the servo is at NECTAR (100: the 2026-12-05 grid run)"};
+    private static final double[] PARAM_STEP = {10.0, 1.0, 1.0, 1.0, 5.0, 5.0, 100.0, 50.0, 0.05, 10.0};
+    private static final double[] PARAM_MIN = {0.0, 1.0, -60.0, 0.0, 0.0, 0.0, 100.0, 100.0, 0.0, 0.0};
+    private static final double[] PARAM_MAX = {2200.0, 30.0, 60.0, 60.0, 60.0, 90.0, 3000.0, 800.0, 1.0, 400.0};
+    /** The numbers changed from the gamepad (FLYWHEEL starts at 1410 ticks/s, the pollen speed of the near-cell spots 4 to 6, and NECTAR at +100: the Launch Grid Tuner run of 2026-12-05; it was 750 for the first, slow tests of 2026-11-16). Static: they survive a Stop and Start of the opmode, not a restart of the robot app. MARGIN 6 is only a start: set it from the windows STEP measures. */
+    private static final double[] PARAM = {1410.0, 5.0, 21.0, 6.0, 0.0, 30.0, 400.0, 400.0, 0.05, 100.0};
     private static int selected = P_OFFSET;
 
     private enum Phase { IDLE, STEPPING, MEASURING, BACKOFF, RUN_WAIT, RUN_MOVE, RUN_REVERSE }
@@ -132,6 +137,9 @@ public class MixedLaunchStudy extends LinearOpMode {
     private String runText = "-";
     private double tunedAccel, tunedTop;
 
+    private double lastSpeedWanted = 0.0;                    // the flywheel speed last asked for (0 while it is off), to log each change and the time to reach the band
+    private final ElapsedTime speedChangeClock = new ElapsedTime();
+    private boolean speedChangeOpen = false;
     private double logTurned, logPast, logPusherPower, logPusherAmps, logProfileErr, logVel, logTarget, logFlyPower, logFlyAmps;
     private String logState = "", logPosition = "", logOrder = "";
     private boolean logSettled;
@@ -159,6 +167,11 @@ public class MixedLaunchStudy extends LinearOpMode {
 
     private static double p(int which) {
         return PARAM[which];
+    }
+
+    /** The speed the flywheel is asked for: the pollen speed, plus NECTAR while the servo is (being sent) to the nectar position, so a type change moves the speed with the servo. */
+    private double speedNow() {
+        return p(P_SPEED) + (position != null && position.target() == FlywheelPosition.Element.NECTAR ? p(P_NECTAR) : 0.0);
     }
 
     private static char letter(FlywheelPosition.Element e) {
@@ -295,7 +308,7 @@ public class MixedLaunchStudy extends LinearOpMode {
         String since = sincePrevious(r[0], r[1], wrong, frontName() + " touched the wheel");
         lastText = String.format(Locale.US, "%s: %s at %.0f to %.0f, servo %s", how, frontName(), r[0], r[1], position.target());
         RunLog.event(String.format(Locale.US, "TOUCH (%s): the front element %s, servo at %s, arm %.1f to %.1f deg past the load's HOLD (%s), flywheel %.0f of %.0f ticks/s%s",
-                how, frontName(), gapText(), r[0], r[1], markWhen(), fly.getVelocity(), p(P_SPEED), since));
+                how, frontName(), gapText(), r[0], r[1], markWhen(), fly.getVelocity(), speedNow(), since));
     }
 
     private void endRun(String how) {
@@ -401,9 +414,20 @@ public class MixedLaunchStudy extends LinearOpMode {
             if (lbEdge) {
                 spinning = !spinning;
                 readySeen = false;
-                RunLog.event("FLYWHEEL " + (spinning ? "ON" : "off") + String.format(Locale.US, " (%.0f ticks/s)", p(P_SPEED)));
+                RunLog.event("FLYWHEEL " + (spinning ? "ON" : "off") + String.format(Locale.US, " (%.0f ticks/s, %s at the servo)", speedNow(), position.target()));
             }
-            fly.setTargetVelocity(spinning ? p(P_SPEED) : 0.0);
+            double speedWanted = speedNow();
+            if (spinning && Math.abs(speedWanted - lastSpeedWanted) > 0.5) {
+                RunLog.event(String.format(Locale.US, "FLYWHEEL TARGET %.0f -> %.0f ticks/s (servo at %s), now %.0f", lastSpeedWanted, speedWanted, position.target(), fly.getFilteredVelocity()));
+                speedChangeClock.reset();
+                speedChangeOpen = true;
+            }
+            lastSpeedWanted = spinning ? speedWanted : 0.0;
+            fly.setTargetVelocity(spinning ? speedWanted : 0.0);
+            if (speedChangeOpen && spinning && fly.isInLaunchBand()) {
+                speedChangeOpen = false;
+                RunLog.event(String.format(Locale.US, "FLYWHEEL in its band at %.0f ticks/s %.2f s after the target changed (filtered %.0f)", speedWanted, speedChangeClock.seconds(), fly.getFilteredVelocity()));
+            }
             if (spinning && fly.isInLaunchBand()) readySeen = true;
             boolean trigger = gamepad1.right_trigger > TRIGGER_THRESHOLD;
             if (trigger && !prevTrigger) intakeOn = !intakeOn;
@@ -466,7 +490,7 @@ public class MixedLaunchStudy extends LinearOpMode {
             }
 
             // the stall guard: any time the flywheel has been up to speed and falls under half of it
-            boolean low = spinning && readySeen && vel < STALL_FRACTION * p(P_SPEED);
+            boolean low = spinning && readySeen && vel < STALL_FRACTION * speedNow();
             if (low && !wasLow) lowClock.reset();
             wasLow = low;
             if (!low) stallHandled = false;
@@ -492,10 +516,10 @@ public class MixedLaunchStudy extends LinearOpMode {
                 spinning = false;
                 readySeen = false;
                 fly.setTargetVelocity(0.0);
-                RunLog.event(String.format(Locale.US, "FLYWHEEL OFF: still at %.0f of %.0f ticks/s %.1f s after the stall. Clear the wheel (D-pad up opens the gap if it is at POLLEN), then LB", vel, p(P_SPEED), STALL_OFF_SEC));
+                RunLog.event(String.format(Locale.US, "FLYWHEEL OFF: still at %.0f of %.0f ticks/s %.1f s after the stall. Clear the wheel (D-pad up opens the gap if it is at POLLEN), then LB", vel, speedNow(), STALL_OFF_SEC));
             }
             if (phase == Phase.BACKOFF && !pusher.isPositionMoveActive()) {
-                RunLog.event(String.format(Locale.US, "BACKOFF done: the arm at %.1f deg past the load's HOLD, flywheel %.0f of %.0f ticks/s (%s)", turned(), fly.getVelocity(), p(P_SPEED), pusher.getLastResult()));
+                RunLog.event(String.format(Locale.US, "BACKOFF done: the arm at %.1f deg past the load's HOLD, flywheel %.0f of %.0f ticks/s (%s)", turned(), fly.getVelocity(), speedNow(), pusher.getLastResult()));
                 lastLoDeg = lastHiDeg = turned();
                 phase = Phase.IDLE;
                 idleClock.reset();
@@ -553,7 +577,7 @@ public class MixedLaunchStudy extends LinearOpMode {
                 double now = turned();
                 RunLog.event(String.format(Locale.US, "STEP %d (load %d %s): arm %.1f to %.1f deg past the load's HOLD (commanded %+.1f, moved %+.1f; %s) | front element %s, predicted exit %s | servo at %s | flywheel before %.0f, lowest %.0f (DIP %.0f), now %.0f of %.0f | pusher %.2f A",
                         stepNo, loadNo, orderText(), stepFromDeg, now, stepCmdDeg, now - stepFromDeg, pusher.getLastResult(), frontName(), front < order.size() ? String.format(Locale.US, "%.1f", predicted(front)) : "-",
-                        gapText(), flyBefore, flyLowest, flyBefore - flyLowest, vel, p(P_SPEED), pusher.getCurrentAmps()));
+                        gapText(), flyBefore, flyLowest, flyBefore - flyLowest, vel, speedNow(), pusher.getCurrentAmps()));
                 lastLoDeg = stepFromDeg;
                 lastHiDeg = now;
                 phase = Phase.IDLE;
@@ -609,7 +633,7 @@ public class MixedLaunchStudy extends LinearOpMode {
                     flyLowest = vel;
                     moveClock.reset();
                     RunLog.event(String.format(Locale.US, "RUN group %d of %d (%s): waited %.2f s (servo %s, flywheel %.0f of %.0f%s), the arm goes from %.1f to %.0f", runGroup + 1, runTypes.size(), runTypes.get(runGroup), runWaitSec,
-                            position.target(), vel, p(P_SPEED), band ? "" : ", NOT in its band", runMoveFromDeg, last ? FINISH_DEG : runStops.get(runGroup)));
+                            position.target(), vel, speedNow(), band ? "" : ", NOT in its band", runMoveFromDeg, last ? FINISH_DEG : runStops.get(runGroup)));
                     pusher.startPositionMove(ticksAt(last ? FINISH_DEG : runStops.get(runGroup)));
                     phase = Phase.RUN_MOVE;
                 }
@@ -624,7 +648,7 @@ public class MixedLaunchStudy extends LinearOpMode {
                 }
                 if (!pusher.isPositionMoveActive()) {
                     RunLog.event(String.format(Locale.US, "RUN group %d (%s) moved %.1f to %.1f deg in %.2f s (%s) | flywheel before %.0f, lowest %.0f (DIP %.0f), now %.0f of %.0f", runGroup + 1, runTypes.get(runGroup), runMoveFromDeg, turned(),
-                            moveClock.seconds(), pusher.getLastResult(), flyBefore, flyLowest, flyBefore - flyLowest, vel, p(P_SPEED)));
+                            moveClock.seconds(), pusher.getLastResult(), flyBefore, flyLowest, flyBefore - flyLowest, vel, speedNow()));
                     if (last) {
                         endRun("done");
                     } else if (p(P_REVERSE) > 0.0) {
@@ -649,7 +673,7 @@ public class MixedLaunchStudy extends LinearOpMode {
             double profile = pusher.getPidProfileDeg();
             logProfileErr = Double.isNaN(profile) ? Double.NaN : profile - pusher.getUnwrappedTicks() * 360.0 / Pusher.TICKS_PER_REV;
             logVel = vel;
-            logTarget = spinning ? p(P_SPEED) : 0.0;
+            logTarget = spinning ? speedNow() : 0.0;
             logFlyPower = fly.getLastPower();
             logFlyAmps = fly.getCurrentAmps();
             logPosition = position.target() == null ? "" : position.target().name();
@@ -660,7 +684,7 @@ public class MixedLaunchStudy extends LinearOpMode {
             telemetry.addData("LOAD (first out first)", order.isEmpty() ? "(empty: X pollen, B nectar)" : orderText() + (started ? "   front element " + frontName() : "   not started") + (ranLoad ? "   RUN" : ""));
             telemetry.addData("Servo", "%s%s", gapText(), position.isSettled() ? "" : " (moving)");
             telemetry.addData("Arm", "%.1f deg past the load's HOLD   %s   %s", turned(), phase, order.isEmpty() ? "" : "predicted exits " + predictedText());
-            telemetry.addData("Flywheel", "%s %.0f of %.0f ticks/s   %s", spinning ? "ON" : "off", vel, p(P_SPEED), fly.isInLaunchBand() ? "in the band" : "NOT in the band");
+            telemetry.addData("Flywheel", "%s %.0f of %.0f ticks/s   %s", spinning ? "ON" : "off", vel, speedNow(), fly.isInLaunchBand() ? "in the band" : "NOT in the band");
             telemetry.addData("Last mark", lastText);
             telemetry.addData("Exits vs prediction", residualCount == 0 ? "no real launch marked at the right gap yet" : String.format(Locale.US, "%+.1f deg on average over %d (add it to OFFSET)", residualSum / residualCount, residualCount));
             telemetry.addData("Window (last)", windowText);
