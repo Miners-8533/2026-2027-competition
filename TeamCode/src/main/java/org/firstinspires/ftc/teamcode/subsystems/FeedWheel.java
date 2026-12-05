@@ -31,8 +31,8 @@ public final class FeedWheel {
     public static double POWER = 0.5;
     /** The fraction of {@link #POWER} used while the intake runs OUT (the intake itself runs OUT at half power). */
     public static double OUT_FRACTION = 0.5;
-    /** True turns the wheel the other way. NOT VERIFIED on the robot: with the intake running in, the wheel's top must move elements toward the hold. */
-    public static boolean REVERSED = false;
+    /** True turns the wheel the other way. TRUE since 2026-12-05: the first Pit Check pulse ran it backwards with the default (the user watched it). Not yet re-seen after the flip, and not yet seen with the intake running in and elements present: the wheel's top must move elements toward the hold. */
+    public static boolean REVERSED = true;
 
     private final CRServo servo;
     private double power = 0.0;
