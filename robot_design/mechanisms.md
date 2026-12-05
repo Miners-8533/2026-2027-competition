@@ -41,7 +41,7 @@ A highly compliant wheel at the start of the rotary transport, **under CS1** (us
 | Item | Value |
 |---|---|
 | Configuration name | `feedWheel` (proposed; **NOT CONFIGURED YET**) |
-| Actuator | one continuous-rotation goBILDA servo; **model NOT RECORDED** (the user will pick, leaning to a speed servo) |
+| Actuator | one continuous-rotation goBILDA servo; a **goBILDA Super Speed servo** (user, 2026-12-05); exact part number **NOT RECORDED** |
 | Wheel | highly compliant; diameter, durometer, surface speed: **NOT RECORDED** |
 | Hub and servo port | **NOT RECORDED** |
 | Direction that moves elements toward the hold | the wheel ran backwards with `FeedWheel.REVERSED` false in the Pit Check of 2026-12-05 (the user watched it), so the code now has it true; **NOT RECORDED** whether true is right (rerun Pit Check and confirm with the intake running in) |

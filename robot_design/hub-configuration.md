@@ -42,7 +42,7 @@ Every motor is run as a plain duty cycle (the hubs' closed-loop encoder modes ar
 | `depolLeft` | ramp, left | Control | servo 5 | positional |
 | `depolRight` | ramp, right | Control | servo 4 | positional, same mode as the left |
 | `fly_pos` | flywheel position | **NOT RECORDED** | **NOT RECORDED** | positional |
-| `feedWheel` | feed wheel under CS1 (a prototype, 2026-12-04; goBILDA servo, model NOT RECORDED) | **NOT RECORDED** | **NOT RECORDED** (NOT CONFIGURED YET; the name is a proposal) | **continuous rotation** |
+| `feedWheel` | feed wheel under CS1 (a prototype, 2026-12-04; goBILDA Super Speed servo (user, 2026-12-05), part number NOT RECORDED) | **NOT RECORDED** | **NOT RECORDED** (NOT CONFIGURED YET; the name is a proposal) | **continuous rotation** |
 
 ### I2C
 
