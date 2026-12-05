@@ -66,6 +66,12 @@ public class ElementCounter {
     public static double COLOR_SHIFT_OFF = 0.03;
     public static double ALPHA_RATIO_OFF = 1.6;
     public static double DIST_DROP_OFF_CM = 0.8;
+    /**
+     * CS1 ONLY (2026-12-05, user: the feed wheel is seen as OTHER at CS1): a reading at CS1 that is present but classifies as OTHER counts as an element only if its colour shares are at least this far from CS1's empty baseline. In the 17:56 to 18:54 Mixed Salvo
+     * Test logs all 28 CS1 OTHER readings had a shift of 0.071 or less (17 of them an alpha and a distance equal to the empty track's), while the pollen and nectar read at CS1 shifted 0.09 and more (pollen 0.15 on average, blue nectar 0.33). Those false
+     * elements made the held count one too high and stopped the intake. Below this CS1 reads EMPTY. 0 turns it off (every present CS1 reading that is not pollen or nectar is OTHER again).
+     */
+    public static double CS1_OTHER_MIN_SHIFT = 0.08;
     /** A new presence state must persist this long before it is reported. */
     public static double DEBOUNCE_MS = 150.0;
 
@@ -248,6 +254,10 @@ public class ElementCounter {
         }
         if (candidate[i] != present[i] && (now - candidateSinceNs[i]) / 1e6 >= DEBOUNCE_MS) present[i] = candidate[i];
         slot[i] = present[i] ? classify(i, shareR, shareG, shareB, d) : Slot.EMPTY;
+        if (i == 0 && slot[i] == Slot.OTHER && CS1_OTHER_MIN_SHIFT > 0.0) {
+            double shift = Math.sqrt(Math.pow(shareR - BASE_SHARES[i][0], 2) + Math.pow(shareG - BASE_SHARES[i][1], 2) + Math.pow(shareB - BASE_SHARES[i][2], 2));
+            if (shift < CS1_OTHER_MIN_SHIFT) slot[i] = Slot.EMPTY;   // the wheel or the empty track's flicker, not an element
+        }
     }
 
     private boolean isElement(int i) {

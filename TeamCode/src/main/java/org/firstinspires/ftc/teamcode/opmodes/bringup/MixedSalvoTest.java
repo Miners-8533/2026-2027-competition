@@ -82,6 +82,27 @@ public class MixedSalvoTest extends LinearOpMode {
      * It skips when the track does not read empty within CHECK_WAIT_SEC.
      */
     public static boolean PUSHER_CHECK_AFTER_SALVO = true;
+    /**
+     * THE TRACK HOLDS ARC LENGTH, NOT FOUR ELEMENTS (2026-12-05, user: two nectars plus two pollen cannot launch, the arm forces the last element out and the order is confused). The arm travels about W_POLLEN 57.5 deg per pollen and W_NECTAR 85.1 per nectar
+     * (the arc-length fit): four pollen are 230, three pollen and a nectar 257 (those loads launched), two and two are 285 (PNNP failed three times, NNPP once passed). TRACK_CAPACITY_DEG is a FIRST GUESS between 257 and 285; with the arm at the nectar wait
+     * position. The intake stops when the held elements (the larger of the sensed and the labelled) plus one more pollen would not fit, so a load of two nectars stops at three. Measure it: load NNP or PNN and add a pollen by hand with the intake off.
+     */
+    public static boolean CAPACITY_STOP_ENABLED = true;
+    /**
+     * THE FOURTH ELEMENT THAT DOES NOT FIT (2026-12-05, user): with two nectars and a pollen in the fourth spot, or three nectars and any fourth, the arm's sweep forces the fourth element out and the order is confused, so the fourth is cleared first and the other
+     * three are launched. RETAIN (the user's sequence, untested): the feed wheel runs BACKWARD with the intake stopped for CLEAR_WHEEL_BACK_SEC, the wheel stops and the intake runs OUT for CLEAR_INTAKE_OUT_SEC, both stop, and the wheel runs forward again with the
+     * intake stopped, which should leave the fourth element held in the intake; after the salvo it is labelled again and the intake takes it. Not RETAIN: the wheel backward and the intake OUT together until CS1 reads clear (at most CLEAR_EJECT_SEC), and the fourth
+     * is gone. Triggered at RB from the labels.
+     */
+    public static boolean CLEAR_FOURTH_ENABLED = true;
+    public static boolean CLEAR_RETAIN = true;
+    public static double CLEAR_WHEEL_BACK_SEC = 2.0;
+    public static double CLEAR_INTAKE_OUT_SEC = 0.10;
+    public static double CLEAR_WHEEL_FRACTION = 1.0;
+    public static double CLEAR_EJECT_SEC = 2.0;
+    /** After the clear the wheel runs forward with the intake stopped this long before the salvo, to seat the three. */
+    public static double CLEAR_SETTLE_SEC = 0.5;
+    public static double TRACK_CAPACITY_DEG = 270.0;
     public static double CHECK_SETTLE_SEC = 0.5;
     public static double CHECK_WAIT_SEC = 5.0;
     /**
@@ -114,7 +135,7 @@ public class MixedSalvoTest extends LinearOpMode {
     private static final double[] PARAM = {750.0, 0.0, MixedSalvo.MARGIN_DEG, MixedSalvo.OFFSET_DEG, MixedSalvo.FINISH_DEG};
     private static int selected = P_SPEED;
 
-    private enum Flow { INTAKE, SPINUP, SALVO, RETURN, CHECK, HALTED }
+    private enum Flow { INTAKE, SPINUP, SALVO, RETURN, CHECK, CLEAR, HALTED }
 
     private final List<FlywheelPosition.Element> order = new ArrayList<>();
     private Flow flow = Flow.INTAKE;
@@ -190,6 +211,28 @@ public class MixedSalvoTest extends LinearOpMode {
             else if (ch == 'N' || ch == '?') l.add(FlywheelPosition.Element.NECTAR);
         }
         return l;
+    }
+
+    /** True for a load of four that does not fit: three or more nectars, or two nectars with a pollen in the fourth (last labelled) spot. */
+    private static boolean fourthProblem(List<FlywheelPosition.Element> l) {
+        if (l.size() != 4) return false;
+        int n = 0;
+        for (FlywheelPosition.Element e : l) if (e == FlywheelPosition.Element.NECTAR) n++;
+        return n >= 3 || (n == 2 && l.get(3) == FlywheelPosition.Element.POLLEN);
+    }
+
+    /** The arc of the arm the elements take: a pollen W_POLLEN_DEG, a nectar W_NECTAR_DEG. */
+    private static double widthOf(List<FlywheelPosition.Element> l) {
+        double w = 0.0;
+        for (FlywheelPosition.Element e : l) w += e == FlywheelPosition.Element.NECTAR ? MixedSalvo.W_NECTAR_DEG : MixedSalvo.W_POLLEN_DEG;
+        return w;
+    }
+
+    /** The arc of a sensed order such as "NP?N": N a nectar, anything else (P, and ? an unclassified element) a pollen, because a pollen read as OTHER stopped the intake at three elements in the 18:54 run. */
+    private static double widthOfLetters(String letters) {
+        double w = 0.0;
+        for (int i = 0; i < letters.length(); i++) w += letters.charAt(i) == 'N' ? MixedSalvo.W_NECTAR_DEG : MixedSalvo.W_POLLEN_DEG;
+        return w;
     }
 
     /** The load the arm's parking angles are worked out for: the labels, else what the track sensors read. */
@@ -275,7 +318,10 @@ public class MixedSalvoTest extends LinearOpMode {
         RunLog.event(String.format(Locale.US, "SETUP mixed salvo test: model C pollen %.1f, C nectar %.1f, w pollen %.1f, w nectar %.1f, on the arm %.1f shorter | %s | arm %.1f deg past HOLD",
                 MixedSalvo.C_POLLEN_DEG, MixedSalvo.C_NECTAR_DEG, MixedSalvo.W_POLLEN_DEG, MixedSalvo.W_NECTAR_DEG, MixedSalvo.ON_ARM_SHORTER_DEG, allParams(), pusher.getAnglePastHoldDeg()));
         position.set(FlywheelPosition.Element.NECTAR);   // the servo has no signal between opmodes; nothing jams at the nectar position
-        boolean intakeOn = true, prevTrigger = false, checkStarted = false;
+        boolean intakeOn = true, prevTrigger = false, checkStarted = false, afterCheck = false, widthFullLogged = false, rbAuto = false;
+        int clearStep = 0;
+        FlywheelPosition.Element carry = null;
+        ElapsedTime clearClock = new ElapsedTime();
         int returnTries = 0;
         ElapsedTime checkClock = new ElapsedTime();
         PusherCheck check = counter != null ? new PusherCheck(pusher, counter) : null;
@@ -330,7 +376,8 @@ public class MixedSalvoTest extends LinearOpMode {
 
             boolean back = gamepad1.back;
             boolean aEdge = gamepad1.aWasPressed(), xEdge = gamepad1.xWasPressed(), bEdge = gamepad1.bWasPressed(), yEdge = gamepad1.yWasPressed();
-            boolean lbEdge = gamepad1.leftBumperWasPressed(), rbEdge = gamepad1.rightBumperWasPressed();
+            boolean lbEdge = gamepad1.leftBumperWasPressed(), rbEdge = gamepad1.rightBumperWasPressed() || rbAuto;
+            rbAuto = false;
             boolean upEdge = gamepad1.dpadUpWasPressed(), downEdge = gamepad1.dpadDownWasPressed(), leftEdge = gamepad1.dpadLeftWasPressed(), rightEdge = gamepad1.dpadRightWasPressed();
             if (gamepad1.backWasPressed()) pusher.clearStall();
             double pollenSpeed = p(P_SPEED), nectarSpeed = p(P_SPEED) + p(P_NECTAR);
@@ -402,6 +449,13 @@ public class MixedSalvoTest extends LinearOpMode {
                     RunLog.event("RB refused: label the elements first (X pollen, B nectar)");
                 } else if (waitMoving) {
                     RunLog.event("RB ignored: the arm is still moving to the nectar wait position");
+                } else if (CLEAR_FOURTH_ENABLED && fourthProblem(order)) {
+                    RunLog.event(String.format(Locale.US, "CLEAR 4TH: the load %s does not fit (the fourth element would be forced out by the sweep): %s; the first three are launched, stack now %s, count %d", MixedSalvo.letters(order),
+                            CLEAR_RETAIN ? String.format(Locale.US, "feed wheel backward %.1f s with the intake stopped, then the intake out %.2f s, then the wheel forward again", CLEAR_WHEEL_BACK_SEC, CLEAR_INTAKE_OUT_SEC) : String.format(Locale.US, "feed wheel backward and the intake out until CS1 reads clear (at most %.1f s)", CLEAR_EJECT_SEC),
+                            counter != null ? counter.slotsCompact() : "-", counter != null ? counter.count() : -1));
+                    clearStep = 0;
+                    clearClock.reset();
+                    flow = Flow.CLEAR;
                 } else {
                     if (beam != null) {
                         RunLog.event(String.format(Locale.US, "BEAM BREAK COUNT since the last launch: %d (labels %d; the beam is read once per loop, so a fast pass can be missed; shortest block %s ms)", beam.count() - beamAtLastCheck, order.size(),
@@ -508,7 +562,7 @@ public class MixedSalvoTest extends LinearOpMode {
                         readyMoving = false;
                         RunLog.event(String.format(Locale.US, "LAUNCH READY reached: the arm is %.1f deg past the HOLD (%s)", pusher.getAnglePastHoldDeg(), pusher.getLastResult()));
                     }
-                    if (position.isSettled() && fly.isInLaunchBand() && !readyMoving) {
+                    if (position.isSettled() && fly.isInLaunchBand() && !readyMoving && pusher.isStopped()) {   // isStopped: the 18:31 run started the salvo at the end of a 129 deg ready move while the arm still coasted and MixedSalvo refused, twice
                         String why = salvo.start(order, pollenSpeed, nectarSpeed);
                         if (why != null) {
                             RunLog.event("LAUNCH ALL refused: " + why + "; back to the intake");
@@ -562,7 +616,7 @@ public class MixedSalvoTest extends LinearOpMode {
                             spinning = false;
                             atWait = false;
                             waitMoving = false;
-                            if (PUSHER_CHECK_AFTER_SALVO && check != null) {
+                            if (PUSHER_CHECK_AFTER_SALVO && check != null && !afterCheck) {
                                 flow = Flow.CHECK;
                                 checkStarted = false;
                                 checkClock.reset();
@@ -589,10 +643,55 @@ public class MixedSalvoTest extends LinearOpMode {
                         }
                     } else if (!check.isActive()) {
                         check.takeFinished();
+                        pusher.setAutoCorrect(false);   // the check turns it back on; only this opmode moves the arm
                         RunLog.event(String.format(Locale.US, "PUSHER CHECK finished: %s (%s), the arm is %.1f deg past a HOLD", check.lastResult(), check.lastDetail(), pusher.getAnglePastHoldDeg()));
-                        finishLoad = true;
+                        if (Math.abs(pusher.getAnglePastHoldDeg()) > FIRM_HOLD_TOL_DEG) {
+                            // the check ends with the arm 5 to 12 deg past the HOLD (its return is a forward-only hold, 18:31 run): a firm return of our own
+                            RunLog.event(String.format(Locale.US, "HOLD AFTER THE CHECK: the arm goes from %.1f deg past a HOLD to the nearest HOLD", pusher.getAnglePastHoldDeg()));
+                            pusher.startPositionMove(pusher.getNearestHoldTicks());
+                            returnTries = 0;
+                            afterCheck = true;
+                            flow = Flow.RETURN;
+                        } else {
+                            finishLoad = true;
+                        }
                     } else if (!check.isSweeping() && counter != null && counter.isValid() && counter.count() > 0) {
                         check.abort("an element is in the track");
+                    }
+                    break;
+                case CLEAR:
+                    fly.setTargetVelocity(0.0);
+                    if (aEdge) {
+                        RunLog.event("CLEAR 4TH cancelled (A): back to the intake, the labels are kept");
+                        flow = Flow.INTAKE;
+                    } else if (CLEAR_RETAIN) {
+                        if (clearStep == 0 && clearClock.seconds() >= CLEAR_WHEEL_BACK_SEC) {
+                            clearStep = 1;
+                            clearClock.reset();
+                            RunLog.event(String.format(Locale.US, "CLEAR 4TH step 2: the wheel stops, the intake runs out %.2f s (stack %s)", CLEAR_INTAKE_OUT_SEC, counter != null ? counter.slotsCompact() : "-"));
+                        } else if (clearStep == 1 && clearClock.seconds() >= CLEAR_INTAKE_OUT_SEC) {
+                            clearStep = 2;
+                            clearClock.reset();
+                            RunLog.event("CLEAR 4TH step 3: the intake stops, the wheel runs forward again");
+                        } else if (clearStep == 2 && clearClock.seconds() >= CLEAR_SETTLE_SEC) {
+                            carry = order.remove(order.size() - 1);
+                            RunLog.event(String.format(Locale.US, "CLEAR 4TH done: the fourth (%s) is held back for after the salvo; labels now %s; stack %s, count %d, CS1 %s", carry == FlywheelPosition.Element.NECTAR ? "N" : "P", MixedSalvo.letters(order),
+                                    counter != null ? counter.slotsCompact() : "-", counter != null ? counter.count() : -1, counter != null ? counter.slot(0) : "-"));
+                            rbAuto = true;
+                            flow = Flow.INTAKE;
+                        }
+                    } else {
+                        boolean cs1Clear = counter != null && counter.isValid() && counter.slot(0) == ElementCounter.Slot.EMPTY;
+                        if (clearStep == 0 && ((cs1Clear && clearClock.seconds() >= 0.5) || clearClock.seconds() >= CLEAR_EJECT_SEC)) {
+                            RunLog.event(String.format(Locale.US, "CLEAR 4TH step 2: ejected after %.1f s (CS1 %s); the wheel runs forward again", clearClock.seconds(), counter != null ? counter.slot(0) : "-"));
+                            clearStep = 2;
+                            clearClock.reset();
+                        } else if (clearStep == 2 && clearClock.seconds() >= CLEAR_SETTLE_SEC) {
+                            order.remove(order.size() - 1);
+                            RunLog.event(String.format(Locale.US, "CLEAR 4TH done: the fourth is gone; labels now %s; stack %s, count %d", MixedSalvo.letters(order), counter != null ? counter.slotsCompact() : "-", counter != null ? counter.count() : -1));
+                            rbAuto = true;
+                            flow = Flow.INTAKE;
+                        }
                     }
                     break;
                 case HALTED:
@@ -600,6 +699,11 @@ public class MixedSalvoTest extends LinearOpMode {
                     break;
             }
             if (finishLoad) {
+                if (carry != null) {
+                    order.add(carry);   // the held-back fourth is in the intake: the intake takes it in now and it is the first label of the next load
+                    RunLog.event("CLEAR 4TH: the held-back element is labelled again: " + MixedSalvo.letters(order));
+                    carry = null;
+                }
                 RunLog.event(String.format(Locale.US, "LOAD DONE: the arm is %.1f deg past a HOLD; the labels are cleared and the intake runs again", pusher.getAnglePastHoldDeg()));
                 intakeOn = true;
                 emptyCheckPending = true;
@@ -607,12 +711,26 @@ public class MixedSalvoTest extends LinearOpMode {
                 if (bt != null) beamThrAtLastCheck = bt.count();
                 emptyClock.reset();
                 full.newLoad();
+                afterCheck = false;
+                widthFullLogged = false;
                 flow = Flow.INTAKE;
             }
 
+            // the track is full by arc length: the intake stops (the last element would be forced out)
+            double heldWidth = Math.max(widthOf(order), counter != null && counter.isValid() ? widthOfLetters(sensedOrder(counter)) : 0.0);
+            boolean widthFull = CAPACITY_STOP_ENABLED && flow == Flow.INTAKE && heldWidth > 0.0 && heldWidth + MixedSalvo.W_POLLEN_DEG > TRACK_CAPACITY_DEG;
+            if (widthFull && !widthFullLogged) {
+                widthFullLogged = true;
+                RunLog.event(String.format(Locale.US, "TRACK FULL BY WIDTH: the held elements take %.0f deg (labels %s, track sensors %s) and one more pollen (%.1f) would pass the capacity %.0f: the intake stops", heldWidth, order.isEmpty() ? "-" : MixedSalvo.letters(order),
+                        counter != null && counter.isValid() ? sensedOrder(counter) : "-", MixedSalvo.W_POLLEN_DEG, TRACK_CAPACITY_DEG));
+            }
             // the intake: on only while labelling, never during a salvo
-            if (intake != null) intake.setMode(gamepad1.left_trigger > TRIGGER_THRESHOLD ? Intake.Mode.OUT : (flow == Flow.INTAKE && intakeOn) ? Intake.Mode.IN : Intake.Mode.OFF);
-            if (feedWheel != null) feedWheel.drive(intake != null && intake.getMode() == Intake.Mode.IN, intake != null && intake.getMode() == Intake.Mode.OUT, false, true);
+            if (intake != null) intake.setMode(gamepad1.left_trigger > TRIGGER_THRESHOLD ? Intake.Mode.OUT : (flow == Flow.INTAKE && intakeOn && !widthFull && !rbAuto) ? Intake.Mode.IN : (flow == Flow.CLEAR && ((CLEAR_RETAIN && clearStep == 1) || (!CLEAR_RETAIN && clearStep == 0))) ? Intake.Mode.OUT : Intake.Mode.OFF);
+            if (feedWheel != null) {
+                if (flow == Flow.CLEAR && ((CLEAR_RETAIN && clearStep == 0) || (!CLEAR_RETAIN && clearStep == 0))) feedWheel.runSigned(-FeedWheel.POWER * CLEAR_WHEEL_FRACTION);   // backward, away from the hold
+                else if (flow == Flow.CLEAR && CLEAR_RETAIN && clearStep == 1) feedWheel.runSigned(0.0);   // the wheel stops while the intake backs out
+                else feedWheel.drive(intake != null && intake.getMode() == Intake.Mode.IN, intake != null && intake.getMode() == Intake.Mode.OUT, false, true);
+            }
 
             // the verdict on the last salvo (only for the log)
             if ((leftEdge || rightEdge) && !back) {
@@ -641,6 +759,7 @@ public class MixedSalvoTest extends LinearOpMode {
             telemetry.addData("Track sensors", counter == null ? "not configured" : !counter.isValid() ? "NOT READ RECENTLY" : String.format(Locale.US, "%s   sensed order %s (labels %s)   count %d%s", counter.stackString(),
                     sensedOrder(counter).isEmpty() ? "-" : sensedOrder(counter), order.isEmpty() ? "-" : MixedSalvo.letters(order), counter.count(), counter.hasGap() ? "   GAP" : ""));
             telemetry.addData("CS1 full flag (gated / raw / colour-confirmed)", counter == null ? "no track sensors" : String.format(Locale.US, "%s / %s / %s (CS1 %s, gate %s)", full.isGated() ? "UP" : "down", full.isRaw() ? "UP" : "down", full.isConf() ? "UP" : "down", full.isOccupied() ? "reads an element" : "clear", full.gateOpen() ? "open" : "closed"));
+            telemetry.addData("Track arc", String.format(Locale.US, "%.0f of %.0f deg (labels %.0f)%s", heldWidth, TRACK_CAPACITY_DEG, widthOf(order), widthFull ? "  FULL BY WIDTH: the intake is stopped" : ""));
             telemetry.addData("Beam break", beam == null ? "not configured" : String.format(Locale.US, "%s, %d passes since Start (once per loop)%s", beam.isBlocked() ? "BLOCKED" : "clear", beam.count(), bt == null ? "" : String.format(Locale.US, ", thread %s %d", bt.isBlocked() ? "BLOCKED" : "clear", bt.count())));
             telemetry.addData("Nectar wait position", !NECTAR_WAIT_ENABLED ? "off" : waitMoving ? "MOVING" : atWait ? String.format(Locale.US, "WAITING at %.0f deg", NECTAR_WAIT_DEG) : "not needed (at HOLD)");
             telemetry.addData("Launch-ready angle (this load)", order.isEmpty() ? String.format(Locale.US, "%.0f (no labels: the cap)", MixedSalvo.launchReadyDeg(order)) : String.format(Locale.US, "%.0f deg past the HOLD: first exit predicted at %.0f less %.0f, at most %.0f", MixedSalvo.launchReadyDeg(order), MixedSalvo.predictedExitDeg(order, 0), MixedSalvo.READY_MARGIN_DEG, Pusher.LAUNCH_READY_DEG));

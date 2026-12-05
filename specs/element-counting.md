@@ -73,6 +73,7 @@ The end sensor flickers for about a second while an element moves, hence the win
 | Situation | Effect |
 |---|---|
 | The arm is near CS4 (from 70 deg behind HOLD to 70 deg ahead of it) | an OTHER reading at CS4 is taken as the arm's edge and not counted; pollen and nectar readings still count |
+| CS1 reads OTHER with its colour shares less than `CS1_OTHER_MIN_SHIFT` 0.08 from its empty baseline (2026-12-05, user: the feed wheel is seen as OTHER; all 28 CS1 OTHER readings in the 17:56 to 18:54 Mixed Salvo Test logs had a shift of 0.071 or less, while pollen at CS1 shifts 0.09 and more) | CS1 reads EMPTY (0 turns it off); CS2 to CS4 are unchanged. Built, not run on the robot; it reaches the production count too |
 | A pusher check is running | CS4 is not counted |
 | A pusher check is sweeping | no sensor is counted (the arm passes all of them) |
 | For 0.8 s after a pusher check | no sensor is counted |
