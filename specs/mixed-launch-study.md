@@ -1,0 +1,44 @@
+# Mixed Launch Study (restored 2026-12-04)
+
+The question: can a mixed load of pollen and nectar, in any order, be launched and scored by stopping the pusher only where the type changes, with the flywheel position servo moving at each stop, and what does that cost in time? The user's rulings (2026-12-04): our own alliance's nectar is what we launch in a mixed group; **rejecting the opponent's nectar is not a concern** (the drive team does not pick it up).
+
+**Status.** Restored from the deleted flywheel-servo-prototype branch (commit `ad39e14`, written 2026-11-16); compiles with the merged pusher position control ([pusher.md](pusher.md) section 8); **not run on the robot**. Opmode: Mixed Launch Study (Bring-up). The test steps below are from its first test sheet, adjusted to what is known now. Where this page and what the robot does differ, the page is wrong: write down what was seen.
+
+## 1. What is fixed and what is measured
+
+| Item | Value | Source |
+|---|---|---|
+| Flywheel position servo | `fly_pos`: pollen 0.45, nectar 0.30; 0.10 s to pollen, 0.25 s to nectar | 2026-11-15, [flywheel.md](flywheel.md) |
+| Element widths on the arm | pollen 57.5 +/- 1.1 deg, nectar 85.1 +/- 1.9 deg; the element resting on the arm about 10.6 deg shorter | `tools/logs/arc_length_fit.py`, 31 exits, 2026-11-16 |
+| Exit angle past the load's HOLD | an element on the arm leaves at C[type] less the widths behind it: C pollen 358.1, nectar 340.2 deg (model B, 15 deg steps); the 5 deg steps left about 21 deg LATER | same |
+| Which gap jams | a nectar at the pollen position jams; a pollen at the nectar position goes out but misses | 2026-11-16 logs |
+| What fits at HOLD | 4 pollen, or 1 nectar + 3 pollen; not 2 + 2; 3 nectar fit | the user |
+| Not measured | the **window**: how far past an exit the arm can go before the next element touches the wheel at the wrong gap | the first goal of this study |
+
+The reworked intake (2026-12-03) may have changed the track length or the HOLD fit: **NOT RECORDED**. Treat the widths above as unverified for the present robot until Test 1 confirms them.
+
+## 2. The opmode
+
+Two ways to move the arm on a typed, hand-loaded load (the order the elements went in, first in = first out):
+
+- **STEP (A):** the arm turns in 5 deg steps; the first A of a load goes in one move to `APPROACH_BEFORE_DEG` (35) short of the first predicted exit. The servo never moves by itself here (D-pad up toggles it), so after an element has left the arm can keep stepping at the OLD gap until the next element, of the other type, touches the wheel: the degrees between are the window. It measures where each element leaves (its type typed in), the window pollen-then-nectar (the wheel grabs the nectar and the flywheel stalls; the opmode sees the stall, stops the arm and backs it off `BACKOFF` 30 deg, and switches the flywheel off if it has not recovered 1 s later), the window nectar-then-pollen (the pollen is pushed out without a launch), and whether a back-off clears the wheel.
+- **RUN (RB):** the whole load the way a match would: elements of one type go through with the arm moving; the arm stops only where the type changes, at the predicted exit of the last element of that type + `MARGIN` (6), optionally backs off `REVERSE` deg, the servo moves, the arm goes on. It logs the seconds from the first move to the last stop and the value per second (a nectar counts `NECTAR_VALUE` pollen; the user: 1.67 toward a tip), to compare with the pollen-only salvo (about 1.1 s for 4 pollen, 2026-11-14).
+
+**Controls** (gamepad 1): X pollen onto the load, B nectar; Y clears the load (the servo goes to NECTAR, the arm turns forward to the next HOLD); A one step (held: repeat), Back + A one step back; RB run the load; LB flywheel on / off; RT intake toggle, LT outtake. D-pad left = the front element LEFT (a real launch; after a RUN: every element scored), D-pad right = it came out WEAK (after a RUN: one missed, once per missed element), D-pad down = it is TOUCHING the wheel, D-pad up = servo to the other position. Back + D-pad up / down chooses a number and Back + D-pad left / right changes it: FLYWHEEL (750 ticks/s), STEP (5), OFFSET (21), MARGIN (6), REVERSE (0), BACKOFF (30), RUN ACCEL (400), RUN TOP (400), SERVO WAIT (0.05 s). The numbers keep their values until the app restarts. Mark as soon as you see it, with the arm at rest.
+
+**Before you start:** arm at HOLD and the track empty; INIT, Start (the servo goes to NECTAR); stand where a 750 launch scores; hands out of the launcher, the elements really fly. Refused: STEP or RUN with the arm past a HOLD (press Y), or with the flywheel off (LB).
+
+## 3. Tests (in this order; one number changed at a time)
+
+1. **Four pollen: is the prediction right?** Load 4 pollen, type X X X X, LB, A then single presses; D-pad left at each launch; Y after the fourth; twice. Add the screen's "Exits vs prediction" average to OFFSET.
+2. **Pollen then nectar: the window at the pollen gap** (stalls the flywheel on purpose). Type X B. Step until the pollen launches (D-pad left), do not touch the servo, keep stepping (D-pad down if the nectar touches the wheel) until the stall and the back-off. Watch whether the nectar rolled back clear of the wheel. D-pad up, step until the nectar launches. Y. Three times: this is the most important number.
+3. **Nectar then pollen: the window at the nectar gap.** Type B X. Step until the nectar launches, do not touch the servo, keep stepping until the pollen is pushed out (D-pad right). Y. Twice.
+4. **Nectar then pollen: how late can the gap close?** As test 3, but after the nectar launches press A twice more (10 deg), then D-pad up (servo to pollen); mark the pollen's launch; repeat with 4 and 6 presses; stop when the pollen comes out weak.
+5. **Mixed loads, servo changed right after each exit:** P N P P, then N N P; mark every launch.
+6. **RUN baseline:** P P P P twice. 7. **One type change:** N P P P, P P P N, N N P, P N N. 8. **Two type changes:** P N P P, P P N P, N P N. 9. If a run stalled at a pollen-then-nectar change: `REVERSE` 20 and repeat. 10. Optionally `RUN ACCEL` 800 on P P P P and one mixed load that worked, to separate the arm's time from the servo's.
+
+Set `OFFSET` from test 1 and `MARGIN` to about half the smallest window.
+
+## 4. After
+
+Run `python tools/logs/pull_logs.py`. Also write down what the marks cannot say: whether the nectar rolled back clear of the wheel after the back-off (test 2); any step where two elements left together; where a weak pollen went; any RUN element that launched but missed, and which; anything the opmode did that this page does not describe. The log has the flywheel and pusher current every 40 ms, to look for an "element left" signal. `tools/logs/arc_length_fit.py` refits the widths and exit angles from the marks.

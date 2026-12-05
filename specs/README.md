@@ -17,6 +17,7 @@ Start with [architecture.md](architecture.md). It explains the layers, the contr
 | [intake-and-ramp.md](intake-and-ramp.md) | the intake and the ramp |
 | [flywheel.md](flywheel.md) | flywheel speed control, sensor failure, position servo, launch map |
 | [pusher.md](pusher.md) | the pusher's moves, jam handling, active hold, the pusher check |
+| [mixed-launch-study.md](mixed-launch-study.md) | launching a mixed load of pollen and nectar by stopping the pusher where the type changes: the study and its tests (2026-12-04) |
 | [element-counting.md](element-counting.md) | the slot count (CS1 to CS4) and the entry count (CS5) |
 | [mechanisms.md](mechanisms.md) | the coordinator: launching, reject, intake rules, FULL, the pusher lock, warnings |
 | [aiming.md](aiming.md) | aim heading, target lock, auto-launch zones, launch grid |
