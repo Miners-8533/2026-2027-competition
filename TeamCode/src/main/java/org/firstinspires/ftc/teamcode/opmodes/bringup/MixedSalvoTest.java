@@ -19,6 +19,7 @@ import org.firstinspires.ftc.teamcode.subsystems.FlywheelPosition;
 import org.firstinspires.ftc.teamcode.subsystems.Intake;
 import org.firstinspires.ftc.teamcode.subsystems.MixedSalvo;
 import org.firstinspires.ftc.teamcode.subsystems.Pusher;
+import org.firstinspires.ftc.teamcode.subsystems.PusherCheck;
 import org.firstinspires.ftc.teamcode.util.RunLog;
 
 import java.util.ArrayList;
@@ -72,9 +73,31 @@ public class MixedSalvoTest extends LinearOpMode {
      * 2026-12-05 (user: one or more nectar causes the move; the logs of 17:45 and 17:48): a sensor reading OTHER (unclassified) also counts as a possible nectar for the wait. CS2 and CS3 read nectar as OTHER often (the 17:45 PNNP load had `..OP` while the wait had not started),
      * and a pollen reads as pollen well, so an unclassified element is more likely a nectar than not. A phantom OTHER only moves the arm 30 deg forward and back.
      */
-    public static boolean NECTAR_WAIT_ON_UNCLASSIFIED = true;
-    /** The arm waits within this many degrees of the wait angle (before 2026-12-05 the wait move only started from the HOLD, so an arm resting anywhere else never went to it). */
-    public static double NECTAR_WAIT_TOL_DEG = 8.0;
+    public static boolean NECTAR_WAIT_ON_UNCLASSIFIED = false;
+    /** After every salvo the arm must come to rest within this many degrees of the HOLD (2026-12-05, user: firmly): a move that ends further off is repeated, up to FIRM_HOLD_TRIES times. */
+    public static double FIRM_HOLD_TOL_DEG = 1.5;
+    public static int FIRM_HOLD_TRIES = 3;
+    /**
+     * After every salvo, once the arm is firmly at the HOLD and the track reads empty, the production pusher check ({@link PusherCheck}: park the arm in front of CS4 and see it; sweep and correct the zero if a belt tooth has skipped) runs, and ends with the arm at the HOLD.
+     * It skips when the track does not read empty within CHECK_WAIT_SEC.
+     */
+    public static boolean PUSHER_CHECK_AFTER_SALVO = true;
+    public static double CHECK_SETTLE_SEC = 0.5;
+    public static double CHECK_WAIT_SEC = 5.0;
+    /**
+     * The arm counts as at the wait position within this many degrees of the wait angle (8 in the 17:56 build: an arm resting at 36.8 deg counted as waiting and did not move, 18:00 run; the wait move itself ends 1 to 5 deg short, so this is not
+     * used to judge an arm that has been moved there).
+     */
+    public static double NECTAR_WAIT_TOL_DEG = 3.0;
+    /** An arm that has been pushed this far from the wait position goes back to it. */
+    public static double NECTAR_WAIT_DRIFT_DEG = 10.0;
+    /** An arm resting further than this beyond the wait angle is not moved back (Back + Y); between the tolerance and this it goes back to the wait angle. */
+    public static double NECTAR_WAIT_BEYOND_DEG = 20.0;
+    /**
+     * A track sensor must read a coloured nectar (red or blue, not OTHER) for this long, without a break, before the sensors trigger the wait (2026-12-05, user: only move when a nectar is firmly seen; an all-pollen load showed OTHER for a moment and moved the
+     * arm). A B label triggers at once.
+     */
+    public static double NECTAR_WAIT_CONFIRM_SEC = 0.2;
     /** The track sensors' stack must read the same this long before a change is logged (CS2 and CS3 flicker). */
     public static double STACK_STEADY_SEC = 0.25;
     /** The arm counts as near CS4 within this many degrees of HOLD either way (Mechanisms.ARM_NEAR_*_DEG). */
@@ -91,7 +114,7 @@ public class MixedSalvoTest extends LinearOpMode {
     private static final double[] PARAM = {750.0, 0.0, MixedSalvo.MARGIN_DEG, MixedSalvo.OFFSET_DEG, MixedSalvo.FINISH_DEG};
     private static int selected = P_SPEED;
 
-    private enum Flow { INTAKE, SPINUP, SALVO, RETURN, HALTED }
+    private enum Flow { INTAKE, SPINUP, SALVO, RETURN, CHECK, HALTED }
 
     private final List<FlywheelPosition.Element> order = new ArrayList<>();
     private Flow flow = Flow.INTAKE;
@@ -104,6 +127,7 @@ public class MixedSalvoTest extends LinearOpMode {
     // the track sensors and the nectar wait position
     private boolean waitMoving = false, atWait = false, waitToHold = false, readyMoving = false, waitBeyondLogged = false;
     private final ElapsedTime waitClock = new ElapsedTime();
+    private double nectarSeenSince = Double.NaN;
     private String lastStack = "", pendingStack = "";
     private final ElapsedTime stackClock = new ElapsedTime(), emptyClock = new ElapsedTime();
     private boolean emptyCheckPending = false;
@@ -208,7 +232,7 @@ public class MixedSalvoTest extends LinearOpMode {
 
     private void run() {
         telemetry = new MultipleTelemetry(telemetry, FtcDashboard.getInstance().getTelemetry());
-        Pusher pusher = new Pusher(hardwareMap, Pusher.Reference.CONTINUE);
+        Pusher pusher = new Pusher(hardwareMap, Pusher.Reference.ASSUME_AT_HOLD);   // 2026-12-05 (user): zero at every init; the arm must rest at the HOLD when the opmode is initialised
         pusher.setAutoCorrect(false);   // only this opmode moves the arm
         Flywheel fly = hardwareMap.tryGet(DcMotorEx.class, "fly_motor_enc") != null ? new Flywheel(hardwareMap) : null;
         Intake intake = hardwareMap.tryGet(DcMotorEx.class, "intake") != null ? new Intake(hardwareMap) : null;
@@ -224,6 +248,7 @@ public class MixedSalvoTest extends LinearOpMode {
         applyParams();
 
         while (!isStarted() && !isStopRequested()) {
+            telemetry.addData("Pusher zero", "ASSUMED at this init: the arm must rest at the HOLD now (angle reads " + String.format(Locale.US, "%.1f", pusher.getAnglePastHoldDeg()) + ")");
             telemetry.addData("Pusher", pusher.isCalibrated() ? "calibrated (the arm at HOLD, the track empty)" : "NOT CALIBRATED: TICKS_PER_REV is not set");
             telemetry.addData("Flywheel", fly != null ? "present" : "NOT in the configuration");
             telemetry.addData("Flywheel position servo", servoOk ? "present" : "MISSING or its positions are not set (" + FlywheelPosition.SERVO_NAME + ")");
@@ -250,10 +275,15 @@ public class MixedSalvoTest extends LinearOpMode {
         RunLog.event(String.format(Locale.US, "SETUP mixed salvo test: model C pollen %.1f, C nectar %.1f, w pollen %.1f, w nectar %.1f, on the arm %.1f shorter | %s | arm %.1f deg past HOLD",
                 MixedSalvo.C_POLLEN_DEG, MixedSalvo.C_NECTAR_DEG, MixedSalvo.W_POLLEN_DEG, MixedSalvo.W_NECTAR_DEG, MixedSalvo.ON_ARM_SHORTER_DEG, allParams(), pusher.getAnglePastHoldDeg()));
         position.set(FlywheelPosition.Element.NECTAR);   // the servo has no signal between opmodes; nothing jams at the nectar position
-        boolean intakeOn = true, prevTrigger = false;
+        boolean intakeOn = true, prevTrigger = false, checkStarted = false;
+        int returnTries = 0;
+        ElapsedTime checkClock = new ElapsedTime();
+        PusherCheck check = counter != null ? new PusherCheck(pusher, counter) : null;
+        RunLog.event(String.format(Locale.US, "PUSHER ZERO: ASSUMED at HOLD at this init (arm %.1f deg past HOLD by definition); the pusher check after each salvo: %s; firm HOLD within %.1f deg, up to %d tries", pusher.getAnglePastHoldDeg(), PUSHER_CHECK_AFTER_SALVO && check != null ? "ON" : "off", FIRM_HOLD_TOL_DEG, FIRM_HOLD_TRIES));
         RunLog.event("INTAKE on from the start: label each element (X pollen, B nectar), then RB launches them all");
 
         while (opModeIsActive()) {
+            if (check != null && check.isActive()) check.update();   // before the pusher's own update
             pusher.update();
             if (battery != null && voltClock.seconds() > 0.5) {
                 voltClock.reset();
@@ -342,6 +372,7 @@ public class MixedSalvoTest extends LinearOpMode {
                         RunLog.event(String.format(Locale.US, "GO TO HOLD: the arm goes from %.1f deg past a HOLD to the nearest HOLD, labels cleared", pusher.getAnglePastHoldDeg()));
                         pusher.startPositionMove(pusher.getNearestHoldTicks());
                         waitMoving = false;
+                        returnTries = 0;
                         flow = Flow.RETURN;
                     } else {
                         RunLog.event("BACK + Y ignored: a salvo is running (" + flow + ")");
@@ -409,6 +440,7 @@ public class MixedSalvoTest extends LinearOpMode {
             }
 
             // the flow
+            boolean finishLoad = false;
             switch (flow) {
                 case INTAKE:
                     position.set(spinning && !order.isEmpty() ? first : FlywheelPosition.Element.NECTAR);
@@ -416,13 +448,19 @@ public class MixedSalvoTest extends LinearOpMode {
                     // a nectar in the track (or labelled): the arm waits further into the ramp so the track is longer
                     if (NECTAR_WAIT_ENABLED && !waitMoving && pusher.isStopped()) {
                         String why = nectarReason(counter, order);
+                        boolean sensorOnly = why != null && !(NECTAR_WAIT_FROM_LABELS && order.contains(FlywheelPosition.Element.NECTAR));
+                        if (why == null) nectarSeenSince = Double.NaN;
+                        else if (sensorOnly) {
+                            if (Double.isNaN(nectarSeenSince)) nectarSeenSince = runClock.seconds();
+                            if (runClock.seconds() - nectarSeenSince < NECTAR_WAIT_CONFIRM_SEC) why = null;   // not yet firm
+                        }
                         double waitDeg = waitDegFor(counter, order);
                         double nowDeg = pusher.getAnglePastHoldDeg();
                         if (why != null && !atWait && Math.abs(nowDeg - waitDeg) <= NECTAR_WAIT_TOL_DEG) {
                             // the arm already rests at the wait position (left there, or reached by hand): count it as waiting, no move
                             atWait = true;
                             RunLog.event(String.format(Locale.US, "NECTAR WAIT: %s: the arm already rests at %.1f deg past the HOLD (wait angle %.0f), no move", why, nowDeg, waitDeg));
-                        } else if (why != null && !atWait && nowDeg > waitDeg + NECTAR_WAIT_TOL_DEG) {
+                        } else if (why != null && !atWait && nowDeg > waitDeg + NECTAR_WAIT_BEYOND_DEG) {
                             if (!waitBeyondLogged) {
                                 waitBeyondLogged = true;
                                 RunLog.event(String.format(Locale.US, "NECTAR WAIT NOT POSSIBLE: %s, but the arm rests at %.1f deg past the HOLD, beyond the wait angle %.0f (Back + Y takes it to the nearest HOLD)", why, nowDeg, waitDeg));
@@ -433,7 +471,7 @@ public class MixedSalvoTest extends LinearOpMode {
                                     MixedSalvo.launchReadyDeg(loadForAngles(counter, order))));
                             pusher.startPositionMove(pusher.getNearestHoldTicks() + waitDeg * Pusher.TICKS_PER_REV / 360.0);
                             waitMoving = true;
-                        } else if (atWait && why != null && Math.abs(nowDeg - waitDeg) > NECTAR_WAIT_TOL_DEG && waitClock.seconds() > 1.0) {
+                        } else if (atWait && why != null && Math.abs(nowDeg - waitDeg) > NECTAR_WAIT_DRIFT_DEG && waitClock.seconds() > 1.0) {
                             // the arm was pushed off the wait position (the elements or the intake): back to it
                             waitClock.reset();
                             RunLog.event(String.format(Locale.US, "NECTAR WAIT: the arm has left the wait position (%.1f deg past the HOLD, wait angle %.0f): it goes back", nowDeg, waitDeg));
@@ -502,6 +540,7 @@ public class MixedSalvoTest extends LinearOpMode {
                         if (salvo.getState() == MixedSalvo.State.DONE) {
                             RunLog.event(String.format(Locale.US, "BACK TO HOLD: the arm goes from %.1f deg past a HOLD to the nearest HOLD, the flywheel stops", pusher.getAnglePastHoldDeg()));
                             pusher.startPositionMove(pusher.getNearestHoldTicks());
+                            returnTries = 0;
                             flow = Flow.RETURN;
                         } else {
                             RunLog.event("HALTED: the salvo did not finish; the arm stays where it is. BACK + Y takes it to the nearest HOLD and starts the intake again");
@@ -512,23 +551,63 @@ public class MixedSalvoTest extends LinearOpMode {
                 case RETURN:
                     fly.setTargetVelocity(0.0);
                     if (!pusher.isPositionMoveActive()) {
-                        RunLog.event(String.format(Locale.US, "AT HOLD: the arm is %.1f deg past a HOLD (%s); the labels are cleared and the intake runs again", pusher.getAnglePastHoldDeg(), pusher.getLastResult()));
-                        order.clear();
-                        spinning = false;
-                        intakeOn = true;
-                        atWait = false;
-                        waitMoving = false;
-                        emptyCheckPending = true;
-                        if (beam != null) beamAtLastCheck = beam.count();   // the passes counted for the next load start here
-                        if (bt != null) beamThrAtLastCheck = bt.count();
-                        emptyClock.reset();
-                        full.newLoad();
-                        flow = Flow.INTAKE;
+                        double holdErr = pusher.getAnglePastHoldDeg();
+                        if (Math.abs(holdErr) > FIRM_HOLD_TOL_DEG && returnTries < FIRM_HOLD_TRIES) {
+                            returnTries++;
+                            RunLog.event(String.format(Locale.US, "HOLD NOT FIRM: the arm stopped %.1f deg past a HOLD (%s), more than %.1f: move again (try %d of %d)", holdErr, pusher.getLastResult(), FIRM_HOLD_TOL_DEG, returnTries, FIRM_HOLD_TRIES));
+                            pusher.startPositionMove(pusher.getNearestHoldTicks());
+                        } else {
+                            RunLog.event(String.format(Locale.US, "AT HOLD: the arm is %.1f deg past a HOLD (%s)%s", holdErr, pusher.getLastResult(), Math.abs(holdErr) > FIRM_HOLD_TOL_DEG ? ", NOT FIRM after " + returnTries + " tries" : ", firm"));
+                            order.clear();
+                            spinning = false;
+                            atWait = false;
+                            waitMoving = false;
+                            if (PUSHER_CHECK_AFTER_SALVO && check != null) {
+                                flow = Flow.CHECK;
+                                checkStarted = false;
+                                checkClock.reset();
+                                RunLog.event("PUSHER CHECK next: it starts when the track reads empty and the arm is at rest");
+                            } else {
+                                finishLoad = true;
+                            }
+                        }
+                    }
+                    break;
+                case CHECK:
+                    fly.setTargetVelocity(0.0);
+                    if (!checkStarted) {
+                        if (counter != null && counter.isValid() && counter.count() == 0 && pusher.isStopped() && checkClock.seconds() >= CHECK_SETTLE_SEC) {
+                            if (check.start()) {
+                                checkStarted = true;
+                            } else {
+                                RunLog.event("PUSHER CHECK could not start: " + check.startRefusal());
+                                finishLoad = true;
+                            }
+                        } else if (checkClock.seconds() > CHECK_WAIT_SEC) {
+                            RunLog.event(String.format(Locale.US, "PUSHER CHECK skipped: the track did not read empty (%s, count %d) within %.0f s", counter != null ? counter.slotsCompact() : "-", counter != null ? counter.count() : -1, CHECK_WAIT_SEC));
+                            finishLoad = true;
+                        }
+                    } else if (!check.isActive()) {
+                        check.takeFinished();
+                        RunLog.event(String.format(Locale.US, "PUSHER CHECK finished: %s (%s), the arm is %.1f deg past a HOLD", check.lastResult(), check.lastDetail(), pusher.getAnglePastHoldDeg()));
+                        finishLoad = true;
+                    } else if (!check.isSweeping() && counter != null && counter.isValid() && counter.count() > 0) {
+                        check.abort("an element is in the track");
                     }
                     break;
                 case HALTED:
                     fly.setTargetVelocity(0.0);
                     break;
+            }
+            if (finishLoad) {
+                RunLog.event(String.format(Locale.US, "LOAD DONE: the arm is %.1f deg past a HOLD; the labels are cleared and the intake runs again", pusher.getAnglePastHoldDeg()));
+                intakeOn = true;
+                emptyCheckPending = true;
+                if (beam != null) beamAtLastCheck = beam.count();   // the passes counted for the next load start here
+                if (bt != null) beamThrAtLastCheck = bt.count();
+                emptyClock.reset();
+                full.newLoad();
+                flow = Flow.INTAKE;
             }
 
             // the intake: on only while labelling, never during a salvo
