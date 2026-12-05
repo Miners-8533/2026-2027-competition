@@ -83,6 +83,11 @@ public class FlywheelPosition {
         return target;
     }
 
+    /** Moves the flywheel to the other position (nectar if it was anywhere else, including not commanded yet, pollen if it was at nectar). For the Mixed Launch Study (restored 2026-12-04). */
+    public void toggle() {
+        set(target == Element.NECTAR ? Element.POLLEN : Element.NECTAR);
+    }
+
     /** The travel time of the last command has passed (true before any command: nothing is moving). */
     public boolean isSettled() {
         return target == null || sinceCommand.seconds() >= travelSec;

@@ -124,6 +124,45 @@ public class Pusher {
      */
     public static double LOCK_OVERSHOOT_DEG = 9.0, LOCK_STAY_AHEAD_DEG = 25.0;
 
+    /**
+     * POSITION CONTROL (2026-11-15, user: a real PID; branch flywheel-servo-prototype, NOT yet run on the robot). {@link #startPositionMove} drives the arm to a target with a motion profile (a trapezoid: PID_MAX_SPEED_DEG_S, PID_MAX_ACCEL_DEG_S2)
+     * and, each loop, power = (kS sign + kV profile speed + kA profile acceleration) x (12 V / battery volts) + kP error + kI integral + kD (profile speed - speed). The error is the profile's position less the arm's, in degrees.
+     * The move ends when the profile has arrived and the arm is within PID_TOL_DEG, slower than PID_DONE_SPEED_DEG_S, for PID_SETTLE_SEC (or PID_SETTLE_TIMEOUT_S after the profile arrived), and the active hold latches there.
+     * The values are measured by the Pusher Auto Tune opmode (it leaves the best ones in these statics until the app restarts; copy them here). Units: power per degree, per degree/s, per degree/s2.
+     * PID_ENABLED is the switch for the callers that have both ways (the salvo and the other moves still use the threshold cut, the old way, until they are moved over).
+     */
+    public static boolean PID_ENABLED = false;
+    // the values of the Pusher Auto Tune search of 2026-11-15 21:24 (34 candidates, 40 ms loop; final check on 8 other moves: worst rest error 1.46 deg, worst overshoot 3.2 deg, no timeouts); kS is about the mean of the four runs (0.044 to 0.065)
+    public static double PID_KP = 0.00973, PID_KI = 0.0, PID_KD = 0.00045;
+    public static double PID_KV = 0.00065, PID_KA = 0.000021, PID_KS_FWD = 0.048, PID_KS_REV = 0.048;
+    public static double PID_MAX_POWER = 0.45;
+    public static double PID_MAX_SPEED_DEG_S = 400.0, PID_MAX_ACCEL_DEG_S2 = 400.0;
+    public static double PID_TOL_DEG = 1.0, PID_DONE_SPEED_DEG_S = 25.0, PID_SETTLE_SEC = 0.06, PID_SETTLE_TIMEOUT_S = 0.6;
+    /** The integral only runs within this many degrees of the target, and its power is at most PID_I_MAX_POWER. */
+    public static double PID_I_ZONE_DEG = 6.0, PID_I_MAX_POWER = 0.12;
+    /** The battery voltage the feed-forward values were measured at; the feed-forward is scaled by this over the voltage given to {@link #setBatteryVolts}. */
+    public static double PID_REFERENCE_VOLTS = 12.7;
+    /**
+     * The speed the PID's D term and the end-of-move check use. The hub's own velocity reads about 60 ms late and in steps of 9.6 deg/s (the 2026-11-15 auto tune at a 40 ms loop: the arm had stopped while it still read 134 deg/s, and a kD of
+     * 2 x kV made the power flip between +0.45 and -0.45 every loop). With false the speed is the change of the position over the loop, smoothed: PID_VELOCITY_FILTER is the weight of the newest loop (1 = no smoothing).
+     */
+    public static boolean PID_USE_HUB_VELOCITY = false;
+    /** The feedback (P, I and D) is multiplied by this while the arm is AHEAD of the profile (past it in the direction of the move): the plant brakes hard only at or below zero power, so a firmer pull-back when it runs ahead keeps the coast short. 1 = no difference. */
+    public static double PID_AHEAD_BOOST = 1.0;
+    /**
+     * UNSTICK (2026-11-15, the Pusher Index Test with a pollen load: 6 of 27 steps stopped 1.6 to 15 deg short, one of them at 0 deg moved, all at the same places on the track): while the arm wants to move (more than PID_STUCK_MIN_ERR_DEG to go)
+     * and is slower than PID_STUCK_SPEED_DEG_S, an extra power in the direction of the error builds up at PID_BOOST_PER_S per second up to PID_BOOST_MAX, and falls away at twice that rate once it moves. The plain P term gave 0.15 at 15 deg to go, not enough there.
+     */
+    /**
+     * HOLD THE TARGET AFTER A POSITION MOVE (2026-11-15, the 5 deg steps of the 21:53 Pusher Index Test with elements loaded: the move ended with the arm on target, then the threshold-free brake let the stack push it BACK 1 to 5 deg
+     * within 0.5 s, and the weak active hold, which latches where the arm happens to rest after 0.3 s with a 2 deg deadband, did not bring it back). With PID_HOLD_AFTER the active hold latches at once at the TARGET (not
+     * where the arm rests) and pushes back when it drifts more than PID_HOLD_DEADBAND_DEG, at PID_HOLD_KP power per degree (at least HOLD_MIN_POWER, at most HOLD_MAX_POWER), until the next move.
+     */
+    public static boolean PID_HOLD_AFTER = true;
+    public static double PID_HOLD_DEADBAND_DEG = 0.5, PID_HOLD_KP = 0.03;
+    public static double PID_STUCK_SPEED_DEG_S = 15.0, PID_STUCK_MIN_ERR_DEG = 1.0, PID_BOOST_PER_S = 0.9, PID_BOOST_MAX = 0.35;   // 0.6 per s and 0.25 until 2026-11-15 21:41 (7 percent of 173 loaded steps still stalled at the flywheel nip)
+    public static double PID_VELOCITY_FILTER = 0.4;
+
     /** How often (ms) the motor current is refreshed for the display when no stall check needs it. */
     public static double CURRENT_DISPLAY_REFRESH_MS = 250.0;
     public static double STALL_CURRENT_A = 6.0;
@@ -204,6 +243,17 @@ public class Pusher {
     private String jamReport = null;
     private double lockOverTolDeg = 12.0;   // how far PAST the lock angle still counts as locked (the launch-ready lock allows more)
     private double lockTargetDeg = 90.0;   // where the lock in progress or the last one was sent (isLocked checks against it)
+    // position control (PID_*)
+    private boolean pidMode = false;
+    private double pidPos = 0.0, pidVel = 0.0, pidIntegral = 0.0, pidStartTicks = 0.0, pidPeakOvershootDeg = 0.0;
+    private long pidLastNs = 0L;
+    private double pidPrevTicks = 0.0, pidVelMeasTicks = 0.0, pidBoost = 0.0;
+    private boolean pidHolding = false;   // the active hold is holding the target of a position move (PID_HOLD_AFTER)
+    private boolean pidArrived = false, pidInTol = false;
+    private final ElapsedTime pidArrivedClock = new ElapsedTime(), pidTolClock = new ElapsedTime();
+    private double batteryVolts = 12.0;
+    private double pidLastFinalErrDeg = Double.NaN, pidLastOvershootDeg = Double.NaN, pidLastSeconds = Double.NaN;
+    private boolean pidLastTimedOut = false;
     private boolean lockSeek = false;   // the SEEK in progress is the lock (startLock): the only seek the jam resolution backs off
     private boolean gaveUp = false;   // the last move timed out (MOVE_TIMEOUT_S): the arm stays where it is until the next move is commanded
     private String faultReason = "";
@@ -439,6 +489,7 @@ public class Pusher {
         lastCommand = String.format("reject from %s, %+.1f deg to nearest HOLD, now %.0f ticks, target %.0f ticks",
                 state, getHoldErrorDeg(), getUnwrappedTicks(), targetTicks);
         gaveUp = false;
+        pidMode = false;
         state = State.REJECT;
         pendingSettle = false;
         moveStartTicks = getUnwrappedTicks();
@@ -460,6 +511,7 @@ public class Pusher {
             return;
         }
         lockSeek = false;   // startLock sets it after this returns
+        pidMode = false;
         seekDir = diff > 0 ? 1.0 : -1.0;
         seekPower = power;
         targetTicks = target;
@@ -472,6 +524,85 @@ public class Pusher {
         moveTimer.reset();
         resetProgress();
         resetJam();
+    }
+
+    /**
+     * Position control (PID_*): go to a given position (unwrapped ticks, from {@link #getNearestHoldTicks} plus an offset), forward or in reverse, along a motion profile with feed-forward and PID,
+     * and stop there (the active hold latches where it arrives). Ignored until calibrated, or while faulted. The state is SEEK while it runs ({@link #isPositionMoveActive}); HOLD at its end.
+     * The results of the last one: {@link #getPidLastFinalErrDeg}, {@link #getPidLastOvershootDeg}, {@link #getPidLastSeconds}.
+     */
+    public void startPositionMove(double target) {
+        if (!isCalibrated() || state == State.STALLED) return;
+        double diff = target - getUnwrappedTicks();
+        if (Math.abs(diff) < 0.5) {
+            stopHere();
+            return;
+        }
+        lockSeek = false;
+        seekDir = diff > 0 ? 1.0 : -1.0;
+        seekPower = PID_MAX_POWER;
+        targetTicks = target;
+        lastCommand = String.format(java.util.Locale.US, "PID move to %+.1f deg from the nearest HOLD, now %.0f ticks, target %.0f ticks",
+                (target - nearestHoldTicks()) * 360.0 / TICKS_PER_REV, getUnwrappedTicks(), target);
+        gaveUp = false;
+        state = State.SEEK;
+        pendingSettle = false;
+        moveStartTicks = getUnwrappedTicks();
+        moveTimer.reset();
+        resetProgress();
+        resetJam();
+        endHoldEpisode();
+        pidMode = true;
+        pidPos = getUnwrappedTicks();
+        double vMax = PID_MAX_SPEED_DEG_S * TICKS_PER_REV / 360.0;
+        pidVel = Math.max(-vMax, Math.min(vMax, getVelocityTicksPerSec()));
+        pidIntegral = 0.0;
+        pidStartTicks = getUnwrappedTicks();
+        pidPeakOvershootDeg = 0.0;
+        pidArrived = false;
+        pidInTol = false;
+        pidLastNs = System.nanoTime();
+        pidPrevTicks = getUnwrappedTicks();
+        pidVelMeasTicks = getVelocityTicksPerSec();
+        pidBoost = 0.0;
+    }
+
+    /** True while a position move (startPositionMove) is running. */
+    public boolean isPositionMoveActive() {
+        return state == State.SEEK && pidMode;
+    }
+
+    /** The battery voltage for the feed-forward's scaling (the owner reads it now and then); 12 until given. */
+    public void setBatteryVolts(double volts) {
+        if (volts > 5.0 && volts < 16.0) batteryVolts = volts;
+    }
+
+    /** The last position move's error at its end (degrees, + = the arm is short of the target in the move's direction), its largest overshoot past the target (degrees, 0 = none), and its length in seconds. NaN before the first. */
+    public double getPidLastFinalErrDeg() {
+        return pidLastFinalErrDeg;
+    }
+
+    public double getPidLastOvershootDeg() {
+        return pidLastOvershootDeg;
+    }
+
+    public double getPidLastSeconds() {
+        return pidLastSeconds;
+    }
+
+    /** True when the last position move ended on PID_SETTLE_TIMEOUT_S (it never held the tolerance) rather than by settling. */
+    public boolean getPidLastTimedOut() {
+        return pidLastTimedOut;
+    }
+
+    /** The profile's position in degrees past the nearest-HOLD zero (unwrapped), while a position move runs (for the log); NaN otherwise. */
+    public double getPidProfileDeg() {
+        return pidMode ? pidPos * 360.0 / TICKS_PER_REV : Double.NaN;
+    }
+
+    /** The power the last loop gave the motor (any state). */
+    public double getAppliedPower() {
+        return lastPower;
     }
 
     /** Moves the arm from HOLD to the LOCK position (LOCK_DEG forward of the nearest HOLD). Ignored until calibrated, or while faulted. */
@@ -605,6 +736,7 @@ public class Pusher {
 
     private void beginForwardMove(State moveState, double target) {
         gaveUp = false;
+        pidMode = false;
         targetTicks = target;
         state = moveState;
         pendingSettle = false;
@@ -641,6 +773,7 @@ public class Pusher {
     }
 
     private void stopHere() {
+        pidMode = false;
         jamBackoffActive = false;
         jamStalling = false;
         state = State.HOLD;
@@ -671,6 +804,7 @@ public class Pusher {
             }
         }
         holdLatched = false;
+        pidHolding = false;
         holdGaveUp = false;
         holdActive = false;
         holdSaturated = false;
@@ -703,8 +837,8 @@ public class Pusher {
         double errDeg = (holdLatchTicks - unwrapped) / ticksPerDeg;   // positive: the arm has gone back from where it rested, so push it forward
         holdPeakErrDeg = Math.max(holdPeakErrDeg, Math.abs(errDeg));
         double power = 0.0;
-        if (Math.abs(errDeg) > HOLD_DEADBAND_DEG) {
-            double mag = Math.min(HOLD_MAX_POWER, Math.max(HOLD_MIN_POWER, HOLD_KP_POWER_PER_DEG * Math.abs(errDeg)));
+        if (Math.abs(errDeg) > (pidHolding ? PID_HOLD_DEADBAND_DEG : HOLD_DEADBAND_DEG)) {
+            double mag = Math.min(HOLD_MAX_POWER, Math.max(HOLD_MIN_POWER, (pidHolding ? PID_HOLD_KP : HOLD_KP_POWER_PER_DEG) * Math.abs(errDeg)));
             power = Math.signum(errDeg) * Math.round(mag * 100.0) / 100.0;
         }
         if (power != 0.0) {
@@ -824,6 +958,10 @@ public class Pusher {
                 break;
             }
             case SEEK: {
+                if (pidMode) {
+                    runPositionControl(unwrapped, ticksPerDeg);
+                    break;
+                }
                 double remainingDeg = seekDir * (targetTicks - unwrapped) / ticksPerDeg;
                 double speedDegPerSec = Math.max(0.0, seekDir * getVelocityTicksPerSec()) / ticksPerDeg;
                 if (remainingDeg <= STOP_EARLY_DEG + speedDegPerSec * COAST_LOOKAHEAD_S) {
@@ -849,6 +987,98 @@ public class Pusher {
 
         detectStall();
         detectJam();
+    }
+
+    /** One loop of a position move: the trapezoid profile, the feed-forward and the PID (see PID_*). */
+    private void runPositionControl(double unwrapped, double ticksPerDeg) {
+        long now = System.nanoTime();
+        double dt = Math.min(0.1, Math.max(0.001, (now - pidLastNs) * 1e-9));
+        pidLastNs = now;
+        double vMax = PID_MAX_SPEED_DEG_S * ticksPerDeg;
+        double aMax = Math.max(1.0, PID_MAX_ACCEL_DEG_S2 * ticksPerDeg);
+
+        // the profile: speed up to vMax, slow down so as to stop on the target
+        double rem = targetTicks - pidPos;
+        double dir = rem >= 0.0 ? 1.0 : -1.0;
+        double stepA = aMax * dt;   // the speed that can still be stopped on the target at aMax with this loop's step (a plain sqrt(2 a d) overshoots in a loop of 40 ms)
+        double vWant = dir * Math.min(vMax, 0.5 * (-stepA + Math.sqrt(stepA * stepA + 8.0 * aMax * Math.abs(rem))));
+        double dv = vWant - pidVel;
+        double accel;
+        if (Math.abs(dv) <= aMax * dt) {
+            accel = dv / dt;
+            pidVel = vWant;
+        } else {
+            accel = Math.signum(dv) * aMax;
+            pidVel += accel * dt;
+        }
+        pidPos += pidVel * dt;
+        if ((targetTicks - pidPos) * dir < 0.0 || Math.abs(targetTicks - pidPos) < 1e-6) {   // never step across the target
+            pidPos = targetTicks;
+            pidVel = 0.0;
+            accel = 0.0;
+        }
+        boolean arrived = pidPos == targetTicks;
+        if (arrived && !pidArrived) pidArrivedClock.reset();
+        pidArrived = arrived;
+
+        double errDeg = (pidPos - unwrapped) / ticksPerDeg;                // tracking error
+        double finalErrDeg = (targetTicks - unwrapped) / ticksPerDeg;      // to the target
+        if (PID_USE_HUB_VELOCITY) {
+            pidVelMeasTicks = getVelocityTicksPerSec();
+        } else {
+            double diffVel = (unwrapped - pidPrevTicks) / dt;
+            pidVelMeasTicks = PID_VELOCITY_FILTER * diffVel + (1.0 - PID_VELOCITY_FILTER) * pidVelMeasTicks;
+        }
+        pidPrevTicks = unwrapped;
+        double velDegS = pidVelMeasTicks / ticksPerDeg;
+        double profVelDeg = pidVel / ticksPerDeg;
+        double accDeg = accel / ticksPerDeg;
+        double moveDir = Math.signum(targetTicks - pidStartTicks);
+        pidPeakOvershootDeg = Math.max(pidPeakOvershootDeg, moveDir * (unwrapped - targetTicks) / ticksPerDeg);
+
+        double scale = Math.min(1.6, PID_REFERENCE_VOLTS / Math.max(6.0, batteryVolts));
+        double dirFF = Math.abs(profVelDeg) > 1.0 ? Math.signum(profVelDeg) : (Math.abs(finalErrDeg) > 0.5 * PID_TOL_DEG ? Math.signum(finalErrDeg) : 0.0);
+        double ff = (dirFF * (dirFF > 0.0 ? PID_KS_FWD : PID_KS_REV) + PID_KV * profVelDeg + PID_KA * accDeg) * scale;
+
+        if (Math.abs(finalErrDeg) <= PID_I_ZONE_DEG && PID_KI > 0.0) {
+            pidIntegral += errDeg * dt;
+            double cap = PID_I_MAX_POWER / PID_KI;
+            pidIntegral = Math.max(-cap, Math.min(cap, pidIntegral));
+        } else {
+            pidIntegral = 0.0;
+        }
+        double fb = PID_KP * errDeg + PID_KI * pidIntegral + PID_KD * (profVelDeg - velDegS);
+        if (moveDir * errDeg < 0.0) fb *= PID_AHEAD_BOOST;
+        boolean wantsMotion = Math.abs(finalErrDeg) > PID_TOL_DEG && (Math.abs(profVelDeg) > 1.0 || arrived);
+        boolean stuck = wantsMotion && Math.abs(velDegS) < PID_STUCK_SPEED_DEG_S && Math.abs(errDeg) > PID_STUCK_MIN_ERR_DEG;
+        pidBoost = stuck ? Math.min(PID_BOOST_MAX, pidBoost + PID_BOOST_PER_S * dt) : Math.max(0.0, pidBoost - 2.0 * PID_BOOST_PER_S * dt);
+        double power = Math.max(-PID_MAX_POWER, Math.min(PID_MAX_POWER, ff + fb + Math.signum(errDeg) * pidBoost));
+
+        boolean inTol = arrived && Math.abs(finalErrDeg) <= PID_TOL_DEG && Math.abs(velDegS) <= PID_DONE_SPEED_DEG_S;
+        if (inTol && !pidInTol) pidTolClock.reset();
+        pidInTol = inTol;
+        boolean settled = inTol && pidTolClock.seconds() >= PID_SETTLE_SEC;
+        boolean timedOut = arrived && pidArrivedClock.seconds() >= PID_SETTLE_TIMEOUT_S;
+        if (settled || timedOut) {
+            pidLastFinalErrDeg = moveDir * finalErrDeg;
+            pidLastOvershootDeg = pidPeakOvershootDeg;
+            pidLastSeconds = moveTimer.seconds();
+            pidLastTimedOut = !settled;
+            lastResult = String.format(java.util.Locale.US, "PID move %s after %.2f s: %.1f deg to go (+ = short), peak overshoot %.1f deg, travelled %.0f deg",
+                    settled ? "settled" : "TIMED OUT (never held the tolerance)", pidLastSeconds, pidLastFinalErrDeg, pidLastOvershootDeg, Math.abs(unwrapped - moveStartTicks) / ticksPerDeg);
+            lastSettle = lastResult;
+            double endTarget = targetTicks;
+            stopHere();
+            if (PID_HOLD_AFTER && HOLD_SERVO_ENABLED && Math.abs(endTarget - unwrapped) < 5.0 * ticksPerDeg) {
+                holdLatched = true;   // at once, at the target
+                holdLatchTicks = endTarget;
+                holdEpisodeClock.reset();
+                pidHolding = true;
+            }
+            return;
+        }
+        setMotorPower(Math.round(power * 200.0) / 200.0);
+        monitorProgress(seekDir * unwrapped / ticksPerDeg);
     }
 
     private void resetJam() {
