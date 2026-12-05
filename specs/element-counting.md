@@ -4,7 +4,7 @@ The robot counts what it holds in two independent ways.
 
 | Count | Sensors | Answers | Used for |
 |---|---|---|---|
-| **Slot count** | CS1, CS3 and CS4 along the track. CS2 left the slot count on 2026-11-18, when it was moved to the top of the feed ramp (section 1.8); it is recorded there for the launch count (target T11, section 6) | which kind of element sits at each of three places | the pusher check (the track reads empty), the opponent-nectar warning, seeing the pusher arm, the log |
+| **Slot count** | CS1 to CS4 along the track (CS2 is back between CS1 and CS3 since 2026-12-05, the user; it was at the top of the feed ramp from 2026-11-18 to 2026-12-05, section 1.8; the launch sensor built for it is deleted and target T11, section 6, is withdrawn) | which kind of element sits at each of four places | the pusher check (the track reads empty), the opponent-nectar warning, seeing the pusher arm, the log |
 | **Entry count** | CS5 at the entrance | how many elements have come in since the track was emptied, and what each one is (section 2.8, built 2026-11-17, not run on the robot) | **how many are held, and full**: FULL and its sequence, the driver screen, the end of a flower jostle in the autos, the "Full" warning, the launched tally. The kinds make the **load order**, which is logged and not yet acted on |
 
 **The entry count is the count the robot relies on** (team decision, 2026-11-17; built 2026-11-17; first run on the robot in ten practice TeleOps of 2026-11-17, where it undercounted: section 2.7). The slot count undercounts in a crowded track, which is the worse error on this robot, so it no longer says how many are held. One switch ("count by entries", on) returns the jostle end, the "Full" warning, the non-always-on intake stop and the launched tally to the slot count, in case the entry count misbehaves on the robot. With CS5 missing or not answering the robot is never full by it and there is no fall-back: a jostle ends on its deadline and the screen shows a question mark. How the coordinator uses the counts is in [mechanisms.md](mechanisms.md).
@@ -28,7 +28,7 @@ Sensor physics and measured signatures: [robot_design/sensors.md](../robot_desig
 
 - **One sensor is read every 40 ms**, in rotation, and never more than one per loop. A full refresh of the three takes about 120 ms. (Each read blocks about 13 ms and the sensors only produce a new value every 100 ms.)
 - The counter is **valid** only while every sensor has been read within the last 1 s. Callers must not act on it otherwise.
-- The three track sensors must be configured, or the counter does not exist. CS2 is not needed.
+- The four track sensors CS1 to CS4 must be configured, or the counter does not exist (CS2 is needed again since 2026-12-05).
 
 ### 1.2 Per-sensor result
 
@@ -66,7 +66,7 @@ A new presence state must persist 150 ms before it is reported.
 The end sensor flickers for about a second while an element moves, hence the windows. A fourth element is reported about 1.3 s after it is first seen.
 
 - **Gap flag:** an element seen without a neighbor on its flywheel side is still moving or a misread. It still counts.
-- **Full:** the count is 4. With three sensors in the track this can no longer happen (section 1.8).
+- **Full:** the count is 4. It can happen again since 2026-12-05 (CS2 back in the track); with three sensors (2026-11-18 to 2026-12-05) it could not (section 1.8).
 
 ### 1.4 Things that are kept out of the count
 
@@ -108,6 +108,8 @@ To catch a stale baseline, while the track reads empty the coordinator logs the 
 | Software gain | 1.0 |
 
 ### 1.8 CS2 is no longer in the track (2026-11-18)
+
+**REVERTED 2026-12-05 (user): CS2 is back in its original place between CS1 and CS3, as a REV Color Sensor V3 again (it was a V2 for a while), and the launch sensor (`LaunchSensor`) is deleted. The counter reads it again and the slot count is four sensors, built 2026-12-05, not run on the robot; its stored empty baseline is the one from before the move and NEEDS A RE-MEASURE with Color Sensors Test. What follows in this section describes 2026-11-18 to 2026-12-05.**
 
 **CS2 was moved to the top of the feed ramp, past the HOLD position** (team, 2026-11-18), to count launches. Its hub, bus and name are unchanged. The runs of 2026-11-17 still had it in its old place.
 
@@ -343,8 +345,8 @@ Two further guards exist and are switched off: requiring the slot count to agree
 
 ## 3. Status
 
-- Slot count: used at Hartland with four sensors. With three (CS2 moved to the feed ramp after the runs of 2026-11-17, section 1.8): built 2026-11-18, used since then and at the Novi Qualifier of 2026-11-21, where a stale CS3 baseline held one sensor "occupied" all day (section 1.6).
-- CS2 at the top of the feed ramp: recorded through every salvo in the runs of 2026-11-18 and 19 (section 6.1). Switched off since 2026-11-20 (the top of this page). Nothing counts launches yet.
+- Slot count: used at Hartland with four sensors. With three (CS2 moved to the feed ramp after the runs of 2026-11-17, section 1.8): built 2026-11-18, used since then and at the Novi Qualifier of 2026-11-21, where a stale CS3 baseline held one sensor "occupied" all day (section 1.6). Four sensors again since 2026-12-05 (CS2 back in the track), built, not run.
+- CS2 at the top of the feed ramp: recorded through every salvo in the runs of 2026-11-18 and 19 (section 6.1). Switched off since 2026-11-20 (the top of this page). Nothing counts launches yet. **Ended 2026-12-05: CS2 went back into the track and `LaunchSensor` was deleted.**
 - Entry count: added after Hartland. Peak counting and a first version of the FULL actions ran in practice on 2026-11-14. Edge counting, the count as the robot's only count, the count carried between opmodes and the FULL sequence ran in ten practice TeleOps on 2026-11-17 (six in count-only mode, four acting on FULL), with the re-arm at 2. The re-arm at 4 ran in thirteen logs on 2026-11-18. Rise 7 on one sample with the re-arm at 5 (2026-11-19) ran in four Solo autos that night and has not been examined. **Switched off since 2026-11-20** (the top of this page): not used at the Novi Qualifier. What the FULL sequence did in those runs has not been examined beyond the count.
 - Counting by color: built 2026-12-03 (section 2.10); CS5 switched on again; not run in a match.
 - Beam break: built 2026-12-03 with the reworked intake (section 2.9); read, counted and logged only; not run on the robot.
@@ -382,9 +384,9 @@ The kind rule and the pass logic are a second pure piece, checked the same way: 
 
 **Waits on** CS5 being switched on again (off since 2026-11-20, the top of this page) and a run with the present levels. The true number of each load now comes from CS2 in every log (section 6), so no one has to count. The switch back to the slot count no longer gives a working "full" (section 1.8).
 
-## 6. Target T11: CS2 counts what a salvo launches
+## 6. Target T11: CS2 counts what a salvo launches (WITHDRAWN 2026-12-05)
 
-**Decided by the team on 2026-11-18, when CS2 was moved to the top of the feed ramp. Its first two stages are built (the recording ran on 2026-11-18 and 19; CS2 is switched off in the code since 2026-11-20, the top of this page): CS2 has left the slot count and is recorded through every salvo. Nothing counts launches yet.**
+**WITHDRAWN 2026-12-05 (user): CS2 is back in the track and the launch sensor is deleted, so nothing here is in the code or planned; the text below is kept for the record, and the recordings of 2026-11-18 and 19 stay in the logs.** **Decided by the team on 2026-11-18, when CS2 was moved to the top of the feed ramp. Its first two stages are built (the recording ran on 2026-11-18 and 19; CS2 is switched off in the code since 2026-11-20, the top of this page): CS2 has left the slot count and is recorded through every salvo. Nothing counts launches yet.**
 
 **The weakness.** Nothing on the robot sees an element leave. The launched tally is the held count at the start of a salvo, so it is only as good as the entry count, and the entry count has no true number to be judged against (section 2.7). A salvo that leaves an element behind is not noticed.
 

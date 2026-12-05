@@ -50,7 +50,7 @@ Every motor is run as a plain duty cycle (the hubs' closed-loop encoder modes ar
 |---|---|---|---|---|
 | `pinpoint` | goBILDA Pinpoint odometry computer | Control | 1 | 0x31 |
 | `CS1` | REV Color Sensor V3, nearest the intake of the four | Expansion | 1 | 0x52 |
-| `CS2` | **REV Color Sensor V2 since 2026-12-03** (user; it was a V3; the configuration was updated), **back on the track since 2026-12-03** (user; "like it was originally"; it had been at the top of the feed ramp since 2026-11-18); the same hub, bus and name. The code still treats it as off the track. Its readings are expected to be very different from the V3's; no baseline is stored for it | Expansion | 2 | 0x52 |
+| `CS2` | **REV Color Sensor V3 again since 2026-12-05** (user; a V2 from 2026-12-03), **back in its original place on the track** (it was at the top of the feed ramp from 2026-11-18 to 2026-12-05); the same hub, bus and name. The code reads it as a track sensor again (since 2026-12-05, not run); its stored baseline is the old one and needs a re-measure | Expansion | 2 | 0x52 |
 | `CS3` | REV Color Sensor V3 | Expansion | 3 | 0x52 |
 | `CS4` | REV Color Sensor V3, nearest the flywheel | Control | 3 | 0x52 |
 | `CS5` | REV Color Sensor V3, a NEW sensor in the reworked intake's singulated second stage (2026-12-03, user; it was at the intake entrance before) | Control | 2 (read from the Pit Check of 2026-12-03: module 173, bus 2) | 0x52 |
@@ -79,8 +79,7 @@ All five color sensors have the same address, so each must be alone on its bus. 
 | The four drive motors, `pinpoint` | the opmode fails at INIT with a device-not-found error |
 | `intake`, `fly_motor_enc`, `gate` | that mechanism is silently left out; everything else runs |
 | `depolLeft`, `depolRight` | the ramp is left out unless both are present |
-| `CS1`, `CS3`, `CS4` | the element counter is left out unless all three are present (`CS2` has not been in the track since 2026-11-18 and is not needed for it) |
-| `CS2` | no recording of the launches; nothing else depends on it. The code does not read it at all since 2026-11-20 (`LaunchSensor.CS2_PRESENT` false). Its reader (`LaunchSensor`) is written for a REV Color Sensor V3 (fast proximity preset, raw reads), so with the V2 of 2026-12-03 it would find no device: switching the CS2 switch on needs that reader reworked first |
+| `CS1` to `CS4` | the element counter is left out unless all four are present (CS2 was not needed from 2026-11-18 to 2026-12-05, while it was on the feed ramp; it is needed again) |
 | `CS5` | no entry count: the robot never declares itself full and the screen shows `? HELD`. (CS5 was off in the code from 2026-11-20 to 2026-12-03; since then `EntryCounter.CS5_PRESENT` is true and the count is by color, so a robot without CS5 configured runs with this row's effects again) |
 | `beamBreak` | no beam-break count: nothing else depends on it (it is read, counted and logged only; added 2026-12-03). A robot configured under another name (the first Intake Count Study run, 2026-12-03, ran with the device not configured under this name) runs without it and the log says `BEAM BREAK not in the hub configuration` |
 | `feedWheel` | no feed wheel: the robot runs without it (a prototype driven only by the Intake Count Study, added 2026-12-04; `FeedWheel.DEVICE_NAME`, switch `FeedWheel.FEED_WHEEL_PRESENT`) |
@@ -88,7 +87,7 @@ All five color sensors have the same address, so each must be alone on its bus. 
 
 So a misspelled name looks like "the mechanism does nothing", not like an error. The INIT screen of the competition TeleOp lists the mechanisms it found.
 
-**Pit Check covers** the drive motors, `intake`, `fly_motor_enc`, `gate`, the two ramp servos, `pinpoint`, `CS1` to `CS4`, and a stale `fly_follow`. From 2026-12-03 it also checks the beam break (configured, reads clear with the intake empty, and counts the blocks you make by hand) and reads `CS5`'s proximity whatever its switch says. From 2026-11-20 it also reports `CS5`, `CS2` as the launch sensor, and `fly_pos`: whether each is configured, and for the two sensors the state of its switch in the code. A sensor whose switch is off passes whether it is configured or not; `CS5` fails only when its switch is on and the device is missing; `fly_pos` is optional and passes either way. None of the three is exercised: with its switch on, confirm `CS5` from the log line `CS5 ENTRY COUNTER started`.
+**Pit Check covers** the drive motors, `intake`, `fly_motor_enc`, `gate`, the two ramp servos, `pinpoint`, `CS1` to `CS4`, and a stale `fly_follow`. From 2026-12-03 it also checks the beam break (configured, reads clear with the intake empty, and counts the blocks you make by hand) and reads `CS5`'s proximity whatever its switch says. From 2026-11-20 it also reports `CS5` and `fly_pos` (and, until 2026-12-05, `CS2` as the launch sensor): whether each is configured, and for the two sensors the state of its switch in the code. A sensor whose switch is off passes whether it is configured or not; `CS5` fails only when its switch is on and the device is missing; `fly_pos` is optional and passes either way. None of the three is exercised: with its switch on, confirm `CS5` from the log line `CS5 ENTRY COUNTER started`.
 
 ## Setting up and checking a hub
 
@@ -113,7 +112,7 @@ Run each in order. In Pit Check nothing moves until a step is confirmed with A; 
   - `pinpoint`: `status READY` and a sane loop time. `FAULT_*` means a pod is not detected.
   - Both hubs listed with a battery voltage that makes sense (a charged battery reads about 12 to 13 V; note it).
   - The "configured but not used" list is empty, or holds only devices kept on purpose (`limelight`, `imu`).
-  - `CS5`, `CS2` and `fly_pos` are reported as configured or not, with the state of each sensor's switch in the code; none of them is exercised.
+  - `CS5` and `fly_pos` are reported as configured or not, with the state of each sensor's switch in the code; none of them is exercised.
   - `Chassis profile: ROBOT_1`, not "NONE". An unregistered hub makes every opmode stop with "Unrecognized Control Hub" and its ids.
 - [ ] **TeleOp - Competition**, after pressing Start: the telemetry line `Mechanisms present` reads `intake true, flywheel true, pusher true, ramp true`, and the INIT screen shows no "no hub registered yet" warning. With CS5's switch on, the log has a `CS5 ENTRY COUNTER started` line; with it off (the present state), a `CS5 SWITCHED OFF` line.
 

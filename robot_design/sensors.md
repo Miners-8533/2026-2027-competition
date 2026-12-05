@@ -6,7 +6,7 @@ Everything the software can measure. The wiring is in [hub-configuration.md](hub
 |---|---|---|
 | goBILDA Pinpoint with two pods | field position, heading, velocity | all driving, aiming and distance to the hive |
 | `CS1`, `CS3`, `CS4` (REV Color Sensor V3) | color and distance at three places along the track | which elements are held; where the pusher arm is |
-| `CS2` (REV Color Sensor V2 since 2026-12-03, user; a V3 before; its readings are expected to be very different) | color and distance; **back on the track since 2026-12-03 (user)**, the second place along it; it was at the top of the feed ramp from 2026-11-18 (the code still treats it as off the track) | meant to count the elements a salvo launches (team, 2026-11-18); for now its proximity is recorded through every salvo and nothing is counted |
+| `CS2` (a REV Color Sensor V3 again since 2026-12-05, user; it was a V2 from 2026-12-03) | color and distance; **back in its original place on the track, the second place along it, since 2026-12-05 (user)**; it was at the top of the feed ramp from 2026-11-18 to 2026-12-05; the code reads it as a slot again (built 2026-12-05, not run); its stored baseline is the old one and needs a re-measure | with the others, counts the elements in the track (four sensors again); the idea of counting launches with it (T11) is withdrawn and the launch sensor deleted |
 | `CS5` (REV Color Sensor V3) | proximity in the intake's singulated second stage (a NEW sensor, 2026-12-03; it was at the intake entrance) | counting elements as they enter (switched off in the code 2026-11-20 to 2026-12-03, on again since; counts on the summed color since 2026-12-03; its empty levels at the new place: proximity 95, color sum about 7700, from the Intake Count Study) |
 | `beamBreak` (digital beam break) | whether an element is in the beam of the intake's second stage | counting the elements that go through that stage: read, counted and logged next to CS5's entry count; nothing in the match code acts on it yet (added 2026-12-03) |
 | `limelight` (Limelight 3A) | pollen position in a picture | a prototype, on the robot since 2026-12-03 and switched off until its mount numbers are measured; no match code uses it |
@@ -23,15 +23,15 @@ The intake was rebuilt with a **singulated second stage**: the elements pass thr
 
 ## The color sensors along the track: CS1 to CS4
 
-Four REV Color Sensor V3 (CS2 became a V2 on 2026-12-03, user; every number below for CS2 is for the V3). Until 2026-11-17 they were numbered in the order an element passes them. **`CS2` has since been moved to the feed ramp** (next section), so the order an element passes them is now:
+Four REV Color Sensor V3 (CS2 was a V2 from 2026-12-03 and is a V3 again since 2026-12-05, user). They are numbered in the order an element passes them. `CS2` was on the feed ramp from 2026-11-18 to 2026-12-05 (the section after next) and is back in the track, so the order is again:
 
 ```
-intake -> CS1 -> CS3 -> CS4 -> feed ramp (CS2) -> flywheel
+intake -> CS1 -> CS2 -> CS3 -> CS4 -> flywheel
 ```
 
-`CS4` is the deepest of the three left in the track. Where each sits along the track in inches or degrees: **NOT RECORDED**.
+`CS4` is the deepest of the four. Where each sits along the track in inches or degrees: **NOT RECORDED**.
 
-The rest of this section was measured with `CS2` in its old place, between `CS1` and `CS3`.
+The rest of this section was measured with `CS2` in this place, between `CS1` and `CS3`.
 
 **How they behave.**
 
@@ -76,9 +76,9 @@ A dim blue nectar at CS4 is close to the arm's color; the arm is told apart by i
 - The arm's edge has a long tail toward HOLD: with the arm resting a few degrees to about 60 deg past HOLD, CS4 can read an unclassified object. After a salvo the arm rests in that zone (40 to 60 deg).
 - `CS1` to `CS3` also see the arm as an unclassified object when it sweeps past them.
 
-## CS2 on the feed ramp
+## CS2 on the feed ramp (2026-11-18 to 2026-12-05, history)
 
-**Update 2026-12-03 (user): CS2 is back on the track, like it was originally, and it is a REV Color Sensor V2 now. This section describes it on the feed ramp (2026-11-18 to 2026-12-03). Its readings in the track are not measured: expect a very different baseline from the V3's.**
+**Update 2026-12-05 (user): CS2 is back in its original place on the track as a REV Color Sensor V3, and the launch sensor was deleted. The section below is history (2026-11-18 to 2026-12-05). Its baseline in the track must be measured again with Color Sensors Test.** **Update 2026-12-03 (user): CS2 is back on the track, like it was originally, and it is a REV Color Sensor V2 now. This section describes it on the feed ramp (2026-11-18 to 2026-12-03). Its readings in the track are not measured: expect a very different baseline from the V3's.**
 
 `CS2` was moved from the track to the feed ramp, the fixed end of the track that turns the elements up into the flywheel. Reported 2026-11-18. In the ten runs of 2026-11-17 it was still in its old place: its empty reading matched the stored one in every run (alpha 0.114 to 0.118, 5.1 to 5.2 cm).
 
