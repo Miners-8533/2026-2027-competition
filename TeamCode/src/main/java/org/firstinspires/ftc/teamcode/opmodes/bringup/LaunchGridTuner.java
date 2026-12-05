@@ -19,6 +19,7 @@ import org.firstinspires.ftc.teamcode.math.PoseVelocity2d;
 import org.firstinspires.ftc.teamcode.math.Rotation2d;
 import org.firstinspires.ftc.teamcode.math.Vector2d;
 import org.firstinspires.ftc.teamcode.motion.DriveToPose;
+import org.firstinspires.ftc.teamcode.subsystems.FlywheelPosition;
 import org.firstinspires.ftc.teamcode.subsystems.HiveTarget;
 import org.firstinspires.ftc.teamcode.subsystems.LaunchMap;
 import org.firstinspires.ftc.teamcode.subsystems.Mechanisms;
@@ -48,11 +49,17 @@ import java.util.Locale;
  * Each accepted spot is logged as one GRID POINT line (the speed, the angle trim, the heading flown, the distance, how many salvos were fired, the pose) and the
  * whole table is logged again when the opmode ends (GRID TABLE), ready to paste. A spot where no salvo was fired is marked unverified.
  *
+ * THE NECTAR PASS (2026-12-04, the user: also test a NECTAR at every spot, trimming only its speed; pollen is always done first at each spot): LEFT BUMPER switches the spot to NECTAR (again: back to pollen).
+ * In nectar mode the flywheel position servo goes to its NECTAR position (FlywheelPosition.NECTAR_POSITION), the speed is the spot's pollen speed + a NECTAR DELTA (D-pad up / down trims the delta, which starts at
+ * 0), the AIM IS LOCKED to the pollen aim (D-pad left / right is refused: only the speed is trimmed), and Y fires a nectar salvo (load a nectar, red or blue: they fly the same). A takes both the pollen and the nectar
+ * results (the nectar's only when a nectar salvo was fired here) and goes to the next spot; the servo goes back to POLLEN. The GRID POINT line gets a NECTAR segment and a GRID TABLE NECTAR line carries the speeds.
+ *
  * Gamepad 1:
  *   Right trigger (HOLD)   drive to the spot          Left stick / right stick X   drive / turn by hand (robot oriented)    Right bumper (hold): precision (30%)
  *   Y                      fire a salvo (the flywheel is already spinning)
  *   D-pad up / down        speed +/- SPEED_STEP ticks/s            D-pad left / right   aim left / right by ANGLE_STEP_DEG (turns the robot)
  *   A                      this spot is done: take its trims as good and go to the next      B   no shot is possible from here: next      X   back one spot
+ *   Left bumper            POLLEN / NECTAR pass at this spot (nectar: servo to the nectar position, D-pad up / down trim the nectar's speed delta, the aim is locked)
  *   (the intake is ALWAYS IN, as in the TeleOp)                    Left trigger (hold)   outtake
  *   Back                   clear a pusher fault; HOLD it 1 s to reseed the pose to the start pose (square the robot on the wall first)
  *
@@ -199,6 +206,13 @@ public class LaunchGridTuner extends LinearOpMode {
     private double[] flownHeadingDeg = new double[0];
     private double[] donePoseX = new double[0], donePoseY = new double[0];
     private double[] doneSpeed = new double[0];
+    // the nectar pass (2026-12-04)
+    private double[] nectarDelta = new double[0];       // ticks/s added to the spot's pollen speed for a nectar
+    private int[] nectarSalvos = new int[0];
+    private double[] doneNectarSpeed = new double[0];   // NaN: no nectar salvo was fired at the spot
+    private boolean nectarMode = false;
+    private int logNectar = 0;
+    private double logNectarDelta = 0.0;
 
     // ---- the retest plan: which spots of the full grid are visited (RETEST_SPOTS) and the extra ones (EXTRA_SPOTS) ----
     private List<LaunchGrid.Point> fullPts = new ArrayList<>();
@@ -282,6 +296,21 @@ public class LaunchGridTuner extends LinearOpMode {
         donePoseX = new double[n];
         donePoseY = new double[n];
         doneSpeed = new double[n];
+        nectarDelta = new double[n];
+        nectarSalvos = new int[n];
+        doneNectarSpeed = new double[n];
+        java.util.Arrays.fill(doneNectarSpeed, Double.NaN);
+    }
+
+    /** Moves the flywheel position servo for the pass (nectar = true: the nectar position) and says so in the log. A launch waits until the servo has settled. */
+    private void setNectarMode(Mechanisms mechanisms, boolean nectar, String why) {
+        nectarMode = nectar;
+        if (mechanisms.flywheelPosition != null && mechanisms.flywheelPosition.isConfigured()) {
+            mechanisms.flywheelPosition.set(nectar ? FlywheelPosition.Element.NECTAR : FlywheelPosition.Element.POLLEN);
+        } else {
+            RunLog.event("NECTAR PASS: the flywheel position servo is not configured here: the position is NOT commanded");
+        }
+        RunLog.event("PASS " + (nectar ? "NECTAR" : "POLLEN") + " (" + why + ")");
     }
 
     private static double mapSpeed(double distanceIn) {
@@ -344,6 +373,7 @@ public class LaunchGridTuner extends LinearOpMode {
         if (isStopRequested()) return;
         mechanisms.setOpenCell(cell);
         RunLog.started();
+        if (mechanisms.flywheelPosition != null && mechanisms.flywheelPosition.isConfigured()) mechanisms.flywheelPosition.set(FlywheelPosition.Element.POLLEN);
         RunLog.event(String.format(Locale.US, "SETUP launch grid for %s (%s), %d spots, pitch %.0f in, angle limit %.0f deg, min distance %.0f in, start pose (%.1f, %.1f, %.0f deg), %s",
                 cell, far ? "FAR" : "NEAR", pts.size(), PITCH_IN, ANGLE_LIMIT_DEG, TargetLock.MIN_DISTANCE_IN, START_X_IN, START_Y_IN, START_HEADING_DEG, mechanisms.describe())
                 + String.format(Locale.US, " | SWEEP: visiting %d spots, of the full grid's %d (spots \"%s\"%s, extra spots \"%s\") %s", pts.size(), fullPts.size(), spotList(cell),
@@ -354,9 +384,9 @@ public class LaunchGridTuner extends LinearOpMode {
             list.append(String.format(Locale.US, " %d(%.1f,%.1f,%.1fdeg,%.1fin%s)", no(i), q.x, q.y, Math.toDegrees(q.headingRad), q.distanceIn, q.slid ? ",slid" : ""));
         }
         RunLog.event(list.toString());
-        RunLog.setSampler("x,y,hdg_deg,target_hdg_deg,spot,state,angle_trim_deg,speed_trim,grid_setpoint," + Mechanisms.SAMPLE_COLUMNS, 200,
-                () -> String.format(Locale.US, "%.1f,%.1f,%.1f,%.1f,%d,%s,%.1f,%.0f,%.0f,%s", logX, logY, logHeadingDeg, logTargetHeadingDeg, logPoint, logState, logAngleTrim,
-                        logSpeedTrim, logSetpoint, mechanisms.sampleRow()));
+        RunLog.setSampler("x,y,hdg_deg,target_hdg_deg,spot,state,angle_trim_deg,speed_trim,grid_setpoint,nectar_pass,nectar_delta," + Mechanisms.SAMPLE_COLUMNS, 200,
+                () -> String.format(Locale.US, "%.1f,%.1f,%.1f,%.1f,%d,%s,%.1f,%.0f,%.0f,%d,%.0f,%s", logX, logY, logHeadingDeg, logTargetHeadingDeg, logPoint, logState, logAngleTrim,
+                        logSpeedTrim, logSetpoint, logNectar, logNectarDelta, mechanisms.sampleRow()));
 
         int idx = Math.max(0, Math.min(START_INDEX, pts.size() - 1));
         State state = State.DRIVING;
@@ -404,7 +434,9 @@ public class LaunchGridTuner extends LinearOpMode {
                     donePoseX[idx] = pose.position.x;
                     donePoseY[idx] = pose.position.y;
                     doneSpeed[idx] = mapSpeed(pt.distanceIn) + speedTrim[idx];
+                    doneNectarSpeed[idx] = !noShot && nectarSalvos[idx] > 0 ? doneSpeed[idx] + nectarDelta[idx] : Double.NaN;
                     RunLog.event(resultLine(idx, pose));
+                    if (nectarMode) setNectarMode(mechanisms, false, "the spot is done");
                     int next = idx + 1;
                     if (next >= pts.size()) {
                         finished = true;
@@ -425,6 +457,7 @@ public class LaunchGridTuner extends LinearOpMode {
                         pt = pts.get(idx);
                     }
                 } else if (gamepad1.xWasPressed() && idx > 0) {
+                    if (nectarMode) setNectarMode(mechanisms, false, "back one spot");
                     idx--;
                     state = State.DRIVING;
                     planned = false;
@@ -436,16 +469,33 @@ public class LaunchGridTuner extends LinearOpMode {
             }
             if (pt != null) {
                 // speed trim (always) and angle trim (turns the robot when it is at the spot)
-                if (gamepad1.dpadUpWasPressed()) speedTrim[idx] += SPEED_STEP;
-                if (gamepad1.dpadDownWasPressed()) speedTrim[idx] -= SPEED_STEP;
-                boolean trimmed = false;
-                if (gamepad1.dpadLeftWasPressed()) {
-                    angleTrim[idx] = Math.min(MAX_ANGLE_TRIM_DEG, angleTrim[idx] + ANGLE_STEP_DEG);
-                    trimmed = true;
+                if (gamepad1.leftBumperWasPressed()) {
+                    setNectarMode(mechanisms, !nectarMode, nectarMode ? "left bumper" : "left bumper, spot " + no(idx));
+                    notice = nectarMode ? "NECTAR pass: load a nectar; D-pad up / down trim its speed, the aim is locked to the pollen aim; Y fires; left bumper = back to pollen" : "POLLEN pass";
+                    noticeUntilNs = System.nanoTime() + 6_000_000_000L;
                 }
-                if (gamepad1.dpadRightWasPressed()) {
-                    angleTrim[idx] = Math.max(-MAX_ANGLE_TRIM_DEG, angleTrim[idx] - ANGLE_STEP_DEG);
-                    trimmed = true;
+                if (gamepad1.dpadUpWasPressed()) {
+                    if (nectarMode) nectarDelta[idx] += SPEED_STEP;
+                    else speedTrim[idx] += SPEED_STEP;
+                }
+                if (gamepad1.dpadDownWasPressed()) {
+                    if (nectarMode) nectarDelta[idx] -= SPEED_STEP;
+                    else speedTrim[idx] -= SPEED_STEP;
+                }
+                boolean trimmed = false;
+                boolean leftPressed = gamepad1.dpadLeftWasPressed(), rightPressed = gamepad1.dpadRightWasPressed();
+                if ((leftPressed || rightPressed) && nectarMode) {
+                    notice = "AIM LOCKED in the nectar pass (only its speed is trimmed): left bumper goes back to the pollen pass";
+                    noticeUntilNs = System.nanoTime() + 4_000_000_000L;
+                } else {
+                    if (leftPressed) {
+                        angleTrim[idx] = Math.min(MAX_ANGLE_TRIM_DEG, angleTrim[idx] + ANGLE_STEP_DEG);
+                        trimmed = true;
+                    }
+                    if (rightPressed) {
+                        angleTrim[idx] = Math.max(-MAX_ANGLE_TRIM_DEG, angleTrim[idx] - ANGLE_STEP_DEG);
+                        trimmed = true;
+                    }
                 }
                 if (trimmed && here && !deadMan) {
                     double target = pt.headingRad + Math.toRadians(angleTrim[idx]);
@@ -475,10 +525,13 @@ public class LaunchGridTuner extends LinearOpMode {
                 backDown = false;
             }
             if (pt != null && gamepad1.yWasPressed() && here) {
-                salvos[idx]++;
-                RunLog.event(String.format(Locale.US, "FIRE spot %d salvo %d: pose (%.1f, %.1f, %.1f deg), aim heading %.1f deg (trim %+.1f), %.1f in from %s, setpoint %.0f (map %.0f, trim %+.0f)",
-                        no(idx), salvos[idx], pose.position.x, pose.position.y, pose.heading.toDegrees(), Math.toDegrees(pt.headingRad) + angleTrim[idx], angleTrim[idx],
-                        cell.distanceFrom(pose), cell, mapSpeed(pt.distanceIn) + speedTrim[idx], mapSpeed(pt.distanceIn), speedTrim[idx])
+                if (nectarMode) nectarSalvos[idx]++;
+                else salvos[idx]++;
+                int salvoNo = salvos[idx] + nectarSalvos[idx];
+                RunLog.event(String.format(Locale.US, "FIRE spot %d salvo %d%s: pose (%.1f, %.1f, %.1f deg), aim heading %.1f deg (trim %+.1f), %.1f in from %s, setpoint %.0f (map %.0f, trim %+.0f)",
+                        no(idx), salvoNo, nectarMode ? " NECTAR (nectar salvo " + nectarSalvos[idx] + ", delta " + String.format(Locale.US, "%+.0f", nectarDelta[idx]) + ")" : "", pose.position.x, pose.position.y, pose.heading.toDegrees(),
+                        Math.toDegrees(pt.headingRad) + angleTrim[idx], angleTrim[idx],
+                        cell.distanceFrom(pose), cell, mapSpeed(pt.distanceIn) + speedTrim[idx] + (nectarMode ? nectarDelta[idx] : 0.0), mapSpeed(pt.distanceIn), speedTrim[idx])
                         + String.format(Locale.US, " | CS5 entry count holds %d, the slot counter %d (the CS2 launch count follows in the CS2 LAUNCH SENSOR line)", mechanisms.getHeldByEntries(), mechanisms.getHeldCount()));
                 mechanisms.requestLaunch();
             }
@@ -592,7 +645,7 @@ public class LaunchGridTuner extends LinearOpMode {
             double setpoint = 0.0;
             double targetHeadingDeg = Double.NaN;
             if (pt != null) {
-                setpoint = Math.max(0.0, mapSpeed(pt.distanceIn) + speedTrim[idx]);
+                setpoint = Math.max(0.0, mapSpeed(pt.distanceIn) + speedTrim[idx] + (nectarMode ? nectarDelta[idx] : 0.0));
                 targetHeadingDeg = Math.toDegrees(pt.headingRad) + angleTrim[idx];
                 mechanisms.setManualSetpoint(setpoint);
             }
@@ -609,6 +662,8 @@ public class LaunchGridTuner extends LinearOpMode {
             logAngleTrim = pt == null ? 0.0 : angleTrim[idx];
             logSpeedTrim = pt == null ? 0.0 : speedTrim[idx];
             logSetpoint = setpoint;
+            logNectar = nectarMode ? 1 : 0;
+            logNectarDelta = pt == null ? 0.0 : nectarDelta[idx];
 
             // ---- the screen ----
             if (pt != null && !finished && state != State.AT_POINT && !here) telemetry.addLine("*** HOLD THE RIGHT TRIGGER to drive to spot " + no(idx) + " (nothing moves by itself) ***");
@@ -619,8 +674,9 @@ public class LaunchGridTuner extends LinearOpMode {
                 telemetry.addData("Route", routeNote);
                 telemetry.addData("Aim", "heading %.1f deg = geometric aim %.1f %+.1f trim; robot is at %.1f (error %.1f)", targetHeadingDeg, Math.toDegrees(pt.headingRad), angleTrim[idx],
                         pose.heading.toDegrees(), Math.toDegrees(Rotation2d.normalize(Math.toRadians(targetHeadingDeg) - pose.heading.toDouble())));
-                telemetry.addData("Speed", "%.0f ticks/s = map %.0f %+.0f trim   (fly_vel %.0f)", setpoint, mapSpeed(pt.distanceIn), speedTrim[idx], mechanisms.flywheel == null ? 0.0 : mechanisms.flywheel.getVelocity());
-                telemetry.addData("Salvos here", "%d%s   status %s", salvos[idx], salvos[idx] == 0 ? " (none yet)" : "", status[idx] == 'G' ? "GOOD" : status[idx] == 'N' ? "NO SHOT" : "not done");
+                telemetry.addData("Pass (left bumper)", nectarMode ? "NECTAR: servo at the nectar position, aim LOCKED, D-pad up / down trim the nectar delta" : "POLLEN (left bumper = the nectar pass at this spot)");
+                telemetry.addData("Speed", "%.0f ticks/s = map %.0f %+.0f trim%s   (fly_vel %.0f)", setpoint, mapSpeed(pt.distanceIn), speedTrim[idx], nectarMode || nectarSalvos[idx] > 0 ? String.format(Locale.US, " %+.0f nectar delta", nectarDelta[idx]) : "", mechanisms.flywheel == null ? 0.0 : mechanisms.flywheel.getVelocity());
+                telemetry.addData("Salvos here", "pollen %d%s, nectar %d   status %s", salvos[idx], salvos[idx] == 0 ? " (none yet)" : "", nectarSalvos[idx], status[idx] == 'G' ? "GOOD" : status[idx] == 'N' ? "NO SHOT" : "not done");
             }
             StringBuilder row = new StringBuilder();
             for (int i = 0; i < pts.size(); i++) {
@@ -631,11 +687,13 @@ public class LaunchGridTuner extends LinearOpMode {
             telemetry.addData("Drive", driveMode);
             telemetry.addData("Pose x / y (in), heading (deg)", "%.1f / %.1f / %.1f", pose.position.x, pose.position.y, pose.heading.toDegrees());
             mechanisms.log(telemetry);
-            telemetry.addLine("RT hold drive, Y fire, A next, B no shot, X back, D-pad up/down speed, left/right aim, LT outtake, Back clear fault (hold = reseed pose)");
+            telemetry.addLine("RT hold drive, Y fire, A next, B no shot, X back, D-pad up/down speed, left/right aim, LB pollen / nectar pass, LT outtake, Back clear fault (hold = reseed pose)");
             telemetry.update();
             dashboard.sendTelemetryPacket(packet);
         }
         RunLog.event(tableText());
+        RunLog.event(nectarTableText());
+        if (nectarMode) setNectarMode(mechanisms, false, "the opmode is ending");
         drive.stop();
         mechanisms.setIntakeAlwaysOn(false);
         mechanisms.setIntakeRequested(false);
@@ -649,7 +707,14 @@ public class LaunchGridTuner extends LinearOpMode {
         return String.format(Locale.US, "GRID POINT %d of %d: spot (%.1f, %.1f)%s, %.1f in, %s%s", no(i), pts.size(), q.x, q.y, q.slid ? " slid" : "", q.distanceIn,
                 status[i] == 'N' ? "NO SHOT possible" : String.format(Locale.US, "GOOD: speed %.0f ticks/s (map %.0f %+.0f trim), aim heading %.1f deg (geometric %.1f %+.1f trim)",
                         mapSpeed(q.distanceIn) + speedTrim[i], mapSpeed(q.distanceIn), speedTrim[i], Math.toDegrees(q.headingRad) + angleTrim[i], Math.toDegrees(q.headingRad), angleTrim[i]),
-                String.format(Locale.US, ", %d salvo(s) fired%s, pose (%.1f, %.1f, %.1f deg)", salvos[i], salvos[i] == 0 && status[i] == 'G' ? " (UNVERIFIED)" : "", pose.position.x, pose.position.y, pose.heading.toDegrees()));
+                String.format(Locale.US, ", %d salvo(s) fired%s%s, pose (%.1f, %.1f, %.1f deg)", salvos[i], salvos[i] == 0 && status[i] == 'G' ? " (UNVERIFIED)" : "", nectarText(i), pose.position.x, pose.position.y, pose.heading.toDegrees()));
+    }
+
+    /** The NECTAR segment of a GRID POINT line (after "salvo(s) fired", before ", pose"): the nectar speed, the delta to the pollen speed and the nectar salvos fired, or that it was not tested. */
+    private String nectarText(int i) {
+        if (status[i] == 'N') return "";
+        if (nectarSalvos[i] == 0) return " | NECTAR not tested";
+        return String.format(Locale.US, " | NECTAR speed %.0f ticks/s (pollen %.0f %+.0f delta), %d nectar salvo(s) fired", doneNectarSpeed[i], doneSpeed[i], nectarDelta[i], nectarSalvos[i]);
     }
 
     /** The whole table, one spot after another, for pasting: {x, y, distance, speed, angle trim, status}. */
@@ -659,6 +724,16 @@ public class LaunchGridTuner extends LinearOpMode {
             LaunchGrid.Point q = pts.get(i);
             char s = status[i] == ' ' ? '-' : status[i];
             sb.append(String.format(Locale.US, " {%.1f, %.1f, %.1f, %.0f, %.1f, '%c', %d},", q.x, q.y, q.distanceIn, status[i] == 'G' ? doneSpeed[i] : Double.NaN, angleTrim[i], s, salvos[i]));
+        }
+        return sb.toString();
+    }
+
+    /** The nectar pass of the whole table, for pasting: {x, y, distance, pollen speed, nectar speed, nectar delta, nectar salvos}; NaN where no nectar salvo was fired. */
+    private String nectarTableText() {
+        StringBuilder sb = new StringBuilder("GRID TABLE NECTAR (x, y, distance in, pollen speed, nectar speed, nectar delta, nectar salvos; NaN = not tested):");
+        for (int i = 0; i < pts.size(); i++) {
+            LaunchGrid.Point q = pts.get(i);
+            sb.append(String.format(Locale.US, " {%.1f, %.1f, %.1f, %.0f, %.0f, %+.0f, %d},", q.x, q.y, q.distanceIn, status[i] == 'G' ? doneSpeed[i] : Double.NaN, doneNectarSpeed[i], nectarDelta[i], nectarSalvos[i]));
         }
         return sb.toString();
     }
