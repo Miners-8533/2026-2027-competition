@@ -197,8 +197,9 @@ The alliance is assumed blue: the start is the blue default start against the re
 - The route to each spot comes from the dash planner; where the planner refuses a spot beside a flower stand, a short straight hop is used if it is clear, otherwise the operator drives by hand.
 - Small re-aims use *drive to pose* with its static friction term, and each reports whether it turned or stuck.
 - A sweep can be continued from a later spot, restricted to a list of spot numbers, or extended with extra positions, by settings read at INIT.
+- **The nectar pass (2026-12-04, built, not run; the user: a nectar is also tested at every spot, only its speed is trimmed, pollen is always done first).** Left bumper switches a spot between the POLLEN pass and the NECTAR pass. In the nectar pass the flywheel position servo goes to the nectar position (`FlywheelPosition.NECTAR_POSITION`; back to pollen when the pass ends, at the next spot, or when the opmode ends; a launch waits until the servo has settled), the speed is the spot's pollen speed plus a **nectar delta** (starts at 0; D-pad up / down trim it, 20 ticks/s a step), the **aim is locked** to the pollen aim (D-pad left / right is refused with a notice), and Y fires a nectar salvo (a red or a blue nectar: the user says they fly the same). A takes the pollen result and, when a nectar salvo was fired at the spot, the nectar's. The results are not used by the TeleOp: they are the data for the nectar speed of a mixed salvo ([mixed-launch-study.md](mixed-launch-study.md)), where a nectar speed different from the pollen's means the flywheel must change speed between elements. A miss to one side in the nectar pass is the thing to watch: the servo position may change where the shot exits, and the aim stays unadjusted unless asked.
 
-**Output.** One line per spot (speed split into map and trim, aim heading split likewise, distance, salvos fired, pose; a good spot with no salvo is marked unverified), a line per salvo, and a table at the end. A PC tool turns the log into the generated grid table.
+**Output.** One line per spot (speed split into map and trim, aim heading split likewise, distance, salvos fired, pose; a good spot with no salvo is marked unverified; since 2026-12-04 a `| NECTAR speed ... (pollen ... delta), n nectar salvo(s) fired` or `| NECTAR not tested` segment before the pose), a line per salvo (a nectar salvo says NECTAR and its delta), and a table at the end (`GRID TABLE`, and `GRID TABLE NECTAR` with the pollen speed, the nectar speed, the delta and the nectar salvos). The sample rows have `nectar_pass` and `nectar_delta` columns. `tools/launchgrid/log_to_csv.py` writes the nectar speed, delta and salvos as the last three CSV columns (blank when not tested); `make_table.py` does not use them yet. A PC tool turns the log into the generated grid table.
 
 **Controls** (gamepad 1). At INIT, D-pad left / right chooses NEAR (the rear cell) / FAR (the audience cell); the start is against the rear wall, at (-63.4, 16.0, 0 deg) (16.5 until 2026-11-18; the same y as the TeleOp and the autos).
 
@@ -207,7 +208,8 @@ The alliance is assumed blue: the start is the blue default start against the re
 | Right trigger (hold) | drive to the next spot; letting go stops at once |
 | Sticks; right bumper | drive by hand, robot-oriented, while the trigger is not held; precision (30 percent) |
 | D-pad left / right | aim left / right by 0.5 deg; the robot turns by itself |
-| D-pad up / down | speed, 20 ticks/s a step |
+| D-pad up / down | speed, 20 ticks/s a step (in the nectar pass: the nectar delta) |
+| Left bumper | POLLEN / NECTAR pass at this spot (the nectar pass locks the aim) |
 | Y | fire |
 | A / B / X | accept the spot / no shot is possible here / back one spot |
 | Left trigger (hold) | intake OUT |
