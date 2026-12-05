@@ -43,7 +43,7 @@ import java.util.Locale;
  *
  * Driving: HOLD THE RIGHT TRIGGER to drive to the spot (letting go stops at once; hold it again to continue, the route is planned again from where the robot
  * is). The route is HiveRoute's (round the hive supports and the flower stands); when the router refuses a spot beside a flower stand it drives a short
- * straight hop when that is clear, and when it is not it says BLOCKED and you drive by hand. A trim of the angle turns the robot in place by itself (slowly);
+ * straight hop when that is clear, and when it is not it drives straight there ANYWAY (FORCE_DRIVE, default on, no collision check: let go of the trigger to stop and steer round; with FORCE_DRIVE off it says BLOCKED and you drive by hand). A trim of the angle turns the robot in place by itself (slowly);
  * touching the sticks cancels that. The sticks always drive the robot by hand when the trigger is not held.
  *
  * Each accepted spot is logged as one GRID POINT line (the speed, the angle trim, the heading flown, the distance, how many salvos were fired, the pose) and the
@@ -115,15 +115,19 @@ public class LaunchGridTuner extends LinearOpMode {
      *    column nearest the cell every other spot, 1, 3, 5, 7, 9 (y 59 to -36; 5 is straight in front of the cell). Left out: 2, 4, 6, 8, 11, 13, 15, 17, 19, 26, 28. TWO EXTRA spots, (58, 10) and
      *    (56, 20): half of the salvos into this cell went from x 55 to 62, y 5 to 25, where the full grid has NO spot (the lattice points there fail on the flower stand), so the grid only
      *    interpolated across that gap, and beside it are the no-shot spots that blocked launches in the playoffs.
+     * 2026-12-05: the near cell's spots 1-6 are left out of NEAR_SPOTS because they were measured at the new angle that day (see NEAR_SPOTS).
      * A spot that is not visited gets an ESTIMATE from its measured neighbours when the table is made (tools/launchgrid/make_table.py), marked as estimated.
      */
-    public static String NEAR_SPOTS = "1-6,8,10,11,13,15,17-19,21,22,24,26,28,30", FAR_SPOTS = "1,3,5,7,9,10,12,14,16,18,20-25,27,29";
+    /** (2026-12-05, user: do not repeat the spots with good measurements) spots 1-6 of this cell were re-measured at the new angle on 2026-12-05 (14:29, pollen and nectar), so they are no longer in the sweep; put "1-6," back in front to repeat them. */
+    public static String NEAR_SPOTS = "8,10,11,13,15,17-19,21,22,24,26,28,30", FAR_SPOTS = "1,3,5,7,9,10,12,14,16,18,20-25,27,29";
     public static String NEAR_EXTRA_SPOTS = "", FAR_EXTRA_SPOTS = "58,10;56,20";
     public static double ANGLE_STEP_DEG = 0.5;
     public static double SPEED_STEP = 20.0;
     public static double MAX_ANGLE_TRIM_DEG = 20.0;
     /** The power cap of the drive to a spot. */
     public static double HOP_POWER = 0.5;
+    /** (2026-12-05, user) true: when the router refuses a spot and the straight hop is not clear, the trigger still drives straight to the spot (no collision check; the operator lets go of the trigger and steers round). false: BLOCKED, drive by hand. */
+    public static boolean FORCE_DRIVE = true;
     /** The power cap of the turn in place after an angle trim. */
     public static double REAIM_POWER = 0.3;
     /** The re-aim's heading tolerance, degrees: under ANGLE_STEP_DEG (the first 0.5 deg press was inside the old 0.7 deg and never moved), with the stiction term in DriveToPose (2026-11-13). */
@@ -575,6 +579,10 @@ public class LaunchGridTuner extends LinearOpMode {
                                 legs.add(new Pose2d(pt.x, pt.y, targetH));
                                 legIsVia.add(false);
                                 routeNote = "DIRECT hop (the router refused: " + plan.refusal + ")";
+                            } else if (FORCE_DRIVE) {
+                                legs.add(new Pose2d(pt.x, pt.y, targetH));
+                                legIsVia.add(false);
+                                routeNote = "FORCED straight drive, NOT checked against the supports or flower stands (the router refused: " + plan.refusal + "): watch it, let go of the trigger to stop";
                             } else {
                                 blocked = true;
                                 routeNote = "BLOCKED: " + plan.refusal + " and a straight hop is not clear: drive by hand";

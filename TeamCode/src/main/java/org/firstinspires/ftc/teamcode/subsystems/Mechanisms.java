@@ -56,8 +56,8 @@ public class Mechanisms {
      * map switch themselves).
      */
     public static boolean NECTAR_MODE = true;
-    /** Ticks/s added to the launch speed (map or grid, and the operator's trim) for a NECTAR load. 0 until the launch map tuner finds it (user, 2026-12-05); Launch Trim saw about +100 over pollen, only a hint. */
-    public static double NECTAR_SPEED_DELTA = 0.0;
+    /** Ticks/s added to the launch speed (map or grid, and the operator's trim) for a NECTAR load. 100 from the Launch Grid Tuner run of 2026-12-05 (14:29): spots 1 to 6 gave +60, +120, +100, +100, +100, +100 over pollen (3, 7, 2, 2, 3, 2 nectar salvos), so one flat value; a per-spot table only if later spots disagree. */
+    public static double NECTAR_SPEED_DELTA = 100.0;
     /** True: while a launch is queued or a salvo runs, and for BURST_LOG_AFTER_SEC after it, the log writes a sample row on every loop (see RunLog.setBurst). */
     public static boolean BURST_LOG_SALVOS = true;
     public static double BURST_LOG_AFTER_SEC = 0.6;

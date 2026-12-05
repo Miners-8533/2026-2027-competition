@@ -220,7 +220,7 @@ The alliance is assumed blue: the start is the blue default start against the re
 
 | Cell | Wall column | Middle column | Column nearest the cell | Extra spots | Left out |
 |---|---|---|---|---|---|
-| Near (rear), `NEAR_SPOTS` | 1-6 (y 58 to 0: where nearly every salvo went from), 8, 10 (y -36, -58) | every other spot: 11, 13, 15, 17, 19, 21 (y -58 to 58), and 18 (beside the autos' rear launch spot) | every other spot: 22, 24, 26, 28, 30 (y 58 to -36) | none | 7, 9, 12, 14, 16, 20, 23, 25, 27, 29 |
+| Near (rear), `NEAR_SPOTS` (1-6 re-measured 2026-12-05, no longer in the default; add `1-6,` to repeat them) | ~~1-6~~ (y 58 to 0: where nearly every salvo went from), 8, 10 (y -36, -58) | every other spot: 11, 13, 15, 17, 19, 21 (y -58 to 58), and 18 (beside the autos' rear launch spot) | every other spot: 22, 24, 26, 28, 30 (y 58 to -36) | none | 7, 9, 12, 14, 16, 20, 23, 25, 27, 29 |
 | Far (audience), `FAR_SPOTS` | 21-25 (y 58 to -12), 27, 29 (y -36, -58) | every other spot: 10, 12, 14, 16, 18, 20 (y -58 to 58) | every other spot: 1, 3, 5, 7, 9 (y 59 to -36) | (58, 10) and (56, 20), numbered 101 and 102 | 2, 4, 6, 8, 11, 13, 15, 17, 19, 26, 28 |
 
 Every corner of the full grid is visited, and every spot left out lies between two that are.

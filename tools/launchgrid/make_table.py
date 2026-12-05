@@ -18,6 +18,12 @@ wall columns the robot could not reach or that were not tested, the corners) get
 nearest (value = a + b dx + c dy, Gaussian weights of 16 in), clamped to the range of those neighbors plus a margin. They are marked estimated in the data, so the grid covers the
 launching region up to the walls and the robot never falls back to the formula.
 
+SEED for the pre-angle-change speeds (2026-12-05, user: "seed the other unmeasured values so they are closer to our expected final"): the robot's launch angle changed on 2026-12-04, so every
+speed measured before ANGLE_CHANGE_DATE is low. Where a spot has been re-measured (a newer file replaces an older row) the pair gives that spot's speed shift (new - old); a straight line
+of the shift against the distance to the cell is fitted through the pairs (flat mean with fewer than 3 pairs), kept between 0 and the largest shift seen, and added to every spot that
+still holds only an OLD speed (both cells: the angle is the robot's). Those spots are marked estimated in the data (a seed, replaced as the tuner re-measures them). Aim residuals are not shifted
+(the six re-measured aims did not move together). Nothing is deleted: the old CSVs stay in the data folder.
+
 SEED for the other blue hive cell (BLUE_AUDIENCE): the blue hive is symmetric about X = 0, so the spots are mirrored (x -> -x) and the same BALL PATH is kept: the flown launch
 line (the launcher sits TargetLock.LAUNCHER_OFFSET_LEFT_IN to the left of the pose point) crosses the opening face at some y; the mirrored robot aims its launcher line at that
 point of the mirrored face. The speed (a function of distance) is kept. A guess to seed the cell until it is measured; marked seeded in the data.
@@ -43,15 +49,29 @@ def norm_deg(a):
     return (a + 180.0) % 360.0 - 180.0
 
 
+ANGLE_CHANGE_DATE = "2026-12-04"   # data files named before this date were measured at the old launch angle
+PAIRS = []                          # (distance to the cell, new speed - old speed) of each spot re-measured after the angle change
+
+
 def load(cell_name="BLUE_REAR"):
     import glob
     by_spot = {}
+    old_speed = {}
+    pairs = {}
     files = sorted(glob.glob(os.path.join(DATA_DIR, "*_%s_*.csv" % cell_name)))
     for path in files:
+        new_file = os.path.basename(path)[:10] >= ANGLE_CHANGE_DATE
         with open(path, newline="") as fh:
             for r in csv.DictReader(fh):
-                by_spot[int(r["spot"])] = r          # a later file replaces an earlier one's row
+                n = int(r["spot"])
+                if new_file and r["status"] == "GOOD" and n in old_speed:
+                    pairs[n] = (float(r["distance_in"]), int(r["speed_ticks_s"]) - old_speed[n])      # the last GOOD row of the spot in the new files
+                if not new_file and r["status"] == "GOOD":
+                    old_speed[n] = int(r["speed_ticks_s"])
+                r["_new"] = new_file
+                by_spot[n] = r          # a later file replaces an earlier one's row
     print("%s data files: " % cell_name + (", ".join(os.path.basename(f) for f in files) or "none"))
+    PAIRS.extend(pairs.values())
     spots = []
     dropped = []
     if True:
@@ -66,8 +86,34 @@ def load(cell_name="BLUE_REAR"):
             if not good and salvos == 0 and abs(x) > 50.0:
                 dropped.append((n, "NO SHOT with no salvo fired in the wall column (the robot was stopped short, not tested)"))
                 continue
-            spots.append(dict(n=n, x=x, y=y, heading=h, good=good, speed=int(r["speed_ticks_s"]) if good else None))
+            spots.append(dict(n=n, x=x, y=y, heading=h, good=good, speed=int(r["speed_ticks_s"]) if good else None, old=not r["_new"], dist=float(r["distance_in"])))
     return spots, dropped
+
+
+def seed_shift_model():
+    """shift(distance): a straight line through the (distance, shift) pairs of the re-measured spots, kept between 0 and the largest shift seen; flat mean with fewer than 3 pairs; 0 with none."""
+    pairs = sorted(set(PAIRS))
+    if not pairs:
+        return lambda d: 0.0, "no re-measured spots: no seed shift"
+    ds = np.array([p[0] for p in pairs]); ss = np.array([p[1] for p in pairs], float)
+    hi = float(ss.max())
+    if len(pairs) < 3 or np.ptp(ds) < 1.0:
+        m = float(ss.mean())
+        return (lambda d: max(0.0, min(hi, m))), "shift %+.0f ticks/s flat (mean of %d pairs)" % (m, len(pairs))
+    b, a = np.polyfit(ds, ss, 1)
+    return (lambda d: max(0.0, min(hi, a + b * d))), "shift = %+.1f %+.2f x distance(in), kept between 0 and %+.0f, fitted on %d re-measured spots (%s)" % (a, b, hi, len(pairs),
+                                                                                                                      ", ".join("%.0f in %+d" % p for p in pairs))
+
+
+def apply_seed(spots, cell, shift, label):
+    """Adds the seed shift to every GOOD spot that still holds only an old speed, and marks it estimated."""
+    n = 0
+    for s in spots:
+        if s["good"] and s.get("old"):
+            s["speed"] = int(round(s["speed"] + shift(math.hypot(s["x"] - cell[0], s["y"] - cell[1]))))
+            s["est"] = True
+            n += 1
+    print("%s: %d old-angle speeds seeded" % (label, n))
 
 
 def residual(x, y, heading_deg, cell):
@@ -183,7 +229,7 @@ def java_table(name, spots, seeded):
              "    public static final double[][] %s = {" % name]
     for s in spots:
         if s["good"]:
-            lines.append("            {%.1f, %.1f, %d, %.2f, 1, %d},  // %s" % (s["x"], s["y"], s["speed"], s["resid"], 1 if s.get("est") else 0, "ESTIMATED" if s.get("est") else "spot %d" % s["n"]))
+            lines.append("            {%.1f, %.1f, %d, %.2f, 1, %d},  // %s" % (s["x"], s["y"], s["speed"], s["resid"], 1 if s.get("est") else 0, ("spot %d SEEDED (old-angle speed + shift)" % s["n"] if s["n"] else "ESTIMATED") if s.get("est") else "spot %d" % s["n"]))
         else:
             lines.append("            {%.1f, %.1f, 0, 0.00, 0, 0},  // spot %d no shot" % (s["x"], s["y"], s["n"]))
     lines.append("    };")
@@ -214,6 +260,11 @@ def report_cell(label, spots, cell):
 
 def main():
     spots, dropped = load("BLUE_REAR")
+    aud_spots, aud_dropped = load("BLUE_AUDIENCE")      # both loaded first: the re-measured pairs fit the seed shift for both cells
+    shift, shift_text = seed_shift_model()
+    print("SEED " + shift_text)
+    apply_seed(spots, CELLS["BLUE_REAR"], shift, "blue rear")
+    apply_seed(aud_spots, CELLS["BLUE_AUDIENCE"], shift, "blue audience")
     print("blue rear: %d spots used (%d GOOD, %d NO SHOT); dropped: %s" % (len(spots), sum(s["good"] for s in spots), sum(not s["good"] for s in spots),
                                                                              "; ".join("spot %d (%s)" % d for d in dropped) or "none"))
     spots = prepare(spots, CELLS["BLUE_REAR"])
@@ -229,7 +280,6 @@ def main():
     data_dir = os.path.join(ROOT, "tools", "launchgrid", "data")
     est_rear = estimate_missing(spots, os.path.join(data_dir, "lattice_BLUE_REAR.csv"))
     print("blue rear: %d missing lattice spots estimated: %s" % (len(est_rear), "; ".join("(%.0f, %.0f) speed %d residual %+.1f" % (e["x"], e["y"], e["speed"], e["resid"]) for e in est_rear)))
-    aud_spots, aud_dropped = load("BLUE_AUDIENCE")
     if aud_spots:
         # (2026-11-18) the far cell is measured: its own spots, not the mirror of the near cell. A far spot the tuner could not test is estimated from the nearest measured ones.
         print("blue audience (MEASURED): %d spots (%d GOOD, %d NO SHOT); dropped: %s" % (len(aud_spots), sum(s["good"] for s in aud_spots), sum(not s["good"] for s in aud_spots),
@@ -250,7 +300,7 @@ def main():
 
     src = ["package org.firstinspires.ftc.teamcode.drive;", "",
            "/**",
-           " * GENERATED by tools/launchgrid/make_table.py from tools/launchgrid/data/*.csv (the Launch Grid Tuner runs of 2026-11-12 and 2026-11-18). Do not edit by hand: run the script again.",
+           " * GENERATED by tools/launchgrid/make_table.py from tools/launchgrid/data/*.csv (the Launch Grid Tuner runs of 2026-11-12, 2026-11-18 and 2026-12-05; speeds from before 2026-12-04 are seeded with a shift). Do not edit by hand: run the script again.",
            " * Read by {@link LaunchGridMap}.",
            " */",
            "public final class LaunchGridData {", "",
