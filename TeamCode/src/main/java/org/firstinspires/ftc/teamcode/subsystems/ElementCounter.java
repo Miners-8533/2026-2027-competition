@@ -395,6 +395,45 @@ public class ElementCounter {
         return n;
     }
 
+    /**
+     * The slots as a load string, first out first (CS4 is deepest and launches first): P pollen, N nectar of either colour, ? something unclassified (OTHER), A the pusher arm; empty slots are left out.
+     * The same letters as the Mixed Salvo Test's sensed order (2026-12-05).
+     */
+    public String sensedLetters() {
+        return normalizeLetters(rawLetters());
+    }
+
+    /**
+     * Four nectars can NEVER fit under the four sensors (user, 2026-12-05): a nectar is wide, so three packed nectars cover all four sensors. Four letters that are all nectar (N, or a ? between or beside
+     * them: a nectar's edge reads OTHER) with at least two definite N are therefore THREE nectars, "NNN". The 19:45 run cycled on it: the sensors read NNNN for a full load of three nectars, the clear
+     * took one out, the intake took it back in, and so on seven times. Every other string is left as the sensors read it (one letter per sensor).
+     */
+    public static String normalizeLetters(String raw) {
+        if (raw == null || raw.length() != N) return raw;
+        int n = 0;
+        for (int i = 0; i < raw.length(); i++) {
+            char c = raw.charAt(i);
+            if (c == 'N') n++;
+            else if (c != '?') return raw;
+        }
+        return n >= 2 ? "NNN" : raw;
+    }
+
+    /** One letter per sensor that holds something, first out first, exactly as the sensors read it. */
+    public String rawLetters() {
+        StringBuilder s = new StringBuilder();
+        for (int i = N - 1; i >= 0; i--) {
+            switch (slot[i]) {
+                case POLLEN: s.append('P'); break;
+                case RED_NECTAR: case BLUE_NECTAR: s.append('N'); break;
+                case OTHER: s.append('?'); break;
+                case PUSHER_ARM: s.append('A'); break;
+                default: break;
+            }
+        }
+        return s.toString();
+    }
+
     /** True while any sensor reads nectar of either colour. */
     public boolean hasNectar() {
         return nectarSensors() > 0;

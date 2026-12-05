@@ -196,17 +196,7 @@ public class MixedSalvoTest extends LinearOpMode {
 
     /** The order the track sensors read, first out first (CS4 is deepest, it launches first): P pollen, N nectar of either colour, ? something unclassified (O), A the pusher arm; empty slots are left out. */
     private static String sensedOrder(ElementCounter c) {
-        StringBuilder s = new StringBuilder();
-        for (int i = ElementCounter.N - 1; i >= 0; i--) {
-            switch (c.slot(i)) {
-                case POLLEN: s.append('P'); break;
-                case RED_NECTAR: case BLUE_NECTAR: s.append('N'); break;
-                case OTHER: s.append('?'); break;
-                case PUSHER_ARM: s.append('A'); break;
-                default: break;
-            }
-        }
-        return s.toString();
+        return c.sensedLetters();   // four nectar letters (a ? beside them counts) are three nectars: ElementCounter.normalizeLetters
     }
 
     /** Each sensor's slot, how far its color is from its empty baseline, its alpha and its distance: the numbers the classification and the baselines are judged on. */
