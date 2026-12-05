@@ -44,7 +44,7 @@ A highly compliant wheel at the start of the rotary transport, **under CS1** (us
 | Actuator | one continuous-rotation goBILDA servo; **model NOT RECORDED** (the user will pick, leaning to a speed servo) |
 | Wheel | highly compliant; diameter, durometer, surface speed: **NOT RECORDED** |
 | Hub and servo port | **NOT RECORDED** |
-| Direction that moves elements toward the hold | **NOT RECORDED** (the code's `FeedWheel.REVERSED` is the switch, NOT VERIFIED) |
+| Direction that moves elements toward the hold | the wheel ran backwards with `FeedWheel.REVERSED` false in the Pit Check of 2026-12-05 (the user watched it), so the code now has it true; **NOT RECORDED** whether true is right (rerun Pit Check and confirm with the intake running in) |
 | Position | under CS1; its place against CS5, CS2 and the beam break: **NOT RECORDED** (the user expects it may change what CS5 and CS2 read) |
 | Interaction with the pusher arm | the arm passes through the wheel, which is compliant and lets it pass; some interaction is expected (user). Effect on the salvo time or the arm's current: **NOT RECORDED** |
 | Feedback | none: a continuous-rotation servo has no position or stall signal |
