@@ -93,7 +93,7 @@ public class MixedLaunchStudy extends LinearOpMode {
     private static final double[] PARAM = {750.0, 5.0, -20.0, 6.0, 0.0, 30.0, 400.0, 400.0, 0.05, 0.0};
     private static int selected = P_OFFSET;
 
-    private enum Phase { IDLE, STEPPING, MEASURING, BACKOFF, RUN_WAIT, RUN_MOVE, RUN_REVERSE }
+    private enum Phase { IDLE, STEPPING, MEASURING, BACKOFF, RUN_WAIT, RUN_MOVE, RUN_REVERSE, GO_HOLD }
 
     private Pusher pusher;
     private Flywheel fly;
@@ -236,9 +236,10 @@ public class MixedLaunchStudy extends LinearOpMode {
             if (say) RunLog.event(what + " refused: the flywheel is off (LB)");
             return false;
         }
-        if (Math.abs(pusher.getAnglePastHoldDeg()) > Pusher.HOLD_TOLERANCE_DEG) {
-            if (say) RunLog.event(String.format(Locale.US, "%s refused: the arm is %.1f deg past a HOLD; Y turns it forward to the next HOLD first", what, pusher.getAnglePastHoldDeg()));
-            return false;
+        // (2026-12-05, user: do not stop the test from starting because the arm is off the HOLD) no refusal: the load's HOLD is the NEAREST one, and every angle is measured from it, so an arm that rests a few degrees
+        // past it (the 16:28 run: +12.1 deg after a clear) simply starts from there; Y still takes the arm to the nearest HOLD (forward or back) when you want it exactly there.
+        if (Math.abs(pusher.getAnglePastHoldDeg()) > Pusher.HOLD_TOLERANCE_DEG && say) {
+            RunLog.event(String.format(Locale.US, "%s: the arm is %.1f deg past the nearest HOLD: starting from there (the load's HOLD is that HOLD)", what, pusher.getAnglePastHoldDeg()));
         }
         holdTicks = pusher.getNearestHoldTicks();
         started = true;
@@ -350,6 +351,7 @@ public class MixedLaunchStudy extends LinearOpMode {
 
         while (!isStarted() && !isStopRequested()) {
             telemetry.addData("Pusher", pusher.isCalibrated() ? "calibrated (the arm must be at HOLD, the track empty)" : "NOT CALIBRATED: TICKS_PER_REV is not set");
+            if (pusher.isCalibrated() && Math.abs(pusher.getAnglePastHoldDeg()) > Pusher.HOLD_TOLERANCE_DEG) telemetry.addData("Arm is off HOLD", "%.1f deg past the nearest HOLD: the test starts from there anyway (Y after Start takes it to the HOLD)", pusher.getAnglePastHoldDeg());
             telemetry.addData("Flywheel", fly != null ? "present" : "NOT in the configuration");
             telemetry.addData("Flywheel position servo", servoOk ? "present" : "MISSING or its positions are not set (" + FlywheelPosition.SERVO_NAME + "): this study needs it");
             telemetry.addLine("Load by hand, Start, type the load (X pollen, B nectar), LB flywheel, then A steps or RB runs it. Hands out of the launcher.");
@@ -453,7 +455,7 @@ public class MixedLaunchStudy extends LinearOpMode {
                 } else {
                     boolean away = Math.abs(pusher.getAnglePastHoldDeg()) > Pusher.HOLD_TOLERANCE_DEG;
                     RunLog.event(String.format(Locale.US, "LOAD cleared (%s, %d of %d marked gone); the arm is %.1f deg past a HOLD%s", orderText().isEmpty() ? "empty" : orderText(), Math.min(front, order.size()), order.size(),
-                            pusher.getAnglePastHoldDeg(), away ? ": servo to NECTAR, the arm turns FORWARD to the next HOLD" : ""));
+                            pusher.getAnglePastHoldDeg(), away ? ": servo to NECTAR, the arm goes to the NEAREST HOLD (forward or back)" : ""));
                     order.clear();
                     front = 0;
                     started = false;
@@ -463,7 +465,11 @@ public class MixedLaunchStudy extends LinearOpMode {
                     lastLoDeg = lastHiDeg = prevExitLoDeg = prevExitHiDeg = Double.NaN;
                     if (away) {
                         position.set(FlywheelPosition.Element.NECTAR);
-                        pusher.hold();
+                        // (2026-12-05, user) was pusher.hold(): forward only, and its RETURN overshot (+12.1 deg past the HOLD in the 16:28 run), which STEP refuses, and the only way on was a whole turn forward or turning the
+                        // arm by hand (which skips the belt). Now the position control goes to the nearest HOLD whichever side it is on.
+                        pusher.startPositionMove(pusher.getNearestHoldTicks());
+                        phase = Phase.GO_HOLD;
+                        RunLog.event(String.format(Locale.US, "GO TO HOLD: the arm goes from %.1f deg past a HOLD to the nearest HOLD (%s)", pusher.getAnglePastHoldDeg(), pusher.getAnglePastHoldDeg() > 0 ? "back" : "forward"));
                     }
                 }
             }
@@ -521,6 +527,13 @@ public class MixedLaunchStudy extends LinearOpMode {
                 readySeen = false;
                 fly.setTargetVelocity(0.0);
                 RunLog.event(String.format(Locale.US, "FLYWHEEL OFF: still at %.0f of %.0f ticks/s %.1f s after the stall. Clear the wheel (D-pad up opens the gap if it is at POLLEN), then LB", vel, speedNow(), STALL_OFF_SEC));
+            }
+            if (phase == Phase.GO_HOLD && !pusher.isPositionMoveActive()) {
+                holdTicks = pusher.getNearestHoldTicks();
+                RunLog.event(String.format(Locale.US, "GO TO HOLD done: the arm is %.1f deg past a HOLD (%s)", pusher.getAnglePastHoldDeg(), pusher.getLastResult()));
+                lastLoDeg = lastHiDeg = Double.NaN;
+                phase = Phase.IDLE;
+                idleClock.reset();
             }
             if (phase == Phase.BACKOFF && !pusher.isPositionMoveActive()) {
                 RunLog.event(String.format(Locale.US, "BACKOFF done: the arm at %.1f deg past the load's HOLD, flywheel %.0f of %.0f ticks/s (%s)", turned(), fly.getVelocity(), speedNow(), pusher.getLastResult()));
@@ -687,6 +700,7 @@ public class MixedLaunchStudy extends LinearOpMode {
 
             telemetry.addData("LOAD (first out first)", order.isEmpty() ? "(empty: X pollen, B nectar)" : orderText() + (started ? "   front element " + frontName() : "   not started") + (ranLoad ? "   RUN" : ""));
             telemetry.addData("Servo", "%s%s", gapText(), position.isSettled() ? "" : " (moving)");
+            if (!started && Math.abs(pusher.getAnglePastHoldDeg()) > Pusher.HOLD_TOLERANCE_DEG) telemetry.addData("Arm is off HOLD", "%.1f deg past the nearest HOLD: a step or RUN starts from here anyway; Y takes it to the HOLD (forward or back)", pusher.getAnglePastHoldDeg());
             telemetry.addData("Arm", "%.1f deg past the load's HOLD   %s   %s", turned(), phase, order.isEmpty() ? "" : "predicted exits " + predictedText());
             telemetry.addData("Flywheel", "%s %.0f of %.0f ticks/s   %s", spinning ? "ON" : "off", vel, speedNow(), fly.isInLaunchBand() ? "in the band" : "NOT in the band");
             telemetry.addData("Last mark", lastText);
@@ -696,7 +710,7 @@ public class MixedLaunchStudy extends LinearOpMode {
             telemetry.addData("Last RUN", runText);
             telemetry.addData("Number (Back + D-pad)", "> %s: %s", paramText(selected), PARAM_HELP[selected]);
             telemetry.addData("All numbers", allParams());
-            telemetry.addLine("X pollen, B nectar, Y clear + arm to HOLD | A step (hold repeats), Back + A step back, RB run | LB flywheel | D-pad left LEFT, right WEAK, down TOUCHING, up servo | RT intake, LT out");
+            telemetry.addLine("X pollen, B nectar, Y clear + arm to the nearest HOLD | A step (hold repeats), Back + A step back, RB run | LB flywheel | D-pad left LEFT, right WEAK, down TOUCHING, up servo | RT intake, LT out");
             telemetry.update();
         }
         if (intake != null) {
