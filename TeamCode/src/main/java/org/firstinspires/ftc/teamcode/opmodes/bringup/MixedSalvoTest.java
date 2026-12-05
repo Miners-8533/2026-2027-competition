@@ -56,6 +56,12 @@ public class MixedSalvoTest extends LinearOpMode {
      * DETECTION BAD with everything the sensors and the beam break read. P pollen, N nectar, ? an unclassified element (launched as a nectar, shown as ?). False: the hand labels of the earlier builds.
      */
     public static boolean SENSED_ONLY = true;
+    /**
+     * The clear of a fourth element that does not fit starts BY ITSELF (2026-12-05, user: "if we are confident in our determination of the problem case then it should resolve automatically"; the 19:39 run read NPNP for 40 s and nothing happened because the clear
+     * waited for RB): the steady sensed load is a problem load (fourthProblemSensed) for AUTO_CLEAR_HOLD_SEC, the arm is at rest and no move is running. One try per load: if the sensors still read a problem load afterwards it is logged and RB decides. SENSED_ONLY only.
+     */
+    public static boolean AUTO_CLEAR_ENABLED = true;
+    public static double AUTO_CLEAR_HOLD_SEC = 0.5;
     /** The flywheel and pusher currents are read this often (ms) so the log shows an element leaving. */
     public static double SIGNAL_REFRESH_MS = 40.0;
     /** RB waits this long for the flywheel's band (and the servo) before it gives up and goes back to the intake. */
@@ -358,7 +364,8 @@ public class MixedSalvoTest extends LinearOpMode {
         RunLog.event(String.format(Locale.US, "SETUP mixed salvo test: model C pollen %.1f, C nectar %.1f, w pollen %.1f, w nectar %.1f, on the arm %.1f shorter | %s | arm %.1f deg past HOLD",
                 MixedSalvo.C_POLLEN_DEG, MixedSalvo.C_NECTAR_DEG, MixedSalvo.W_POLLEN_DEG, MixedSalvo.W_NECTAR_DEG, MixedSalvo.ON_ARM_SHORTER_DEG, allParams(), pusher.getAnglePastHoldDeg()));
         position.set(FlywheelPosition.Element.NECTAR);   // the servo has no signal between opmodes; nothing jams at the nectar position
-        boolean intakeOn = true, prevTrigger = false, checkStarted = false, afterCheck = false, widthFullLogged = false, rbAuto = false;
+        boolean intakeOn = true, prevTrigger = false, checkStarted = false, afterCheck = false, widthFullLogged = false, rbAuto = false, autoClearTried = false, autoClearTriedLogged = false, clearByAuto = false;
+        double problemSince = Double.NaN;
         int clearStep = 0;
         FlywheelPosition.Element carry = null, carryKind = null;
         ElapsedTime clearClock = new ElapsedTime();
@@ -537,6 +544,8 @@ public class MixedSalvoTest extends LinearOpMode {
                     carryKind = sensedNow.length() == 4 ? (sensedNow.charAt(3) == 'N' ? FlywheelPosition.Element.NECTAR : FlywheelPosition.Element.POLLEN) : order.get(order.size() - 1);
                     clearStep = 0;
                     clearClock.reset();
+                    clearByAuto = false;
+                    autoClearTried = true;
                     flow = Flow.CLEAR;
                 } else {
                     if (beam != null) {
@@ -572,6 +581,38 @@ public class MixedSalvoTest extends LinearOpMode {
                     spinning = true;
                     spinClock.reset();
                     flow = Flow.SPINUP;
+                }
+            }
+
+            // the automatic clear of a problem load of four (sensors only): no button
+            if (SENSED_ONLY && AUTO_CLEAR_ENABLED && CLEAR_FOURTH_ENABLED && counter != null) {
+                boolean problem = flow == Flow.INTAKE && counter.isValid() && fourthProblemSensed(steadySensed) && sensedOrder(counter).equals(steadySensed) && !waitMoving && pusher.isStopped();
+                if (steadySensed.length() < 4) {
+                    autoClearTried = false;
+                    autoClearTriedLogged = false;
+                }
+                if (!problem) {
+                    problemSince = Double.NaN;
+                } else {
+                    if (Double.isNaN(problemSince)) problemSince = runClock.seconds();
+                    if (runClock.seconds() - problemSince >= AUTO_CLEAR_HOLD_SEC) {
+                        if (autoClearTried) {
+                            if (!autoClearTriedLogged) {
+                                autoClearTriedLogged = true;
+                                RunLog.event(String.format(Locale.US, "AUTO CLEAR: the sensors still read the problem load %s after one clear; not trying again by itself (RB clears or launches, X logs the detection as bad)", steadySensed));
+                            }
+                        } else {
+                            RunLog.event(String.format(Locale.US, "AUTO CLEAR 4TH: the steady load %s (stack %s, count %d) does not fit and has read the same for %.1f s: %s; the other three stay for RB", steadySensed, counter.slotsCompact(), counter.count(), AUTO_CLEAR_HOLD_SEC,
+                                    CLEAR_RETAIN ? String.format(Locale.US, "feed wheel backward %.1f s with the intake stopped, then the intake out %.2f s, then the wheel forward again", CLEAR_WHEEL_BACK_SEC, CLEAR_INTAKE_OUT_SEC) : String.format(Locale.US, "feed wheel backward and the intake out until CS1 reads clear (at most %.1f s)", CLEAR_EJECT_SEC)));
+                            carryKind = steadySensed.charAt(3) == 'N' ? FlywheelPosition.Element.NECTAR : FlywheelPosition.Element.POLLEN;
+                            clearStep = 0;
+                            clearClock.reset();
+                            clearByAuto = true;
+                            autoClearTried = true;
+                            problemSince = Double.NaN;
+                            flow = Flow.CLEAR;
+                        }
+                    }
                 }
             }
 
@@ -745,6 +786,7 @@ public class MixedSalvoTest extends LinearOpMode {
                     fly.setTargetVelocity(0.0);
                     if (aEdge) {
                         RunLog.event("CLEAR 4TH cancelled (A): back to the intake, the labels are kept");
+                        clearByAuto = false;
                         flow = Flow.INTAKE;
                     } else if (CLEAR_RETAIN) {
                         if (clearStep == 0 && clearClock.seconds() >= CLEAR_WHEEL_BACK_SEC) {
@@ -760,7 +802,8 @@ public class MixedSalvoTest extends LinearOpMode {
                             carry = carryKind;
                             RunLog.event(String.format(Locale.US, "CLEAR 4TH done: the fourth (%s) is held back for after the salvo; labels now %s; stack %s, count %d, CS1 %s", carry == FlywheelPosition.Element.NECTAR ? "N" : "P", MixedSalvo.letters(order),
                                     counter != null ? counter.slotsCompact() : "-", counter != null ? counter.count() : -1, counter != null ? counter.slot(0) : "-"));
-                            rbAuto = true;
+                            rbAuto = !clearByAuto;   // a clear that RB started goes on to the launch; an automatic one waits for RB
+                            clearByAuto = false;
                             flow = Flow.INTAKE;
                         }
                     } else {
@@ -772,7 +815,8 @@ public class MixedSalvoTest extends LinearOpMode {
                         } else if (clearStep == 2 && clearClock.seconds() >= CLEAR_SETTLE_SEC) {
                             if (order.size() >= 4) order.remove(order.size() - 1);
                             RunLog.event(String.format(Locale.US, "CLEAR 4TH done: the fourth is gone; labels now %s; stack %s, count %d", MixedSalvo.letters(order), counter != null ? counter.slotsCompact() : "-", counter != null ? counter.count() : -1));
-                            rbAuto = true;
+                            rbAuto = !clearByAuto;
+                            clearByAuto = false;
                             flow = Flow.INTAKE;
                         }
                     }
@@ -797,6 +841,8 @@ public class MixedSalvoTest extends LinearOpMode {
                 if (bt != null) beamThrAtLastCheck = bt.count();
                 emptyClock.reset();
                 full.newLoad();
+                autoClearTried = false;
+                autoClearTriedLogged = false;
                 afterCheck = false;
                 widthFullLogged = false;
                 flow = Flow.INTAKE;
