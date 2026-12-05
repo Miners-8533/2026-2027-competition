@@ -33,6 +33,9 @@ public final class FeedWheel {
     public static double OUT_FRACTION = 0.5;
     /** True (since 2026-12-05, user): the wheel runs toward the hold even while the intake is stopped, and backwards only while the intake runs OUT. False: it runs only while the intake runs IN. A locked pusher stops it either way. */
     public static boolean RUN_WHEN_INTAKE_STOPPED = true;
+
+    /** false (2026-12-05, user: the feed wheel needs to run all the time): the wheel keeps running while the pusher is locked. true: it stops while the lock holds the arm (the behaviour before). */
+    public static boolean STOP_WHEN_PUSHER_LOCKED = false;
     /** True turns the wheel the other way. TRUE since 2026-12-05: the first Pit Check pulse ran it backwards with the default (the user watched it). Not yet re-seen after the flip, and not yet seen with the intake running in and elements present: the wheel's top must move elements toward the hold. */
     public static boolean REVERSED = true;
 
@@ -59,12 +62,12 @@ public final class FeedWheel {
     }
 
     /**
-     * Call once per loop. Runs the wheel toward the hold while the intake runs in (and, with RUN_WHEN_INTAKE_STOPPED, while it is stopped), backwards while it runs out, and not at all when the pusher is locked or `enabled` is false.
+     * Call once per loop. Runs the wheel toward the hold while the intake runs in (and, with RUN_WHEN_INTAKE_STOPPED, while it is stopped), backwards while it runs out, and and (since 2026-12-05, user: it runs all the time) through a locked pusher too unless STOP_WHEN_PUSHER_LOCKED is set; only `enabled` false stops it.
      * The servo is written only when the power changes (a hub write each).
      */
     public void drive(boolean intakeIn, boolean intakeOut, boolean pusherLocked, boolean enabled) {
         double p = 0.0;
-        if (enabled && !pusherLocked) {
+        if (enabled && !(STOP_WHEN_PUSHER_LOCKED && pusherLocked)) {
             if (intakeOut) p = -OUT_FRACTION * POWER;
             else if (intakeIn || RUN_WHEN_INTAKE_STOPPED) p = POWER;
         }

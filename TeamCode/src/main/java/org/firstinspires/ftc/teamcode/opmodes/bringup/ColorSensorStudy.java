@@ -9,6 +9,7 @@ import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
 import org.firstinspires.ftc.teamcode.subsystems.ElementCounter;
+import org.firstinspires.ftc.teamcode.subsystems.FeedWheel;
 import org.firstinspires.ftc.teamcode.subsystems.Intake;
 import org.firstinspires.ftc.teamcode.subsystems.Pusher;
 import org.firstinspires.ftc.teamcode.util.RunLog;
@@ -101,6 +102,7 @@ public class ColorSensorStudy extends LinearOpMode {
     private ElementCounter counter;
     private Pusher pusher;
     private Intake intake;
+    private FeedWheel feedWheel;   // runs all the time like in a match (2026-12-05, user)
     private double sweepStartTicks;
 
     private final int[] lastReadSeen = new int[NS];
@@ -337,6 +339,7 @@ public class ColorSensorStudy extends LinearOpMode {
         pusher = new Pusher(hardwareMap, Pusher.Reference.ASSUME_AT_HOLD);
         pusher.setAutoCorrect(false);   // nothing moves the arm except the sweeps
         intake = new Intake(hardwareMap);
+        feedWheel = FeedWheel.tryCreate(hardwareMap);
 
         while (!isStarted() && !isStopRequested()) {
             counter.update();
@@ -368,6 +371,7 @@ public class ColorSensorStudy extends LinearOpMode {
                 Intake.Mode wanted = gamepad1.x ? Intake.Mode.IN : Intake.Mode.OFF;
                 if (intake.getMode() != wanted) intake.setMode(wanted);
             }
+            if (feedWheel != null) feedWheel.drive(intake.getMode() == Intake.Mode.IN, intake.getMode() == Intake.Mode.OUT, false, true);
             if (phase == Phase.WAIT) {
                 if (gamepad1.dpadRightWasPressed() && step.ordinal() + 1 < Step.values().length) {
                     step = Step.values()[step.ordinal() + 1];
@@ -431,6 +435,7 @@ public class ColorSensorStudy extends LinearOpMode {
         }
         pusher.stopInPlace();
         intake.setMode(Intake.Mode.OFF);
+        if (feedWheel != null) feedWheel.stop();
     }
 
     private void showScreen() {

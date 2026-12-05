@@ -9,6 +9,7 @@ import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.VoltageSensor;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
+import org.firstinspires.ftc.teamcode.subsystems.FeedWheel;
 import org.firstinspires.ftc.teamcode.subsystems.Flywheel;
 import org.firstinspires.ftc.teamcode.subsystems.FlywheelPosition;
 import org.firstinspires.ftc.teamcode.subsystems.Intake;
@@ -98,6 +99,7 @@ public class PusherIndexTest extends LinearOpMode {
         pusher.setAutoCorrect(false);   // 2026-11-15: the Pusher's own auto-correct drove the arm on to the next HOLD whenever a step left it within 45 deg short of one (the 4th element came out at once); only the steps move the arm
         Flywheel fly = hardwareMap.tryGet(DcMotorEx.class, "fly_motor_enc") != null ? new Flywheel(hardwareMap) : null;
         Intake intake = hardwareMap.tryGet(DcMotorEx.class, "intake") != null ? new Intake(hardwareMap) : null;
+        FeedWheel feedWheel = FeedWheel.tryCreate(hardwareMap);   // runs all the time like in a match (2026-12-05, user)
         FlywheelPosition position = FlywheelPosition.tryCreate(hardwareMap);   // the flywheel's pollen / nectar servo (the prototype), null when it is not in the configuration
 
         while (!isStarted() && !isStopRequested()) {
@@ -156,6 +158,7 @@ public class PusherIndexTest extends LinearOpMode {
             if (trigger && !prevTrigger) intakeOn = !intakeOn;
             prevTrigger = trigger;
             if (intake != null) intake.setMode(gamepad1.left_trigger > TRIGGER_THRESHOLD ? Intake.Mode.OUT : intakeOn ? Intake.Mode.IN : Intake.Mode.OFF);
+            if (feedWheel != null) feedWheel.drive(intake != null && intake.getMode() == Intake.Mode.IN, intake != null && intake.getMode() == Intake.Mode.OUT, false, true);
 
             boolean moving = pusher.getState() == Pusher.State.SEEK;
             double vel = fly != null ? fly.getVelocity() : 0.0;
@@ -269,6 +272,7 @@ public class PusherIndexTest extends LinearOpMode {
             intake.setMode(Intake.Mode.OFF);
             intake.update();
         }
+        if (feedWheel != null) feedWheel.stop();
         if (fly != null) {
             fly.setTargetVelocity(0.0);
             fly.update();

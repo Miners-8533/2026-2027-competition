@@ -9,6 +9,7 @@ import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.VoltageSensor;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
+import org.firstinspires.ftc.teamcode.subsystems.FeedWheel;
 import org.firstinspires.ftc.teamcode.subsystems.Flywheel;
 import org.firstinspires.ftc.teamcode.subsystems.FlywheelPosition;
 import org.firstinspires.ftc.teamcode.subsystems.Intake;
@@ -36,7 +37,7 @@ import java.util.Locale;
  *
  * SPEED (2026-12-05, user: "pollen launched from a nectar position is absolutely no good", and nectar needs about +100 ticks/s): the flywheel speed follows the servo. FLYWHEEL is the POLLEN speed (1410, the near-cell spots 4 to 6) and NECTAR is added while the
  * servo is at the nectar position (+100), so every type change in a RUN also changes the speed, and RUN waits for the flywheel's band after the servo (up to BAND_TIMEOUT_SEC) as it did. The log has "FLYWHEEL TARGET a -> b" and "FLYWHEEL in its band ... s after the
- * target changed": how long a pollen-to-nectar spin-up and a nectar-to-pollen coast-down take. Stand where those speeds score (near-cell spot 4, 5 or 6, about 38 in from the cell, aimed at it by hand).
+ * target changed": how long a pollen-to-nectar spin-up and a nectar-to-pollen coast-down take. FLYWHEEL defaults to a SLOW 750 and NECTAR + to 0 (2026-12-05, user: do not yeet the elements); for a real-speed run set 1410 and +100 and stand at near-cell spot 4, 5 or 6 (about 38 in from the cell), aimed at it by hand. The exit angles may depend on the speed: repeat test 1 after changing it.
  *
  * Everything on gamepad 1 (no dashboard needed):
  *   X pollen onto the load, B nectar (the order they went in, first in = first out), Y clears the load and turns the arm FORWARD to the next HOLD (the servo goes to NECTAR first: nothing jams there)
@@ -52,7 +53,7 @@ public class MixedLaunchStudy extends LinearOpMode {
     /** The arc-length model (arm degrees; tools/logs/arc_length_fit.py, model B, 15 deg steps, 2026-11-16): the angle past the load's HOLD at which an element resting on the arm leaves, each type's width, and how much shorter the element on the arm counts. */
     public static double C_POLLEN_DEG = 358.1, C_NECTAR_DEG = 340.2, W_POLLEN_DEG = 57.5, W_NECTAR_DEG = 85.1, ON_ARM_SHORTER_DEG = 10.6;
     /** The first A of a load turns the arm to this many degrees short of the first predicted exit in one move (the earliest marks of 2026-11-15, the 15 deg steps, lay 21 deg before the prediction with OFFSET 21). */
-    public static double APPROACH_BEFORE_DEG = 35.0;
+    public static double APPROACH_BEFORE_DEG = 50.0;
     /** After a RUN the arm turns on, forward, to this many degrees past the load's HOLD: the next HOLD ahead of the last exit. */
     public static double FINISH_DEG = 720.0;
     /** Seconds the arm rests after a step before the step is logged and the next may start (the element has time to leave, the user to mark it). */
@@ -88,8 +89,8 @@ public class MixedLaunchStudy extends LinearOpMode {
     private static final double[] PARAM_STEP = {10.0, 1.0, 1.0, 1.0, 5.0, 5.0, 100.0, 50.0, 0.05, 10.0};
     private static final double[] PARAM_MIN = {0.0, 1.0, -60.0, 0.0, 0.0, 0.0, 100.0, 100.0, 0.0, 0.0};
     private static final double[] PARAM_MAX = {2200.0, 30.0, 60.0, 60.0, 60.0, 90.0, 3000.0, 800.0, 1.0, 400.0};
-    /** The numbers changed from the gamepad (FLYWHEEL starts at 1410 ticks/s, the pollen speed of the near-cell spots 4 to 6, and NECTAR at +100: the Launch Grid Tuner run of 2026-12-05; it was 750 for the first, slow tests of 2026-11-16). Static: they survive a Stop and Start of the opmode, not a restart of the robot app. MARGIN 6 is only a start: set it from the windows STEP measures. */
-    private static final double[] PARAM = {1410.0, 5.0, 21.0, 6.0, 0.0, 30.0, 400.0, 400.0, 0.05, 100.0};
+    /** The numbers changed from the gamepad (2026-12-05, user: run the flywheel SLOW so the elements are not yeeted: FLYWHEEL 750 ticks/s and NECTAR + 0; the real speeds are 1410 pollen and +100 nectar at the near-cell spots 4 to 6 from the Launch Grid Tuner run. OFFSET is -20: in the 16:15 run every element left about 41 deg EARLIER than the old model + 21 predicted, which put the first one out during the approach move). Static: they survive a Stop and Start of the opmode, not a restart of the robot app. MARGIN 6 is only a start: set it from the windows STEP measures. */
+    private static final double[] PARAM = {750.0, 5.0, -20.0, 6.0, 0.0, 30.0, 400.0, 400.0, 0.05, 0.0};
     private static int selected = P_OFFSET;
 
     private enum Phase { IDLE, STEPPING, MEASURING, BACKOFF, RUN_WAIT, RUN_MOVE, RUN_REVERSE }
@@ -97,6 +98,7 @@ public class MixedLaunchStudy extends LinearOpMode {
     private Pusher pusher;
     private Flywheel fly;
     private Intake intake;
+    private FeedWheel feedWheel;   // runs all the time like in a match (2026-12-05, user: it was not moving here: this opmode builds its own intake, not Mechanisms)
     private FlywheelPosition position;
 
     private final List<FlywheelPosition.Element> order = new ArrayList<>();
@@ -340,6 +342,7 @@ public class MixedLaunchStudy extends LinearOpMode {
         pusher.setAutoCorrect(false);   // only this opmode moves the arm
         fly = hardwareMap.tryGet(DcMotorEx.class, "fly_motor_enc") != null ? new Flywheel(hardwareMap) : null;
         intake = hardwareMap.tryGet(DcMotorEx.class, "intake") != null ? new Intake(hardwareMap) : null;
+        feedWheel = FeedWheel.tryCreate(hardwareMap);
         position = FlywheelPosition.tryCreate(hardwareMap);
         VoltageSensor battery = hardwareMap.voltageSensor.iterator().hasNext() ? hardwareMap.voltageSensor.iterator().next() : null;
         ElapsedTime voltClock = new ElapsedTime();
@@ -433,6 +436,7 @@ public class MixedLaunchStudy extends LinearOpMode {
             if (trigger && !prevTrigger) intakeOn = !intakeOn;
             prevTrigger = trigger;
             if (intake != null) intake.setMode(gamepad1.left_trigger > TRIGGER_THRESHOLD ? Intake.Mode.OUT : intakeOn ? Intake.Mode.IN : Intake.Mode.OFF);
+            if (feedWheel != null) feedWheel.drive(intake != null && intake.getMode() == Intake.Mode.IN, intake != null && intake.getMode() == Intake.Mode.OUT, false, true);
 
             // the load
             if (idle && !started) {
@@ -699,6 +703,7 @@ public class MixedLaunchStudy extends LinearOpMode {
             intake.setMode(Intake.Mode.OFF);
             intake.update();
         }
+        if (feedWheel != null) feedWheel.stop();
         fly.setTargetVelocity(0.0);
         fly.update();
         pusher.cancelMove();
