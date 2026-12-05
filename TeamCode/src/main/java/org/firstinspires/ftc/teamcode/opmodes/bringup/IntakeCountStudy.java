@@ -93,7 +93,7 @@ import java.util.regex.Pattern;
  *             Y  fire a salvo now      D-pad right  AUTO_CLEAR on / off (turn it OFF to keep four elements in the track for the CS1 full test)
  *             B / A / X  FED: press ONCE for EACH element as it goes into the intake, B for a POLLEN, A for a RED nectar, X for a BLUE nectar (a FED line with the study clock and the kind; the ground truth for the CS5 counts and kinds: your reaction is 0.2 to 0.4 s late, the number is exact)
  *             Left bumper  intake on / off (2026-12-03: off, to hold an element in front of CS5 and the beam break by hand; on again before feeding)
- *             D-pad left  feed wheel on / off      D-pad up / down  flywheel setpoint +/- 20 ticks/s     Back  clear a pusher fault
+ *             D-pad left  feed wheel on / off      Right trigger  FEED WHEEL ASSESSMENT (FeedWheelAssessment: about a minute, track empty, press again to stop)      D-pad up / down  flywheel setpoint +/- 20 ticks/s     Back  clear a pusher fault
  */
 @Config
 @TeleOp(name = "Intake Count Study", group = "Bring-up")
@@ -151,6 +151,15 @@ public class IntakeCountStudy extends LinearOpMode {
     public static double CLEAR_PAUSE_SEC = 2.0;
     /** The CS1 FULL flag: CS1's slot must read an element (not the pusher arm) for this many seconds, without a clear reading, before the flag goes up. A first guess; the CS1 CLEAR lines show how long the transients last. */
     public static double CS1_FULL_DWELL_SEC = 1.0;
+    /**
+     * THE WHEEL REJECTION (2026-12-05, the user: the feed wheel must be rejected from CS1). CS1 can see the wheel (a paddle passing reads alpha up to 0.27 and 4 cm in an empty track; a wheel that has stopped in
+     * view failed the Pit Check at alpha 0.2, 7 cm), and an element-like reading from CS1 that nothing further down the track agrees with is not a full track. With this on, the CS1 full flag only counts the time CS1
+     * reads an element AND every sensor in CS1_GATE_MASK reads an element too (not the pusher arm; a full track has them all lit). The flag without the gate is still computed and logged (column cs1_raw_full,
+     * CS1 FULL RAW and CS1 FULL REJECTED lines), so the two can be compared against the truth afterwards. False: the flag is the raw one.
+     */
+    public static boolean CS1_GATE_DOWNSTREAM = true;
+    /** The sensors that must read an element for the CS1 flag: a bit per sensor, 1 = CS1, 2 = CS2, 4 = CS3, 8 = CS4. 12 = CS3 and CS4 (the replay of 2026-12-05: false full 5.7 to 0.8 s and 27.7 to 17.2 s); 14 = CS2 to CS4. */
+    public static int CS1_GATE_MASK = 12;
     /** CS1 is not judged during a salvo and for this many seconds after it (the arm sweeps past CS1 and the track is emptying). */
     public static double CS1_IGNORE_AFTER_SALVO_SEC = 1.5;
     /**
@@ -779,6 +788,10 @@ public class IntakeCountStudy extends LinearOpMode {
      */
     private final class Cs1Watch {
         boolean occ = false, full = false, flagSinceFull = false, ignoringPrev = false;
+        /** The flag as it would be without the gate, and the length of the raw stretch / the gated stretch (CS1 and the gate sensors together). */
+        boolean rawFull = false, gateOk = true, rejectedLogged = false;
+        double gateSince = Double.NaN, rawFalseSec = 0.0;
+        int rejected = 0, rawFalseOn = 0, rawTrueOn = 0;
         double occSince = Double.NaN, lastT = Double.NaN, truthFullT = Double.NaN;
         int lastReads = -1, episodes = 0, epCond = 0, epTruth = 0, missed = 0;
         boolean epFlagged = false;
@@ -798,7 +811,8 @@ public class IntakeCountStudy extends LinearOpMode {
             flagSinceFull = false;
         }
 
-        void update(double t, int cond, int reads, ElementCounter.Slot slot, boolean ignoring, int truth, int cs5Held, int counterCount, int beamCount, double wheelPower) {
+        void update(double t, int cond, int reads, ElementCounter.Slot slot, boolean gate, boolean ignoring, int truth, int cs5Held, int counterCount, int beamCount, double wheelPower) {
+            gateOk = gate;
             double dt = Double.isNaN(lastT) ? 0.0 : t - lastT;
             lastT = t;
             seconds[cond] += dt;
@@ -822,13 +836,36 @@ public class IntakeCountStudy extends LinearOpMode {
                     epCond = cond;
                     epTruth = truth;
                     epFlagged = false;
+                    rejectedLogged = false;
+                    gateSince = Double.NaN;
                     episodes++;
                     RunLog.event(String.format(Locale.US, "CS1 OCCUPIED #%d at study clock %.3f s: slot %s, truth %d, CS5 colour count %d, counter %d, %s", episodes, t, slot, truth, cs5Held, counterCount, CONDITIONS[cond]));
                 } else if (!now && occ) {
                     endEpisode(t, "CS1 read clear", truth);
                 }
             }
-            if (occ && !full && t - occSince >= CS1_FULL_DWELL_SEC) {
+            // the raw flag: CS1 alone, as before; the gated flag: CS1 and the gate sensors together for the dwell
+            if (occ && !rawFull && t - occSince >= CS1_FULL_DWELL_SEC) {
+                rawFull = true;
+                boolean realRaw = truth >= ElementCounter.CAPACITY;
+                if (realRaw) rawTrueOn++;
+                else rawFalseOn++;
+                RunLog.event(String.format(Locale.US, "CS1 FULL RAW on at study clock %.3f s: %s (truth %d of %d), the gate %s (CS1_GATE_MASK %d), %s", t, realRaw ? "TRUE" : "FALSE", truth, ElementCounter.CAPACITY,
+                        gateOk ? "open" : "CLOSED", CS1_GATE_MASK, CONDITIONS[cond]));
+            }
+            if (occ && gateOk) {
+                if (Double.isNaN(gateSince)) gateSince = t;
+            } else {
+                gateSince = Double.NaN;
+            }
+            boolean flagReady = CS1_GATE_DOWNSTREAM ? (!Double.isNaN(gateSince) && t - gateSince >= CS1_FULL_DWELL_SEC) : (occ && t - occSince >= CS1_FULL_DWELL_SEC);
+            if (rawFull && !flagReady && CS1_GATE_DOWNSTREAM && !rejectedLogged && !full) {
+                rejectedLogged = true;
+                rejected++;
+                RunLog.event(String.format(Locale.US, "CS1 FULL REJECTED by the gate at study clock %.3f s: CS1 has read an element for %.1f s but the sensors in mask %d do not agree (truth %d, CS5 colour count %d, counter %d, wheel power %.2f, %s)",
+                        t, t - occSince, CS1_GATE_MASK, truth, cs5Held, counterCount, wheelPower, CONDITIONS[cond]));
+            }
+            if (occ && !full && flagReady) {
                 full = true;
                 epFlagged = true;
                 flagSinceFull = true;
@@ -847,6 +884,7 @@ public class IntakeCountStudy extends LinearOpMode {
                 RunLog.event(String.format(Locale.US, "CS1 FULL on at study clock %.3f s: %s (truth %d of %d%s), CS5 colour count %d, counter %d, beam break %d, wheel power %.2f, %s",
                         t, really ? "TRUE" : "FALSE", truth, ElementCounter.CAPACITY, since, cs5Held, counterCount, beamCount, wheelPower, CONDITIONS[cond]));
             }
+            if (rawFull && truth < ElementCounter.CAPACITY) rawFalseSec += dt;
             if (full && truth < ElementCounter.CAPACITY) falseFullSec[cond] += dt;
         }
 
@@ -862,6 +900,8 @@ public class IntakeCountStudy extends LinearOpMode {
                 full = false;
                 RunLog.event(String.format(Locale.US, "CS1 FULL off at study clock %.3f s (%s)", t, why));
             }
+            rawFull = false;
+            gateSince = Double.NaN;
             occ = false;
         }
 
@@ -870,6 +910,8 @@ public class IntakeCountStudy extends LinearOpMode {
                 RunLog.event(String.format(Locale.US, "CS1 FULL SUMMARY (%s): %.0f s; CS1 stretches that never raised the flag %d (longest %.2f s); stretches that raised it %d; flag up with fewer than %d really in: %d times, %.1f s; flag up with %d in: %d times",
                         CONDITIONS[c], seconds[c], shortEps[c], longestShort[c], flaggedEps[c], ElementCounter.CAPACITY, falseOn[c], falseFullSec[c], ElementCounter.CAPACITY, trueOn[c]));
             }
+            RunLog.event(String.format(Locale.US, "CS1 FULL GATE SUMMARY: gate %s (mask %d); the raw flag (CS1 alone) went up %d times falsely (%.1f s with fewer than %d really in) and %d times truly; the gate rejected %d stretches that never raised the flag",
+                    CS1_GATE_DOWNSTREAM ? "ON" : "off", CS1_GATE_MASK, rawFalseOn, rawFalseSec, ElementCounter.CAPACITY, rawTrueOn, rejected));
             RunLog.event(String.format(Locale.US, "CS1 FULL SUMMARY (all): %d stretches in all; full missed (a salvo began with the truth at %d and no flag) %d times; seconds from the fourth element to the flag:%s", episodes, ElementCounter.CAPACITY, missed,
                     latencies.length() == 0 ? " none" : latencies.toString()));
         }
@@ -970,7 +1012,7 @@ public class IntakeCountStudy extends LinearOpMode {
         final ElementCounter counter = mechanisms.counter;
         StringBuilder cols = new StringBuilder("study_t,cs5_n,cs5f,cs5c,");
         for (int i = 1; i <= ElementCounter.N; i++) cols.append("cs").append(i).append("_alpha,cs").append(i).append("_shift,cs").append(i).append("_dist,");
-        cols.append("auto_clear,wheel_pw,cs1_occ,cs1_full,held_truth,cs5_color_held,beam_thr,beam_thr_n,").append(Mechanisms.SAMPLE_COLUMNS);
+        cols.append("auto_clear,wheel_pw,cs1_occ,cs1_full,cs1_raw_full,held_truth,cs5_color_held,beam_thr,beam_thr_n,").append(Mechanisms.SAMPLE_COLUMNS);
         RunLog.setSampler(cols.toString(), 1, () -> {
             StringBuilder sb = new StringBuilder(String.format(Locale.US, "%.3f,", sinceStart.seconds()));
             String[] samples = cs5.drain();
@@ -983,7 +1025,7 @@ public class IntakeCountStudy extends LinearOpMode {
                 }
             }
             sb.append(AUTO_CLEAR ? 1 : 0).append(',');
-            sb.append(String.format(Locale.US, "%.2f,%d,%d,%d,%d,", wheelPw, cs1w.occ ? 1 : 0, cs1w.full ? 1 : 0, heldTruth, cs5HeldNow));
+            sb.append(String.format(Locale.US, "%.2f,%d,%d,%d,%d,%d,", wheelPw, cs1w.occ ? 1 : 0, cs1w.full ? 1 : 0, cs1w.rawFull ? 1 : 0, heldTruth, cs5HeldNow));
             if (bt == null) sb.append(",,");
             else sb.append(bt.blockedNow ? 1 : 0).append(',').append(bt.count).append(',');
             sb.append(mechanisms.sampleRow());
@@ -996,6 +1038,7 @@ public class IntakeCountStudy extends LinearOpMode {
         int cs5Base = 0;   // the CS5 colour-rule count at the last salvo
         boolean wheelOn = true;
         boolean intakeOn = true;
+        boolean assessRtPrev = gamepad1.right_trigger > TRIGGER_THRESHOLD;
         double loopSum = 0, loopMax = 0;
         long loops = 0;
         long slowLoops = 0;
@@ -1055,6 +1098,29 @@ public class IntakeCountStudy extends LinearOpMode {
                 mechanisms.requestLaunch();
                 sinceSalvo.reset();
             }
+            boolean assessRt = gamepad1.right_trigger > TRIGGER_THRESHOLD;
+            if (assessRt && !assessRtPrev) {
+                // THE FEED WHEEL ASSESSMENT (2026-12-05): blocks this loop for about a minute with the robot standing still and the intake and the flywheel off
+                if (wheel == null || mechanisms.counter == null) {
+                    RunLog.event("WHEEL ASSESS ignored: needs the feed wheel and the element counter");
+                } else if (mechanisms.isLaunchBusy()) {
+                    RunLog.event("WHEEL ASSESS ignored: a salvo is under way");
+                } else {
+                    RunLog.event(String.format(Locale.US, "WHEEL ASSESS started by hand (right trigger) at study clock %.3f s; the track should be empty (truth %d)", sinceStart.seconds(), heldTruth));
+                    drive.setDrivePowers(new PoseVelocity2d(new Vector2d(0.0, 0.0), 0.0));
+                    mechanisms.setIntakeAlwaysOn(false);
+                    mechanisms.setIntakeRequested(false);
+                    mechanisms.setSpinRequested(false);
+                    mechanisms.update(pose);
+                    FeedWheelAssessment.run(this, wheel, hardwareMap);
+                    mechanisms.setIntakeAlwaysOn(intakeOn);
+                    mechanisms.setIntakeRequested(intakeOn);
+                    sinceSalvo.reset();   // the CS1 flag is not judged for a moment
+                    RunLog.event("WHEEL ASSESS over: the study goes on (intake " + (intakeOn ? "ON" : "OFF") + ")");
+                    assessRt = true;      // the press that stopped it must not start it again
+                }
+            }
+            assessRtPrev = assessRt;
             if (AUTO_CLEAR && mechanisms.counter != null && mechanisms.counter.count() >= CLEAR_AT_COUNT && sinceSalvo.seconds() > CLEAR_PAUSE_SEC
                     && !mechanisms.isLaunchBusy()) {
                 logLoadOrder("auto clear", sinceStart.seconds(), counter);
@@ -1088,13 +1154,20 @@ public class IntakeCountStudy extends LinearOpMode {
                 boolean driving = Math.hypot(gamepad1.left_stick_x, gamepad1.left_stick_y) > DRIVING_STICK || Math.abs(gamepad1.right_stick_x) > DRIVING_STICK;
                 int cond = (wheelPw != 0.0 ? 2 : 0) + (driving ? 1 : 0);
                 boolean ignoring = mechanisms.isLaunchBusy() || sinceSalvo.seconds() < CS1_IGNORE_AFTER_SALVO_SEC;
-                cs1w.update(sinceStart.seconds(), cond, counter.readCount(0), counter.slot(0), ignoring, heldTruth, cs5HeldNow, counter.count(), beam == null ? -1 : beam.count(), wheelPw);
+                boolean gate = true;
+                for (int g = 0; g < ElementCounter.N; g++) {
+                    if ((CS1_GATE_MASK & (1 << g)) == 0) continue;
+                    ElementCounter.Slot gs = counter.slot(g);
+                    if (gs == ElementCounter.Slot.EMPTY || gs == ElementCounter.Slot.PUSHER_ARM) gate = false;
+                }
+                cs1w.update(sinceStart.seconds(), cond, counter.readCount(0), counter.slot(0), gate, ignoring, heldTruth, cs5HeldNow, counter.count(), beam == null ? -1 : beam.count(), wheelPw);
             }
 
             telemetry.addData("Elements fed (B pollen, A red nectar, X blue nectar)", fed);
             telemetry.addData("Kinds so far (true vs CS5)", String.format(Locale.US, "P %d/%d/%d/%d  R %d/%d/%d/%d  B %d/%d/%d/%d (CS5 said P/R/B/?), extra %d, missed %d", confusion[0][0], confusion[0][1], confusion[0][2], confusion[0][3], confusion[1][0], confusion[1][1], confusion[1][2], confusion[1][3], confusion[2][0], confusion[2][1], confusion[2][2], confusion[2][3], extraEntries, missedPresses));
             telemetry.addData("In the track (truth: B since the last salvo)", heldTruth);
-            telemetry.addData("CS1 full flag", "%s (CS1 %s; dwell %.1f s) | CS5 colour count since the salvo %d | counter %d", cs1w.full ? "UP" : "down", cs1w.occ ? "reads an element" : "clear", CS1_FULL_DWELL_SEC, cs5HeldNow,
+            telemetry.addData("CS1 full flag", "%s (CS1 %s; dwell %.1f s; gate %s mask %d, %s; raw %s) | CS5 colour count since the salvo %d | counter %d", cs1w.full ? "UP" : "down", cs1w.occ ? "reads an element" : "clear", CS1_FULL_DWELL_SEC,
+                    CS1_GATE_DOWNSTREAM ? "ON" : "off", CS1_GATE_MASK, cs1w.gateOk ? "open" : "closed", cs1w.rawFull ? "UP" : "down", cs5HeldNow,
                     counter != null ? counter.count() : -1);
             telemetry.addData("Feed wheel (D-pad left)", wheel == null ? "not there" : String.format(Locale.US, "%s, power now %.2f", wheelOn ? "enabled" : "DISABLED", wheelPw));
             telemetry.addData("CS5 edges", cs5.countsText());
@@ -1109,7 +1182,7 @@ public class IntakeCountStudy extends LinearOpMode {
             telemetry.addData("Intake (left bumper)", intakeOn ? "ON" : "OFF: hold an element in front of CS5 / the beam break by hand");
             telemetry.addData("Auto clear", "%s at %d", AUTO_CLEAR ? "ON" : "off", CLEAR_AT_COUNT);
             mechanisms.log(telemetry);
-            telemetry.addLine("Keep the track EMPTY at Start (the first second is the CS5 empty level). Y salvo, D-pad right auto clear, LB intake on/off, B pollen / A red nectar / X blue nectar = one element fed, D-pad left feed wheel, D-pad up/down speed, LT outtake, Back clear fault");
+            telemetry.addLine("Keep the track EMPTY at Start (the first second is the CS5 empty level). Y salvo, D-pad right auto clear, LB intake on/off, B pollen / A red nectar / X blue nectar = one element fed, D-pad left feed wheel, D-pad up/down speed, LT outtake, RT feed wheel assessment (track empty), Back clear fault");
             telemetry.update();
 
             if (sinceStart.seconds() - lastStatsT >= FAST_STATS_SEC) {

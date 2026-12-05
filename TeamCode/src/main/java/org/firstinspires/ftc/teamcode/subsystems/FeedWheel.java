@@ -75,6 +75,18 @@ public final class FeedWheel {
         if (wasOn != (p != 0.0) || p != 0.0) RunLog.event(String.format(Locale.US, "FEED WHEEL power %.2f (intake in %s, out %s, pusher locked %s, enabled %s)", p, intakeIn, intakeOut, pusherLocked, enabled));
     }
 
+    /**
+     * Runs the wheel directly, for the assessment routine (2026-12-05): positive moves elements toward the hold (the direction the intake IN uses), negative the other way; REVERSED is applied here as
+     * in {@link #drive}. Written only when the power changes.
+     */
+    public void runSigned(double towardHold) {
+        double p = REVERSED ? -towardHold : towardHold;
+        if (written && p == power) return;
+        power = p;
+        written = true;
+        servo.setPower(p);
+    }
+
     /** The power last written (signed, after REVERSED). */
     public double power() {
         return power;
