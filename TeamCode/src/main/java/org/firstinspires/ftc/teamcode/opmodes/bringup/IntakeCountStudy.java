@@ -16,9 +16,13 @@ import org.firstinspires.ftc.teamcode.math.PoseVelocity2d;
 import org.firstinspires.ftc.teamcode.math.Vector2d;
 import org.firstinspires.ftc.teamcode.subsystems.BeamBreak;
 import org.firstinspires.ftc.teamcode.subsystems.ElementCounter;
+import org.firstinspires.ftc.teamcode.subsystems.EntryClassifier;
 import org.firstinspires.ftc.teamcode.subsystems.EntryCounter;
+import org.firstinspires.ftc.teamcode.subsystems.EntryGrouper;
+import org.firstinspires.ftc.teamcode.subsystems.EntryPipeline;
 import org.firstinspires.ftc.teamcode.subsystems.FeedWheel;
 import org.firstinspires.ftc.teamcode.subsystems.Flywheel;
+import org.firstinspires.ftc.teamcode.subsystems.FlywheelPosition;
 import org.firstinspires.ftc.teamcode.subsystems.HiveTarget;
 import org.firstinspires.ftc.teamcode.subsystems.Mechanisms;
 import org.firstinspires.ftc.teamcode.subsystems.Pusher;
@@ -61,6 +65,12 @@ import java.util.concurrent.locks.LockSupport;
  * The ground truth is the B presses (below). Since 2026-12-03 CS5 is in the reworked intake's singulated second stage, so its empty level is NOT RECORDED: the
  * first second of the run measures it.
  *
+ * THE KIND TEST (2026-12-04, the user: how well do we classify what is in the track, and in what order): press B for each POLLEN fed, A for each RED nectar, X for each BLUE nectar. The study runs the
+ * PRODUCTION color pipeline ({@link EntryPipeline#edgeColor}) and classifier ({@link EntryClassifier}, EntryCounter's constants) on its own CS5 samples and matches each entry to a press by time
+ * (MATCH_WINDOW_SEC; judged MATCH_SETTLE_SEC after it). Log lines: `KIND OK` / `KIND WRONG` per entry (truth, CS5's kind, its shares and rise), `KIND EXTRA ENTRY`, `KIND MISSED`, `LOAD ORDER` before each
+ * salvo (the order fed against the order CS5 gave, and what CS1 to CS4 read), and a `KIND SUMMARY` confusion matrix that singles out NECTAR READ AS POLLEN, the error that jams. The salvos are launched
+ * at the NECTAR flywheel position (LAUNCH_AT_NECTAR_POSITION, since the loads may carry nectar).
+ *
  * THE FEED WHEEL AND A FULL FLAG FROM CS1 (2026-12-04, the user; a hypothesis under test): a compliant wheel under CS1 ({@link FeedWheel}, the servo `feedWheel`, a prototype; D-pad left turns it on and off)
  * is meant to keep elements from sitting or rolling back under CS1 while the track is not full, so that CS1 seeing an element PERSISTENTLY (CS1_FULL_DWELL_SEC) means FULL, with no need for CS2 to CS4 or
  * for the CS5 count. The study runs and logs ALL the full signals side by side so the data can be analysed afterwards (the CS5 counts, the CS1 flag, the counter's slots, the beam break) against the
@@ -73,8 +83,8 @@ import java.util.concurrent.locks.LockSupport;
  * (CLEAR_AT_COUNT), or press Y.
  *
  * Gamepad 1:  left stick / right stick X  drive / turn (robot oriented, RB precision)     Left trigger (hold): outtake (clear a jam)
- *             Y  fire a salvo now      X  AUTO_CLEAR on / off (turn it OFF to keep four elements in the track for the CS1 full test)
- *             B  FED: press once for EACH element as it goes into the intake (a FED line with the study clock; the ground truth for the CS5 counts: your reaction is 0.2 to 0.4 s late, the number is exact)
+ *             Y  fire a salvo now      D-pad right  AUTO_CLEAR on / off (turn it OFF to keep four elements in the track for the CS1 full test)
+ *             B / A / X  FED: press ONCE for EACH element as it goes into the intake, B for a POLLEN, A for a RED nectar, X for a BLUE nectar (a FED line with the study clock and the kind; the ground truth for the CS5 counts and kinds: your reaction is 0.2 to 0.4 s late, the number is exact)
  *             Left bumper  intake on / off (2026-12-03: off, to hold an element in front of CS5 and the beam break by hand; on again before feeding)
  *             D-pad left  feed wheel on / off      D-pad up / down  flywheel setpoint +/- 20 ticks/s     Back  clear a pusher fault
  */
@@ -124,6 +134,12 @@ public class IntakeCountStudy extends LinearOpMode {
     public static double CS1_FULL_DWELL_SEC = 1.0;
     /** CS1 is not judged during a salvo and for this many seconds after it (the arm sweeps past CS1 and the track is emptying). */
     public static double CS1_IGNORE_AFTER_SALVO_SEC = 1.5;
+    /** Launch the study's salvos at the NECTAR flywheel position (2026-12-04, the user: the loads may contain nectar). False: the pollen position, as the TeleOp holds. Applied at Start. */
+    public static boolean LAUNCH_AT_NECTAR_POSITION = true;
+    /** A CS5 entry and a press of A, B or X belong together when they are within this many seconds of each other (the presses come 0.2 to 0.4 s late). */
+    public static double MATCH_WINDOW_SEC = 1.5;
+    /** An entry or a press is judged (matched, or called extra / missed) this many seconds after it happened, so its partner has had time to arrive. */
+    public static double MATCH_SETTLE_SEC = 2.0;
     /** Stick magnitude above which the robot counts as driving, for the per-condition numbers. */
     public static double DRIVING_STICK = 0.15;
     public static double STEP = 20.0;
@@ -195,6 +211,11 @@ public class IntakeCountStudy extends LinearOpMode {
             return String.format(Locale.US, "prox %d, color %d, either %d, both %d", ruleCount[0], ruleCount[1], ruleCount[2], ruleCount[3]);
         }
         String colorText = "";
+        // THE PRODUCTION PIPELINE AND CLASSIFIER (2026-12-04) on the same samples, built as EntryCounter builds them when it counts by color
+        final EntryPipeline prodPipe = EntryPipeline.edgeColor(EntryCounter.COLOR_EDGE_HI, EntryCounter.COLOR_EDGE_LO, EntryCounter.EDGE_CONFIRM, EntryCounter.BASELINE_SEC);
+        final EntryClassifier prodClass = new EntryClassifier(EntryCounter.COLOR_EDGE_LO, EntryCounter.CLASS_TAIL_SAMPLES, EntryCounter.CLASS_MAX_SEC, EntryCounter.CLASS_REF_SAMPLES,
+                new EntryClassifier.Limits(EntryCounter.CLASS_MIN_SIGNAL, EntryCounter.CLASS_RED_MIN, EntryCounter.CLASS_BLUE_MIN, EntryCounter.CLASS_POLLEN_GREEN_MIN, EntryCounter.CLASS_POLLEN_BLUE_MAX));
+        long prodEntries = 0L;
         // the empty baseline: the first BASELINE_SEC of the run
         final List<double[]> baseline = new ArrayList<>();
         boolean baselineDone = false;
@@ -318,6 +339,18 @@ public class IntakeCountStudy extends LinearOpMode {
                         }
                     }
                 }
+                double signalSum = (double) g[i] + b[i] + r[i];
+                long counted = 0L;
+                for (EntryGrouper.Entry e : prodPipe.push(tSec, signalSum)) {
+                    prodEntries++;
+                    counted = prodEntries;
+                    onEntry(prodEntries, e.time);
+                }
+                double above = prodPipe.baselineDone() && !Double.isInfinite(prodPipe.emptyLevel()) ? signalSum - prodPipe.emptyLevel() : Double.NaN;
+                EntryClassifier.Result kr = prodClass.push(tSec, above, counted, lsFresh, g[i], b[i], r[i]);
+                if (kr != null) onKind(kr);
+                String pn = prodPipe.takeNote();
+                if (pn != null) RunLog.event("CS5 PRODUCTION PIPELINE: " + pn);
                 n++;
             }
             tail = h;
@@ -381,6 +414,126 @@ public class IntakeCountStudy extends LinearOpMode {
                 Thread.currentThread().interrupt();
             }
         }
+    }
+
+    // ---- THE KIND TEST (2026-12-04, the user: how well do we classify what is in the track, and in what order) ----
+    // The PRODUCTION counting pipeline (EntryPipeline.edgeColor) and classifier (EntryClassifier, with EntryCounter's constants) run on this study's own CS5 samples; every entry and its kind is matched to the
+    // operator's presses (B pollen, A red nectar, X blue nectar) by time, and the result is a confusion matrix of true kind against CS5's kind, with the extra entries and the missed elements counted apart.
+
+    private static final class Press {
+        final double t;
+        final char kind;
+        boolean matched = false, judged = false;
+        Press(double t, char kind) {
+            this.t = t;
+            this.kind = kind;
+        }
+    }
+
+    private static final class Seen {
+        final long n;
+        final double t;
+        EntryClassifier.Result res = null;
+        boolean judged = false;
+        Seen(long n, double t) {
+            this.n = n;
+            this.t = t;
+        }
+        char letter() {
+            return res == null ? '?' : res.kind.letter;
+        }
+    }
+
+    private final List<Press> presses = new ArrayList<>();
+    private final List<Seen> seen = new ArrayList<>();
+    /** Rows: the true kind (P, R, B). Columns: CS5's kind (P, R, B, ?). */
+    private final int[][] confusion = new int[3][4];
+    private int extraEntries = 0, missedPresses = 0;
+    private double salvoDoneT = 0.0;
+    private int ordersMatched = 0, ordersDifferent = 0;
+
+    private static int kindRow(char k) {
+        return k == 'R' ? 1 : k == 'B' ? 2 : 0;
+    }
+
+    private static int kindCol(char k) {
+        return k == 'P' ? 0 : k == 'R' ? 1 : k == 'B' ? 2 : 3;
+    }
+
+    private void onEntry(long n, double t) {
+        seen.add(new Seen(n, t));
+    }
+
+    private void onKind(EntryClassifier.Result r) {
+        for (int i = seen.size() - 1; i >= 0; i--) {
+            if (seen.get(i).n == r.entry) {
+                seen.get(i).res = r;
+                return;
+            }
+        }
+    }
+
+    /** Matches the entries and the presses that are old enough to have met their partner, in time order, and logs each verdict. */
+    private void reconcile(double now) {
+        for (Seen s : seen) {
+            if (s.judged || now - s.t < MATCH_SETTLE_SEC) continue;
+            s.judged = true;
+            Press best = null;
+            double bestDt = MATCH_WINDOW_SEC;
+            for (Press p : presses) {
+                if (p.matched) continue;
+                double dt = Math.abs(p.t - s.t);
+                if (dt <= bestDt) {
+                    best = p;
+                    bestDt = dt;
+                }
+            }
+            if (best == null) {
+                extraEntries++;
+                RunLog.event(String.format(Locale.US, "KIND EXTRA ENTRY #%d at %.2f s: CS5 counted it as %s with no press within %.1f s%s", s.n, s.t, s.letter(), MATCH_WINDOW_SEC, s.res == null ? "" : " (" + s.res.text() + ")"));
+                continue;
+            }
+            best.matched = true;
+            confusion[kindRow(best.kind)][kindCol(s.letter())]++;
+            RunLog.event(String.format(Locale.US, "KIND %s: truth %c, CS5 %c (entry #%d at %.2f s, press %.2f s later)%s", best.kind == s.letter() ? "OK" : "WRONG", best.kind, s.letter(), s.n, s.t, best.t - s.t,
+                    s.res == null ? " no result" : " " + s.res.text()));
+        }
+        for (Press p : presses) {
+            if (p.judged || now - p.t < MATCH_SETTLE_SEC) continue;
+            p.judged = true;
+            if (!p.matched) {
+                missedPresses++;
+                RunLog.event(String.format(Locale.US, "KIND MISSED: the %c pressed at %.2f s had no CS5 entry within %.1f s", p.kind, p.t, MATCH_WINDOW_SEC));
+            }
+        }
+    }
+
+    /** The load order CS5 gave since the last salvo against the order that was fed, and what CS1 to CS4 read, written just before a salvo. */
+    private void logLoadOrder(String why, double now, ElementCounter counter) {
+        reconcile(now);
+        StringBuilder truth = new StringBuilder(), cs5 = new StringBuilder();
+        for (Press p : presses) if (p.t >= salvoDoneT) truth.append(p.kind);
+        for (Seen s : seen) if (s.t >= salvoDoneT) cs5.append(s.letter());
+        boolean same = truth.toString().contentEquals(cs5);
+        if (same) ordersMatched++;
+        else ordersDifferent++;
+        RunLog.event(String.format(Locale.US, "LOAD ORDER before the salvo (%s): fed %s, CS5 %s, %s | the slots read %s", why, truth.length() == 0 ? "-" : truth, cs5.length() == 0 ? "-" : cs5, same ? "SAME" : "DIFFERENT",
+                counter == null ? "-" : counter.stackString().trim()));
+    }
+
+    private void summarizeKinds() {
+        reconcile(Double.MAX_VALUE / 4);
+        String[] rows = {"pollen", "red nectar", "blue nectar"};
+        int wrong = 0, right = 0, nectarAsPollen = 0;
+        for (int r = 0; r < 3; r++) {
+            RunLog.event(String.format(Locale.US, "KIND SUMMARY true %s: CS5 said pollen %d, red nectar %d, blue nectar %d, unknown %d", rows[r], confusion[r][0], confusion[r][1], confusion[r][2], confusion[r][3]));
+            for (int c = 0; c < 4; c++) {
+                if (c == r) right += confusion[r][c];
+                else wrong += confusion[r][c];
+            }
+            if (r > 0) nectarAsPollen += confusion[r][0];
+        }
+        RunLog.event(String.format(Locale.US, "KIND SUMMARY: %d right, %d wrong (NECTAR READ AS POLLEN %d: the one that jams), %d extra entries, %d presses with no entry; load orders SAME %d, DIFFERENT %d", right, wrong, nectarAsPollen, extraEntries, missedPresses, ordersMatched, ordersDifferent));
     }
 
     private Cs5Thread cs5Thread;
@@ -571,6 +724,9 @@ public class IntakeCountStudy extends LinearOpMode {
         applyStudyFeedForward();
         mechanisms.setManualSetpoint(SETPOINT);
         mechanisms.setSpinRequested(true);
+        if (mechanisms.flywheelPosition != null && mechanisms.flywheelPosition.isConfigured()) {
+            mechanisms.flywheelPosition.set(LAUNCH_AT_NECTAR_POSITION ? FlywheelPosition.Element.NECTAR : FlywheelPosition.Element.POLLEN);   // the salvos may carry nectar; a launch waits until the servo has settled
+        }
         RunLog.started();
         RunLog.event("SETUP intake count study (the CS pass study with the beam break): CS5 (nearest the intake) on its own thread, one 15-byte burst read per cycle, period " + CS5_PERIOD_MS + " ms, " + rateText + "; CS1 to CS4 read by the element counter exactly as in the TeleOp (one every "
                 + ElementCounter.READ_PERIOD_MS + " ms), the main loop reads no color sensor; loop target " + LOOP_TARGET_MS + " ms, setpoint " + SETPOINT
@@ -629,15 +785,17 @@ public class IntakeCountStudy extends LinearOpMode {
                     -gamepad1.right_stick_x * TURN_SCALE * scale));
 
             if (gamepad1.backWasPressed()) mechanisms.clearPusherStall();
-            if (gamepad1.xWasPressed()) {
+            if (gamepad1.dpadRightWasPressed()) {
                 AUTO_CLEAR = !AUTO_CLEAR;
                 RunLog.event("AUTO CLEAR " + (AUTO_CLEAR ? "on" : "off"));
             }
-            if (gamepad1.bWasPressed()) {
+            char pressedKind = gamepad1.bWasPressed() ? 'P' : gamepad1.aWasPressed() ? 'R' : gamepad1.xWasPressed() ? 'B' : ' ';
+            if (pressedKind != ' ') {
                 fed++;
                 heldTruth++;
+                presses.add(new Press(sinceStart.seconds(), pressedKind));
                 if (heldTruth == ElementCounter.CAPACITY) cs1w.truthReached(sinceStart.seconds());
-                RunLog.event(String.format(Locale.US, "FED %d at study clock %.3f s, in the track now (truth) %d (CS5 edges: %s | beam break %s | counter %d | CS1 full flag %s)", fed, sinceStart.seconds(), heldTruth, cs5.countsText(),
+                RunLog.event(String.format(Locale.US, "FED %d (%c) at study clock %.3f s, in the track now (truth) %d (CS5 edges: %s | beam break %s | counter %d | CS1 full flag %s)", fed, pressedKind, sinceStart.seconds(), heldTruth, cs5.countsText(),
                         beam == null ? "-" : String.valueOf(beam.count()), mechanisms.counter != null ? mechanisms.counter.count() : -1, cs1w.full ? "UP" : "down"));
             }
             if (gamepad1.dpadLeftWasPressed()) {
@@ -654,12 +812,14 @@ public class IntakeCountStudy extends LinearOpMode {
             if (gamepad1.dpadDownWasPressed()) SETPOINT = Math.max(0.0, SETPOINT - STEP);
             mechanisms.setManualOuttake(gamepad1.left_trigger > TRIGGER_THRESHOLD);
             if (gamepad1.yWasPressed()) {
+                logLoadOrder("by hand", sinceStart.seconds(), counter);
                 RunLog.event("SALVO requested by hand");
                 mechanisms.requestLaunch();
                 sinceSalvo.reset();
             }
             if (AUTO_CLEAR && mechanisms.counter != null && mechanisms.counter.count() >= CLEAR_AT_COUNT && sinceSalvo.seconds() > CLEAR_PAUSE_SEC
                     && !mechanisms.isLaunchBusy()) {
+                logLoadOrder("auto clear", sinceStart.seconds(), counter);
                 RunLog.event("AUTO CLEAR: the counter reads " + mechanisms.counter.count() + ", firing a salvo");
                 mechanisms.requestLaunch();
                 sinceSalvo.reset();
@@ -668,6 +828,7 @@ public class IntakeCountStudy extends LinearOpMode {
                 lastSalvos = mechanisms.getSalvosDone();
                 sinceSalvo.reset();
                 heldTruth = 0;   // a salvo empties the track
+                salvoDoneT = sinceStart.seconds();
                 cs5Base = cs5.ruleCount[1];
                 cs1w.salvoDone();
             }
@@ -682,6 +843,7 @@ public class IntakeCountStudy extends LinearOpMode {
             }
             mechanisms.update(pose);
             cs5HeldNow = cs5.ruleCount[1] - cs5Base;
+            reconcile(sinceStart.seconds());
             if (counter != null && counter.isValid()) {
                 boolean driving = Math.hypot(gamepad1.left_stick_x, gamepad1.left_stick_y) > DRIVING_STICK || Math.abs(gamepad1.right_stick_x) > DRIVING_STICK;
                 int cond = (wheelPw != 0.0 ? 2 : 0) + (driving ? 1 : 0);
@@ -689,7 +851,8 @@ public class IntakeCountStudy extends LinearOpMode {
                 cs1w.update(sinceStart.seconds(), cond, counter.readCount(0), counter.slot(0), ignoring, heldTruth, cs5HeldNow, counter.count(), beam == null ? -1 : beam.count(), wheelPw);
             }
 
-            telemetry.addData("Elements fed (B)", fed);
+            telemetry.addData("Elements fed (B pollen, A red nectar, X blue nectar)", fed);
+            telemetry.addData("Kinds so far (true vs CS5)", String.format(Locale.US, "P %d/%d/%d/%d  R %d/%d/%d/%d  B %d/%d/%d/%d (CS5 said P/R/B/?), extra %d, missed %d", confusion[0][0], confusion[0][1], confusion[0][2], confusion[0][3], confusion[1][0], confusion[1][1], confusion[1][2], confusion[1][3], confusion[2][0], confusion[2][1], confusion[2][2], confusion[2][3], extraEntries, missedPresses));
             telemetry.addData("In the track (truth: B since the last salvo)", heldTruth);
             telemetry.addData("CS1 full flag", "%s (CS1 %s; dwell %.1f s) | CS5 colour count since the salvo %d | counter %d", cs1w.full ? "UP" : "down", cs1w.occ ? "reads an element" : "clear", CS1_FULL_DWELL_SEC, cs5HeldNow,
                     counter != null ? counter.count() : -1);
@@ -706,7 +869,7 @@ public class IntakeCountStudy extends LinearOpMode {
             telemetry.addData("Intake (left bumper)", intakeOn ? "ON" : "OFF: hold an element in front of CS5 / the beam break by hand");
             telemetry.addData("Auto clear", "%s at %d", AUTO_CLEAR ? "ON" : "off", CLEAR_AT_COUNT);
             mechanisms.log(telemetry);
-            telemetry.addLine("Keep the track EMPTY at Start (the first second is the CS5 empty level). Y salvo, X auto clear, LB intake on/off, B = one element fed, D-pad left feed wheel, D-pad up/down speed, LT outtake, Back clear fault");
+            telemetry.addLine("Keep the track EMPTY at Start (the first second is the CS5 empty level). Y salvo, D-pad right auto clear, LB intake on/off, B pollen / A red nectar / X blue nectar = one element fed, D-pad left feed wheel, D-pad up/down speed, LT outtake, Back clear fault");
             telemetry.update();
 
             if (sinceStart.seconds() - lastStatsT >= FAST_STATS_SEC) {
@@ -732,6 +895,7 @@ public class IntakeCountStudy extends LinearOpMode {
         cs5.stop();
         if (wheel != null) wheel.stop();
         cs1w.summarize();
+        summarizeKinds();
         RunLog.event("CS5 THREAD SUMMARY: " + cs5.runStats());
         RunLog.event(String.format(Locale.US, "COUNT SUMMARY: fed (B) %d, CS5 edges (%s), beam break %s (shortest block %s ms)", fed, cs5.countsText(), beam == null ? "not there" : String.valueOf(beam.count()),
                 beam == null || Double.isNaN(beam.shortestBlockedMs()) ? "-" : String.format(Locale.US, "%.0f", beam.shortestBlockedMs())));
