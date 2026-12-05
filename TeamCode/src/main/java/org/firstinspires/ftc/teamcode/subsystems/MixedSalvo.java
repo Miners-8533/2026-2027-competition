@@ -34,6 +34,13 @@ public class MixedSalvo {
     public static double MARGIN_DEG = 15.0;
     /** The last group's move ends this far past the HOLD the salvo started from (400 = a pollen salvo). */
     public static double FINISH_DEG = 400.0;
+    /**
+     * The LAUNCH-READY angle depends on the load (2026-12-05, user): the arm parks this far short of the FIRST element's predicted exit. The old constant (Pusher.LAUNCH_READY_DEG 141) came from pollen salvos only; for a load with nectar the first element
+     * leaves much earlier (NNNN about 75 deg, PNPN 121, PPPP 176; a single element 320 to 338), so 141 would park the arm at or past it. 30 = the worst early exit measured (12 deg, the 2026-12-05 study) + the overshoot of a forward seek (up to 12) + 6.
+     */
+    public static double READY_MARGIN_DEG = 30.0;
+    /** The salvo is refused when the arm already rests this close to (or beyond) the first element's predicted exit: it would push that element out as it starts. */
+    public static double START_MARGIN_DEG = 15.0;
     /** The wait after the servo's travel time before the arm moves. */
     public static double SERVO_WAIT_SEC = 0.05;
     /** The longest wait for the flywheel band after the servo (then the arm goes anyway, and the log says so). */
@@ -87,6 +94,15 @@ public class MixedSalvo {
         return a + OFFSET_DEG;
     }
 
+    /**
+     * The launch-ready angle for this load (first out first), degrees past the HOLD: the first element's predicted exit less READY_MARGIN_DEG, at most Pusher.LAUNCH_READY_DEG (the pollen value), at least 0. An empty load gives the cap.
+     * For a load whose order is not known, pass the worst case (nectar in every place): the angle only gets smaller.
+     */
+    public static double launchReadyDeg(List<FlywheelPosition.Element> order) {
+        if (order == null || order.isEmpty()) return Pusher.LAUNCH_READY_DEG;
+        return Math.max(0.0, Math.min(Pusher.LAUNCH_READY_DEG, predictedExitDeg(order, 0) - READY_MARGIN_DEG));
+    }
+
     /** The groups of one type of this load, with the angle each move ends at. */
     public static List<Group> plan(List<FlywheelPosition.Element> order) {
         List<Group> g = new ArrayList<>();
@@ -116,6 +132,11 @@ public class MixedSalvo {
         if (!pusher.isCalibrated()) return "the pusher is not calibrated";
         if (pusher.isStalled()) return "the pusher is faulted";
         if (!pusher.isStopped()) return "the pusher is still moving";
+        double nowDeg = (pusher.getUnwrappedTicks() - pusher.getNearestHoldTicks()) * 360.0 / Pusher.TICKS_PER_REV;
+        double firstExit = predictedExitDeg(load, 0);
+        if (nowDeg > firstExit - START_MARGIN_DEG) {
+            return String.format(Locale.US, "the arm rests at %.1f deg past the HOLD, within %.0f deg of the first element's predicted exit (%.0f): the launch-ready angle for this load is %.0f", nowDeg, START_MARGIN_DEG, firstExit, launchReadyDeg(load));
+        }
         order = new ArrayList<>(load);
         groups = plan(order);
         holdTicks = pusher.getNearestHoldTicks();
