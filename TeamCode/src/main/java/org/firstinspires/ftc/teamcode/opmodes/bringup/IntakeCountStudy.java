@@ -69,7 +69,7 @@ import java.util.concurrent.locks.LockSupport;
  * PRODUCTION color pipeline ({@link EntryPipeline#edgeColor}) and classifier ({@link EntryClassifier}, EntryCounter's constants) on its own CS5 samples and matches each entry to a press by time
  * (MATCH_WINDOW_SEC; judged MATCH_SETTLE_SEC after it). Log lines: `KIND OK` / `KIND WRONG` per entry (truth, CS5's kind, its shares and rise), `KIND EXTRA ENTRY`, `KIND MISSED`, `LOAD ORDER` before each
  * salvo (the order fed against the order CS5 gave, and what CS1 to CS4 read), and a `KIND SUMMARY` confusion matrix that singles out NECTAR READ AS POLLEN, the error that jams. The salvos are launched
- * at the NECTAR flywheel position (LAUNCH_AT_NECTAR_POSITION, since the loads may carry nectar).
+ * at the flywheel position of the load (POSITION_BY_LOAD, 2026-12-05: the pollen position for a pollen-only load, the nectar position for a nectar-only load; a mixed load, or nothing fed, at LAUNCH_AT_NECTAR_POSITION).
  *
  * THE FEED WHEEL AND A FULL FLAG FROM CS1 (2026-12-04, the user; a hypothesis under test): a compliant wheel under CS1 ({@link FeedWheel}, the servo `feedWheel`, a prototype; D-pad left turns it on and off)
  * is meant to keep elements from sitting or rolling back under CS1 while the track is not full, so that CS1 seeing an element PERSISTENTLY (CS1_FULL_DWELL_SEC) means FULL, with no need for CS2 to CS4 or
@@ -134,7 +134,13 @@ public class IntakeCountStudy extends LinearOpMode {
     public static double CS1_FULL_DWELL_SEC = 1.0;
     /** CS1 is not judged during a salvo and for this many seconds after it (the arm sweeps past CS1 and the track is emptying). */
     public static double CS1_IGNORE_AFTER_SALVO_SEC = 1.5;
-    /** Launch the study's salvos at the NECTAR flywheel position (2026-12-04, the user: the loads may contain nectar). False: the pollen position, as the TeleOp holds. Applied at Start. */
+    /**
+     * Pick the flywheel position for each salvo from what was fed since the last salvo (the B / A / X presses; 2026-12-05, the user: the nectar position let the last pollen fall back down the track, so
+     * pollen-only loads launch at the POLLEN position and nectar-only loads at the NECTAR position). A mixed load, or a salvo with nothing fed, uses {@link #LAUNCH_AT_NECTAR_POSITION}.
+     * The launch waits until the servo has settled. False: every salvo at the position of {@link #LAUNCH_AT_NECTAR_POSITION}, set at Start.
+     */
+    public static boolean POSITION_BY_LOAD = true;
+    /** The position for a MIXED load (pollen and nectar together, which one position cannot serve), for a salvo with nothing fed, and for every salvo when POSITION_BY_LOAD is false (2026-12-04, the user: the loads may contain nectar). True: NECTAR. False: POLLEN. */
     public static boolean LAUNCH_AT_NECTAR_POSITION = true;
     /** A CS5 entry and a press of A, B or X belong together when they are within this many seconds of each other (the presses come 0.2 to 0.4 s late). */
     public static double MATCH_WINDOW_SEC = 1.5;
@@ -521,6 +527,31 @@ public class IntakeCountStudy extends LinearOpMode {
                 counter == null ? "-" : counter.stackString().trim()));
     }
 
+    /** Moves the flywheel position servo for the salvo about to start, from the presses since the last salvo (see POSITION_BY_LOAD), and logs the choice. The launch waits until the servo has settled. */
+    private void setPositionForLoad(Mechanisms m, String why) {
+        if (m.flywheelPosition == null || !m.flywheelPosition.isConfigured()) return;
+        int pollen = 0, nectar = 0;
+        for (Press p : presses) {
+            if (p.t < salvoDoneT) continue;
+            if (p.kind == 'P') pollen++;
+            else nectar++;
+        }
+        FlywheelPosition.Element el;
+        String reason;
+        if (POSITION_BY_LOAD && pollen > 0 && nectar == 0) {
+            el = FlywheelPosition.Element.POLLEN;
+            reason = "a pollen-only load";
+        } else if (POSITION_BY_LOAD && nectar > 0 && pollen == 0) {
+            el = FlywheelPosition.Element.NECTAR;
+            reason = "a nectar-only load";
+        } else {
+            el = LAUNCH_AT_NECTAR_POSITION ? FlywheelPosition.Element.NECTAR : FlywheelPosition.Element.POLLEN;
+            reason = !POSITION_BY_LOAD ? "POSITION_BY_LOAD is off" : (pollen + nectar == 0 ? "nothing was fed by hand" : "a MIXED load, one position cannot serve both: LAUNCH_AT_NECTAR_POSITION");
+        }
+        if (m.flywheelPosition.target() != el) m.flywheelPosition.set(el);
+        RunLog.event(String.format(Locale.US, "LAUNCH POSITION for the salvo (%s): %s (%d pollen, %d nectar fed since the last salvo; %s)", why, el, pollen, nectar, reason));
+    }
+
     private void summarizeKinds() {
         reconcile(Double.MAX_VALUE / 4);
         String[] rows = {"pollen", "red nectar", "blue nectar"};
@@ -725,7 +756,7 @@ public class IntakeCountStudy extends LinearOpMode {
         mechanisms.setManualSetpoint(SETPOINT);
         mechanisms.setSpinRequested(true);
         if (mechanisms.flywheelPosition != null && mechanisms.flywheelPosition.isConfigured()) {
-            mechanisms.flywheelPosition.set(LAUNCH_AT_NECTAR_POSITION ? FlywheelPosition.Element.NECTAR : FlywheelPosition.Element.POLLEN);   // the salvos may carry nectar; a launch waits until the servo has settled
+            mechanisms.flywheelPosition.set(POSITION_BY_LOAD ? FlywheelPosition.Element.POLLEN : LAUNCH_AT_NECTAR_POSITION ? FlywheelPosition.Element.NECTAR : FlywheelPosition.Element.POLLEN);   // by load: each salvo sets its own position, a launch waits until the servo has settled
         }
         RunLog.started();
         RunLog.event("SETUP intake count study (the CS pass study with the beam break): CS5 (nearest the intake) on its own thread, one 15-byte burst read per cycle, period " + CS5_PERIOD_MS + " ms, " + rateText + "; CS1 to CS4 read by the element counter exactly as in the TeleOp (one every "
@@ -814,6 +845,7 @@ public class IntakeCountStudy extends LinearOpMode {
             if (gamepad1.yWasPressed()) {
                 logLoadOrder("by hand", sinceStart.seconds(), counter);
                 RunLog.event("SALVO requested by hand");
+                setPositionForLoad(mechanisms, "by hand");
                 mechanisms.requestLaunch();
                 sinceSalvo.reset();
             }
@@ -821,6 +853,7 @@ public class IntakeCountStudy extends LinearOpMode {
                     && !mechanisms.isLaunchBusy()) {
                 logLoadOrder("auto clear", sinceStart.seconds(), counter);
                 RunLog.event("AUTO CLEAR: the counter reads " + mechanisms.counter.count() + ", firing a salvo");
+                setPositionForLoad(mechanisms, "auto clear");
                 mechanisms.requestLaunch();
                 sinceSalvo.reset();
             }
