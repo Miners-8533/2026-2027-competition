@@ -8,6 +8,7 @@ import com.qualcomm.hardware.lynx.LynxModule;
 import com.qualcomm.hardware.rev.RevColorSensorV3;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
+import com.qualcomm.robotcore.hardware.CRServo;
 import com.qualcomm.robotcore.hardware.ColorSensor;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
@@ -27,6 +28,7 @@ import org.firstinspires.ftc.teamcode.drive.ChassisProfile;
 import org.firstinspires.ftc.teamcode.subsystems.BeamBreak;
 import org.firstinspires.ftc.teamcode.subsystems.ElementCounter;
 import org.firstinspires.ftc.teamcode.subsystems.EntryCounter;
+import org.firstinspires.ftc.teamcode.subsystems.FeedWheel;
 import org.firstinspires.ftc.teamcode.subsystems.FlywheelPosition;
 import org.firstinspires.ftc.teamcode.subsystems.LaunchSensor;
 import org.firstinspires.ftc.teamcode.subsystems.Flywheel;
@@ -86,6 +88,8 @@ public class PitCheck extends LinearOpMode {
     public static double PUSHER_RETURN_TOLERANCE_DEG = 10.0;
     public static double INTAKE_POWER_SCALE = 0.5;
     public static double INTAKE_PULSE_SEC = 0.8;
+    /** The feed wheel's pulse, in and then out, at FeedWheel.POWER (2026-12-04). */
+    public static double FEED_WHEEL_PULSE_SEC = 1.5;
     public static double DRIVE_POWER = 0.3;
     public static double DRIVE_PULSE_SEC = 0.6;
     public static double PINPOINT_MIN_LOOP_US = 300.0;
@@ -140,6 +144,7 @@ public class PitCheck extends LinearOpMode {
         if (!aborted) flywheelStep();
         if (!aborted) pusherStep();
         if (!aborted) intakeStep();
+        if (!aborted) feedWheelStep();
         if (!aborted) rampStep();
         for (String name : DRIVE_MOTORS) {
             if (!aborted) driveStep(name);
@@ -178,6 +183,7 @@ public class PitCheck extends LinearOpMode {
         for (String name : ElementCounter.NAMES) expected.add(name);
         expected.add("CS5");   // the entry counter's sensor (EntryCounter.CS5_PRESENT): used by the code when its switch is on, still not stale when it is off
         expected.add(FlywheelPosition.SERVO_NAME);   // the flywheel position servo (pollen / nectar), optional
+        expected.add(FeedWheel.DEVICE_NAME);   // the feed wheel under CS1, a continuous-rotation servo (FeedWheel.FEED_WHEEL_PRESENT), optional
         expected.add(BeamBreak.DEVICE_NAME);   // the beam break in the intake's second stage (BeamBreak.BEAM_BREAK_PRESENT)
         expected.add(PollenCamera.DEVICE_NAME);   // the pollen camera, a Limelight 3A (PollenCamera.LIMELIGHT_PRESENT, OFF by default): used by the code when its switch is on, not stale when it is off
         expected.add("pinpoint");
@@ -460,6 +466,42 @@ public class PitCheck extends LinearOpMode {
         if (aborted) return;
         record("Intake current", Verdict.PASS, String.format(Locale.US, "IN %.1f A, OUT %.1f A (free running, for comparison with a jammed roller)", inAmps, outAmps));
         judge("Intake direction", "Did the roller pull IN first, then push OUT?", "flip intakeDirection for this chassis in ChassisProfile");
+    }
+
+    /**
+     * The feed wheel under CS1 (a prototype, 2026-12-04; optional). It is a continuous-rotation servo, so there is no reading to check: the step runs it IN then OUT at FeedWheel.POWER and asks you which way it moved.
+     * The wheel's top must move elements toward the hold on the IN pulse; if not, flip FeedWheel.REVERSED. A device configured under the name but not as a continuous-rotation servo fails.
+     */
+    private void feedWheelStep() {
+        if (!FeedWheel.FEED_WHEEL_PRESENT) {
+            record("Feed wheel", Verdict.PASS, "switched OFF (FeedWheel.FEED_WHEEL_PRESENT false): the code does not use it");
+            return;
+        }
+        CRServo wheel = hardwareMap.tryGet(CRServo.class, FeedWheel.DEVICE_NAME);
+        if (wheel == null) {
+            if (hardwareMap.tryGet(HardwareDevice.class, FeedWheel.DEVICE_NAME) != null) {
+                record("Feed wheel", Verdict.FAIL, "'" + FeedWheel.DEVICE_NAME + "' is configured but not as a continuous-rotation servo: delete the entry and add it again with that type");
+            } else {
+                record("Feed wheel", Verdict.PASS, "'" + FeedWheel.DEVICE_NAME + "' is not configured: the robot runs without the feed wheel");
+            }
+            return;
+        }
+        if (!askRun("Feed wheel", String.format(Locale.US, "Runs the feed wheel IN for %.1f s, then OUT for %.1f s, at %.2f power (FeedWheel.POWER; OUT is %.0f%% of it). Keep clear of the wheel and the track.",
+                FEED_WHEEL_PULSE_SEC, FEED_WHEEL_PULSE_SEC, FeedWheel.POWER, 100 * FeedWheel.OUT_FRACTION))) return;
+        double sign = FeedWheel.REVERSED ? -1.0 : 1.0;
+        ElapsedTime timer = new ElapsedTime();
+        wheel.setPower(sign * FeedWheel.POWER);
+        while (motionTick() && timer.seconds() < FEED_WHEEL_PULSE_SEC) show("Feed wheel IN", String.format(Locale.US, "%.1f s", timer.seconds()));
+        wheel.setPower(0.0);
+        if (aborted) return;
+        sleep(400);
+        timer.reset();
+        wheel.setPower(-sign * FeedWheel.OUT_FRACTION * FeedWheel.POWER);
+        while (motionTick() && timer.seconds() < FEED_WHEEL_PULSE_SEC) show("Feed wheel OUT", String.format(Locale.US, "%.1f s", timer.seconds()));
+        wheel.setPower(0.0);
+        if (aborted) return;
+        judge("Feed wheel direction", "Did the wheel's top move elements toward the HOLD (into the track) on the IN pulse, then back toward the intake on the OUT pulse?",
+                "flip FeedWheel.REVERSED in the Dashboard (or in the code)");
     }
 
     private void rampStep() {
