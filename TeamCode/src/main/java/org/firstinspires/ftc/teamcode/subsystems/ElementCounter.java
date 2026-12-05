@@ -117,9 +117,12 @@ public class ElementCounter {
     // CS3 re-measured 2026-11-21 (user, after the Novi Qualifier), from the same Pusher Calibration Test (093545_bringup.log, the robot empty): alpha 0.575, 3.51 cm, 0.230/0.428/0.343. The stored values were
     // 0.353, 3.92 cm, 0.226/0.414/0.360: against them the empty CS3 read 1.63 to 1.66 times the alpha, over ALPHA_RATIO_OFF (1.6), so once the first pollen of a run had passed it CS3 never read empty again. It
     // showed OTHER whenever nothing was in front of it and counted as one element all day: every pusher check was skipped ("the robot did not read empty") and the held count read up to one too high.
-    private static final double[] BASE_ALPHA = {0.209, 0.109, 0.575, 0.128};
-    private static final double[] BASE_DIST = {3.60, 5.20, 3.51, 4.53};
-    private static final double[][] BASE_SHARES = {{0.238, 0.410, 0.352}, {0.220, 0.448, 0.332}, {0.230, 0.428, 0.343}, {0.248, 0.415, 0.337}};
+    // CS2 re-measured 2026-12-05 (user: it is a V3 again, back between CS1 and CS3; the old values 0.109, 5.20 cm, 0.220/0.448/0.332 read as OTHER with the track empty, shift 0.055 over the 0.05 ON threshold).
+    // PROVISIONAL, from the Intake Count Study run of 12:10:53 (robot-logs/2026-12-05/121053_bringup.log: 108 rows of an empty track, alpha 0.125 to 0.130, 5.7 to 6.1 cm); the shares are not in that log, they are the
+    // ones that give its shift of 0.055 against the old values, with red at 0.22 as the four Pit Check readings of that morning (0.22/0.41/0.36 to 0.37). Measure it properly with Color Sensors Test.
+    private static final double[] BASE_ALPHA = {0.209, 0.126, 0.575, 0.128};
+    private static final double[] BASE_DIST = {3.60, 5.80, 3.51, 4.53};
+    private static final double[][] BASE_SHARES = {{0.238, 0.410, 0.352}, {0.220, 0.409, 0.371}, {0.230, 0.428, 0.343}, {0.248, 0.415, 0.337}};
 
     private final NormalizedColorSensor[] color = new NormalizedColorSensor[N];
     private final DistanceSensor[] distance = new DistanceSensor[N];
