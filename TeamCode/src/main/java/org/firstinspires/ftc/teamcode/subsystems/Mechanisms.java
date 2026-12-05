@@ -176,6 +176,12 @@ public class Mechanisms {
     public final EntryCounter entries;
     /** The digital beam break in the reworked intake's second stage (2026-12-03): read, counted and logged only; null when it is switched off or not in the hub configuration. */
     public BeamBreak beamBreak;
+    /**
+     * The FEED WHEEL (2026-12-05, user: it must run in every opmode that has the mechanisms): null when it is switched off or not in the configuration. update() runs it with the intake, IN while the intake runs
+     * IN, backwards while it runs OUT, stopped when the intake is off or the pusher is locked, and {@link #setFeedWheelEnabled} (the Intake Count Study's D-pad) can stop it.
+     */
+    public FeedWheel feedWheel;
+    private boolean feedWheelEnabled = true;
     private int beamAtLastSalvo = 0;
     /** Checks the pusher's zero against CS4 after a salvo; null without the pusher or the counter. */
     private final PusherCheck pusherCheck;
@@ -326,12 +332,13 @@ public class Mechanisms {
         if (flywheelPosition != null && commandRampAtInit) flywheelPosition.set(FlywheelPosition.Element.POLLEN);   // the autos and the tuners: held from INIT, like the ramp (the TeleOp commands it at Start)
         Mechanisms m = new Mechanisms(intake, flywheel, pusher, ramp, counter, entries, flywheelPosition);
         m.beamBreak = BeamBreak.tryCreate(hardwareMap);   // the beam break in the intake's second stage: counted and recorded only
+        m.feedWheel = FeedWheel.tryCreate(hardwareMap);   // the feed wheel under CS1: runs with the intake in every opmode that uses the mechanisms
         return m;
     }
 
     public String describe() {
         return "intake " + (intake != null) + ", flywheel " + (flywheel != null)
-                + ", pusher " + (pusher != null) + ", ramp " + (ramp != null) + ", element counter " + (counter != null) + ", flywheel position servo " + (flywheelPosition != null) + ", beam break " + (beamBreak != null);
+                + ", pusher " + (pusher != null) + ", ramp " + (ramp != null) + ", element counter " + (counter != null) + ", flywheel position servo " + (flywheelPosition != null) + ", beam break " + (beamBreak != null) + ", feed wheel " + (feedWheel != null);
     }
 
     // ---- commands ----
@@ -412,6 +419,11 @@ public class Mechanisms {
 
     public boolean isPusherLocked() {
         return lockState == LockState.LOCKED;
+    }
+
+    /** False stops the feed wheel whatever the intake does (the Intake Count Study's D-pad); true (the default) lets it follow the intake. */
+    public void setFeedWheelEnabled(boolean on) {
+        feedWheelEnabled = on;
     }
 
     /**
@@ -742,6 +754,7 @@ public class Mechanisms {
         stopScheduled = false;
         checkPending = false;
         if (intake != null) intake.setMode(Intake.Mode.OFF);
+        if (feedWheel != null) feedWheel.stop();
         if (flywheel != null) flywheel.stop();
         if (pusher != null) pusher.stopNow();
         RunLog.event("STOP ALL: the intake, the flywheel and the pusher are off (the opmode is ending)");
@@ -1392,6 +1405,7 @@ public class Mechanisms {
                 }
                 prevIntakeMode = mode;
             }
+            if (feedWheel != null) feedWheel.drive(mode == Intake.Mode.IN, mode == Intake.Mode.OUT, lockState == LockState.LOCKED, feedWheelEnabled);   // the wheel follows the intake (stopped when it is off or the pusher is locked)
         }
 
         long profiledIntake = LoopProfiler.start();

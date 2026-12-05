@@ -973,7 +973,7 @@ public class IntakeCountStudy extends LinearOpMode {
         if (mechanisms.entries != null) mechanisms.entries.disable();   // this opmode reads CS5 on its own thread
 
         final BeamBreak beam = mechanisms.beamBreak;   // null when switched off or not in the configuration
-        feedWheel = FeedWheel.tryCreate(hardwareMap);   // null when switched off or no servo named 'feedWheel' in the configuration
+        feedWheel = mechanisms.feedWheel;   // since 2026-12-05 the mechanisms create and run the wheel with the intake (null when switched off or no servo named 'feedWheel' in the configuration); this opmode only enables / disables it
         final FeedWheel wheel = feedWheel;
 
         RevColorSensorV3 s5 = hardwareMap.tryGet(RevColorSensorV3.class, "CS5");
@@ -1168,11 +1168,9 @@ public class IntakeCountStudy extends LinearOpMode {
             mechanisms.setManualSetpoint(SETPOINT);
             mechanisms.setSpinRequested(true);
             boolean outtakeNow = gamepad1.left_trigger > TRIGGER_THRESHOLD;
-            if (wheel != null) {
-                wheel.drive(intakeOn && !outtakeNow, outtakeNow, mechanisms.isPusherLocked(), wheelOn);
-                wheelPw = wheel.power();
-            }
+            mechanisms.setFeedWheelEnabled(wheelOn);   // D-pad left; Mechanisms.update runs the wheel with the intake
             mechanisms.update(pose);
+            if (wheel != null) wheelPw = wheel.power();
             cs5HeldNow = cs5.ruleCount[1] - cs5Base;
             reconcile(sinceStart.seconds());
             if (bt != null) bt.drainToLog();

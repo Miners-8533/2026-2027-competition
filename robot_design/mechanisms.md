@@ -49,7 +49,7 @@ A highly compliant wheel at the start of the rotary transport, **under CS1** (us
 | Interaction with the pusher arm | the arm passes through the wheel, which is compliant and lets it pass; some interaction is expected (user). Effect on the salvo time or the arm's current: **NOT RECORDED** |
 | Feedback | none: a continuous-rotation servo has no position or stall signal |
 
-Intended behavior (user, 2026-12-04): runs whenever the intake runs in, runs backwards while the intake runs out, stops while the pusher is locked; it does **not** stop on a full count until the count to full has been shown reliable. Only the Intake Count Study drives it so far (D-pad left toggles it); the TeleOp and the autos do not know it.
+Intended behavior (user, 2026-12-04): runs whenever the intake runs in, runs backwards while the intake runs out, stops while the pusher is locked; it does **not** stop on a full count until the count to full has been shown reliable. **Since 2026-12-05 (user) `Mechanisms` creates it and runs it with the intake in every opmode that uses the mechanisms** (the TeleOps, the autos and the tuners; `Mechanisms.feedWheel`, switched off with `FeedWheel.FEED_WHEEL_PRESENT`); the Intake Count Study only enables and disables it (D-pad left). It runs toward the hold **even while the intake is stopped** (`FeedWheel.RUN_WHEN_INTAKE_STOPPED`, 2026-12-05, user) and runs backwards only while the intake is set OUT; a locked pusher stops it. Not yet run in the TeleOp or an auto.
 
 ## Pusher
 

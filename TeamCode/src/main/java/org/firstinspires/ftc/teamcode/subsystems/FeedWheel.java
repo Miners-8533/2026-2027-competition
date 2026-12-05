@@ -13,8 +13,8 @@ import java.util.Locale;
  * the transport and, above all, biases them on toward the hold, so that nothing sits under or rolls back under CS1 while the track is not full. The hypothesis the Intake Count Study tests: with
  * the wheel running, CS1 seeing an element persistently means the track is full.
  *
- * Nothing but the Intake Count Study drives it yet (the TeleOp and the autos do not know it). The study turns it on whenever the intake runs in, runs it backwards (OUT_FRACTION of the power) while
- * the intake runs out, and stops it while the pusher is locked; the user's wish that it also stop when the count reads full waits until the count to full has been shown reliable.
+ * Since 2026-12-05 (user) Mechanisms creates it and runs it in every opmode that uses the mechanisms (the Intake Count Study only enables and disables it). It runs toward the hold whenever the intake
+ * is IN or STOPPED ({@link #RUN_WHEN_INTAKE_STOPPED}), runs backwards (OUT_FRACTION of the power) while the intake is set OUT, and stops while the pusher is locked.
  *
  * The configuration name is {@link #DEVICE_NAME} (a continuous-rotation servo on a free servo port; the port and the servo model are NOT RECORDED). A name that is not in the hub configuration, or
  * {@link #FEED_WHEEL_PRESENT} false, means "not there": {@link #tryCreate} returns null and the robot runs without it. The speed and direction are Dashboard values, so the servo type does not matter
@@ -31,6 +31,8 @@ public final class FeedWheel {
     public static double POWER = 0.5;
     /** The fraction of {@link #POWER} used while the intake runs OUT (the intake itself runs OUT at half power). */
     public static double OUT_FRACTION = 0.5;
+    /** True (since 2026-12-05, user): the wheel runs toward the hold even while the intake is stopped, and backwards only while the intake runs OUT. False: it runs only while the intake runs IN. A locked pusher stops it either way. */
+    public static boolean RUN_WHEN_INTAKE_STOPPED = true;
     /** True turns the wheel the other way. TRUE since 2026-12-05: the first Pit Check pulse ran it backwards with the default (the user watched it). Not yet re-seen after the flip, and not yet seen with the intake running in and elements present: the wheel's top must move elements toward the hold. */
     public static boolean REVERSED = true;
 
@@ -57,14 +59,14 @@ public final class FeedWheel {
     }
 
     /**
-     * Call once per loop. Runs the wheel in while the intake runs in, backwards while it runs out, and not at all when it is off, the pusher is locked or `enabled` is false.
+     * Call once per loop. Runs the wheel toward the hold while the intake runs in (and, with RUN_WHEN_INTAKE_STOPPED, while it is stopped), backwards while it runs out, and not at all when the pusher is locked or `enabled` is false.
      * The servo is written only when the power changes (a hub write each).
      */
     public void drive(boolean intakeIn, boolean intakeOut, boolean pusherLocked, boolean enabled) {
         double p = 0.0;
         if (enabled && !pusherLocked) {
             if (intakeOut) p = -OUT_FRACTION * POWER;
-            else if (intakeIn) p = POWER;
+            else if (intakeIn || RUN_WHEN_INTAKE_STOPPED) p = POWER;
         }
         if (REVERSED) p = -p;
         if (written && p == power) return;
