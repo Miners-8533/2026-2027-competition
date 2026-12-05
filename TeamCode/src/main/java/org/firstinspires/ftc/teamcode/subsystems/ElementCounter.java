@@ -124,8 +124,11 @@ public class ElementCounter {
     // the clearest 40% of 901 stopped readings, none of the 2292 readings read as an element): alpha 0.035, 8.26 cm, 0.211/0.422/0.367. The stored values (0.209, 3.60 cm, 0.238/0.410/0.352) were from before CS1's view
     // changed: against them the empty CS1 sat at a shift of about 0.033, over the 0.03 OFF threshold, so once anything had lit CS1 it never read empty again (93% of the 611 CS1-occupied readings with nothing in the track
     // of the 12:58 run were this empty view). The feed wheel is NOT seen by CS1.
-    private static final double[] BASE_ALPHA = {0.035, 0.126, 0.575, 0.128};
-    private static final double[] BASE_DIST = {8.26, 5.80, 3.51, 4.53};
+    // CS3 alpha and distance re-measured 2026-12-05 (user), PROVISIONAL, from the 12:58 Intake Count Study run (robot-logs/2026-12-05/125822_bringup.log): the 2451 readings at which CS3's slot read clear give alpha 0.153
+    // (10th to 90th percentile 0.148 to 0.155), 4.1 cm (4.0 to 4.2) and a colour shift of 0.005 against the shares below, which stay. The stored alpha 0.575 and 3.51 cm were far above and nearer than the real empty view, so
+    // alpha and distance could never show a dim element at CS3 (colour alone did). Measure it properly with Color Sensors Test.
+    private static final double[] BASE_ALPHA = {0.035, 0.126, 0.153, 0.128};
+    private static final double[] BASE_DIST = {8.26, 5.80, 4.10, 4.53};
     private static final double[][] BASE_SHARES = {{0.211, 0.422, 0.367}, {0.220, 0.409, 0.371}, {0.230, 0.428, 0.343}, {0.248, 0.415, 0.337}};
 
     private final NormalizedColorSensor[] color = new NormalizedColorSensor[N];

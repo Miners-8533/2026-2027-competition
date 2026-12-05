@@ -792,6 +792,11 @@ public class IntakeCountStudy extends LinearOpMode {
         boolean rawFull = false, gateOk = true, rejectedLogged = false;
         double gateSince = Double.NaN, rawFalseSec = 0.0;
         int rejected = 0, rawFalseOn = 0, rawTrueOn = 0;
+        /** The colour-confirmed flag (CS1 ONLY, 2026-12-05): the dwell starts at the first POLLEN / RED / BLUE read of the stretch (an OTHER read alone never starts it, an OTHER read after it keeps it going), a clear read ends it. */
+        boolean confFull = false, confLogged = false;
+        double confSince = Double.NaN, confFalseSec = 0.0;
+        int confFalseOn = 0, confTrueOn = 0, confNeverColoured = 0;
+        boolean stretchColoured = false;
         double occSince = Double.NaN, lastT = Double.NaN, truthFullT = Double.NaN;
         int lastReads = -1, episodes = 0, epCond = 0, epTruth = 0, missed = 0;
         boolean epFlagged = false;
@@ -838,12 +843,27 @@ public class IntakeCountStudy extends LinearOpMode {
                     epFlagged = false;
                     rejectedLogged = false;
                     gateSince = Double.NaN;
+                    confSince = Double.NaN;
+                    stretchColoured = false;
                     episodes++;
                     RunLog.event(String.format(Locale.US, "CS1 OCCUPIED #%d at study clock %.3f s: slot %s, truth %d, CS5 colour count %d, counter %d, %s", episodes, t, slot, truth, cs5Held, counterCount, CONDITIONS[cond]));
                 } else if (!now && occ) {
                     endEpisode(t, "CS1 read clear", truth);
                 }
             }
+            // the colour-confirmed flag (CS1 only)
+            if (occ && Double.isNaN(confSince) && (slot == ElementCounter.Slot.POLLEN || slot == ElementCounter.Slot.RED_NECTAR || slot == ElementCounter.Slot.BLUE_NECTAR)) {
+                confSince = t;
+                stretchColoured = true;
+            }
+            if (occ && !confFull && !Double.isNaN(confSince) && t - confSince >= CS1_FULL_DWELL_SEC) {
+                confFull = true;
+                boolean realConf = truth >= ElementCounter.CAPACITY;
+                if (realConf) confTrueOn++;
+                else confFalseOn++;
+                RunLog.event(String.format(Locale.US, "CS1 FULL CONF on at study clock %.3f s: %s (truth %d of %d; the first colour read of the stretch was %.1f s ago), %s", t, realConf ? "TRUE" : "FALSE", truth, ElementCounter.CAPACITY, t - confSince, CONDITIONS[cond]));
+            }
+            if (confFull && truth < ElementCounter.CAPACITY) confFalseSec += dt;
             // the raw flag: CS1 alone, as before; the gated flag: CS1 and the gate sensors together for the dwell
             if (occ && !rawFull && t - occSince >= CS1_FULL_DWELL_SEC) {
                 rawFull = true;
@@ -902,6 +922,9 @@ public class IntakeCountStudy extends LinearOpMode {
             }
             rawFull = false;
             gateSince = Double.NaN;
+            if (!stretchColoured) confNeverColoured++;
+            confFull = false;
+            confSince = Double.NaN;
             occ = false;
         }
 
@@ -912,6 +935,8 @@ public class IntakeCountStudy extends LinearOpMode {
             }
             RunLog.event(String.format(Locale.US, "CS1 FULL GATE SUMMARY: gate %s (mask %d); the raw flag (CS1 alone) went up %d times falsely (%.1f s with fewer than %d really in) and %d times truly; the gate rejected %d stretches that never raised the flag",
                     CS1_GATE_DOWNSTREAM ? "ON" : "off", CS1_GATE_MASK, rawFalseOn, rawFalseSec, ElementCounter.CAPACITY, rawTrueOn, rejected));
+            RunLog.event(String.format(Locale.US, "CS1 FULL CONF SUMMARY (colour-confirmed, CS1 only): went up %d times falsely (%.1f s with fewer than %d really in) and %d times truly; %d of the %d CS1 stretches never had a P / R / B read (OTHER only)",
+                    confFalseOn, confFalseSec, ElementCounter.CAPACITY, confTrueOn, confNeverColoured, episodes));
             RunLog.event(String.format(Locale.US, "CS1 FULL SUMMARY (all): %d stretches in all; full missed (a salvo began with the truth at %d and no flag) %d times; seconds from the fourth element to the flag:%s", episodes, ElementCounter.CAPACITY, missed,
                     latencies.length() == 0 ? " none" : latencies.toString()));
         }
@@ -1011,21 +1036,22 @@ public class IntakeCountStudy extends LinearOpMode {
         RunLog.event("BEAM THREAD " + (bt != null ? "on: " + bt.how + (BEAM_IN_CS5_THREAD ? ", read in the CS5 thread after each burst" : ", own thread, period " + BEAM_POLL_MS + " ms") : "off (BEAM_THREAD " + BEAM_THREAD + ", beam break " + (beam == null ? "not there" : "there") + ")"));
         final ElementCounter counter = mechanisms.counter;
         StringBuilder cols = new StringBuilder("study_t,cs5_n,cs5f,cs5c,");
-        for (int i = 1; i <= ElementCounter.N; i++) cols.append("cs").append(i).append("_alpha,cs").append(i).append("_shift,cs").append(i).append("_dist,");
-        cols.append("auto_clear,wheel_pw,cs1_occ,cs1_full,cs1_raw_full,held_truth,cs5_color_held,beam_thr,beam_thr_n,").append(Mechanisms.SAMPLE_COLUMNS);
+        for (int i = 1; i <= ElementCounter.N; i++) cols.append("cs").append(i).append("_alpha,cs").append(i).append("_shift,cs").append(i).append("_dist,cs").append(i).append("_r,cs").append(i).append("_g,cs").append(i).append("_b,");
+        cols.append("auto_clear,wheel_pw,cs1_occ,cs1_full,cs1_raw_full,cs1_conf_full,held_truth,cs5_color_held,beam_thr,beam_thr_n,").append(Mechanisms.SAMPLE_COLUMNS);
         RunLog.setSampler(cols.toString(), 1, () -> {
             StringBuilder sb = new StringBuilder(String.format(Locale.US, "%.3f,", sinceStart.seconds()));
             String[] samples = cs5.drain();
             sb.append(cs5.lastDrainCount).append(',').append(samples[0]).append(',').append(samples[1]).append(',');
             for (int i = 0; i < ElementCounter.N; i++) {
                 if (counter != null && counter.isValid()) {
-                    sb.append(String.format(Locale.US, "%.3f,%.3f,%.1f,", counter.lastAlpha(i), counter.colorShift(i), counter.lastDistCm(i)));
+                    sb.append(String.format(Locale.US, "%.3f,%.3f,%.1f,%.3f,%.3f,%.3f,", counter.lastAlpha(i), counter.colorShift(i), counter.lastDistCm(i),
+                            counter.lastShare(i, 0), counter.lastShare(i, 1), counter.lastShare(i, 2)));
                 } else {
-                    sb.append(",,,");
+                    sb.append(",,,,,,");
                 }
             }
             sb.append(AUTO_CLEAR ? 1 : 0).append(',');
-            sb.append(String.format(Locale.US, "%.2f,%d,%d,%d,%d,%d,", wheelPw, cs1w.occ ? 1 : 0, cs1w.full ? 1 : 0, cs1w.rawFull ? 1 : 0, heldTruth, cs5HeldNow));
+            sb.append(String.format(Locale.US, "%.2f,%d,%d,%d,%d,%d,%d,", wheelPw, cs1w.occ ? 1 : 0, cs1w.full ? 1 : 0, cs1w.rawFull ? 1 : 0, cs1w.confFull ? 1 : 0, heldTruth, cs5HeldNow));
             if (bt == null) sb.append(",,");
             else sb.append(bt.blockedNow ? 1 : 0).append(',').append(bt.count).append(',');
             sb.append(mechanisms.sampleRow());
