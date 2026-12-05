@@ -248,6 +248,36 @@ public final class EntryCounter {
         return (d[i] & 0xFF) | ((d[i + 1] & 0xFF) << 8);
     }
 
+    /**
+     * For the Pit Check (2026-12-04): puts a CS5 sensor into the same two presets the counter applies when it is created (proximity 8-bit, a new value every 6.25 ms; color 16-bit, every 25 ms),
+     * by reflection. Returns null when both were applied, else what failed. The constructor above does the same with its own notes; this does not change the counter.
+     */
+    public static String applyPresets(RevColorSensorV3 sensor) {
+        StringBuilder problems = new StringBuilder();
+        try {
+            Method ps = BroadcomColorSensorImpl.class.getDeclaredMethod("setPSRateAndRes", BroadcomColorSensor.PSResolution.class, BroadcomColorSensor.PSMeasurementRate.class);
+            ps.setAccessible(true);
+            ps.invoke(sensor, BroadcomColorSensor.PSResolution.R8BIT, BroadcomColorSensor.PSMeasurementRate.R6_25ms);
+        } catch (Exception e) {
+            problems.append("proximity preset failed (").append(e).append(") ");
+        }
+        try {
+            Method ls = BroadcomColorSensorImpl.class.getDeclaredMethod("setLSRateAndRes", BroadcomColorSensor.LSResolution.class, BroadcomColorSensor.LSMeasurementRate.class);
+            ls.setAccessible(true);
+            ls.invoke(sensor, BroadcomColorSensor.LSResolution.R16BIT, BroadcomColorSensor.LSMeasurementRate.R25ms);
+        } catch (Exception e) {
+            problems.append("color preset failed (").append(e).append(")");
+        }
+        return problems.length() == 0 ? null : problems.toString().trim();
+    }
+
+    /** For the Pit Check: one burst read as the counter's thread does it: {proximity, green, blue, red} (the summed color the counter counts on is the last three added). Throws when the burst is short. */
+    public static int[] readBurst(RevColorSensorV3 sensor) {
+        byte[] d = sensor.read(BroadcomColorSensor.Register.MAIN_STATUS, BURST_BYTES);
+        if (d == null || d.length < BURST_BYTES) throw new IllegalStateException("a burst of " + (d == null ? 0 : d.length) + " bytes");
+        return new int[]{u16(d, 1) & 0x7FF, u16(d, 6), u16(d, 9), u16(d, 12)};
+    }
+
     /** The counter on the configuration's "CS5", or null when there is none (the robot runs without it). */
     public static EntryCounter tryCreate(HardwareMap hardwareMap) {
         if (!CS5_PRESENT) {

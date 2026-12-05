@@ -230,14 +230,91 @@ public class PitCheck extends LinearOpMode {
         } else if (!cs5Usable) {
             record("CS5 (entry counter)", Verdict.FAIL, cs5Reading + ": no usable reading, check the cable and that it is on its own I2C bus");
         } else {
-            record("CS5 (entry counter)", Verdict.PASS, cs5Reading + "; a 20-count jump means something is in front of it");
+            record("CS5 (entry counter)", Verdict.PASS, cs5Reading + "; the robot counts on the summed color, not this proximity: the next checks read that");
         }
+        if (cs5 != null && cs5Usable) checkCs5Color(cs5);
         RevColorSensorV3 cs2 = hardwareMap.tryGet(RevColorSensorV3.class, "CS2");
         record("CS2 (launch sensor)", Verdict.PASS, LaunchSensor.CS2_PRESENT ? (cs2 == null ? (hardwareMap.tryGet(NormalizedColorSensor.class, "CS2") != null ? "the switch is ON but 'CS2' is not a REV Color Sensor V3 (it is a V2 since 2026-12-03): the launch-sensor reader needs a V3, so the launches are not recorded" : "the switch is ON but 'CS2' is not configured: the launches are not recorded") : "switch ON: the code records launches with it (checked above that it answers)")
                 : "switched OFF (LaunchSensor.CS2_PRESENT false): the code does not read it, the launches are not recorded; nothing else depends on it");
         if (hardwareMap.tryGet(Servo.class, FlywheelPosition.SERVO_NAME) != null) record("Flywheel position servo", Verdict.PASS, "'" + FlywheelPosition.SERVO_NAME + "' is configured (pollen / nectar position)");
         else record("Flywheel position servo", Verdict.PASS, "'" + FlywheelPosition.SERVO_NAME + "' is not configured: the robot runs without it (no pollen / nectar position)");
         checkBeamBreak();
+    }
+
+    /**
+     * CS5's SUMMED COLOR, the signal the entry counter counts on since 2026-12-03 (EntryCounter.COUNT_BY_COLOR; green + blue + red of the 15-byte burst, read here exactly as the counter reads it,
+     * with the counter's two presets applied). Automatic: about a second with the view EMPTY gives the empty level and its noise; the noise must stay well under the counting threshold
+     * (EntryCounter.COLOR_EDGE_HI) or the empty track would count. Then, if you press A, you hold an element in front of CS5 and take it away within 6 s: the sum must rise by at least COLOR_EDGE_HI
+     * and come back down under COLOR_EDGE_LO (the counter re-arms there). Keep the intake EMPTY for the first part.
+     */
+    private void checkCs5Color(RevColorSensorV3 cs5) {
+        String preset = EntryCounter.applyPresets(cs5);
+        if (preset != null) {
+            record("CS5 color sum", Verdict.FAIL, "the counter's presets could not be applied (" + preset + "): the color sum would not read as the counter reads it");
+            return;
+        }
+        sleep(150);   // the new rates take effect
+        List<Integer> sums = new ArrayList<>();
+        int pLo = Integer.MAX_VALUE, pHi = Integer.MIN_VALUE, errors = 0;
+        ElapsedTime timer = new ElapsedTime();
+        while (motionTick() && timer.seconds() < 1.0) {
+            try {
+                int[] b = EntryCounter.readBurst(cs5);
+                sums.add(b[1] + b[2] + b[3]);
+                pLo = Math.min(pLo, b[0]);
+                pHi = Math.max(pHi, b[0]);
+            } catch (Throwable e) {
+                errors++;
+            }
+            show("CS5 color sum", String.format(Locale.US, "measuring the empty level: keep the intake EMPTY (%d reads, %d errors)", sums.size(), errors));
+            sleep(25);
+        }
+        if (aborted) return;
+        if (sums.size() < 10) {
+            record("CS5 color sum", Verdict.FAIL, "only " + sums.size() + " of the bursts were read in 1 s (" + errors + " errors): check the cable, and that CS5 is on its own I2C bus");
+            return;
+        }
+        List<Integer> sorted = new ArrayList<>(sums);
+        java.util.Collections.sort(sorted);
+        double med = sorted.get(sorted.size() / 2);
+        double lo = sorted.get(0), hi = sorted.get(sorted.size() - 1);
+        double upNoise = hi - med;
+        String empty = String.format(Locale.US, "empty color sum median %.0f, range %.0f to %.0f (up to +%.0f over the median, %d reads, %d errors; proximity in the counter's preset %d to %d)", med, lo, hi, upNoise, sums.size(), errors, pLo, pHi);
+        if (med <= 0.0) {
+            record("CS5 color sum", Verdict.FAIL, empty + ": the sum reads 0 (no light): check the sensor and its cable");
+            return;
+        }
+        if (upNoise >= EntryCounter.COLOR_EDGE_HI) {
+            record("CS5 color sum", Verdict.FAIL, empty + ": the empty noise reaches the counting threshold (+" + EntryCounter.COLOR_EDGE_HI + "), so the empty track could count: something moving in its view, or the threshold is too low");
+            return;
+        }
+        record("CS5 color sum", Verdict.PASS, empty + (upNoise > EntryCounter.COLOR_EDGE_LO ? "; NOTE the noise is over the re-arm level (+" + EntryCounter.COLOR_EDGE_LO + "), which may keep a count from re-arming" : "; under the re-arm level (+" + EntryCounter.COLOR_EDGE_LO + ")")
+                + (EntryCounter.COUNT_BY_COLOR ? "" : "; EntryCounter.COUNT_BY_COLOR is false: the counter does not use this signal"));
+        if (!askRun("CS5 color sum rise", String.format(Locale.US, "After you press A, hold a pollen (or any element) in front of CS5 for a moment within 6 s, then take it away. The sum must rise by at least %.0f and come back under +%.0f.",
+                EntryCounter.COLOR_EDGE_HI, EntryCounter.COLOR_EDGE_LO))) return;
+        double peak = 0.0, last = 0.0;
+        boolean back = false;
+        timer.reset();
+        while (motionTick() && timer.seconds() < 6.0) {
+            try {
+                int[] b = EntryCounter.readBurst(cs5);
+                last = (b[1] + b[2] + b[3]) - med;
+                peak = Math.max(peak, last);
+                if (peak >= EntryCounter.COLOR_EDGE_HI && last <= EntryCounter.COLOR_EDGE_LO) back = true;
+            } catch (Throwable e) {
+                errors++;
+            }
+            show("CS5 color sum rise", String.format(Locale.US, "now %+.0f, peak %+.0f (needs %+.0f, then back under %+.0f), %.0f s left", last, peak, EntryCounter.COLOR_EDGE_HI, EntryCounter.COLOR_EDGE_LO, 6.0 - timer.seconds()));
+            sleep(25);
+        }
+        if (aborted) return;
+        if (peak < EntryCounter.COLOR_EDGE_HI) {
+            record("CS5 color sum rise", Verdict.FAIL, String.format(Locale.US, "the sum rose by only %+.0f (needs %+.0f): the element was not seen, or not held in front of the sensor, or the threshold is too high", peak, EntryCounter.COLOR_EDGE_HI));
+        } else if (!back) {
+            record("CS5 color sum rise", Verdict.FAIL, String.format(Locale.US, "the sum rose by %+.0f but did not come back under %+.0f within the 6 s (it ended %+.0f): an element still in view, or the empty level moved", peak, EntryCounter.COLOR_EDGE_LO, last));
+        } else {
+            record("CS5 color sum rise", Verdict.PASS, String.format(Locale.US, "peak %+.0f over the empty level (counts at %+.0f), back under %+.0f afterwards", peak, EntryCounter.COLOR_EDGE_HI, EntryCounter.COLOR_EDGE_LO));
+        }
     }
 
     /**
