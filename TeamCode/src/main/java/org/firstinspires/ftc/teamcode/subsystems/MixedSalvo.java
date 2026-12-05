@@ -1,0 +1,264 @@
+package org.firstinspires.ftc.teamcode.subsystems;
+
+import com.acmerobotics.dashboard.config.Config;
+import com.qualcomm.robotcore.util.ElapsedTime;
+
+import org.firstinspires.ftc.teamcode.util.RunLog;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * A salvo for a load of mixed pollen and nectar (written 2026-12-05; builds, NOT run on the robot): the arm goes forward in one piece per run of one type and stops ONLY where the type changes, where the flywheel position servo and the
+ * flywheel speed are changed before the arm goes on. A pollen launched from the nectar position is no good and a nectar at the pollen position jams (user, 2026-12-05), so every element is launched with the servo and the speed of its own type.
+ *
+ * The plan: the load (first out first) is cut into groups of one type. Group g is a move of the arm, with the servo and the speed set for its type and the flywheel inside its band, to (the predicted exit of its LAST element + MARGIN_DEG),
+ * or, for the last group, to FINISH_DEG (400 = what a pollen salvo does: the HOLD behind the arm plus 400, so the arm rests about 40 deg past a HOLD). Everything is measured from the HOLD nearest the arm when the salvo starts.
+ *
+ * The predicted exits are the arc-length model of the Mixed Launch Study (tools/logs/arc_length_fit.py, model B) plus OFFSET_DEG. The 2026-12-05 study logs (16:40, 750 ticks/s) put the exits within 0 to 4 deg of it for most elements and up to 12 deg early for an
+ * element that sat close behind the one in front of it (the exits then came only 45 to 49 deg apart, against 56 to 65 predicted); the closest next exit seen was 40 deg after the previous one. MARGIN_DEG 15 puts a stop past the last exit of a group (late by up to 8)
+ * and well short of the next group's first exit.
+ *
+ * The owner calls pusher.update() and flywheel.update() every loop and {@link #update} after them; while the salvo runs, this class sets the flywheel's target (the pollen speed, or the nectar speed while the servo is at NECTAR) and the servo.
+ * The load order is given by the caller (typed in for now; later the counter's order).
+ */
+@Config
+public class MixedSalvo {
+
+    /** The arc-length model (arm degrees; tools/logs/arc_length_fit.py, model B, 2026-11-16): the angle past the HOLD at which an element resting on the arm leaves, each type's width, and how much shorter the element on the arm counts. */
+    public static double C_POLLEN_DEG = 358.1, C_NECTAR_DEG = 340.2, W_POLLEN_DEG = 57.5, W_NECTAR_DEG = 85.1, ON_ARM_SHORTER_DEG = 10.6;
+    /** Added to every predicted exit (2026-12-05: -20 puts pollen within about 3 deg at 750 ticks/s). */
+    public static double OFFSET_DEG = -20.0;
+    /** A stop at a type change is this far past the predicted exit of the last element before it. */
+    public static double MARGIN_DEG = 15.0;
+    /** The last group's move ends this far past the HOLD the salvo started from (400 = a pollen salvo). */
+    public static double FINISH_DEG = 400.0;
+    /** The wait after the servo's travel time before the arm moves. */
+    public static double SERVO_WAIT_SEC = 0.05;
+    /** The longest wait for the flywheel band after the servo (then the arm goes anyway, and the log says so). */
+    public static double BAND_TIMEOUT_SEC = 1.5;
+    /** A move of the arm may take this long (the Pusher gives a move up after MOVE_TIMEOUT_S, 3 s). */
+    public static double MOVE_TIMEOUT_SEC = 6.0;
+    /** A flywheel under STALL_FRACTION of its target for STALL_SEC while the arm moves has an element jammed in it: the move is cancelled. */
+    public static double STALL_FRACTION = 0.5, STALL_SEC = 0.12;
+
+    public enum State { IDLE, WAIT, MOVE, DONE, FAILED }
+
+    /** One run of elements of one type: the index (first out = 0) of its last element and the angle its move ends at. */
+    public static final class Group {
+        public final FlywheelPosition.Element type;
+        public final int last;
+        public final double stopDeg;
+
+        Group(FlywheelPosition.Element type, int last, double stopDeg) {
+            this.type = type;
+            this.last = last;
+            this.stopDeg = stopDeg;
+        }
+    }
+
+    private final Pusher pusher;
+    private final Flywheel fly;
+    private final FlywheelPosition position;
+
+    private State state = State.IDLE;
+    private List<FlywheelPosition.Element> order = new ArrayList<>();
+    private List<Group> groups = new ArrayList<>();
+    private int group = 0;
+    private double holdTicks = 0.0, moveTimeoutBefore = 0.0;
+    private boolean settledSeen = false, lastStopPassed = false;
+    private final ElapsedTime waitClock = new ElapsedTime(), settledClock = new ElapsedTime(), runClock = new ElapsedTime(), moveClock = new ElapsedTime(), lowClock = new ElapsedTime();
+    private double moveFromDeg = 0.0, flyBefore = 0.0, flyLowest = 0.0, seconds = Double.NaN;
+    private boolean wasLow = false;
+    private String result = "-";
+
+    public MixedSalvo(Pusher pusher, Flywheel fly, FlywheelPosition position) {
+        this.pusher = pusher;
+        this.fly = fly;
+        this.position = position;
+    }
+
+    /** The angle, degrees past the HOLD, at which the element k (0 = first out) of the load is predicted to leave. */
+    public static double predictedExitDeg(List<FlywheelPosition.Element> order, int k) {
+        double a = order.get(k) == FlywheelPosition.Element.NECTAR ? C_NECTAR_DEG : C_POLLEN_DEG;
+        for (int j = k + 1; j < order.size(); j++) a -= order.get(j) == FlywheelPosition.Element.NECTAR ? W_NECTAR_DEG : W_POLLEN_DEG;
+        if (k < order.size() - 1) a += ON_ARM_SHORTER_DEG;
+        return a + OFFSET_DEG;
+    }
+
+    /** The groups of one type of this load, with the angle each move ends at. */
+    public static List<Group> plan(List<FlywheelPosition.Element> order) {
+        List<Group> g = new ArrayList<>();
+        for (int k = 0; k < order.size(); k++) {
+            if (k == order.size() - 1 || order.get(k + 1) != order.get(k)) {
+                boolean lastGroup = k == order.size() - 1;
+                g.add(new Group(order.get(k), k, lastGroup ? FINISH_DEG : predictedExitDeg(order, k) + MARGIN_DEG));
+            }
+        }
+        return g;
+    }
+
+    public static String letters(List<FlywheelPosition.Element> order) {
+        StringBuilder s = new StringBuilder();
+        for (FlywheelPosition.Element e : order) s.append(e == FlywheelPosition.Element.NECTAR ? 'N' : 'P');
+        return s.toString();
+    }
+
+    /**
+     * Starts the salvo for this load (first out first). Returns null when it started, else why it did not (nothing moved). The flywheel must be spinning: the arm does not move before the flywheel is in its band at the speed of the first type.
+     * An arm that rests off its HOLD is not a reason to refuse: the load's HOLD is the nearest one.
+     */
+    public String start(List<FlywheelPosition.Element> load, double pollenSpeed, double nectarSpeed) {
+        if (isActive()) return "a mixed salvo is already running";
+        if (load == null || load.isEmpty()) return "the load is empty";
+        if (position == null || !position.isConfigured()) return "the flywheel position servo is missing or its positions are not set";
+        if (!pusher.isCalibrated()) return "the pusher is not calibrated";
+        if (pusher.isStalled()) return "the pusher is faulted";
+        if (!pusher.isStopped()) return "the pusher is still moving";
+        order = new ArrayList<>(load);
+        groups = plan(order);
+        holdTicks = pusher.getNearestHoldTicks();
+        moveTimeoutBefore = Pusher.MOVE_TIMEOUT_S;
+        Pusher.MOVE_TIMEOUT_S = Math.max(Pusher.MOVE_TIMEOUT_S, MOVE_TIMEOUT_SEC);
+        StringBuilder plan = new StringBuilder();
+        for (int g = 0; g < groups.size(); g++) {
+            Group gr = groups.get(g);
+            plan.append(String.format(Locale.US, "%s%s through element %d, to %.0f", g > 0 ? "; " : "", gr.type, gr.last + 1, gr.stopDeg));
+        }
+        StringBuilder exits = new StringBuilder();
+        for (int k = 0; k < order.size(); k++) exits.append(String.format(Locale.US, "%s%c %.0f", k > 0 ? "  " : "", order.get(k) == FlywheelPosition.Element.NECTAR ? 'N' : 'P', predictedExitDeg(order, k)));
+        RunLog.event(String.format(Locale.US, "MIXED SALVO started: load %s (first out first), predicted exits (deg past the HOLD) %s | plan: %s | each stop = the last exit + MARGIN %.0f, the last move to %.0f | speeds: pollen %.0f, nectar %.0f ticks/s | arm %.1f deg past the nearest HOLD",
+                letters(order), exits, plan, MARGIN_DEG, FINISH_DEG, pollenSpeed, nectarSpeed, pusher.getAnglePastHoldDeg()));
+        group = 0;
+        seconds = Double.NaN;
+        lastStopPassed = false;
+        wasLow = false;
+        result = "running";
+        beginWait();
+        return null;
+    }
+
+    private void beginWait() {
+        position.set(groups.get(group).type);
+        settledSeen = false;
+        waitClock.reset();
+        state = State.WAIT;
+    }
+
+    private double speedFor(FlywheelPosition.Element type, double pollenSpeed, double nectarSpeed) {
+        return type == FlywheelPosition.Element.NECTAR ? nectarSpeed : pollenSpeed;
+    }
+
+    private double turned() {
+        return (pusher.getUnwrappedTicks() - holdTicks) * 360.0 / Pusher.TICKS_PER_REV;
+    }
+
+    private double ticksAt(double deg) {
+        return holdTicks + deg * Pusher.TICKS_PER_REV / 360.0;
+    }
+
+    private void finish(State end, String text) {
+        state = end;
+        result = text;
+        Pusher.MOVE_TIMEOUT_S = moveTimeoutBefore;
+        RunLog.event("MIXED SALVO " + (end == State.DONE ? "DONE" : "FAILED") + ": " + text);
+    }
+
+    /** Stops the salvo where it is (the arm holds the place it has reached). */
+    public void cancel(String why) {
+        if (!isActive()) return;
+        pusher.cancelMove();
+        finish(State.FAILED, "cancelled: " + why + String.format(Locale.US, " (arm %.1f deg past the HOLD, group %d of %d)", turned(), group + 1, groups.size()));
+    }
+
+    /** Call every loop after pusher.update() and the flywheel's update(). While the salvo runs it sets the flywheel's target and the servo. */
+    public void update(double pollenSpeed, double nectarSpeed) {
+        if (!isActive()) return;
+        Group gr = groups.get(group);
+        double target = speedFor(gr.type, pollenSpeed, nectarSpeed);
+        fly.setTargetVelocity(target);
+        boolean lastGroup = group == groups.size() - 1;
+
+        if (state == State.WAIT) {
+            if (position.isSettled() && !settledSeen) {
+                settledSeen = true;
+                settledClock.reset();
+            }
+            boolean servoReady = settledSeen && settledClock.seconds() >= SERVO_WAIT_SEC;
+            boolean band = fly.isInLaunchBand();
+            if (servoReady && (band || waitClock.seconds() > BAND_TIMEOUT_SEC)) {
+                if (group == 0) runClock.reset();
+                moveFromDeg = turned();
+                flyBefore = fly.getFilteredVelocity();
+                flyLowest = fly.getVelocity();
+                moveClock.reset();
+                wasLow = false;
+                RunLog.event(String.format(Locale.US, "MIXED SALVO group %d of %d (%s): waited %.2f s (servo %s, flywheel %.0f of %.0f%s), the arm goes from %.1f to %.0f",
+                        group + 1, groups.size(), gr.type, waitClock.seconds(), position.target(), fly.getVelocity(), target, band ? "" : ", NOT in its band", moveFromDeg, gr.stopDeg));
+                pusher.startPositionMove(ticksAt(gr.stopDeg));
+                state = State.MOVE;
+            }
+            return;
+        }
+
+        // MOVE
+        double vel = fly.getVelocity();
+        flyLowest = Math.min(flyLowest, vel);
+        if (lastGroup && !lastStopPassed && turned() >= predictedExitDeg(order, gr.last) + MARGIN_DEG) {
+            lastStopPassed = true;
+            seconds = runClock.seconds();
+            RunLog.event(String.format(Locale.US, "MIXED SALVO: the arm passed the last element's stop (%.0f deg) %.2f s after the first move", predictedExitDeg(order, gr.last) + MARGIN_DEG, seconds));
+        }
+        boolean low = vel < STALL_FRACTION * target;
+        if (low && !wasLow) lowClock.reset();
+        wasLow = low;
+        if (low && lowClock.seconds() >= STALL_SEC) {
+            pusher.cancelMove();
+            finish(State.FAILED, String.format(Locale.US, "the flywheel STALLED (%.0f of %.0f ticks/s) in group %d of %d (%s), the arm stopped at %.1f deg past the HOLD: an element is jammed in the wheel", vel, target, group + 1, groups.size(), gr.type, turned()));
+            return;
+        }
+        if (pusher.isPositionMoveActive()) return;
+        RunLog.event(String.format(Locale.US, "MIXED SALVO group %d (%s) moved %.1f to %.1f deg in %.2f s (%s) | flywheel before %.0f, lowest %.0f (DIP %.0f), now %.0f of %.0f",
+                group + 1, gr.type, moveFromDeg, turned(), moveClock.seconds(), pusher.getLastResult(), flyBefore, flyLowest, flyBefore - flyLowest, vel, target));
+        if (pusher.isStalled()) {
+            finish(State.FAILED, "the pusher faulted: " + pusher.getLastResult());
+        } else if (lastGroup) {
+            finish(State.DONE, String.format(Locale.US, "load %s, %d type change(s), %s from the first move to the last element's stop, arm now %.1f deg past the HOLD", letters(order), groups.size() - 1,
+                    Double.isNaN(seconds) ? "last stop not reached" : String.format(Locale.US, "%.2f s", seconds), turned()));
+        } else {
+            group++;
+            beginWait();
+        }
+    }
+
+    public boolean isActive() {
+        return state == State.WAIT || state == State.MOVE;
+    }
+
+    public State getState() {
+        return state;
+    }
+
+    /** The type being launched now (the servo and the speed are for it), or null when no salvo runs. */
+    public FlywheelPosition.Element currentType() {
+        return isActive() ? groups.get(group).type : null;
+    }
+
+    public int getGroup() {
+        return group;
+    }
+
+    public int getGroupCount() {
+        return groups.size();
+    }
+
+    /** Seconds from the first move to the arm passing the last element's stop (NaN when not reached). */
+    public double getSeconds() {
+        return seconds;
+    }
+
+    public String getResult() {
+        return result;
+    }
+}

@@ -113,7 +113,9 @@ public class MixedLaunchStudy extends LinearOpMode {
     // STEP
     private int stepNo = 0;
     private boolean stepPending = false, pendingReverse = false;
-    private final ElapsedTime pendingClock = new ElapsedTime(), aDownClock = new ElapsedTime(), idleClock = new ElapsedTime();
+    private final ElapsedTime pendingClock = new ElapsedTime(), aDownClock = new ElapsedTime(), idleClock = new ElapsedTime(), upClock = new ElapsedTime();
+    /** A D-pad left or right this soon after an up press is the same finger sliding onto a diagonal, not a mark (2026-12-05 16:40 run: up then right 28 ms later marked the nectar WEAK and finished the load). */
+    private static final double DIAGONAL_SEC = 0.25;
     private double stepFromDeg = 0.0, stepCmdDeg = 0.0, lastLoDeg = Double.NaN, lastHiDeg = Double.NaN, flyBefore = 0.0, flyLowest = 0.0;
     private boolean servoMovedAtRest = false;
 
@@ -477,6 +479,7 @@ public class MixedLaunchStudy extends LinearOpMode {
             // the marks (D-pad without Back)
             if (!back) {
                 if (upEdge) {
+                    upClock.reset();
                     if (phase == Phase.IDLE || phase == Phase.MEASURING) {
                         position.toggle();
                         if (phase == Phase.IDLE) servoMovedAtRest = true;
@@ -485,7 +488,9 @@ public class MixedLaunchStudy extends LinearOpMode {
                         RunLog.event("SERVO change ignored: the arm is moving (" + phase + ")");
                     }
                 }
-                if (leftEdge || rightEdge) {
+                if ((leftEdge || rightEdge) && upClock.seconds() < DIAGONAL_SEC) {
+                    RunLog.event(String.format(Locale.US, "D-pad %s ignored: %.0f ms after an up press (a diagonal, not a mark)", leftEdge ? "left" : "right", upClock.seconds() * 1000.0));
+                } else if (leftEdge || rightEdge) {
                     if (running || phase == Phase.BACKOFF) {
                         RunLog.event(String.format(Locale.US, "MARK during %s: the arm at %.1f deg past the load's HOLD", phase, turned()));
                     } else if (ranLoad) {
