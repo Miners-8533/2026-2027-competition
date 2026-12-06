@@ -1994,6 +1994,7 @@ public class Mechanisms {
         }
         long profiledPusher = LoopProfiler.start();
         if (pusher != null) {
+            pusher.setBatteryVolts(RunLog.batteryVolts());   // the position moves' feed-forward is scaled by the battery (ignored while NaN)
             pusher.update();
             String holdReport = pusher.takeHoldReport();
             if (holdReport != null) RunLog.event(holdReport);

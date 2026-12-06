@@ -259,6 +259,12 @@ public final class RunLog {
         LoopProfiler.endLoop();   // the loop's own time, and the profiler's window line when one is due
     }
 
+    /** The battery voltage as the log last read it (about once a second, under the robot's own load); NaN when no log is open or the read failed. No extra hub call. */
+    public static double batteryVolts() {
+        RunLog log = active;
+        return log == null ? Double.NaN : log.voltage;
+    }
+
     public static boolean isOpen() {
         return active != null;
     }
