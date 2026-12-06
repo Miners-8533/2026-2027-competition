@@ -226,18 +226,19 @@ public class Flywheel {
 
     /**
      * MANUAL POWER (2026-12-05, the Shot Consistency Test): a negative power is off (the normal speed control); 0 or more writes exactly that power every update, with no speed control, no encoder-lost check
-     * (the encoder is still read and filtered, for the log) and the setpoint ignored. isReady and isInLaunchBand are then true when the filtered speed has stayed within MANUAL_STEADY_FRACTION of where it was
-     * for MANUAL_STEADY_SEC (and is above MANUAL_MIN_SPEED), since an open-loop wheel has no setpoint to be in a band of. A jam release still takes over the power while it runs.
+     * (the encoder is still read and filtered, for the log) and the setpoint ignored. isReady and isInLaunchBand are then true when the power has not changed for MANUAL_STEADY_SEC (the wheel has had time to
+     * come to its speed) and the filtered speed is above MANUAL_MIN_SPEED: an open-loop wheel has no setpoint to be in a band of, and the speed readout is too coarse to judge "steady" from (2026-12-05: the first
+     * version judged it from the speed and also restarted its clock on every call, so it was never ready). A jam release still takes over the power while it runs.
      */
-    public static double MANUAL_STEADY_FRACTION = 0.02, MANUAL_STEADY_SEC = 0.5, MANUAL_MIN_SPEED = 200.0;
+    public static double MANUAL_STEADY_SEC = 2.5, MANUAL_MIN_SPEED = 200.0;
     private double manualPower = -1.0;
-    private double steadyRef = 0.0;
     private final ElapsedTime steadyClock = new ElapsedTime();
 
+    /** Safe to call every loop: the settle clock restarts only when the power changes (or the mode is switched on or off). */
     public void setManualPower(double power) {
-        manualPower = power < 0.0 ? -1.0 : Math.min(1.0, power);
-        steadyRef = getFilteredVelocity();
-        steadyClock.reset();
+        double p = power < 0.0 ? -1.0 : Math.min(1.0, power);
+        if (Math.abs(p - manualPower) > 1e-4) steadyClock.reset();
+        manualPower = p;
     }
 
     public boolean isManualPower() {
@@ -248,7 +249,7 @@ public class Flywheel {
         return manualPower;
     }
 
-    /** Seconds the filtered speed has stayed within MANUAL_STEADY_FRACTION of its reference (manual power only). */
+    /** Seconds since the manual power last changed. */
     public double getSteadySeconds() {
         return steadyClock.seconds();
     }
@@ -364,11 +365,6 @@ public class Flywheel {
             return;
         }
         if (manualPower >= 0.0) {
-            double f = getFilteredVelocity();
-            if (Math.abs(f - steadyRef) > MANUAL_STEADY_FRACTION * Math.max(steadyRef, MANUAL_MIN_SPEED)) {
-                steadyRef = f;
-                steadyClock.reset();
-            }
             setPower(manualPower);
             return;
         }

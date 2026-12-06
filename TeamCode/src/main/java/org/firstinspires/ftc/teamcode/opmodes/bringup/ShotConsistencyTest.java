@@ -34,7 +34,8 @@ import java.util.Map;
 
 /**
  * Shot Consistency Test (2026-12-05, built, not run): how alike are the ELEMENTS of one salvo when the flywheel runs OPEN LOOP at a power set by hand? The flywheel gets no speed control at all
- * ({@link Flywheel#setManualPower}: the power you set is the power written, the encoder is only read and logged), so any element-to-element spread is the wheel's own: the dip as each element
+ * ({@link Flywheel#setManualPower}: the power you set is the power written, the encoder is only read and logged; the wheel counts as STEADY when the power has not changed for
+ * Flywheel.MANUAL_STEADY_SEC, 2.5 s), so any element-to-element spread is the wheel's own: the dip as each element
  * passes and how far it recovers before the next one. The real intake, ramp, pusher and salvo run as in the TeleOp ({@link Mechanisms}), so a launch is the real thing. You judge where the shots land
  * by eye; the log records the wheel's speed for every element. Load a group of ONE kind (all pollen or all nectar; B sets the flywheel servo to match), spin up, wait for STEADY, fire.
  *
@@ -210,8 +211,8 @@ public class ShotConsistencyTest extends LinearOpMode {
         }
         if (isStopRequested()) return;
         RunLog.started();
-        RunLog.event(String.format(Locale.US, "SETUP shot consistency test, flywheel OPEN LOOP (manual power), start power %.2f, steps %.2f / %.2f, max %.2f, ramp %.2f/s, reference %.1f V, steady within %.0f%% for %.1f s, per element read %.0f deg before the exit to %.0f after, start pose (%.1f, %.1f, %.0f deg), BLUE assumed, battery %.2f V, %s",
-                START_POWER, COARSE_STEP, FINE_STEP, MAX_POWER, RAMP_PER_SEC, REFERENCE_VOLTS, Flywheel.MANUAL_STEADY_FRACTION * 100.0, Flywheel.MANUAL_STEADY_SEC, PRE_DEG, POST_DEG,
+        RunLog.event(String.format(Locale.US, "SETUP shot consistency test, flywheel OPEN LOOP (manual power), start power %.2f, steps %.2f / %.2f, max %.2f, ramp %.2f/s, reference %.1f V, ready %.1f s after the power last changed, per element read %.0f deg before the exit to %.0f after, start pose (%.1f, %.1f, %.0f deg), BLUE assumed, battery %.2f V, %s",
+                START_POWER, COARSE_STEP, FINE_STEP, MAX_POWER, RAMP_PER_SEC, REFERENCE_VOLTS, Flywheel.MANUAL_STEADY_SEC, PRE_DEG, POST_DEG,
                 START_X_IN, START_Y_IN, START_HEADING_DEG, battery(batterySensor), mechanisms.describe()));
         if (servoOk) servo.set(FlywheelPosition.Element.POLLEN);
 
@@ -245,6 +246,10 @@ public class ShotConsistencyTest extends LinearOpMode {
         List<Shot> shots = new ArrayList<>();
         String notice = "";
         ElapsedTime noticeClock = new ElapsedTime();
+        String lastMechNotice = "";
+        ElapsedTime mechNoticeClock = new ElapsedTime();
+        ElapsedTime sinceFire = new ElapsedTime();
+        boolean fireOutstanding = false;
 
         while (opModeIsActive()) {
             double dt = Math.min(0.2, loopClock.seconds());
@@ -380,11 +385,14 @@ public class ShotConsistencyTest extends LinearOpMode {
                 if (!spinOn) {
                     notice = "the flywheel is off: press X first";
                     noticeClock.reset();
+                    RunLog.event("FIRE ignored: the flywheel is off (press X first)");
                 } else {
                     RunLog.event(String.format(Locale.US, "LAUNCH requested: %s at %.1f in, pose (%.1f, %.1f, %.0f deg), set power %.3f written %.3f (%s mode), battery %.2f V, wheel %.0f ticks/s, %s, servo %s, lock %s",
                             cell, distance, pose.position.x, pose.position.y, pose.heading.toDegrees(), setPower, written, voltsMode ? "VOLTS" : "POWER", volts, fly.getFilteredVelocity(),
                             steady ? "STEADY" : "NOT steady yet: the launch waits for it", nectar ? "NECTAR" : "POLLEN", lockOn ? String.format(Locale.US, "on err %+.1f deg", lockErr) : "off"));
                     mechanisms.requestLaunch();
+                    sinceFire.reset();
+                    fireOutstanding = true;
                 }
             }
 
@@ -454,13 +462,34 @@ public class ShotConsistencyTest extends LinearOpMode {
             mechanisms.update(pose);
             RunLog.tick();
 
+            // ---- STATUS: why a launch is not going, said on the screen (first line) ----
+            String mechNotice = mechanisms.getNotice();
+            if (mechNotice != null && !mechNotice.isEmpty() && !mechNotice.equals(lastMechNotice)) {
+                lastMechNotice = mechNotice;
+                mechNoticeClock.reset();
+            }
+            if (salvoNow) fireOutstanding = false;
+            List<String> why = new ArrayList<>();
+            if (!spinOn) why.add("the flywheel is OFF (X spins it up)");
+            else if (Math.abs(written - wanted) > 0.001) why.add(String.format(Locale.US, "the power is still ramping (%.2f of %.2f)", written, wanted));
+            else if (!steady) why.add(String.format(Locale.US, "the wheel is settling (%.1f of %.1f s since the power changed, speed %.0f, needs 200)", fly.getSteadySeconds(), Flywheel.MANUAL_STEADY_SEC, fly.getFilteredVelocity()));
+            if (launchWaiting) why.add("waiting for the target lock to be ALIGNED");
+            if (servoOk && !servo.isSettled()) why.add("the flywheel servo is still moving");
+            if (mechanisms.pusher != null && mechanisms.pusher.isStalled()) why.add("the PUSHER is FAULTED (Back clears it)");
+            else if (mechanisms.pusher != null && !mechanisms.pusher.isStopped() && !salvoNow) why.add("the pusher is still moving");
+            String status = salvoNow ? "SALVO RUNNING"
+                    : fireOutstanding && sinceFire.seconds() < 6.0 ? (why.isEmpty() ? "LAUNCH QUEUED, starting" : "LAUNCH QUEUED, held: " + String.join("; ", why))
+                    : why.isEmpty() ? "READY: A fires" : "NOT READY: " + String.join("; ", why);
+            telemetry.addData("STATUS", status);
+            if (!lastMechNotice.isEmpty() && mechNoticeClock.seconds() < 12.0) telemetry.addData("LAST PROBLEM (" + (int) mechNoticeClock.seconds() + " s ago)", lastMechNotice);
+
             double mapSpeed = grid.hasValues() ? grid.speed : LaunchMap.velocityFor(distance);
             telemetry.addData("Cell (from the pose)", "%s, %.1f in   pose %.1f / %.1f / %.0f deg", cell, distance, pose.position.x, pose.position.y, pose.heading.toDegrees());
             telemetry.addData("Saved launch speed / aim here (reference)", "%.0f ticks/s%s", mapSpeed, grid.hasValues() ? String.format(Locale.US, ", grid aim %+.1f deg from the bearing", grid.residualDeg) : " (1-D map, no grid data)");
             telemetry.addData("Target lock", lockOn ? String.format(Locale.US, "ON, error %+.1f deg%s", lockErr, targetLock.isAligned() ? "  ALIGNED" : "") : "off");
             telemetry.addData("SET POWER", "%.2f   (%s mode%s)   written %.3f   battery %.2f V   servo %s", setPower, voltsMode ? "VOLTS" : "POWER", voltsMode ? String.format(Locale.US, ", at %.0f V", REFERENCE_VOLTS) : "", written, volts, nectar ? "NECTAR" : "POLLEN");
             telemetry.addData("Flywheel", "%s   %.0f ticks/s (filtered %.0f)   %s   %.1f A", spinOn ? "SPINNING" : "OFF", fly.getVelocity(), fly.getFilteredVelocity(),
-                    steady ? "STEADY" : String.format(Locale.US, "settling (steady %.1f of %.1f s)", fly.getSteadySeconds(), Flywheel.MANUAL_STEADY_SEC), fly.getCurrentAmps());
+                    steady ? "STEADY" : String.format(Locale.US, "settling (%.1f of %.1f s since the power changed)", fly.getSteadySeconds(), Flywheel.MANUAL_STEADY_SEC), fly.getCurrentAmps());
             if (launchWaiting) telemetry.addData("Launch", "QUEUED until ALIGNED (%.1f s left)", Math.max(0.0, LAUNCH_ALIGN_WAIT_SEC - launchAlignClock.seconds()));
             telemetry.addData("Salvos", "%d", salvoNo);
             if (!notice.isEmpty() && noticeClock.seconds() < 3.0) telemetry.addLine("NOTICE: " + notice);
