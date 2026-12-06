@@ -1717,9 +1717,10 @@ public class Mechanisms {
                 boolean fullTrack = keeper.isWidthFull() || tracker.size() >= ElementCounter.CAPACITY;
                 boolean wanted = confident && (aimLockHeld || fullTrack);
                 if (preReadyMoving) {
+                    preOffClock.reset();   // the release timer does not run while the arm is on its way: it ran during the whole move (1.1 to 1.4 s) and released the arm the moment it arrived (2026-12-05 22:00 log: 12 of 18)
                     if (!pusher.isPositionMoveActive()) {
                         preReadyMoving = false;
-                        RunLog.event(String.format(Locale.US, "PRE-READY move done: the arm is %.1f deg past the HOLD (%s)", pusher.getAnglePastHoldDeg(), pusher.getLastResult()));
+                        RunLog.event(String.format(Locale.US, "PRE-READY move done: the arm is %.1f deg past the HOLD (%s); wanted now %s (confident %s, aim lock %s, full track %s)", pusher.getAnglePastHoldDeg(), pusher.getLastResult(), wanted, confident, aimLockHeld, fullTrack));
                     }
                 } else if (wanted) {
                     preOffClock.reset();

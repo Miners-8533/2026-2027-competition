@@ -134,7 +134,10 @@ public class Pusher {
     public static boolean PID_ENABLED = false;
     // the values of the Pusher Auto Tune search of 2026-11-15 21:24 (34 candidates, 40 ms loop; final check on 8 other moves: worst rest error 1.46 deg, worst overshoot 3.2 deg, no timeouts); kS is about the mean of the four runs (0.044 to 0.065)
     public static double PID_KP = 0.00973, PID_KI = 0.0, PID_KD = 0.00045;
-    public static double PID_KV = 0.00065, PID_KA = 0.000021, PID_KS_FWD = 0.048, PID_KS_REV = 0.048;
+    // PID_KV and PID_KA refit 2026-12-05 from the Pusher Open Loop Study (two batteries, 11.2 V and 13.4 V, unloaded): speed = (power x volts / PID_REFERENCE_VOLTS - kS) / kV fits within 3 % over 0.15 to 1.0 power in both directions,
+    // kV 0.000669 to 0.000689 (0.00068 used; was 0.00065); the arm answers a power step with a delay of about 8.5 ms and a time constant of about 21.5 ms at every power and both voltages, so kA = tau x kV = 0.000015 (was 0.000021).
+    // kS is left at the value the Auto Tune measured on the loaded arm: the unloaded fit gives 0.029 to 0.042 (kinetic friction, empty track), lower than a loaded arm needs.
+    public static double PID_KV = 0.00068, PID_KA = 0.000015, PID_KS_FWD = 0.048, PID_KS_REV = 0.048;
     public static double PID_MAX_POWER = 0.45;
     public static double PID_MAX_SPEED_DEG_S = 400.0, PID_MAX_ACCEL_DEG_S2 = 400.0;
     // the profile of the move running now (startPositionMove sets them: the PID_* values, or the caller's own)
