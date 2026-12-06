@@ -96,6 +96,8 @@ public class Mechanisms {
     public static double EJECT_SPINUP_MAX_SEC = 1.5;
     public static double EJECT_TIMEOUT_SEC = 6.0;
     public static double LAUNCH_GATE_MAX_SEC = 0.8;
+    /** The gate's wait only runs while the tracker is NOT frozen by an arm move (a stale tracker is no answer); this is the most it waits in all. */
+    public static double LAUNCH_GATE_HARD_SEC = 2.5;
     /**
      * FLYWHEEL JAM RECOVERY (2026-12-05, TeamCode TeleOp only): a flywheel that is driven at full power and reads under FLY_JAM_SPEED for FLY_JAM_DETECT_SEC, just after it was at speed (an element wedged in the wheel; the
      * 20:48 run lost 4 launches and ended in a false ENCODER LOST), stops the salvo (the arm stays where it is), and frees the wheel with Flywheel.startJamRelease (coast, then reverse). If the speed has not come back
@@ -296,6 +298,8 @@ public class Mechanisms {
     private boolean useLaunchMap = true;
     private final LoadKeeper keeper = new LoadKeeper();
     private boolean gatePending = false, gateLogged = false;
+    private double gateActiveSec = 0.0, gateLastT = Double.NaN;
+    private String sumGateCheck = "";
     private boolean aimLockHeld = false;   // the driver's target lock or a Hive Dash is on (set by the TeleOp every loop)
     private boolean preReadyActive = false, preReadyMoving = false, trackerFrozenNow = false;
     private final ElapsedTime preOffClock = new ElapsedTime();
@@ -570,12 +574,15 @@ public class Mechanisms {
         }
         queuedMixed = null;
         gateLogged = false;
+        gateActiveSec = 0.0;
+        gateLastT = Double.NaN;
+        sumGateCheck = "";
         gateClock.reset();
         sumReqClock.reset();
         sumGateSec = Double.NaN;
         gatePending = LAUNCH_GATE_ENABLED && keeperAllowed && !forcedNectar && LoadTracker.ENABLED && counter != null && counter.isValid();
         if (gatePending) {
-            RunLog.event(String.format(Locale.US, "LAUNCH GATE: the load is fixed when the tracker is firm (now %s, kinds %s, %s, %d element(s) not firm), at most %.1f s", tracker.decided().isEmpty() ? "-" : tracker.decided(), tracker.kinds().isEmpty() ? "-" : tracker.kinds(), tracker.isSteady() ? "count settled" : "count NOT settled", tracker.unfirmCount(), LAUNCH_GATE_MAX_SEC));
+            RunLog.event(String.format(Locale.US, "LAUNCH GATE: the load is fixed when the tracker is firm (now %s, kinds %s, %s, %d element(s) not firm), at most %.1f s of running tracker", tracker.decided().isEmpty() ? "-" : tracker.decided(), tracker.kinds().isEmpty() ? "-" : tracker.kinds(), tracker.isSteady() ? "count settled" : "count NOT settled", tracker.unfirmCount(), LAUNCH_GATE_MAX_SEC));
         } else if (!forcedNectar && mixedUsableNow && isMixedLetters(steadyLetters)) {
             if (counter != null && counter.isValid() && (trackerOn ? tracker.isSteady() : counter.sensedLetters().equals(steadyLetters))) queuedMixed = steadyLetters;
             else RunLog.event("MIXED SALVO not used: the sensors' reading is changing (steady " + steadyLetters + ", now " + (counter != null && counter.isValid() ? (trackerOn ? "tracker count not settled, sensors " : "") + counter.sensedLetters() : "NOT READ") + "): launched in one sweep as before");
@@ -808,16 +815,19 @@ public class Mechanisms {
         String d = tracker.decided();
         boolean steady = tracker.isSteady();
         String sensors = counter != null && counter.isValid() ? counter.sensedLetters() : "";
-        boolean anyNectar = d.indexOf('N') >= 0 || tracker.hasNectar() || (!steady && sensors.indexOf('N') >= 0);
+        boolean disagree = tracker.disagreesWithSensors();
+        boolean anyNectar = d.indexOf('N') >= 0 || tracker.hasNectar() || ((!steady || disagree) && sensors.indexOf('N') >= 0);
+        sumGateCheck = disagree ? "DISAGREE (tracker " + (d.isEmpty() ? "-" : d) + ", sensors " + (sensors.isEmpty() ? "-" : sensors) + ")" : "agree";
+        if (disagree) RunLog.event(String.format(Locale.US, "WARNING LAUNCH GATE: the tracker (%s, kinds %s) and the sensors (%s) still disagree at the launch", d.isEmpty() ? "-" : d, tracker.kinds().isEmpty() ? "-" : tracker.kinds(), sensors.isEmpty() ? "-" : sensors));
         String how;
-        if (steady && mixedUsableNow && isMixedLetters(d)) {
+        if (steady && !disagree && mixedUsableNow && isMixedLetters(d)) {
             queuedMixed = d;
             nectarLoad = d.charAt(0) != 'P';
             how = "MIXED SALVO of " + d;
         } else {
             queuedMixed = null;
             nectarLoad = anyNectar;
-            how = (anyNectar ? "one sweep at the NECTAR position and speed" : "one sweep at the pollen position and speed") + (steady ? "" : " (the count did not settle: the safe side)");
+            how = (anyNectar ? "one sweep at the NECTAR position and speed" : "one sweep at the pollen position and speed") + (steady && !disagree ? "" : disagree ? " (the tracker and the sensors disagree: the safe side)" : " (the count did not settle: the safe side)");
         }
         sumGateSec = gateClock.seconds();
         RunLog.event(String.format(Locale.US, "LAUNCH GATE %s after %.2f s: load %s (kinds %s, sensors read %s, stack %s) -> %s", firm ? "FIRM" : "TIMED OUT", gateClock.seconds(), d.isEmpty() ? "-" : d, tracker.kinds().isEmpty() ? "-" : tracker.kinds(),
@@ -828,9 +838,9 @@ public class Mechanisms {
     private void logLaunchSummary(String outcome) {
         if (!sumPending) return;
         sumPending = false;
-        RunLog.event(String.format(Locale.US, "LAUNCH SUMMARY #%d [%s]: %s of %s (tracker kinds %s, sensors read %s, CS5 order %s, stack %s, %d held) | gate wait %s | request to start %.2f s | servo %s, setpoint %.0f | sweep %.2f s, lowest flywheel %.0f | after: %s | pusher %s",
+        RunLog.event(String.format(Locale.US, "LAUNCH SUMMARY #%d [%s]: %s of %s (tracker kinds %s, sensors read %s, CS5 order %s, stack %s, %d held) | gate wait %s, tracker vs sensors %s | request to start %.2f s | servo %s, setpoint %.0f | sweep %.2f s, lowest flywheel %.0f | after: %s | pusher %s",
                 sumNo, outcome, sumKind, sumLoad.isEmpty() ? "-" : sumLoad, sumKinds.isEmpty() ? "-" : sumKinds, sumSensors.isEmpty() ? "-" : sumSensors, sumOrder.isEmpty() ? "-" : sumOrder, sumStackBefore, sumHeldBefore,
-                Double.isNaN(sumGateSec) ? "none" : String.format(Locale.US, "%.2f s", sumGateSec), sumReqToStart, sumServo, sumSetpoint, sumStartClock.seconds(), salvoMinSpeed, heldText(), pusher != null ? pusher.getLastResult() : "-"));
+                Double.isNaN(sumGateSec) ? "none" : String.format(Locale.US, "%.2f s", sumGateSec), sumGateCheck.isEmpty() ? "-" : sumGateCheck, sumReqToStart, sumServo, sumSetpoint, sumStartClock.seconds(), salvoMinSpeed, heldText(), pusher != null ? pusher.getLastResult() : "-"));
     }
 
     /** Detects a flywheel wedged by an element and runs the release (see FLY_JAM_RECOVERY_ENABLED). Called every loop from the pusher events. */
@@ -1783,8 +1793,11 @@ public class Mechanisms {
                 }
                 boolean gateHold = false;
                 if (gatePending) {
-                    boolean firmNow = tracker.isFirm();
-                    boolean timeUp = gateClock.seconds() >= LAUNCH_GATE_MAX_SEC;
+                    double gateNow = System.nanoTime() * 1e-9;
+                    if (!Double.isNaN(gateLastT) && !trackerFrozenNow) gateActiveSec += Math.min(0.2, gateNow - gateLastT);
+                    gateLastT = gateNow;
+                    boolean firmNow = tracker.isFirmForLaunch();
+                    boolean timeUp = gateActiveSec >= LAUNCH_GATE_MAX_SEC || gateClock.seconds() >= LAUNCH_GATE_HARD_SEC;
                     gateHold = true;
                     if (firmNow || timeUp) {
                         gatePending = false;
@@ -1792,7 +1805,8 @@ public class Mechanisms {
                         launchTimer.reset();
                     } else if (!gateLogged && gateClock.seconds() > 0.2) {
                         gateLogged = true;
-                        RunLog.event(String.format(Locale.US, "LAUNCH GATE waiting: the tracker reads %s (kinds %s), %s, %d element(s) not firm", tracker.decided().isEmpty() ? "-" : tracker.decided(), tracker.kinds().isEmpty() ? "-" : tracker.kinds(), tracker.isSteady() ? "count settled" : "count NOT settled", tracker.unfirmCount()));
+                        RunLog.event(String.format(Locale.US, "LAUNCH GATE waiting: the tracker reads %s (kinds %s), %s, %d element(s) not firm%s%s", tracker.decided().isEmpty() ? "-" : tracker.decided(), tracker.kinds().isEmpty() ? "-" : tracker.kinds(), tracker.isSteady() ? "count settled" : "count NOT settled", tracker.unfirmCount(),
+                                trackerFrozenNow ? ", tracker frozen by an arm move" : "", tracker.disagreesWithSensors() ? ", the sensors read the opposite of an element" : ""));
                     }
                 }
                 if (readyMoving && !pusher.isPositionMoveActive()) {

@@ -137,6 +137,8 @@ public class Pusher {
     public static double PID_KV = 0.00065, PID_KA = 0.000021, PID_KS_FWD = 0.048, PID_KS_REV = 0.048;
     public static double PID_MAX_POWER = 0.45;
     public static double PID_MAX_SPEED_DEG_S = 400.0, PID_MAX_ACCEL_DEG_S2 = 400.0;
+    // the profile of the move running now (startPositionMove sets them: the PID_* values, or the caller's own)
+    private double moveMaxSpeedDegS = 400.0, moveMaxAccelDegS2 = 400.0, movePowerCap = 0.45, moveTolDeg = 1.0, moveDoneSpeedDegS = 25.0;
     public static double PID_TOL_DEG = 1.0, PID_DONE_SPEED_DEG_S = 25.0, PID_SETTLE_SEC = 0.06, PID_SETTLE_TIMEOUT_S = 0.6;
     /** The integral only runs within this many degrees of the target, and its power is at most PID_I_MAX_POWER. */
     public static double PID_I_ZONE_DEG = 6.0, PID_I_MAX_POWER = 0.12;
@@ -532,7 +534,20 @@ public class Pusher {
      * The results of the last one: {@link #getPidLastFinalErrDeg}, {@link #getPidLastOvershootDeg}, {@link #getPidLastSeconds}.
      */
     public void startPositionMove(double target) {
+        startPositionMove(target, PID_MAX_SPEED_DEG_S, PID_MAX_ACCEL_DEG_S2, PID_MAX_POWER, PID_TOL_DEG, PID_DONE_SPEED_DEG_S);
+    }
+
+    /**
+     * The same move with its own profile (2026-12-05, the mixed salvo: its moves are limited by the acceleration, 400 deg/s2, and the arm drew only 0.3 to 0.5 A): top speed, acceleration, the power cap, and what counts as arrived
+     * (within tolDeg and slower than doneSpeedDegS, so a move whose end point does not matter does not wait to settle). The next plain startPositionMove(target) goes back to the PID_* values.
+     */
+    public void startPositionMove(double target, double maxSpeedDegS, double maxAccelDegS2, double maxPower, double tolDeg, double doneSpeedDegS) {
         if (!isCalibrated() || state == State.STALLED) return;
+        moveMaxSpeedDegS = maxSpeedDegS;
+        moveMaxAccelDegS2 = maxAccelDegS2;
+        movePowerCap = maxPower;
+        moveTolDeg = tolDeg;
+        moveDoneSpeedDegS = doneSpeedDegS;
         double diff = target - getUnwrappedTicks();
         if (Math.abs(diff) < 0.5) {
             stopHere();
@@ -554,7 +569,7 @@ public class Pusher {
         endHoldEpisode();
         pidMode = true;
         pidPos = getUnwrappedTicks();
-        double vMax = PID_MAX_SPEED_DEG_S * TICKS_PER_REV / 360.0;
+        double vMax = moveMaxSpeedDegS * TICKS_PER_REV / 360.0;
         pidVel = Math.max(-vMax, Math.min(vMax, getVelocityTicksPerSec()));
         pidIntegral = 0.0;
         pidStartTicks = getUnwrappedTicks();
@@ -994,8 +1009,8 @@ public class Pusher {
         long now = System.nanoTime();
         double dt = Math.min(0.1, Math.max(0.001, (now - pidLastNs) * 1e-9));
         pidLastNs = now;
-        double vMax = PID_MAX_SPEED_DEG_S * ticksPerDeg;
-        double aMax = Math.max(1.0, PID_MAX_ACCEL_DEG_S2 * ticksPerDeg);
+        double vMax = moveMaxSpeedDegS * ticksPerDeg;
+        double aMax = Math.max(1.0, moveMaxAccelDegS2 * ticksPerDeg);
 
         // the profile: speed up to vMax, slow down so as to stop on the target
         double rem = targetTicks - pidPos;
@@ -1052,9 +1067,9 @@ public class Pusher {
         boolean wantsMotion = Math.abs(finalErrDeg) > PID_TOL_DEG && (Math.abs(profVelDeg) > 1.0 || arrived);
         boolean stuck = wantsMotion && Math.abs(velDegS) < PID_STUCK_SPEED_DEG_S && Math.abs(errDeg) > PID_STUCK_MIN_ERR_DEG;
         pidBoost = stuck ? Math.min(PID_BOOST_MAX, pidBoost + PID_BOOST_PER_S * dt) : Math.max(0.0, pidBoost - 2.0 * PID_BOOST_PER_S * dt);
-        double power = Math.max(-PID_MAX_POWER, Math.min(PID_MAX_POWER, ff + fb + Math.signum(errDeg) * pidBoost));
+        double power = Math.max(-movePowerCap, Math.min(movePowerCap, ff + fb + Math.signum(errDeg) * pidBoost));
 
-        boolean inTol = arrived && Math.abs(finalErrDeg) <= PID_TOL_DEG && Math.abs(velDegS) <= PID_DONE_SPEED_DEG_S;
+        boolean inTol = arrived && Math.abs(finalErrDeg) <= moveTolDeg && Math.abs(velDegS) <= moveDoneSpeedDegS;
         if (inTol && !pidInTol) pidTolClock.reset();
         pidInTol = inTol;
         boolean settled = inTol && pidTolClock.seconds() >= PID_SETTLE_SEC;

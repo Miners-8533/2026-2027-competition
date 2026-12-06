@@ -33,7 +33,16 @@ public class MixedSalvo {
     /** A stop at a type change is this far past the predicted exit of the last element before it. */
     public static double MARGIN_DEG = 15.0;
     /** The last group's move ends this far past the HOLD the salvo started from (400 = a pollen salvo). */
-    public static double FINISH_DEG = 400.0;
+    public static double FINISH_DEG = 380.0;
+    /**
+     * FAST MOVES (2026-12-05, built, not run): the 21:29 TeleOp run's group moves took 0.9 to 1.6 s for 45 to 208 deg because the arm's profile was limited by its ACCELERATION (400 deg/s2: a 160 deg move is a triangle
+     * that peaks at about 250 deg/s, under the 400 cap), with only 0.3 to 0.5 A drawn. These replace PID_MAX_SPEED_DEG_S, PID_MAX_ACCEL_DEG_S2 and PID_MAX_POWER for the salvo's moves only (the feed-forward at 500 deg/s is
+     * about 0.43 of power at 11 V, so the cap of 0.45 left no room for the feedback). FAST_MOVES false returns to the plain profile. The one-sweep salvos already ran 316 to 580 deg/s.
+     */
+    public static boolean FAST_MOVES = true;
+    public static double MOVE_SPEED_DEG_S = 500.0, MOVE_ACCEL_DEG_S2 = 1000.0, MOVE_MAX_POWER = 0.65;
+    /** The LAST move ends loosely (the arm only has to be clear of the last element; the return to the HOLD follows): arrived within this many degrees and slower than this, no waiting to settle at 1 deg. */
+    public static double TAIL_TOL_DEG = 6.0, TAIL_DONE_SPEED_DEG_S = 120.0;
     /**
      * The LAUNCH-READY angle depends on the load (2026-12-05, user): the arm parks this far short of the FIRST element's predicted exit. The old constant (Pusher.LAUNCH_READY_DEG 141) came from pollen salvos only; for a load with nectar the first element
      * leaves much earlier (NNNN about 75 deg, PNPN 121, PPPP 176; a single element 320 to 338), so 141 would park the arm at or past it. 30 = the worst early exit measured (12 deg, the 2026-12-05 study) + the overshoot of a forward seek (up to 12) + 6.
@@ -225,9 +234,14 @@ public class MixedSalvo {
                 flyLowest = fly.getVelocity();
                 moveClock.reset();
                 wasLow = false;
-                RunLog.event(String.format(Locale.US, "MIXED SALVO group %d of %d (%s): waited %.2f s (servo %s, flywheel %.0f of %.0f%s), the arm goes from %.1f to %.0f",
-                        group + 1, groups.size(), gr.type, waitClock.seconds(), position.target(), fly.getVelocity(), target, band ? "" : ", NOT in its band", moveFromDeg, gr.stopDeg));
-                pusher.startPositionMove(ticksAt(gr.stopDeg));
+                RunLog.event(String.format(Locale.US, "MIXED SALVO group %d of %d (%s): waited %.2f s (servo %s, flywheel %.0f of %.0f%s), the arm goes from %.1f to %.0f (%s)",
+                        group + 1, groups.size(), gr.type, waitClock.seconds(), position.target(), fly.getVelocity(), target, band ? "" : ", NOT in its band", moveFromDeg, gr.stopDeg,
+                        FAST_MOVES ? String.format(Locale.US, "fast move: %.0f deg/s, %.0f deg/s2, power cap %.2f%s", MOVE_SPEED_DEG_S, MOVE_ACCEL_DEG_S2, MOVE_MAX_POWER, lastGroup ? ", loose end" : "") : "plain profile"));
+                if (FAST_MOVES) {
+                    pusher.startPositionMove(ticksAt(gr.stopDeg), MOVE_SPEED_DEG_S, MOVE_ACCEL_DEG_S2, MOVE_MAX_POWER, lastGroup ? TAIL_TOL_DEG : Pusher.PID_TOL_DEG, lastGroup ? TAIL_DONE_SPEED_DEG_S : Pusher.PID_DONE_SPEED_DEG_S);
+                } else {
+                    pusher.startPositionMove(ticksAt(gr.stopDeg));
+                }
                 state = State.MOVE;
             }
             return;

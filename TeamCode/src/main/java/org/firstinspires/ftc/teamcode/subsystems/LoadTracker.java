@@ -35,9 +35,18 @@ public class LoadTracker {
     /** An element is FIRM when its score is at least this far from zero (seconds of one-sided evidence), or it has been in the tracker AGE seconds (a nectar that reads OTHER gains no score). See {@link #isFirm}. */
     public static double FIRM_SEC = 0.30;
     public static double FIRM_AGE_SEC = 0.70;
+    /** An element whose sensor letter has read the OPPOSITE kind for this long without a break is turned round: its score is set to FLIP_TO_SEC on the sensors' side (the 21:29 run kept a phantom nectar at element 2 because
+     * CS2 read a pollen as nectar for about a second, and the sensors had read pollen for 0.5 s when the load was launched). */
+    public static double FLIP_SEC = 0.30;
+    public static double FLIP_TO_SEC = 0.30;
+    /** The launch gate needs the tracker to have been running (not frozen by an arm move) this long, so its answer is not stale. */
+    public static double GATE_ACTIVE_SEC = 0.30;
 
     private final ArrayList<Double> score = new ArrayList<>();
     private final ArrayList<Double> age = new ArrayList<>();   // seconds each element has been in the tracker while it was not frozen
+    private final ArrayList<Double> contra = new ArrayList<>();   // seconds the sensor letter of each element has read the opposite of its kind, without a break
+    private double activeSec = 0.0;   // seconds the tracker has run without being frozen
+    private boolean mismatch = false;   // the settled sensor letters contradict a decided element
     private int count = 0, pendingCount = 0;
     private double pendingSince = 0.0, lastT = Double.NaN;
     private boolean valid = false, steady = true;
@@ -47,6 +56,9 @@ public class LoadTracker {
     public void clear() {
         score.clear();
         age.clear();
+        contra.clear();
+        activeSec = 0.0;
+        mismatch = false;
         count = 0;
         pendingCount = 0;
         lastT = Double.NaN;
@@ -57,6 +69,7 @@ public class LoadTracker {
     public void update(ElementCounter counter, double t, boolean frozen) {
         if (counter == null || !counter.isValid() || frozen) {
             lastT = Double.NaN;
+            activeSec = 0.0;
             valid = counter != null && counter.isValid();
             return;
         }
@@ -66,6 +79,7 @@ public class LoadTracker {
             pendingSince = t;
         }
         lastT = t;
+        activeSec += dt;
         valid = true;
         List<Character> letters = normalize(counter.rawLetters());
         int m = letters.size();
@@ -79,13 +93,21 @@ public class LoadTracker {
         while (score.size() < count) {
             score.add(0.0);
             age.add(0.0);
+            contra.add(0.0);
         }
         while (score.size() > count) {
-            score.remove(score.size() - 1);
-            age.remove(age.size() - 1);
+            // which element went? The back one when the intake took it away again, but the FRONT one when the arm moved it out of the sensors' sight (the 21:29 run lost the front pollen
+            // of PPNP during the launch-ready move and kept PPN where the sensors read PNP): take the end that leaves the better match with the letters now read.
+            int s = score.size();
+            int remove = s - 1;
+            if (count > 0 && s > 1 && mismatchCount(letters, 1, s) < mismatchCount(letters, 0, s - 1)) remove = 0;
+            score.remove(remove);
+            age.remove(remove);
+            contra.remove(remove);
         }
         for (int i = 0; i < age.size(); i++) age.set(i, age.get(i) + dt);
         int k = score.size();
+        mismatch = false;
         if (k == 0 || m == 0) return;
         char[] kind = new char[k];
         if (m <= k) {
@@ -122,6 +144,16 @@ public class LoadTracker {
             double v = score.get(i);
             if (kind[i] == 'P') v = Math.min(CAP_SEC, v + dt);
             else if (kind[i] == 'N') v = Math.max(-CAP_SEC, v - dt);
+            double c = contra.get(i);
+            // one letter per element only (a merged wide nectar is ambiguous): an opposite read that does not stop turns the element round
+            boolean opposite = m == k && steady && ((kind[i] == 'P' && v <= -DECIDE_SEC) || (kind[i] == 'N' && v >= DECIDE_SEC));
+            c = opposite ? c + dt : 0.0;
+            if (opposite) mismatch = true;
+            if (c >= FLIP_SEC) {
+                v = kind[i] == 'P' ? FLIP_TO_SEC : -FLIP_TO_SEC;
+                c = 0.0;
+            }
+            contra.set(i, c);
             score.set(i, v);
         }
         if (steady) {
@@ -131,6 +163,18 @@ public class LoadTracker {
                 RunLog.event(String.format(Locale.US, "LOAD TRACKER: %s (kinds %s, sensors read %s, stack %s)", now.isEmpty() ? "-" : now, kinds().isEmpty() ? "-" : kinds(), counter.sensedLetters().isEmpty() ? "-" : counter.sensedLetters(), counter.slotsCompact()));
             }
         }
+    }
+
+    /** How many of the letters from index `from` on disagree with the tracker's decided elements from..to-1 (an undecided element or an unread letter does not count). */
+    private int mismatchCount(List<Character> letters, int from, int to) {
+        int n = 0;
+        for (int j = 0; j < to - from && j < letters.size(); j++) {
+            char c = letters.get(j);
+            if (c != 'P' && c != 'N') continue;
+            double v = score.get(from + j);
+            if ((c == 'P' && v <= -DECIDE_SEC) || (c == 'N' && v >= DECIDE_SEC)) n++;
+        }
+        return n;
     }
 
     private static boolean compatible(StringBuilder a, StringBuilder b) {
@@ -196,6 +240,16 @@ public class LoadTracker {
             if (Math.abs(score.get(i)) < FIRM_SEC && age.get(i) < FIRM_AGE_SEC) return false;
         }
         return true;
+    }
+
+    /** True when the settled sensor letters contradict a decided element right now (the tracker and the sensors disagree). */
+    public boolean disagreesWithSensors() {
+        return valid && mismatch;
+    }
+
+    /** What the launch gate needs: firm, the tracker has been running (not frozen by an arm move) for GATE_ACTIVE_SEC, and the sensors do not contradict it. */
+    public boolean isFirmForLaunch() {
+        return isFirm() && activeSec >= GATE_ACTIVE_SEC && !mismatch;
     }
 
     /** The number of elements that are not firm yet (for the log). */
