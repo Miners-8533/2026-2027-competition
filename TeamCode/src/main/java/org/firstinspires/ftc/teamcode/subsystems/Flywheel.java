@@ -303,6 +303,13 @@ public class Flywheel {
         boost = on;
     }
 
+    private double boostMarginOverride = Double.NaN;
+
+    /** The boost margin to use instead of BOOST_MARGIN (per kind of element); NaN clears it. */
+    public void setBoostMargin(double margin) {
+        boostMarginOverride = margin;
+    }
+
     public double getTrim() {
         return trim;
     }
@@ -333,7 +340,7 @@ public class Flywheel {
             p = 0.0;
         } else {
             boolean upper = err >= 0.0;
-            p = upper ? center + (boost ? BOOST_MARGIN : UPPER_MARGIN) : center - LOWER_MARGIN;
+            p = upper ? center + (boost ? (Double.isNaN(boostMarginOverride) ? BOOST_MARGIN : boostMarginOverride) : UPPER_MARGIN) : center - LOWER_MARGIN;
             if (ADAPT_ENABLED && !boost && dt > 0.0) {
                 double a = Math.min(1.0, dt / Math.max(0.05, DUTY_TAU_SEC));
                 upperDuty += a * ((upper ? 1.0 : 0.0) - upperDuty);

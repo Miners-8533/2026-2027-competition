@@ -90,7 +90,9 @@ public class ShotConsistencyTest extends LinearOpMode {
     public static double START_TARGET_SPEED = 1500.0, TARGET_COARSE = 50.0, TARGET_FINE = 10.0, MAX_TARGET_SPEED = 2100.0;
     /** SEEDED BAND only: the upper command is raised to center + Flywheel.BOOST_MARGIN from BOOST_PRE_DEG before each element's predicted exit to BOOST_POST_DEG after it. */
     public static boolean BOOST_ENABLED = true;
-    public static double BOOST_PRE_DEG = 20.0, BOOST_POST_DEG = 10.0;
+    /** Per kind (2026-12-06, from the 00:00 and 00:13 runs: the last element's dip bottoms out 20 to 45 deg AFTER its exit, so the 10 deg window ended too soon; the boosted command was 0.93): the margin over the center, and the window from PRE before an element's predicted exit to POST after it. */
+    public static double BOOST_MARGIN_POLLEN = 0.35, BOOST_PRE_POLLEN_DEG = 25.0, BOOST_POST_POLLEN_DEG = 40.0;
+    public static double BOOST_MARGIN_NECTAR = 0.40, BOOST_PRE_NECTAR_DEG = 30.0, BOOST_POST_NECTAR_DEG = 40.0;
     /** POWER MAP run (gamepad 2 Back, or set this true in the Dashboard): open loop at each power from MAP_START to MAP_END, MAP_SETTLE_SEC to settle, MAP_MEASURE_SEC to measure; fits speed = a x (power x volts) - b
      *  and applies Flywheel.SEED_TICKS_PER_VOLT = a, SEED_DEAD_VOLTS = b / a for this run (copy them into Flywheel.java to keep them). */
     public static boolean RUN_POWER_MAP = false;
@@ -628,9 +630,10 @@ public class ShotConsistencyTest extends LinearOpMode {
             if (salvoNow && current != null && mechanisms.pusher != null && ctrl == 2 && boostOn) {
                 double angle = (mechanisms.pusher.getUnwrappedTicks() - current.holdBaseTicks) * 360.0 / Pusher.TICKS_PER_REV;
                 for (int k = 0; k < current.n; k++) {
-                    if (angle >= current.exit[k] - BOOST_PRE_DEG && angle <= current.exit[k] + BOOST_POST_DEG) boostNow = true;
+                    if (angle >= current.exit[k] - (current.kind == 'N' ? BOOST_PRE_NECTAR_DEG : BOOST_PRE_POLLEN_DEG) && angle <= current.exit[k] + (current.kind == 'N' ? BOOST_POST_NECTAR_DEG : BOOST_POST_POLLEN_DEG)) boostNow = true;
                 }
             }
+            fly.setBoostMargin(nectar ? BOOST_MARGIN_NECTAR : BOOST_MARGIN_POLLEN);
             fly.setBoost(boostNow);
             if (!salvoNow && salvoWas && current != null) {
                 salvoNo++;
@@ -767,6 +770,7 @@ public class ShotConsistencyTest extends LinearOpMode {
         fly.setManualPower(-1.0);
         fly.setControlModeOverride(null);
         fly.setBoost(false);
+        fly.setBoostMargin(Double.NaN);
         mechanisms.stopFlywheel();
         mechanisms.update(drive.getPose());
     }

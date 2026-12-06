@@ -26,7 +26,7 @@ Hardware: [robot_design/mechanisms.md](../robot_design/mechanisms.md).
 | Condition | Motor command |
 |---|---|
 | Speed more than `FULL_AUTH_FRACTION` 0.06 below the target | full power |
-| Speed within 6 percent, at or below the target | center + `UPPER_MARGIN` 0.10 (center + `BOOST_MARGIN` 0.30 while `setBoost(true)`, which also freezes the trim) |
+| Speed within 6 percent, at or below the target | center + `UPPER_MARGIN` 0.10 (center + `BOOST_MARGIN` 0.30, or the margin set with `setBoostMargin`, while `setBoost(true)`, which also freezes the trim) |
 | Speed within 6 percent, above the target | center - `LOWER_MARGIN` 0.06 |
 | Speed more than 6 percent above the target | 0 |
 
