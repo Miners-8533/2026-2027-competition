@@ -500,6 +500,15 @@ public class PollenCameraCalibration extends LinearOpMode {
             }
         }
         RunLog.event("CAL FIT " + line + (stopped.isEmpty() ? "" : " | the run did not finish: " + stopped));
+        if (hasCamera && !samples.isEmpty()) {
+            // 2026-12-06: with the pollen placed exactly, the lens position is fitted instead (the pollen held where it was placed): the angles then do not hide a sideways lens offset
+            PollenCameraFit.Result l = PollenCameraFit.fitEitherTySign(samples, PollenCameraFit.startValues(mount, pollenField.position.x, pollenField.position.y), PollenCameraFit.anglesAndLens(), pollenRadius,
+                    PRIOR_DEG_PER_IN, new boolean[1]);
+            if (l.problem.isEmpty()) {
+                RunLog.event(String.format(Locale.US, "CAL FIT LENS (the pollen exactly at its place): PITCH_DOWN_DEG %.2f, YAW_DEG %.2f, ROLL_DEG %.2f, LENS_LEFT_IN %.2f, LENS_HEIGHT_IN %.2f, LENS_FWD_IN %.2f | %s (check the lens values with a tape: height is the least certain, it is 0.9 alike to the pitch)",
+                        l.values[PollenCameraFit.PITCH], l.values[PollenCameraFit.YAW], l.values[PollenCameraFit.ROLL], l.values[PollenCameraFit.LEFT], l.values[PollenCameraFit.HEIGHT], l.values[PollenCameraFit.FWD], l.summary()));
+            }
+        }
         return line;
     }
 }

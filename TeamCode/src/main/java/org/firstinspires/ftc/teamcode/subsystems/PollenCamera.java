@@ -42,9 +42,9 @@ public final class PollenCamera {
 
     // ---- the mount: PLACEHOLDERS (2026-12-03, the camera is not mounted yet). The lens position comes from CAD or a tape; the three angles come from the Pollen Camera Calibration opmode. ----
     /** Where the lens is in the robot frame: ahead of the robot's origin, to its left, above the tiles (inches). */
-    public static double LENS_FWD_IN = 3.0, LENS_LEFT_IN = 0.0, LENS_HEIGHT_IN = 16.0;
+    public static double LENS_FWD_IN = 1.8, LENS_LEFT_IN = 4.4, LENS_HEIGHT_IN = 12.0;   // 2026-12-06: FITTED from the first calibration run with the pollen held exactly at (0, 48) (residual 0.22 deg rms); NOT measured: check with a tape (the height is 0.93 alike to the pitch; the lens left is 4.2 to 5.1 whatever height is assumed)
     /** How the camera is turned: down, to the left, and rolled (its left side higher), degrees. */
-    public static double PITCH_DOWN_DEG = 25.0, YAW_DEG = 0.0, ROLL_DEG = 0.0;
+    public static double PITCH_DOWN_DEG = 22.7, YAW_DEG = -2.8, ROLL_DEG = -1.9;   // 2026-12-06: fitted together with the lens position above; to be refitted after the pipeline change
     /** The picture's full angles of view (the Limelight 3A's data sheet). */
     public static double HFOV_DEG = 54.5, VFOV_DEG = 42.0;
     /** A pollen is a 2.8 in ball (the AndyMark product page); it is seen at the height of its center. */

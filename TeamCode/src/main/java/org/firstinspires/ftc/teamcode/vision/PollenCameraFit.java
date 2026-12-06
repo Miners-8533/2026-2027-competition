@@ -74,6 +74,13 @@ public final class PollenCameraFit {
         return free;
     }
 
+    /** The choice when the pollen's place is exact (2026-12-06): the three angles and the lens position (left, height, forward), the pollen held where it was placed. Needs looks from several distances. */
+    public static boolean[] anglesAndLens() {
+        boolean[] free = new boolean[COUNT];
+        free[PITCH] = free[YAW] = free[ROLL] = free[LEFT] = free[HEIGHT] = free[FWD] = true;
+        return free;
+    }
+
     /** The starting values of a fit from a mount and where the pollen was placed. */
     public static double[] startValues(PollenCameraModel.Mount m, double pollenX, double pollenY) {
         double[] v = new double[COUNT];
