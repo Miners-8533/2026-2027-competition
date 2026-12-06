@@ -44,6 +44,14 @@ public class MixedSalvo {
     /** The LAST move ends loosely (the arm only has to be clear of the last element; the return to the HOLD follows): arrived within this many degrees and slower than this, no waiting to settle at 1 deg. */
     public static double TAIL_TOL_DEG = 6.0, TAIL_DONE_SPEED_DEG_S = 120.0;
     /**
+     * EARLY FLIP (2026-12-05, built, not run): at a type change the servo and the flywheel's new speed used to be commanded only after the arm had stopped and settled (0.2 to 0.3 s in the 21:29 log), and then the salvo
+     * waited 0.3 to 0.7 s for the servo's travel and for the flywheel to reach its band (nectar to pollen: the wheel has to coast down 100 ticks/s). Now both are commanded together when the arm comes within
+     * EARLY_FLIP_DEG of the group's stop (the last exit + MARGIN, so at least 11 deg past the predicted exit with the default), while it is still decelerating; the next group starts as soon as the move has settled and
+     * the servo and the band are ready. EARLY_FLIP false returns to commanding both after the settle.
+     */
+    public static boolean EARLY_FLIP = true;
+    public static double EARLY_FLIP_DEG = 4.0;
+    /**
      * The LAUNCH-READY angle depends on the load (2026-12-05, user): the arm parks this far short of the FIRST element's predicted exit. The old constant (Pusher.LAUNCH_READY_DEG 141) came from pollen salvos only; for a load with nectar the first element
      * leaves much earlier (NNNN about 75 deg, PNPN 121, PPPP 176; a single element 320 to 338), so 141 would park the arm at or past it. 30 = the worst early exit measured (12 deg, the 2026-12-05 study) + the overshoot of a forward seek (up to 12) + 6.
      */
@@ -86,7 +94,7 @@ public class MixedSalvo {
     private boolean settledSeen = false, lastStopPassed = false;
     private final ElapsedTime waitClock = new ElapsedTime(), settledClock = new ElapsedTime(), runClock = new ElapsedTime(), moveClock = new ElapsedTime(), lowClock = new ElapsedTime();
     private double moveFromDeg = 0.0, flyBefore = 0.0, flyLowest = 0.0, seconds = Double.NaN;
-    private boolean wasLow = false;
+    private boolean wasLow = false, earlyFlipped = false;
     private String result = "-";
 
     public MixedSalvo(Pusher pusher, Flywheel fly, FlywheelPosition position) {
@@ -180,7 +188,8 @@ public class MixedSalvo {
     }
 
     private void beginWait() {
-        position.set(groups.get(group).type);
+        position.set(groups.get(group).type);   // already there after an early flip (no new command)
+        earlyFlipped = false;
         settledSeen = false;
         waitClock.reset();
         state = State.WAIT;
@@ -216,7 +225,8 @@ public class MixedSalvo {
     public void update(double pollenSpeed, double nectarSpeed) {
         if (!isActive()) return;
         Group gr = groups.get(group);
-        double target = speedFor(gr.type, pollenSpeed, nectarSpeed);
+        double ownTarget = speedFor(gr.type, pollenSpeed, nectarSpeed);
+        double target = earlyFlipped && group + 1 < groups.size() ? speedFor(groups.get(group + 1).type, pollenSpeed, nectarSpeed) : ownTarget;   // after the early flip the flywheel already goes to the next group's speed
         fly.setTargetVelocity(target);
         boolean lastGroup = group == groups.size() - 1;
 
@@ -255,12 +265,21 @@ public class MixedSalvo {
             seconds = runClock.seconds();
             RunLog.event(String.format(Locale.US, "MIXED SALVO: the arm passed the last element's stop (%.0f deg) %.2f s after the first move", predictedExitDeg(order, gr.last) + MARGIN_DEG, seconds));
         }
-        boolean low = vel < STALL_FRACTION * target;
+        if (EARLY_FLIP && !lastGroup && !earlyFlipped && turned() >= gr.stopDeg - EARLY_FLIP_DEG) {
+            earlyFlipped = true;
+            FlywheelPosition.Element next = groups.get(group + 1).type;
+            position.set(next);
+            target = speedFor(next, pollenSpeed, nectarSpeed);
+            fly.setTargetVelocity(target);
+            RunLog.event(String.format(Locale.US, "MIXED SALVO early flip: the arm is at %.1f deg, %.1f short of the group %d stop (%.0f); the servo goes to %s and the flywheel to %.0f ticks/s now (flywheel %.0f)",
+                    turned(), gr.stopDeg - turned(), group + 1, gr.stopDeg, next, target, vel));
+        }
+        boolean low = vel < STALL_FRACTION * ownTarget;
         if (low && !wasLow) lowClock.reset();
         wasLow = low;
         if (low && lowClock.seconds() >= STALL_SEC) {
             pusher.cancelMove();
-            finish(State.FAILED, String.format(Locale.US, "the flywheel STALLED (%.0f of %.0f ticks/s) in group %d of %d (%s), the arm stopped at %.1f deg past the HOLD: an element is jammed in the wheel", vel, target, group + 1, groups.size(), gr.type, turned()));
+            finish(State.FAILED, String.format(Locale.US, "the flywheel STALLED (%.0f of %.0f ticks/s) in group %d of %d (%s), the arm stopped at %.1f deg past the HOLD: an element is jammed in the wheel", vel, ownTarget, group + 1, groups.size(), gr.type, turned()));
             return;
         }
         if (pusher.isPositionMoveActive()) return;

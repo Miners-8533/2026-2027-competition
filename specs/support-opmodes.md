@@ -20,6 +20,7 @@ Opmodes that are not run in matches: checks, tuners, studies and build aids. Eac
 | Mixed Launch Study (restored 2026-12-04) | Bring-up | yes | bringup |
 | Mixed Salvo Test (2026-12-05) | Bring-up | yes | bringup |
 | Pusher Index Test (restored 2026-12-04) | Bring-up | yes | bringup |
+| Pusher Open Loop Study (2026-12-05, built, not run) | Bring-up | yes | bringup |
 | Pollen Camera Calibration (a prototype, 2026-12-03) | Bring-up | yes | bringup |
 | Launcher Offset Finder | Bring-up | hidden | bringup |
 | Pinpoint Push Test | Bring-up | hidden | bringup |
