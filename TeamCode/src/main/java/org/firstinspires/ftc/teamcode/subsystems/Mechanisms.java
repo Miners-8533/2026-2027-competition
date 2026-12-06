@@ -1979,7 +1979,10 @@ public class Mechanisms {
         }
         LoopProfiler.stop("mech.intake", profiledIntake);
         long profiledFlywheel = LoopProfiler.start();
-        if (flywheel != null) flywheel.update();
+        if (flywheel != null) {
+            flywheel.setBatteryVolts(RunLog.batteryVolts());
+            flywheel.update();
+        }
         LoopProfiler.stop("mech.flywheel", profiledFlywheel);
         if (flywheel != null && flywheel.isEncoderLost() && !flywheelLostSeen) {
             flywheelLostSeen = true;

@@ -258,6 +258,91 @@ public class Flywheel {
         return manualPower > 0.0 && getFilteredVelocity() >= MANUAL_MIN_SPEED && steadyClock.seconds() >= MANUAL_STEADY_SEC;
     }
 
+    /**
+     * SEEDED BAND (2026-12-05): an alternative to the bang-bang, chosen by CONTROL_MODE ("BANG_BANG" is the default and unchanged; the Shot Consistency Test can switch a run with
+     * setControlModeOverride). The motor command is a band around a SEED, the power the open-loop map says holds the setpoint at the battery voltage now:
+     * seed = (target / SEED_TICKS_PER_VOLT + SEED_DEAD_VOLTS) / volts (the 2026-12-05 open-loop map at 12.3 V: speed = 230.9 x (power x volts - 1.44 V)). center = seed + trim, where the
+     * trim slowly follows the duty of the upper state (to 50 percent) so a hot motor or a wrong map is absorbed. At or below the setpoint the command is center + UPPER_MARGIN, above it center -
+     * LOWER_MARGIN; more than FULL_AUTH_FRACTION below it is full power (spin-up, a big dip) and more than FULL_AUTH_FRACTION above it is zero. Margins are small so the wheel is never driven
+     * hard and the lagged speed readout cannot make it overshoot as far as the bang-bang's 1.0 does. setBoost(true) (the element-boost window of the shot test) raises the upper command to
+     * center + BOOST_MARGIN, to catch the dip as an element enters the wheel.
+     */
+    public static String CONTROL_MODE = "BANG_BANG";
+    public static double SEED_TICKS_PER_VOLT = 230.9, SEED_DEAD_VOLTS = 1.44;
+    public static double UPPER_MARGIN = 0.10, LOWER_MARGIN = 0.06, BOOST_MARGIN = 0.30, FULL_AUTH_FRACTION = 0.06;
+    public static boolean ADAPT_ENABLED = true;
+    /** Trim change per second at a 100 percent duty error (the duty is 0 to 1, the error duty - 0.5), and the limit of the trim. */
+    public static double ADAPT_GAIN = 0.10, TRIM_MAX = 0.15, DUTY_TAU_SEC = 0.6;
+    private String modeOverride = null;
+    private double batteryVolts = Double.NaN;
+    private boolean boost = false;
+    private double trim = 0.0, upperDuty = 0.5;
+    private final ElapsedTime seedClock = new ElapsedTime();
+    private boolean seedClockStarted = false;
+    private double lastSeed = 0.0;
+
+    /** Battery volts for the seed (the log's once-a-second reading); ignored while NaN or below 5 V (12 V is used then). */
+    public void setBatteryVolts(double volts) {
+        batteryVolts = volts;
+    }
+
+    /** null clears the override (CONTROL_MODE is used). */
+    public void setControlModeOverride(String mode) {
+        modeOverride = mode;
+    }
+
+    public String getControlMode() {
+        return modeOverride != null ? modeOverride : CONTROL_MODE;
+    }
+
+    public boolean isSeededBand() {
+        return "SEEDED_BAND".equals(getControlMode());
+    }
+
+    public void setBoost(boolean on) {
+        boost = on;
+    }
+
+    public double getTrim() {
+        return trim;
+    }
+
+    public void resetTrim() {
+        trim = 0.0;
+        upperDuty = 0.5;
+    }
+
+    public double getSeedPower() {
+        return lastSeed;
+    }
+
+    private double seededPower(double v) {
+        double volts = (Double.isNaN(batteryVolts) || batteryVolts < 5.0) ? 12.0 : batteryVolts;
+        double dt = seedClockStarted ? Math.min(0.2, seedClock.seconds()) : 0.0;
+        seedClock.reset();
+        seedClockStarted = true;
+        double seed = (targetVelocity / SEED_TICKS_PER_VOLT + SEED_DEAD_VOLTS) / volts;
+        seed = Math.max(0.0, Math.min(1.0, seed));
+        lastSeed = seed;
+        double center = Math.max(0.0, Math.min(1.0, seed + trim));
+        double err = (targetVelocity - v) / targetVelocity;   // positive = below the setpoint
+        double p;
+        if (err > FULL_AUTH_FRACTION) {
+            p = 1.0;
+        } else if (err < -FULL_AUTH_FRACTION) {
+            p = 0.0;
+        } else {
+            boolean upper = err >= 0.0;
+            p = upper ? center + (boost ? BOOST_MARGIN : UPPER_MARGIN) : center - LOWER_MARGIN;
+            if (ADAPT_ENABLED && !boost && dt > 0.0) {
+                double a = Math.min(1.0, dt / Math.max(0.05, DUTY_TAU_SEC));
+                upperDuty += a * ((upper ? 1.0 : 0.0) - upperDuty);
+                trim = Math.max(-TRIM_MAX, Math.min(TRIM_MAX, trim + ADAPT_GAIN * (upperDuty - 0.5) * dt));
+            }
+        }
+        return Math.max(0.0, Math.min(1.0, p));
+    }
+
     /** True once the speed sensor has been judged dead (latched for the rest of the run): the flywheel then runs open loop at a fixed power. */
     public boolean isEncoderLost() {
         return encoderLost;
@@ -379,6 +464,8 @@ public class Flywheel {
             setPower(0.0);
         } else if (openLoop) {
             setPower(Math.max(0.0, Math.min(1.0, encoderLost ? lostPower() : targetVelocity / OPEN_LOOP_TOP_SPEED)));
+        } else if (isSeededBand()) {
+            setPower(seededPower(velocity));
         } else if (velocity > targetVelocity) {
             setPower(Math.max(0.0, Math.min(1.0, FEED_FORWARD)));
         } else {

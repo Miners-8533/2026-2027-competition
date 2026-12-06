@@ -21,6 +21,17 @@ Hardware: [robot_design/mechanisms.md](../robot_design/mechanisms.md).
 - **It does not wait for the speed to recover between elements.** Readiness is judged once, before the first element of a salvo; the pusher sets the spacing of the rest.
 - The motor is written only when the command changes. The motor current is refreshed every 250 ms for display and logging.
 
+**Seeded band (alternative control law, 2026-12-05, built, not run).** `Flywheel.CONTROL_MODE` is `"BANG_BANG"` (the default, the table above, so the TeleOp is unchanged) or `"SEEDED_BAND"`; `setControlModeOverride` lets an opmode (the Shot Consistency Test) switch a run. The battery voltage comes from `setBatteryVolts` (`Mechanisms` passes the log's once-a-second reading before each update; 12 V is used while it is unknown). The seed is the power the open-loop map says holds the target: seed = (target / `SEED_TICKS_PER_VOLT` 230.9 + `SEED_DEAD_VOLTS` 1.44) / volts (the 2026-12-05 map at 12.3 V only: speed = 230.9 x (power x volts - 1.44 V)). center = seed + trim; the trim follows the duty of the upper state toward 50 percent (`ADAPT_GAIN` 0.10 per second at full error, limit `TRIM_MAX` 0.15, duty time constant `DUTY_TAU_SEC` 0.6) so a wrong map or a warm motor is absorbed.
+
+| Condition | Motor command |
+|---|---|
+| Speed more than `FULL_AUTH_FRACTION` 0.06 below the target | full power |
+| Speed within 6 percent, at or below the target | center + `UPPER_MARGIN` 0.10 (center + `BOOST_MARGIN` 0.30 while `setBoost(true)`, which also freezes the trim) |
+| Speed within 6 percent, above the target | center - `LOWER_MARGIN` 0.06 |
+| Speed more than 6 percent above the target | 0 |
+
+The commands are never far from the hold power, so the lagged, 20 ticks/s-step speed readout cannot throw the wheel as far as the bang-bang's 1.0 does. A toy simulation (first-order wheel, 3-loop sensor lag, 11.5 V) gave a steady-state spread of about 80 ticks/s against about 330 for the bang-bang, and the trim recovered a 10 percent wrong map within the run; not checked on the robot. `getTrim`, `getSeedPower`, `resetTrim` are for the log. Whether it beats the bang-bang inside a salvo is for the Shot Consistency Test to show.
+
 **Filtered speed.** The mean of the last 5 loop readings. Readiness and the launch band use it.
 
 | Test | True when |
@@ -60,6 +71,8 @@ with base power 0.40 for base speed 1350 ticks/s and top speed 2200 ticks/s. The
 | Recovery: speed at least / for / at most | 50 percent of target / 1.0 s / 2 times |
 | Open loop top speed / ready after | 2200 ticks/s / 1.5 s |
 | Current refresh | 250 ms |
+| Seeded band (off by default): ticks per volt / dead volts | 230.9 / 1.44 (12.3 V map only) |
+| Seeded band: upper / lower / boost margin / full-power fraction | 0.10 / 0.06 / 0.30 / 0.06 |
 
 ## 4. Flywheel position servo
 
