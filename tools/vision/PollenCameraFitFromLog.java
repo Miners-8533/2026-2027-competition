@@ -58,7 +58,8 @@ public final class PollenCameraFitFromLog {
      * the sightings of the different looks that land within 4 in of each other are one pollen. The calibration pollen itself is left out. A pollen seen from the near looks counts for more (the
      * floor position of a far blob is less sure: 1 deg of error is about 5 in at 64 in).
      */
-    static void otherPollen(File log, List<Look> looks, PollenCameraModel model, double sign, double pollenX, double pollenY) throws IOException {
+    static void otherPollen(File log, List<Look> looks, PollenCameraModel model, double sign, double pollenX, double pollenY, String title, String prefix, int pipeline) throws IOException {
+        final int off = pipeline >= 0 ? 1 : 0;   // the CALNECTAR lines have the pipeline as their first value
         List<double[]> seen = new ArrayList<>();   // field x, y, weight, area, look, frames fraction
         int blobLines = 0;
         try (BufferedReader in = new BufferedReader(new FileReader(log))) {
@@ -66,12 +67,13 @@ public final class PollenCameraFitFromLog {
             while ((line = in.readLine()) != null) {
                 if (!line.startsWith("E,")) continue;
                 String[] p = line.split(",", 3);
-                if (p.length < 3 || !p[2].startsWith("CALBLOB,")) continue;
+                if (p.length < 3 || !p[2].startsWith(prefix + ",")) continue;
                 String[] f = p[2].split(",");
-                if (f.length < 14) continue;
+                if (f.length < 14 + off) continue;
+                if (off == 1 && (int) num(f[1]) != pipeline) continue;
                 blobLines++;
-                int number = (int) num(f[1]);
-                double count = num(f[2]), frames = num(f[3]), tx = num(f[4]), ty = num(f[5]), area = num(f[6]);
+                int number = (int) num(f[1 + off]);
+                double count = num(f[2 + off]), frames = num(f[3 + off]), tx = num(f[4 + off]), ty = num(f[5 + off]), area = num(f[6 + off]);
                 if (count < Math.max(2.0, 0.3 * frames)) continue;   // a flicker of a frame or two
                 Look k = null;
                 for (Look c : looks) if (c.number == number) k = c;
@@ -86,9 +88,9 @@ public final class PollenCameraFitFromLog {
                 seen.add(new double[]{fld[0], fld[1], 1.0 / (range * range), area, number, count / Math.max(1.0, frames)});
             }
         }
-        System.out.println("\nOTHER POLLEN IN VIEW (" + blobLines + " CALBLOB lines in the log):");
+        System.out.println("\n" + title + " (" + blobLines + " " + prefix + " lines in the log):");
         if (blobLines == 0) {
-            System.out.println("  none: this log has no CALBLOB lines (a run before 2026-12-06 saved only the first blob).");
+            System.out.println("  none: this log has no such lines (an older run, or the scan was off or saw none).");
             return;
         }
         List<List<double[]>> groups = new ArrayList<>();
@@ -118,7 +120,7 @@ public final class PollenCameraFitFromLog {
             rows.add(String.format(Locale.US, "%4d  %+7.1f  %+7.1f   %d (looks %s)   %.1f in    %.4f", n, mx, my, lookSet.size(), lookSet.size() > 6 ? lookSet.iterator().next() + " ..." : lookSet.toString(), spread, area / g.size()));
         }
         for (String s : rows) System.out.println(s);
-        System.out.println(String.format(Locale.US, "  %d other pollen seen in two or more looks; %d single-look sightings left out. Positions assume the floor (a pollen on another pollen, or off the floor, is wrong).", n, groups.size() - n));
+        System.out.println(String.format(Locale.US, "  %d seen in two or more looks; %d single-look sightings left out. Positions assume the ball sits on the floor (one on another ball, or off the floor, is wrong).", n, groups.size() - n));
     }
 
     /** Prints the report; returns the fit (null when the log has no usable look). {@code delayOut[0]} gets the delay in seconds when the log has a turning test. */
@@ -210,7 +212,11 @@ public final class PollenCameraFitFromLog {
         System.out.println("\nFIT: " + r.summary());
         PollenCameraFit.Result lens = PollenCameraFit.fitWithTySign(samples, start, PollenCameraFit.anglesAndLens(), radius, 0.25, flipped[0]);
         if (lens.problem.isEmpty()) System.out.println("FIT WITH THE POLLEN EXACTLY AT ITS PLACE (lens position fitted): " + lens.summary());
-        otherPollen(log, looks, new PollenCameraModel(lens.problem.isEmpty() ? lens.mount() : r.mount(), radius), flipped[0] ? -1.0 : 1.0, pollenX, pollenY);
+        PollenCameraModel.Mount fittedMount = lens.problem.isEmpty() ? lens.mount() : r.mount();
+        otherPollen(log, looks, new PollenCameraModel(fittedMount, radius), flipped[0] ? -1.0 : 1.0, pollenX, pollenY, "OTHER POLLEN IN VIEW", "CALBLOB", -1);
+        // the nectar scan (2026-12-06): pipeline 1 red, 2 blue; a nectar is a 3.6 in ball, so its center is 1.8 in up
+        otherPollen(log, looks, new PollenCameraModel(fittedMount, 1.8), flipped[0] ? -1.0 : 1.0, Double.NaN, Double.NaN, "RED NECTAR IN VIEW (pipeline 1)", "CALNECTAR", 1);
+        otherPollen(log, looks, new PollenCameraModel(fittedMount, 1.8), flipped[0] ? -1.0 : 1.0, Double.NaN, Double.NaN, "BLUE NECTAR IN VIEW (pipeline 2)", "CALNECTAR", 2);
         if (!r.problem.isEmpty()) return r;
         double sign = flipped[0] ? -1.0 : 1.0;
         if (flipped[0]) System.out.println("  The camera's ty has the OTHER sign than the opmode took (" + tySign + "): flip PollenCamera.TY_UP_POSITIVE.");

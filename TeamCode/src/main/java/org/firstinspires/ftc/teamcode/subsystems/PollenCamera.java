@@ -34,6 +34,10 @@ public final class PollenCamera {
     public static final String DEVICE_NAME = "limelight";
     /** The Limelight pipeline (0 to 9) that finds yellow pollen, and how often the hub asks the camera for its result. */
     public static int PIPELINE_INDEX = 0, POLL_HZ = 100;
+    /** The other pipelines set up in the camera's web interface (2026-12-06): red nectar and blue nectar. Pipeline 0 is the yellow pollen. */
+    public static int PIPELINE_RED_NECTAR = 1, PIPELINE_BLUE_NECTAR = 2;
+    /** A nectar is a 3.6 in ball (the AndyMark product page); it is seen at the height of its center. */
+    public static double NECTAR_DIAMETER_IN = 3.6;
     /**
      * The sign of a single blob's ty: true = positive when the blob is ABOVE the picture's center (the theory page of the documentation), false = positive below it (its results specification).
      * The calibration's fit reports which one the camera really uses; set this to match.
@@ -42,9 +46,9 @@ public final class PollenCamera {
 
     // ---- the mount: PLACEHOLDERS (2026-12-03, the camera is not mounted yet). The lens position comes from CAD or a tape; the three angles come from the Pollen Camera Calibration opmode. ----
     /** Where the lens is in the robot frame: ahead of the robot's origin, to its left, above the tiles (inches). */
-    public static double LENS_FWD_IN = 1.8, LENS_LEFT_IN = 4.4, LENS_HEIGHT_IN = 12.0;   // 2026-12-06: FITTED from the first calibration run with the pollen held exactly at (0, 48) (residual 0.22 deg rms); NOT measured: check with a tape (the height is 0.93 alike to the pitch; the lens left is 4.2 to 5.1 whatever height is assumed)
+    public static double LENS_FWD_IN = 2.15, LENS_LEFT_IN = 4.19, LENS_HEIGHT_IN = 11.51;   // 2026-12-06: FITTED (not measured) from the calibration run of 01:36 with three known pollen: (0, 48), the loading zone corner (23.9, 59.1) and the middle of the tile at (36, 36) (the last placed by eye); residual 0.52 deg rms; the calibration pollen alone gave 1.82 / 4.14 / 11.92 (0.9 in rms near, 4 in short at 60 in); height and pitch are 0.9 alike
     /** How the camera is turned: down, to the left, and rolled (its left side higher), degrees. */
-    public static double PITCH_DOWN_DEG = 22.7, YAW_DEG = -2.8, ROLL_DEG = -1.9;   // 2026-12-06: fitted together with the lens position above; to be refitted after the pipeline change
+    public static double PITCH_DOWN_DEG = 22.03, YAW_DEG = -3.21, ROLL_DEG = -1.84;   // 2026-12-06: fitted together with the lens position above (the calibration pollen alone: 22.62 / -2.80 / -1.95)
     /** The picture's full angles of view (the Limelight 3A's data sheet). */
     public static double HFOV_DEG = 54.5, VFOV_DEG = 42.0;
     /** A pollen is a 2.8 in ball (the AndyMark product page); it is seen at the height of its center. */
@@ -107,6 +111,15 @@ public final class PollenCamera {
             RunLog.event(String.format(Locale.US, "LIMELIGHT started: pipeline %d asked for, polled at %d Hz | %s", PIPELINE_INDEX, POLL_HZ, statusText()));
         } catch (RuntimeException e) {
             RunLog.event("LIMELIGHT start FAILED: " + e);
+        }
+    }
+
+    /** Asks the camera to run another pipeline; the frames that follow say which one made them ({@link Frame#pipelineIndex}), the first ones may still be from the old one. False when the call failed. */
+    public boolean setPipeline(int index) {
+        try {
+            return limelight.pipelineSwitch(index);
+        } catch (RuntimeException e) {
+            return false;
         }
     }
 

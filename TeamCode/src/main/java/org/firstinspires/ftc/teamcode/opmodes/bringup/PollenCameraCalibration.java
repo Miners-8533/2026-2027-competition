@@ -79,6 +79,14 @@ public class PollenCameraCalibration extends LinearOpMode {
     /** Camera frames averaged per look, and how long a look may take. */
     public static int FRAMES = 10;
     public static double LOOK_TIMEOUT_SEC = 2.0;
+    /**
+     * NECTAR SCAN (2026-12-06, built, not run): after the pollen look at every stop the camera is switched to the red nectar pipeline (PollenCamera.PIPELINE_RED_NECTAR) and then the blue one, the robot
+     * still, and NECTAR_FRAMES frames of each are read (at most NECTAR_STAGE_TIMEOUT_SEC each, the switch included); the pollen pipeline is selected again for the next look. The calibration fit
+     * only uses the pollen. CALNECTAR lines (a pipeline, a look, a blob group) and CALSCAN lines (how long the switch took) go to the log; the PC tool lists where the nectar are.
+     */
+    public static boolean NECTAR_SCAN = true;
+    public static int NECTAR_FRAMES = 6;
+    public static double NECTAR_STAGE_TIMEOUT_SEC = 1.2;
     /** A look counts for the fit only when the blob is at least this far inside the picture: a ball cut by the picture's edge has its center in the wrong place. */
     public static double EDGE_MARGIN_DEG = 4.0;
     /** With several yellow blobs: false = the camera's own first (its sort mode, by default the largest), true = the one nearest to where the pollen should be for the assumed mount. */
@@ -105,7 +113,7 @@ public class PollenCameraCalibration extends LinearOpMode {
 
     private enum Kind { LOOK, TURN, HOME }
 
-    private enum Phase { PAUSED, DRIVE, SETTLE, LOOK, TURN, BACK_IN, DONE, STOPPED }
+    private enum Phase { PAUSED, DRIVE, SETTLE, LOOK, SCAN_RED, SCAN_BLUE, TURN, BACK_IN, DONE, STOPPED }
 
     private static final class Step {
         final Kind kind;
@@ -235,6 +243,10 @@ public class PollenCameraCalibration extends LinearOpMode {
         ElapsedTime still = new ElapsedTime(), look = new ElapsedTime(), phaseClock = new ElapsedTime();
         // the look in progress
         int frames = 0, misses = 0, maxBlobs = 0;
+        final List<double[]> scanBlobs = new ArrayList<>();   // the nectar scan in progress: every blob of every frame of the pipeline asked for
+        ElapsedTime scanClock = new ElapsedTime();
+        int scanFrames = 0, scanWithBlob = 0, scanMax = 0, scanLook = 0;
+        double scanFirstSec = Double.NaN;
         final List<double[]> lookBlobs = new ArrayList<>();   // every blob of every frame of the look: tx, ty, area, width px, height px (2026-12-06: the other pollen in view are located too)
         double sTx = 0, sTy = 0, sTx2 = 0, sTy2 = 0, sTa = 0, sW = 0, sH = 0, sCap = 0, sTgt = 0, sParse = 0, sStale = 0, sTxC = 0, sTyC = 0;
         int nSize = 0;
@@ -294,6 +306,7 @@ public class PollenCameraCalibration extends LinearOpMode {
                         leg = null;
                         still.reset();
                         phaseClock.reset();
+                        if (camera != null && NECTAR_SCAN) camera.setPipeline(PollenCamera.PIPELINE_INDEX);   // the pollen again (the scan left the blue nectar on)
                         if (step.kind == Kind.HOME) {
                             phase = Phase.BACK_IN;
                         } else if (step.kind == Kind.TURN) {
@@ -321,7 +334,7 @@ public class PollenCameraCalibration extends LinearOpMode {
                     Pose2d pose = drive.getPose();
                     double[] rel = PollenCameraModel.fieldToRobot(pose.position.x, pose.position.y, pose.heading.toDouble(), pollenField.position.x, pollenField.position.y);
                     PollenCameraModel.Picture pred = model.project(rel[0], rel[1]);
-                    if (newFrame) {
+                    if (newFrame && (frame.pipelineIndex < 0 || frame.pipelineIndex == PollenCamera.PIPELINE_INDEX)) {   // not the frames of a pipeline that has not switched away yet
                         if (frame.valid && frame.blobs.length > 0) {
                             PollenCamera.Blob b = frame.blobs[0];
                             if (PICK_NEAREST_TO_PREDICTED && pred.inFront) {
@@ -381,7 +394,7 @@ public class PollenCameraCalibration extends LinearOpMode {
                                 si + 1, step.label.replace(',', ' '), pose.position.x, pose.position.y, pose.heading.toDegrees(), rel[0], rel[1], pred.txDeg, pred.tyDeg, frames, frames + misses,
                                 seen ? tx : Double.NaN, seen ? ty : Double.NaN, txSd, tySd, sTa / n, nSize > 0 ? sW / nSize : Double.NaN, nSize > 0 ? sH / nSize : Double.NaN, maxBlobs,
                                 sCap / n, sTgt / n, sParse / n, sStale / n, sTxC / n, sTyC / n, inside ? 1 : 0));
-                        if (camera != null) logLookBlobs(si + 1, pose, model, pollenField, lookBlobs, frames + misses);
+                        if (camera != null) logLookBlobs("CALBLOB", si + 1, pose, model, pollenField, lookBlobs, frames + misses);
                         if (seen) looksWithCamera++;
                         if (inside) {
                             fitSamples.add(new PollenCameraFit.Sample(pose.position.x, pose.position.y, pose.heading.toDouble(), tx, ty));
@@ -390,8 +403,45 @@ public class PollenCameraCalibration extends LinearOpMode {
                         last = String.format(Locale.US, "%s: %.1f in, %s", step.label, range, camera == null ? String.format(Locale.US, "predicted tx %+.1f ty %+.1f", pred.txDeg, pred.tyDeg)
                                 : seen ? String.format(Locale.US, "tx %+.1f ty %+.1f (predicted %+.1f %+.1f)", tx, ty, pred.txDeg, pred.tyDeg) : "NOT SEEN");
                         si++;
-                        phase = Phase.DRIVE;
-                        leg = null;
+                        if (camera != null && NECTAR_SCAN) {
+                            scanLook = si;
+                            phase = Phase.SCAN_RED;
+                            camera.setPipeline(PollenCamera.PIPELINE_RED_NECTAR);
+                            scanClock.reset();
+                            scanBlobs.clear();
+                            scanFrames = scanWithBlob = scanMax = 0;
+                            scanFirstSec = Double.NaN;
+                        } else {
+                            phase = Phase.DRIVE;
+                            leg = null;
+                        }
+                    }
+                } else if (phase == Phase.SCAN_RED || phase == Phase.SCAN_BLUE) {
+                    int want = phase == Phase.SCAN_RED ? PollenCamera.PIPELINE_RED_NECTAR : PollenCamera.PIPELINE_BLUE_NECTAR;
+                    if (newFrame && frame.pipelineIndex == want) {
+                        if (Double.isNaN(scanFirstSec)) scanFirstSec = scanClock.seconds();
+                        scanFrames++;
+                        if (frame.valid && frame.blobs.length > 0) {
+                            scanWithBlob++;
+                            scanMax = Math.max(scanMax, frame.blobs.length);
+                            for (PollenCamera.Blob c : frame.blobs) scanBlobs.add(new double[]{c.txDeg, c.tyDeg, c.area, c.widthPx, c.heightPx});
+                        }
+                    }
+                    if (scanFrames >= NECTAR_FRAMES || scanClock.seconds() > NECTAR_STAGE_TIMEOUT_SEC) {
+                        Pose2d pose = drive.getPose();
+                        RunLog.event(String.format(Locale.US, "CALSCAN,%d,%d,%.2f,%d,%d,%d,%.2f", scanLook, want, scanFirstSec, scanFrames, scanWithBlob, scanMax, scanClock.seconds()));
+                        logLookBlobs("CALNECTAR," + want, scanLook, pose, new PollenCameraModel(PollenCamera.mount(), PollenCamera.NECTAR_DIAMETER_IN / 2.0), pollenField, scanBlobs, scanFrames);
+                        scanClock.reset();
+                        scanBlobs.clear();
+                        scanFrames = scanWithBlob = scanMax = 0;
+                        scanFirstSec = Double.NaN;
+                        if (phase == Phase.SCAN_RED) {
+                            phase = Phase.SCAN_BLUE;
+                            camera.setPipeline(PollenCamera.PIPELINE_BLUE_NECTAR);
+                        } else {
+                            phase = Phase.DRIVE;
+                            leg = null;
+                        }
                     }
                 } else if (phase == Phase.TURN) {
                     Pose2d pose = drive.getPose();
@@ -491,7 +541,7 @@ public class PollenCameraCalibration extends LinearOpMode {
      * One CALBLOB line per group: look, frames it was in, frames of the look, tx, ty, size, width and height in px, floor ahead and left of the robot, field x and y, and the distance in inches from the
      * calibration pollen's place. The PC tool (tools/vision) merges the lines of all looks into a list of the other pollen in view.
      */
-    private static void logLookBlobs(int look, Pose2d pose, PollenCameraModel model, Pose2d pollenField, List<double[]> blobs, int frames) {
+    private static void logLookBlobs(String tag, int look, Pose2d pose, PollenCameraModel model, Pose2d pollenField, List<double[]> blobs, int frames) {
         List<double[]> groups = new ArrayList<>();   // sums: tx, ty, area, w, h, count, nSize
         for (double[] b : blobs) {
             double[] g = null;
@@ -525,7 +575,7 @@ public class PollenCameraCalibration extends LinearOpMode {
                 fy = fld[1];
                 dist = Math.hypot(fx - pollenField.position.x, fy - pollenField.position.y);
             }
-            RunLog.event(String.format(Locale.US, "CALBLOB,%d,%d,%d,%.2f,%.2f,%.4f,%.1f,%.1f,%.1f,%.1f,%.1f,%.1f,%.1f", look, (int) g[5], frames, tx, ty, g[2] / g[5],
+            RunLog.event(String.format(Locale.US, "%s,%d,%d,%d,%.2f,%.2f,%.4f,%.1f,%.1f,%.1f,%.1f,%.1f,%.1f,%.1f", tag, look, (int) g[5], frames, tx, ty, g[2] / g[5],
                     g[6] > 0 ? g[3] / g[6] : Double.NaN, g[6] > 0 ? g[4] / g[6] : Double.NaN, f.valid ? f.fwdIn : Double.NaN, f.valid ? f.leftIn : Double.NaN, fx, fy, dist));
         }
     }
