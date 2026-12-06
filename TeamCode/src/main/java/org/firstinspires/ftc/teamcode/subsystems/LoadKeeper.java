@@ -138,6 +138,13 @@ public class LoadKeeper {
      * @param idle     no launch queued, no salvo, reject, manual outtake, calibration, counter override or lock: the robot is free to wait and to clear
      * @param armFree  no pusher check running or pending, no re-home
      */
+    /** The LoadTracker's verdict on nectar (null = no tracker: the instant sensor reading is used). Set by the owner every loop. */
+    private Boolean trackerNectar = null;
+
+    public void setTrackerNectar(Boolean trackerHasNectar) {
+        trackerNectar = trackerHasNectar;
+    }
+
     public void update(ElementCounter counter, Pusher pusher, String steady, boolean idle, boolean armFree) {
         if (!ENABLED || counter == null || pusher == null || !counter.isValid() || !pusher.isCalibrated()) {
             status = "off";
@@ -194,7 +201,7 @@ public class LoadKeeper {
 
         // the arm's wait position
         boolean armOk = idle && armFree && pusher.isStopped() && !pusher.isStalled() && !pusher.isGaveUp();
-        boolean nectar = counter.hasNectar();
+        boolean nectar = trackerNectar != null ? trackerNectar : counter.hasNectar();
         if (!nectar) nectarSince = Double.NaN;
         else if (Double.isNaN(nectarSince)) nectarSince = now;
         boolean firm = nectar && now - nectarSince >= NECTAR_WAIT_CONFIRM_SEC;
@@ -256,7 +263,7 @@ public class LoadKeeper {
         }
 
         // the automatic clear of a fourth element that does not fit
-        boolean problem = AUTO_CLEAR_ENABLED && idle && armOk && isProblemLoad(steady) && counter.sensedLetters().equals(steady);
+        boolean problem = AUTO_CLEAR_ENABLED && idle && armOk && isProblemLoad(steady) && (trackerNectar != null || counter.sensedLetters().equals(steady));
         if (!problem) {
             problemOn = false;
         } else {

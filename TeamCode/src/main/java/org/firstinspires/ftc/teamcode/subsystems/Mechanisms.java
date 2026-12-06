@@ -64,6 +64,21 @@ public class Mechanisms {
     public static boolean MIXED_SALVO_ENABLED = true;
     /** The track sensors' load string must read the same this long before it counts (CS2 and CS3 flicker). */
     public static double MIXED_STEADY_SEC = 0.25;
+    /**
+     * LAUNCH-READY MOVE for a mixed load (2026-12-05, ported from the Mixed Salvo Test; builds, NOT run on the robot): while the launch waits for the flywheel, the arm goes forward to MixedSalvo.launchReadyDeg of the load (the first element's
+     * predicted exit less READY_MARGIN_DEG 30, at most Pusher.LAUNCH_READY_DEG, never backward) so the salvo starts with the first element nearly at the flywheel. Only for a mixed load; every other salvo starts from the HOLD as before.
+     */
+    public static boolean READY_MOVE_ENABLED = true;
+    /**
+     * FIRM HOLD MOVE (2026-12-05, ported from the Mixed Salvo Test): after a mixed salvo that finished (not one that stalled) the arm goes back to the nearest HOLD, and again, up to FIRM_HOLD_TRIES times, until it rests within FIRM_HOLD_TOL_DEG of it;
+     * the pusher check waits for that. After a pusher check that left the arm more than the tolerance off the HOLD with the track empty (the check's own return rests 5 to 21 deg past it, 18:31 run) the same move is made. TeleOp only (setLoadKeeperAllowed).
+     * FIRM_HOLD_AFTER_EVERY_SALVO also does it after an ordinary one-sweep salvo.
+     */
+    public static boolean FIRM_HOLD_ENABLED = true;
+    public static boolean FIRM_HOLD_AFTER_CHECK = true;
+    public static boolean FIRM_HOLD_AFTER_EVERY_SALVO = false;
+    public static double FIRM_HOLD_TOL_DEG = 1.5;
+    public static int FIRM_HOLD_TRIES = 3;
     /** Ticks/s added to the launch speed (map or grid, and the operator's trim) for a NECTAR load. 100 from the Launch Grid Tuner run of 2026-12-05 (14:29): spots 1 to 6 gave +60, +120, +100, +100, +100, +100 over pollen (3, 7, 2, 2, 3, 2 nectar salvos), so one flat value; a per-spot table only if later spots disagree. */
     public static double NECTAR_SPEED_DELTA = 100.0;
     /** True: while a launch is queued or a salvo runs, and for BURST_LOG_AFTER_SEC after it, the log writes a sample row on every loop (see RunLog.setBurst). */
@@ -238,6 +253,12 @@ public class Mechanisms {
     private boolean stowPending = false;
     private boolean useLaunchMap = true;
     private final LoadKeeper keeper = new LoadKeeper();
+    private final LoadTracker tracker = new LoadTracker();   // what the track holds, in order, with a confidence per element (2026-12-05; replaces the instant letters in the TeleOp)
+    private boolean trackerOn = false;
+    private String queuedMixed = null;                 // the steady mixed load at the moment the launch was requested (the arm's own move through the track disturbs the sensors after that)
+    private boolean mixedUsableNow = false, readyMoving = false, readyTried = false, lastSalvoMixed = false, lastMixedFailed = false;
+    private boolean firmHold = false, firmCheckAfter = false;
+    private int firmTries = 0;
     private boolean keeperAllowed = false;
     private MixedSalvo mixed;                      // built when the pusher, the flywheel and the position servo are all there
     private boolean mixedAllowed = false, mixedActive = false;
@@ -335,6 +356,15 @@ public class Mechanisms {
         this.counter = counter;
         this.pusherCheck = pusher != null && counter != null ? new PusherCheck(pusher, counter) : null;
         this.mixed = pusher != null && flywheel != null && flywheelPosition != null ? new MixedSalvo(pusher, flywheel, flywheelPosition) : null;
+    }
+
+    /** Starts the firm HOLD move: the arm goes to the nearest HOLD, and again until it rests within the tolerance; with checkAfter the pusher check is wanted when it is firm. */
+    private void beginFirmHold(boolean checkAfter, String why) {
+        firmHold = true;
+        firmCheckAfter = checkAfter;
+        firmTries = 0;
+        RunLog.event(String.format(Locale.US, "FIRM HOLD (%s): the arm goes from %.1f deg past a HOLD to the nearest HOLD%s", why, pusher.getAnglePastHoldDeg(), checkAfter ? "; the pusher check follows" : ""));
+        pusher.startPositionMove(pusher.getNearestHoldTicks());
     }
 
     /** True lets a load the track sensors read as mixed be launched by {@link MixedSalvo} (the competition TeleOp); false, the default, launches every load in one sweep as before. */
@@ -470,6 +500,17 @@ public class Mechanisms {
             pendingRejectAfterUnlock = false;
         }
         launchQueued = true;
+        readyTried = false;
+        readyMoving = false;
+        if (firmHold) {
+            firmHold = false;
+            RunLog.event("FIRM HOLD dropped: a launch was requested");
+        }
+        queuedMixed = null;
+        if (mixedUsableNow && isMixedLetters(steadyLetters)) {
+            if (counter != null && counter.isValid() && (trackerOn ? tracker.isSteady() : counter.sensedLetters().equals(steadyLetters))) queuedMixed = steadyLetters;
+            else RunLog.event("MIXED SALVO not used: the sensors' reading is changing (steady " + steadyLetters + ", now " + (counter != null && counter.isValid() ? (trackerOn ? "tracker count not settled, sensors " : "") + counter.sensedLetters() : "NOT READ") + "): launched in one sweep as before");
+        }
         bandWaitLogged = false;
         launchTimer.reset();
         RunLog.event(String.format(Locale.US, "COMMAND launch queued: flywheel %.0f of %.0f ticks/s, %s",
@@ -1213,7 +1254,13 @@ public class Mechanisms {
         // nectar mode: decided only while idle, so a salvo of a mixed load does not change its position or speed as the elements leave
         boolean nectarModeOn = NECTAR_MODE && useLaunchMap && !speedSetByOpMode;
         boolean mixedUsable = MIXED_SALVO_ENABLED && mixedAllowed && mixed != null && nectarModeOn && flywheelPosition != null && flywheelPosition.isConfigured();
-        if (!launchQueued && !salvoActive && counter != null && counter.isValid()) {
+        trackerOn = LoadTracker.ENABLED && keeperAllowed && mixedAllowed && counter != null && counter.isValid();
+        if (trackerOn) {
+            boolean trackerFrozen = launchQueued || salvoActive || rejectActive || manualCalibration || counterOverride || firmHold || readyMoving || rehoming || manualOuttake || lockState != LockState.NONE
+                    || (pusherCheck != null && pusherCheck.isActive()) || keeper.isArmBusy() || (pusher != null && !pusher.isStopped());
+            tracker.update(counter, System.nanoTime() * 1e-9, trackerFrozen);
+            if (!launchQueued && !salvoActive && tracker.isSteady()) steadyLetters = tracker.decided();
+        } else if (!launchQueued && !salvoActive && counter != null && counter.isValid()) {
             String now = counter.sensedLetters();
             if (!now.equals(pendingLetters)) {
                 pendingLetters = now;
@@ -1222,9 +1269,10 @@ public class Mechanisms {
                 steadyLetters = now;
             }
         }
+        mixedUsableNow = mixedUsable;
         boolean mixedLoadNow = mixedUsable && isMixedLetters(steadyLetters);
         if (nectarModeOn && !launchQueued && !salvoActive && counter != null && counter.isValid()) {
-            boolean nectarNow = mixedLoadNow ? steadyLetters.charAt(0) != 'P' : counter.hasNectar();   // a mixed load starts with the type of its FIRST element
+            boolean nectarNow = mixedLoadNow ? steadyLetters.charAt(0) != 'P' : trackerOn ? steadyLetters.indexOf('N') >= 0 : counter.hasNectar();   // a mixed load starts with the type of its FIRST element
             if (nectarNow != nectarLoad) {
                 nectarLoad = nectarNow;
                 RunLog.event("LOAD TYPE -> " + (nectarLoad ? "NECTAR" : "POLLEN") + " (counter stack " + counter.slotsCompact() + ")");
@@ -1299,6 +1347,7 @@ public class Mechanisms {
                 // the mixed salvo is over (done, or stopped by a stalled flywheel or a faulted pusher): its last move has ended
                 mixedActive = false;
                 if (mixed.getState() == MixedSalvo.State.FAILED) {
+                    lastMixedFailed = true;
                     RunLog.event("MIXED SALVO did not finish: " + mixed.getResult());
                     if (pusher.isStalled() || !pusher.isStopped()) pusher.cancelMove();
                     salvoNotCompleted("the mixed salvo failed: " + mixed.getResult());
@@ -1310,7 +1359,10 @@ public class Mechanisms {
                 RunLog.event(String.format(Locale.US, "SALVO done: lowest flywheel speed %.0f ticks/s | %s | %s",
                         salvoMinSpeed, pusher.getLastResult(), pusher.getLastSettle()));
                 if (pusher.isGaveUp()) salvoNotCompleted(pusher.isJamUnresolved() ? "the pusher gave up on a jam" : "the pusher gave up on the move timeout");
-                if (PUSHER_CHECK_ENABLED && AUTO_PUSHER_CHECK && pusherCheck != null) {
+                boolean firmNow = keeperAllowed && FIRM_HOLD_ENABLED && (lastSalvoMixed || FIRM_HOLD_AFTER_EVERY_SALVO) && !lastMixedFailed && !pusher.isGaveUp() && !pusher.isStalled() && pusher.isCalibrated() && !lockWanted && !launchQueued;
+                if (firmNow) {
+                    beginFirmHold(PUSHER_CHECK_ENABLED && AUTO_PUSHER_CHECK && pusherCheck != null, "after the salvo");
+                } else if (PUSHER_CHECK_ENABLED && AUTO_PUSHER_CHECK && pusherCheck != null) {
                     checkPending = true;
                     checkTimer.reset();
                 } else if (!PUSHER_CHECK_ENABLED && !lockWanted) {
@@ -1336,6 +1388,28 @@ public class Mechanisms {
             if (pusher.getState() != prevPusherState) {
                 RunLog.event("PUSHER state " + prevPusherState + " -> " + pusher.getState());
                 prevPusherState = pusher.getState();
+            }
+        }
+
+        // the firm HOLD move: back to the HOLD and again until the arm rests within the tolerance, then the pusher check
+        if (firmHold && pusher != null) {
+            if (launchQueued || rejectActive || manualOuttake || pusher.isStalled() || pusher.isGaveUp()) {
+                RunLog.event("FIRM HOLD dropped: " + (launchQueued ? "a launch is queued" : rejectActive ? "a reject started" : manualOuttake ? "the operator is outtaking" : "the pusher faulted"));
+                firmHold = false;
+            } else if (!pusher.isPositionMoveActive()) {
+                double err = pusher.getAnglePastHoldDeg();
+                if (Math.abs(err) > FIRM_HOLD_TOL_DEG && firmTries < FIRM_HOLD_TRIES) {
+                    firmTries++;
+                    RunLog.event(String.format(Locale.US, "FIRM HOLD: the arm stopped %.1f deg past a HOLD (%s), more than %.1f: move again (try %d of %d)", err, pusher.getLastResult(), FIRM_HOLD_TOL_DEG, firmTries, FIRM_HOLD_TRIES));
+                    pusher.startPositionMove(pusher.getNearestHoldTicks());
+                } else {
+                    firmHold = false;
+                    RunLog.event(String.format(Locale.US, "FIRM HOLD done: the arm is %.1f deg past a HOLD (%s)%s", err, pusher.getLastResult(), Math.abs(err) > FIRM_HOLD_TOL_DEG ? ", NOT FIRM after " + firmTries + " tries" : ", firm"));
+                    if (firmCheckAfter) {
+                        checkPending = true;
+                        checkTimer.reset();
+                    }
+                }
             }
         }
 
@@ -1386,7 +1460,13 @@ public class Mechanisms {
                     startRehomeAfterSkippedCheck();
                 }
             }
-            if (pusherCheck.takeFinished()) counter.ignoreCountFor(CHECK_COUNT_HOLDOFF_SEC);
+            if (pusherCheck.takeFinished()) {
+                counter.ignoreCountFor(CHECK_COUNT_HOLDOFF_SEC);
+                if (keeperAllowed && FIRM_HOLD_ENABLED && FIRM_HOLD_AFTER_CHECK && !firmHold && !launchQueued && !salvoActive && !rejectActive && counterOk && counter.count() == 0 && pusher.isCalibrated() && !pusher.isStalled()
+                        && Math.abs(pusher.getAnglePastHoldDeg()) > FIRM_HOLD_TOL_DEG) {
+                    beginFirmHold(false, "after the pusher check");
+                }
+            }
             if (PUSHER_CHECK_ENABLED && !Pusher.isZeroVerified() && !pusherCheck.isLost() && !pusherCheck.isActive()) {
                 warn(WarningCode.PUSHER_ZERO_NOT_VERIFIED, "Pusher zero not verified against CS4 yet (the first pusher check will do it)");
             }
@@ -1400,7 +1480,8 @@ public class Mechanisms {
             boolean armTaken = rejectActive || manualCalibration || lockState != LockState.NONE || rehoming || (pusherCheck != null && pusherCheck.isActive());
             if (armTaken) keeper.onArmTaken("another job has the arm (a reject, a check, a re-home or a lock)");
             boolean idleK = !launchQueued && !salvoActive && !rejectActive && !manualOuttake && !manualCalibration && !counterOverride && lockState == LockState.NONE;
-            boolean armFreeK = !checkPending && !rehoming && (pusherCheck == null || !pusherCheck.isActive());
+            boolean armFreeK = !checkPending && !rehoming && !firmHold && !readyMoving && (pusherCheck == null || !pusherCheck.isActive());
+            keeper.setTrackerNectar(trackerOn ? Boolean.valueOf(tracker.hasNectar()) : null);
             keeper.update(counter, pusher, steadyLetters, idleK, armFreeK);
         }
 
@@ -1411,6 +1492,7 @@ public class Mechanisms {
                 notice("Launch dropped: set the pusher's TICKS_PER_REV first.");
             } else if (launchTimer.seconds() > LAUNCH_TIMEOUT_SEC) {
                 launchQueued = false;
+                if (keeperAllowed && FIRM_HOLD_ENABLED && readyTried && queuedMixed != null && !pusher.isGaveUp() && !pusher.isStalled()) beginFirmHold(false, "the launch was dropped after the arm went to the launch-ready angle");
                 notice(pusher.isStalled() ? "Launch dropped: the pusher is faulted."
                         : !pusher.isStopped() ? "Launch dropped: the pusher was still moving."
                         : flywheel.isReady() ? "Launch dropped: the flywheel speed stayed outside the launch band (" + flywheel.launchBandState() + ", " + String.format(Locale.US, "%.0f of %.0f ticks/s", flywheel.getFilteredVelocity(), lastSetpoint) + ")."
@@ -1423,7 +1505,27 @@ public class Mechanisms {
                     RunLog.event(String.format(Locale.US, "LAUNCH held: the flywheel (filtered %.0f ticks/s) is %s %.0f to %.0f; the salvo starts when it is inside (at most %.1f s)",
                             flywheel.getFilteredVelocity(), flywheel.launchBandState(), lastSetpoint * Flywheel.LAUNCH_BAND_LOW_FRACTION, lastSetpoint * Flywheel.LAUNCH_BAND_HIGH_FRACTION, LAUNCH_TIMEOUT_SEC));
                 }
-                if (inBand && pusher.isStopped() && flywheelPosition != null && flywheelPosition.isConfigured() && !flywheelPosition.isSettled()) {
+                if (readyMoving && !pusher.isPositionMoveActive()) {
+                    readyMoving = false;
+                    RunLog.event(String.format(Locale.US, "LAUNCH READY reached: the arm is %.1f deg past the HOLD (%s)", pusher.getAnglePastHoldDeg(), pusher.getLastResult()));
+                }
+                if (queuedMixed != null && READY_MOVE_ENABLED && !readyTried && pusher.isStopped() && !pusher.isGaveUp() && lockState == LockState.NONE) {
+                    readyTried = true;
+                    List<FlywheelPosition.Element> readyLoad = loadFromLetters(queuedMixed);
+                    double ready = MixedSalvo.launchReadyDeg(readyLoad);
+                    double nowAngle = pusher.getAnglePastHoldDeg();
+                    if (nowAngle < ready - 3.0) {
+                        RunLog.event(String.format(Locale.US, "LAUNCH READY: the arm goes from %.1f to %.0f deg past the HOLD (load %s: first exit predicted at %.0f, less READY_MARGIN %.0f, at most %.0f)", nowAngle, ready, queuedMixed,
+                                MixedSalvo.predictedExitDeg(readyLoad, 0), MixedSalvo.READY_MARGIN_DEG, Pusher.LAUNCH_READY_DEG));
+                        pusher.startPositionMove(pusher.getNearestHoldTicks() + ready * Pusher.TICKS_PER_REV / 360.0);
+                        readyMoving = pusher.isPositionMoveActive();
+                    } else {
+                        RunLog.event(String.format(Locale.US, "LAUNCH READY: the arm stays at %.1f deg (the load's launch-ready angle is %.0f)", nowAngle, ready));
+                    }
+                }
+                if (readyMoving) {
+                    // the arm is going to the launch-ready angle while the flywheel spins up
+                } else if (inBand && pusher.isStopped() && flywheelPosition != null && flywheelPosition.isConfigured() && !flywheelPosition.isSettled()) {
                     // the servo was only just commanded (the first launch after the safety net): wait out its travel
                 } else if (inBand && pusher.isStopped()) {
                     if (bandWaitLogged) RunLog.event(String.format(Locale.US, "LAUNCH released: the flywheel is inside the band after %.2f s of waiting", launchTimer.seconds()));
@@ -1433,20 +1535,22 @@ public class Mechanisms {
                         setPusherLockWanted(false);   // the launch-ready request of an auto is for this salvo only
                     }
                     boolean startedMixed = false;
-                    if (mixedUsable && isMixedLetters(steadyLetters) && counter != null && counter.isValid() && counter.sensedLetters().equals(steadyLetters)) {
-                        String why = mixed.start(loadFromLetters(steadyLetters), mixedPollenSp, mixedNectarSp);
+                    if (mixedUsable && queuedMixed != null) {
+                        String why = mixed.start(loadFromLetters(queuedMixed), mixedPollenSp, mixedNectarSp);
                         if (why == null) {
                             startedMixed = true;
                             mixedActive = true;
                             mixedSalvos++;
-                            RunLog.event(String.format(Locale.US, "MIXED SALVO #%d: the track sensors read %s (stack %s); the servo and the speed follow each element (pollen %.0f, nectar %.0f ticks/s)", mixedSalvos, steadyLetters, counter.slotsCompact(), mixedPollenSp, mixedNectarSp));
+                            RunLog.event(String.format(Locale.US, "MIXED SALVO #%d: the track sensors read %s (stack %s); the servo and the speed follow each element (pollen %.0f, nectar %.0f ticks/s)", mixedSalvos, queuedMixed, counter.slotsCompact(), mixedPollenSp, mixedNectarSp));
                         } else {
-                            RunLog.event("MIXED SALVO refused (" + why + "): the load " + steadyLetters + " is launched in one sweep as before");
+                            RunLog.event("MIXED SALVO refused (" + why + "): the load " + queuedMixed + " is launched in one sweep as before");
                         }
-                    } else if (mixedUsable && isMixedLetters(steadyLetters)) {
-                        RunLog.event("MIXED SALVO not used: the sensors' reading is changing (steady " + steadyLetters + ", now " + (counter != null && counter.isValid() ? counter.sensedLetters() : "NOT READ") + "): launched in one sweep as before");
                     }
                     if (keeperAllowed) keeper.onLaunch();
+                    tracker.clear();
+                    lastSalvoMixed = startedMixed;
+                    lastMixedFailed = false;
+                    queuedMixed = null;
                     if (!startedMixed) pusher.startSalvo();
                     salvoActive = true;
                     salvoMinSpeed = flywheel.getVelocity();
@@ -1948,7 +2052,7 @@ public class Mechanisms {
                         : useLaunchMap && !LaunchMap.isEmpty() ? String.format(Locale.US, "launch map %+.0f trim", speedTrim) : "manual");
         telemetry.addData("Pusher lock", lockText());
         if (keeperAllowed) telemetry.addData("Load keeper", "%s%s", keeper.getStatus(), keeper.isWidthFull() ? "   TRACK FULL BY WIDTH: the intake is stopped" : "");
-        if (mixedAllowed) telemetry.addData("Track load (CS1 to CS4)", "%s%s", steadyLetters.isEmpty() ? "-" : steadyLetters, mixedActive ? "   MIXED SALVO: " + (mixed.currentType() == null ? "-" : mixed.currentType() + " group " + (mixed.getGroup() + 1) + " of " + mixed.getGroupCount())
+        if (mixedAllowed) telemetry.addData("Track load (CS1 to CS4)", "%s%s%s", steadyLetters.isEmpty() ? "-" : steadyLetters, trackerOn ? "   [tracker kinds " + (tracker.kinds().isEmpty() ? "-" : tracker.kinds()) + (tracker.isSteady() ? "" : ", count settling") + "]" : "", mixedActive ? "   MIXED SALVO: " + (mixed.currentType() == null ? "-" : mixed.currentType() + " group " + (mixed.getGroup() + 1) + " of " + mixed.getGroupCount())
                 : isMixedLetters(steadyLetters) ? "   (mixed: a mixed salvo)" : "");
         telemetry.addData("Launch", launchQueued ? (flywheel != null && !flywheel.isInLaunchBand() ? "QUEUED, waiting: the flywheel is " + flywheel.launchBandState() : "QUEUED, starting") : salvoActive ? "SALVO running" : "idle");
         telemetry.addData("Reject", rejectActive ? "running" : "idle");
