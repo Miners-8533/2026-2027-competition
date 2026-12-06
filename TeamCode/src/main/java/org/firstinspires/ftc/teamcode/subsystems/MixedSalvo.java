@@ -74,6 +74,16 @@ public class MixedSalvo {
      */
     public static boolean RAW_GATE_ENABLED = true;
     public static double RAW_START_FRACTION = 0.98;
+    /**
+     * The same gate from above (2026-12-06, user: "check for too high as well"): the raw speed must also be at most RAW_START_HIGH_FRACTION of the group's speed. After a nectar group the wheel is above the pollen speed and can only coast
+     * down (the 00:38 NPPN pollen met +30 and +42 ticks/s, the band allowing +4 percent); the wait is ended by BAND_TIMEOUT_SEC if it never gets there. 0 turns the upper check off.
+     */
+    public static double RAW_START_HIGH_FRACTION = 1.02;
+    /**
+     * NO BOOST ON A NECTAR THAT IS FOLLOWED BY A POLLEN (2026-12-06, user: "specifically a boost on the nectar"): the flywheel target steps down after that nectar and the wheel only coasts down, so the boost on the nectar (the last of its group)
+     * would only carry the wheel higher before the step (the 00:38 NPPN pollen met +30 and +42 ticks/s). The pollen elements keep their boost (after a nectar the wheel may be low: NPNN, -58 and -78). BOOST_BEFORE_DOWN_STEP true boosts that nectar too.
+     */
+    public static boolean BOOST_BEFORE_DOWN_STEP = false;
     /** The longest wait for the flywheel band after the servo (then the arm goes anyway, and the log says so). */
     public static double BAND_TIMEOUT_SEC = 1.5;
     /** A move of the arm may take this long (the Pusher gives a move up after MOVE_TIMEOUT_S, 3 s). */
@@ -263,6 +273,7 @@ public class MixedSalvo {
                 if (a >= e + MEAS_POST_DEG) elClosed[k] = true;
             }
             double pre = nectar ? BOOST_PRE_NECTAR_DEG : BOOST_PRE_POLLEN_DEG, post = nectar ? BOOST_POST_NECTAR_DEG : BOOST_POST_POLLEN_DEG;
+            if (!BOOST_BEFORE_DOWN_STEP && nectar && k + 1 < order.size() && order.get(k + 1) == FlywheelPosition.Element.POLLEN) continue;   // a nectar followed by a pollen: no boost
             if (a >= e - pre && a <= e + post) {
                 boostOn = true;
                 double m = nectar ? BOOST_MARGIN_NECTAR : BOOST_MARGIN_POLLEN;
@@ -318,7 +329,7 @@ public class MixedSalvo {
             }
             boolean servoReady = settledSeen && settledClock.seconds() >= SERVO_WAIT_SEC;
             boolean bandOnly = fly.isInLaunchBand();
-            boolean rawOk = !RAW_GATE_ENABLED || fly.isOpenLoop() || fly.isEncoderLost() || fly.isManualPower() || fly.getVelocity() >= RAW_START_FRACTION * ownTarget;
+            boolean rawOk = !RAW_GATE_ENABLED || fly.isOpenLoop() || fly.isEncoderLost() || fly.isManualPower() || (fly.getVelocity() >= RAW_START_FRACTION * ownTarget && (RAW_START_HIGH_FRACTION <= 0.0 || fly.getVelocity() <= RAW_START_HIGH_FRACTION * ownTarget));
             boolean band = bandOnly && rawOk;
             if (servoReady && (band || waitClock.seconds() > BAND_TIMEOUT_SEC)) {
                 if (group == 0) runClock.reset();
@@ -328,7 +339,7 @@ public class MixedSalvo {
                 moveClock.reset();
                 wasLow = false;
                 RunLog.event(String.format(Locale.US, "MIXED SALVO group %d of %d (%s): waited %.2f s (servo %s, flywheel %.0f of %.0f, filtered %.0f%s), the arm goes from %.1f to %.0f (%s)",
-                        group + 1, groups.size(), gr.type, waitClock.seconds(), position.target(), fly.getVelocity(), target, fly.getFilteredVelocity(), band ? "" : bandOnly ? ", the RAW speed never reached " + String.format(Locale.US, "%.0f", RAW_START_FRACTION * ownTarget) : ", NOT in its band", moveFromDeg, gr.stopDeg,
+                        group + 1, groups.size(), gr.type, waitClock.seconds(), position.target(), fly.getVelocity(), target, fly.getFilteredVelocity(), band ? "" : bandOnly ? String.format(Locale.US, ", the RAW speed never came inside %.0f to %.0f", RAW_START_FRACTION * ownTarget, RAW_START_HIGH_FRACTION * ownTarget) : ", NOT in its band", moveFromDeg, gr.stopDeg,
                         FAST_MOVES ? String.format(Locale.US, "fast move: %.0f deg/s, %.0f deg/s2, power cap %.2f%s", MOVE_SPEED_DEG_S, MOVE_ACCEL_DEG_S2, MOVE_MAX_POWER, lastGroup || LOOSE_STOPS ? ", loose end" : "") : "plain profile"));
                 if (FAST_MOVES) {
                     pusher.startPositionMove(ticksAt(gr.stopDeg), MOVE_SPEED_DEG_S, MOVE_ACCEL_DEG_S2, MOVE_MAX_POWER, lastGroup ? TAIL_TOL_DEG : LOOSE_STOPS ? STOP_TOL_DEG : Pusher.PID_TOL_DEG, lastGroup ? TAIL_DONE_SPEED_DEG_S : LOOSE_STOPS ? STOP_DONE_SPEED_DEG_S : Pusher.PID_DONE_SPEED_DEG_S);
