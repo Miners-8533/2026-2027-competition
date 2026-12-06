@@ -139,13 +139,13 @@ public class MixedSalvoTest extends LinearOpMode {
     /** The track should read empty this long after the arm is back at HOLD; if it does not, the stack is logged with the readings against the baselines. */
     public static double EMPTY_CHECK_SEC = 1.5;
 
-    private static final int P_SPEED = 0, P_NECTAR = 1, P_MARGIN = 2, P_OFFSET = 3, P_FINISH = 4;
-    private static final String[] PARAM_NAME = {"FLYWHEEL (pollen) ticks/s", "NECTAR + ticks/s", "MARGIN deg", "OFFSET deg", "FINISH deg"};
-    private static final double[] PARAM_STEP = {10.0, 10.0, 1.0, 1.0, 5.0};
-    private static final double[] PARAM_MIN = {0.0, 0.0, 0.0, -60.0, 300.0};
-    private static final double[] PARAM_MAX = {2200.0, 400.0, 60.0, 60.0, 720.0};
+    private static final int P_SPEED = 0, P_NECTAR = 1, P_MARGIN = 2, P_OFFSET = 3, P_FINISH = 4, P_SEEDED = 5, P_BOOST = 6;
+    private static final String[] PARAM_NAME = {"FLYWHEEL (pollen) ticks/s", "NECTAR + ticks/s", "MARGIN deg", "OFFSET deg", "FINISH deg", "SEEDED BAND (0 bang-bang, 1 seeded)", "ELEMENT BOOST (0 off, 1 on; seeded only)"};
+    private static final double[] PARAM_STEP = {10.0, 10.0, 1.0, 1.0, 5.0, 1.0, 1.0};
+    private static final double[] PARAM_MIN = {0.0, 0.0, 0.0, -60.0, 300.0, 0.0, 0.0};
+    private static final double[] PARAM_MAX = {2200.0, 400.0, 60.0, 60.0, 720.0, 1.0, 1.0};
     /** Static: they survive a Stop and Start of the opmode, not a restart of the robot app. MARGIN, OFFSET and FINISH are copied into {@link MixedSalvo} at the start and on each change. */
-    private static final double[] PARAM = {750.0, 0.0, MixedSalvo.MARGIN_DEG, MixedSalvo.OFFSET_DEG, MixedSalvo.FINISH_DEG};
+    private static final double[] PARAM = {1450.0, 100.0, MixedSalvo.MARGIN_DEG, MixedSalvo.OFFSET_DEG, MixedSalvo.FINISH_DEG, 1.0, 1.0};   // 2026-12-06: the real speeds (the shot test: pollen about 1450, nectar +100), the seeded band and the element boost on
     private static int selected = P_SPEED;
 
     private enum Flow { INTAKE, SPINUP, SALVO, RETURN, CHECK, CLEAR, HALTED }
@@ -192,6 +192,12 @@ public class MixedSalvoTest extends LinearOpMode {
         MixedSalvo.MARGIN_DEG = PARAM[P_MARGIN];
         MixedSalvo.OFFSET_DEG = PARAM[P_OFFSET];
         MixedSalvo.FINISH_DEG = PARAM[P_FINISH];
+        MixedSalvo.BOOST_ENABLED = PARAM[P_BOOST] > 0.5;
+    }
+
+    /** The flywheel's control law for this run: the seeded band or the bang-bang (set from the numbers; cleared when the opmode ends). */
+    private static String controlMode() {
+        return PARAM[P_SEEDED] > 0.5 ? "SEEDED_BAND" : "BANG_BANG";
     }
 
     /** The order the track sensors read, first out first (CS4 is deepest, it launches first): P pollen, N nectar of either colour, ? something unclassified (O), A the pusher arm; empty slots are left out. */
@@ -371,10 +377,13 @@ public class MixedSalvoTest extends LinearOpMode {
             if (battery != null && voltClock.seconds() > 0.5) {
                 voltClock.reset();
                 try {
-                    pusher.setBatteryVolts(battery.getVoltage());
+                    double volts = battery.getVoltage();
+                    pusher.setBatteryVolts(volts);
+                    fly.setBatteryVolts(volts);
                 } catch (RuntimeException ignored) {
                 }
             }
+            fly.setControlModeOverride(controlMode());
             fly.update();
             if (intake != null) intake.update();
             if (beam != null) beam.update();
@@ -914,6 +923,9 @@ public class MixedSalvoTest extends LinearOpMode {
         if (feedWheel != null) feedWheel.stop();
         fly.setTargetVelocity(0.0);
         fly.update();
+        fly.setControlModeOverride(null);
+        fly.setBoost(false);
+        fly.setBoostMargin(Double.NaN);
         pusher.cancelMove();
     }
 }

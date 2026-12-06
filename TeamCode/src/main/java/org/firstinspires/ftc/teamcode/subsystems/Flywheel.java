@@ -280,6 +280,10 @@ public class Flywheel {
     private final ElapsedTime seedClock = new ElapsedTime();
     private boolean seedClockStarted = false;
     private double lastSeed = 0.0;
+    /** A change of the target by more than this holds the trim's adaptation for ADAPT_HOLD_SEC (a step between pollen and nectar speeds in a mixed salvo would drag the duty and the trim with it). */
+    public static double ADAPT_HOLD_STEP = 20.0, ADAPT_HOLD_SEC = 1.0;
+    private double lastSeedTarget = Double.NaN;
+    private final ElapsedTime adaptHoldClock = new ElapsedTime();
 
     /** Battery volts for the seed (the log's once-a-second reading); ignored while NaN or below 5 V (12 V is used then). */
     public void setBatteryVolts(double volts) {
@@ -328,6 +332,10 @@ public class Flywheel {
         double dt = seedClockStarted ? Math.min(0.2, seedClock.seconds()) : 0.0;
         seedClock.reset();
         seedClockStarted = true;
+        if (Double.isNaN(lastSeedTarget) || Math.abs(targetVelocity - lastSeedTarget) > ADAPT_HOLD_STEP) {
+            if (!Double.isNaN(lastSeedTarget)) adaptHoldClock.reset();
+            lastSeedTarget = targetVelocity;
+        }
         double seed = (targetVelocity / SEED_TICKS_PER_VOLT + SEED_DEAD_VOLTS) / volts;
         seed = Math.max(0.0, Math.min(1.0, seed));
         lastSeed = seed;
@@ -341,7 +349,7 @@ public class Flywheel {
         } else {
             boolean upper = err >= 0.0;
             p = upper ? center + (boost ? (Double.isNaN(boostMarginOverride) ? BOOST_MARGIN : boostMarginOverride) : UPPER_MARGIN) : center - LOWER_MARGIN;
-            if (ADAPT_ENABLED && !boost && dt > 0.0) {
+            if (ADAPT_ENABLED && !boost && dt > 0.0 && adaptHoldClock.seconds() >= ADAPT_HOLD_SEC) {
                 double a = Math.min(1.0, dt / Math.max(0.05, DUTY_TAU_SEC));
                 upperDuty += a * ((upper ? 1.0 : 0.0) - upperDuty);
                 trim = Math.max(-TRIM_MAX, Math.min(TRIM_MAX, trim + ADAPT_GAIN * (upperDuty - 0.5) * dt));

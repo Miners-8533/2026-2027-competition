@@ -30,7 +30,7 @@ Hardware: [robot_design/mechanisms.md](../robot_design/mechanisms.md).
 | Speed within 6 percent, above the target | center - `LOWER_MARGIN` 0.06 |
 | Speed more than 6 percent above the target | 0 |
 
-The commands are never far from the hold power, so the lagged, 20 ticks/s-step speed readout cannot throw the wheel as far as the bang-bang's 1.0 does. A toy simulation (first-order wheel, 3-loop sensor lag, 11.5 V) gave a steady-state spread of about 80 ticks/s against about 330 for the bang-bang, and the trim recovered a 10 percent wrong map within the run; not checked on the robot. `getTrim`, `getSeedPower`, `resetTrim` are for the log. Whether it beats the bang-bang inside a salvo is for the Shot Consistency Test to show.
+The commands are never far from the hold power, so the lagged, 20 ticks/s-step speed readout cannot throw the wheel as far as the bang-bang's 1.0 does. A toy simulation (first-order wheel, 3-loop sensor lag, 11.5 V) gave a steady-state spread of about 80 ticks/s against about 330 for the bang-bang, and the trim recovered a 10 percent wrong map within the run; not checked on the robot. `getTrim`, `getSeedPower`, `resetTrim` are for the log. A change of the target by more than 20 ticks/s holds the trim's adaptation for 1 s (`ADAPT_HOLD_STEP`, `ADAPT_HOLD_SEC`). Whether it beats the bang-bang inside a salvo is for the Shot Consistency Test to show.
 
 **Filtered speed.** The mean of the last 5 loop readings. Readiness and the launch band use it.
 
