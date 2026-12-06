@@ -183,6 +183,7 @@ public class Flywheel {
 
     /** True once the filtered speed has reached READY_FRACTION of a nonzero setpoint. */
     public boolean isReady() {
+        if (manualPower >= 0.0) return manualSteady();
         if (openLoop) {
             return targetVelocity > 0.0 && openLoopSpinning
                     && openLoopTimer.seconds() >= (encoderLost ? LOST_READY_SEC : OPEN_LOOP_READY_SEC);
@@ -195,6 +196,7 @@ public class Flywheel {
      * overridden or lost there is no speed to check, so it is the same as {@link #isReady}.
      */
     public boolean isInLaunchBand() {
+        if (manualPower >= 0.0) return manualSteady();
         if (openLoop) return isReady();
         double v = getFilteredVelocity();
         return targetVelocity > 0.0 && v >= targetVelocity * LAUNCH_BAND_LOW_FRACTION && v <= targetVelocity * LAUNCH_BAND_HIGH_FRACTION;
@@ -202,7 +204,7 @@ public class Flywheel {
 
     /** "in the band", "BELOW the band" or "ABOVE the band", for the log and the notices. */
     public String launchBandState() {
-        if (openLoop || targetVelocity <= 0.0) return isReady() ? "in the band" : "BELOW the band";
+        if (openLoop || manualPower >= 0.0 || targetVelocity <= 0.0) return isReady() ? "in the band" : "BELOW the band";
         double v = getFilteredVelocity();
         return v < targetVelocity * LAUNCH_BAND_LOW_FRACTION ? "BELOW the band" : v > targetVelocity * LAUNCH_BAND_HIGH_FRACTION ? "ABOVE the band" : "in the band";
     }
@@ -220,6 +222,39 @@ public class Flywheel {
 
     public boolean isOpenLoop() {
         return openLoop;
+    }
+
+    /**
+     * MANUAL POWER (2026-12-05, the Shot Consistency Test): a negative power is off (the normal speed control); 0 or more writes exactly that power every update, with no speed control, no encoder-lost check
+     * (the encoder is still read and filtered, for the log) and the setpoint ignored. isReady and isInLaunchBand are then true when the filtered speed has stayed within MANUAL_STEADY_FRACTION of where it was
+     * for MANUAL_STEADY_SEC (and is above MANUAL_MIN_SPEED), since an open-loop wheel has no setpoint to be in a band of. A jam release still takes over the power while it runs.
+     */
+    public static double MANUAL_STEADY_FRACTION = 0.02, MANUAL_STEADY_SEC = 0.5, MANUAL_MIN_SPEED = 200.0;
+    private double manualPower = -1.0;
+    private double steadyRef = 0.0;
+    private final ElapsedTime steadyClock = new ElapsedTime();
+
+    public void setManualPower(double power) {
+        manualPower = power < 0.0 ? -1.0 : Math.min(1.0, power);
+        steadyRef = getFilteredVelocity();
+        steadyClock.reset();
+    }
+
+    public boolean isManualPower() {
+        return manualPower >= 0.0;
+    }
+
+    public double getManualPower() {
+        return manualPower;
+    }
+
+    /** Seconds the filtered speed has stayed within MANUAL_STEADY_FRACTION of its reference (manual power only). */
+    public double getSteadySeconds() {
+        return steadyClock.seconds();
+    }
+
+    private boolean manualSteady() {
+        return manualPower > 0.0 && getFilteredVelocity() >= MANUAL_MIN_SPEED && steadyClock.seconds() >= MANUAL_STEADY_SEC;
     }
 
     /** True once the speed sensor has been judged dead (latched for the rest of the run): the flywheel then runs open loop at a fixed power. */
@@ -313,7 +348,7 @@ public class Flywheel {
                 jamPhase = 0;
             }
         }
-        if (jamPhase == 0 && LOST_DETECT_ENABLED && !encoderLost && !openLoop) detectEncoderLost();
+        if (jamPhase == 0 && LOST_DETECT_ENABLED && !encoderLost && !openLoop && manualPower < 0.0) detectEncoderLost();
         else if (LOST_RECOVER_ENABLED && encoderLost && recoveries < LOST_MAX_RECOVERIES) detectRecovery();
         if (currentTimer.milliseconds() > CURRENT_REFRESH_MS) {
             currentA = motor.getCurrent(CurrentUnit.AMPS);
@@ -326,6 +361,15 @@ public class Flywheel {
 
         if (jamPhase != 0) {
             setPower(jamPhase == 1 ? 0.0 : jamReversePower);
+            return;
+        }
+        if (manualPower >= 0.0) {
+            double f = getFilteredVelocity();
+            if (Math.abs(f - steadyRef) > MANUAL_STEADY_FRACTION * Math.max(steadyRef, MANUAL_MIN_SPEED)) {
+                steadyRef = f;
+                steadyClock.reset();
+            }
+            setPower(manualPower);
             return;
         }
         if (targetVelocity <= 0.0) {
