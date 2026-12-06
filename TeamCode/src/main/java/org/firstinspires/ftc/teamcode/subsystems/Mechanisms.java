@@ -62,6 +62,13 @@ public class Mechanisms {
      * mixed load the salvo refuses to start, is launched as before. Only an opmode that calls {@link #setMixedSalvoAllowed} (the competition TeleOp) gets it; the autos and the tuners do not. Needs NECTAR_MODE, the launch map or grid, and the position servo.
      */
     public static boolean MIXED_SALVO_ENABLED = true;
+    /**
+     * SEEDED BAND IN THE TELEOP (2026-12-06, built, NOT run on the robot): an opmode that calls {@link #setSeededBandAllowed} (the competition TeleOp) runs the flywheel in the SEEDED BAND control law
+     * ({@link Flywheel}: a power from the target and the battery, a trim that learns, a boost while an element leaves) instead of bang-bang. The element boost windows and the per-element speed log
+     * ({@link ElementTracker}) run for every salvo then: in a mixed salvo MixedSalvo drives them, in a one-sweep salvo of one type this class does. False: bang-bang as before. The autos and the tuners
+     * never call the setter, so they keep their own law (a tuner may select one itself).
+     */
+    public static boolean SEEDED_BAND_IN_TELEOP = true;
     /** The track sensors' load string must read the same this long before it counts (CS2 and CS3 flicker). */
     public static double MIXED_STEADY_SEC = 0.25;
     /**
@@ -327,6 +334,8 @@ public class Mechanisms {
     private boolean keeperAllowed = false;
     private MixedSalvo mixed;                      // built when the pusher, the flywheel and the position servo are all there
     private boolean mixedAllowed = false, mixedActive = false;
+    private boolean seededAllowed = false, seededLogged = false;
+    private ElementTracker sweepElements;          // boost windows and the per-element speed log of a one-sweep salvo (seeded band only)
     private String steadyLetters = "", pendingLetters = "";
     private final ElapsedTime lettersClock = new ElapsedTime();
     private double mixedPollenSp = 0.0, mixedNectarSp = 0.0;
@@ -422,6 +431,7 @@ public class Mechanisms {
         this.counter = counter;
         this.pusherCheck = pusher != null && counter != null ? new PusherCheck(pusher, counter) : null;
         this.mixed = pusher != null && flywheel != null && flywheelPosition != null ? new MixedSalvo(pusher, flywheel, flywheelPosition) : null;
+        this.sweepElements = flywheel != null ? new ElementTracker(flywheel) : null;
     }
 
     /** Starts the firm HOLD move: the arm goes to the nearest HOLD, and again until it rests within the tolerance; with checkAfter the pusher check is wanted when it is firm. */
@@ -436,6 +446,11 @@ public class Mechanisms {
     /** True lets a load the track sensors read as mixed be launched by {@link MixedSalvo} (the competition TeleOp); false, the default, launches every load in one sweep as before. */
     public void setMixedSalvoAllowed(boolean allowed) {
         mixedAllowed = allowed;
+    }
+
+    /** True lets {@link #SEEDED_BAND_IN_TELEOP} select the seeded band control law for the flywheel (the competition TeleOp); false, the default, leaves the law to the opmode. */
+    public void setSeededBandAllowed(boolean allowed) {
+        seededAllowed = allowed;
     }
 
     /**
@@ -1075,6 +1090,7 @@ public class Mechanisms {
         if (mixedActive && mixed != null) mixed.cancel("the opmode is ending");
         mixedActive = false;
         salvoActive = false;
+        if (sweepElements != null) sweepElements.abort();
         rejectActive = false;
         pendingRejectAfterUnlock = false;
         spinRequested = false;
@@ -1876,6 +1892,15 @@ public class Mechanisms {
                     int counterHeldNow = counter != null && counter.isValid() ? counter.count() : 0;
                     int launchedNow = Math.min(ENTRY_CAPACITY, COUNT_BY_ENTRIES ? heldByEntries : Math.max(heldByEntries, counterHeldNow));   // 2026-11-17: the entry count alone (COUNT_BY_ENTRIES); before, as the note says:   // the entry count and the counter, whichever is higher, at most the capacity: both undercount, neither is trusted alone (2026-11-15)   // the counter's count when it reads (the entry count ran 3, 10, 6, 11 at salvos the counter saw 4, 4, 4, 3), else the entry count at most the capacity
                     launchedTotal += launchedNow;
+                    if (seededAllowed && SEEDED_BAND_IN_TELEOP && !startedMixed && !forcedNectar && sweepElements != null && flywheelPosition != null) {
+                        boolean mixedLoad = sumLoad != null && sumLoad.indexOf('P') >= 0 && (sumLoad.indexOf('N') >= 0 || sumLoad.indexOf('?') >= 0);
+                        FlywheelPosition.Element kind = flywheelPosition.target();
+                        if (!mixedLoad && kind != null && launchedNow > 0) {
+                            List<FlywheelPosition.Element> sweepLoad = new ArrayList<>();
+                            for (int i = 0; i < launchedNow; i++) sweepLoad.add(kind);
+                            sweepElements.begin(sweepLoad);
+                        }
+                    }
                     RunLog.event(String.format(Locale.US, "SALVO started: flywheel %.0f of %.0f ticks/s, %s | %s%s | LAUNCHED %d (the entry count %d, the counter %d): %d in all",
                             flywheel.getFilteredVelocity(), lastSetpoint, heldText(), pusher.getLastCommand(),
                             entries == null ? "" : String.format(Locale.US, " | CS5 shadow count: %d entries since the last salvo started (%d in all, %d peaks rejected by the valley rule)", entriesNow - entriesAtLastSalvo, entriesNow, entries.rejected()),
@@ -1981,6 +2006,13 @@ public class Mechanisms {
         long profiledFlywheel = LoopProfiler.start();
         if (flywheel != null) {
             flywheel.setBatteryVolts(RunLog.batteryVolts());
+            if (seededAllowed) {
+                flywheel.setControlModeOverride(SEEDED_BAND_IN_TELEOP ? "SEEDED_BAND" : null);
+                if (!seededLogged) {
+                    seededLogged = true;
+                    RunLog.event("FLYWHEEL control law: " + flywheel.getControlMode() + (SEEDED_BAND_IN_TELEOP ? String.format(Locale.US, " (seed %.1f ticks/s per volt, %.2f dead volts; boost %s)", Flywheel.SEED_TICKS_PER_VOLT, Flywheel.SEED_DEAD_VOLTS, MixedSalvo.BOOST_ENABLED ? "on" : "off") : ""));
+                }
+            }
             flywheel.update();
         }
         LoopProfiler.stop("mech.flywheel", profiledFlywheel);
@@ -2006,6 +2038,10 @@ public class Mechanisms {
             if (jamReport != null) RunLog.event(jamReport + " (" + heldText() + ")");
             if (pusher.takeJamResolvedNotice()) notice("Pusher jam cleared");
             if (mixedActive) mixed.update(mixedPollenSp, mixedNectarSp);
+            if (sweepElements != null && sweepElements.isActive()) {
+                if (salvoActive && !mixedActive) sweepElements.update(pusher.getSalvoProgressDeg(), lastSetpoint, lastSetpoint, true);
+                else sweepElements.finish("SALVO");
+            }
         }
         LoopProfiler.stop("mech.pusher", profiledPusher);
 

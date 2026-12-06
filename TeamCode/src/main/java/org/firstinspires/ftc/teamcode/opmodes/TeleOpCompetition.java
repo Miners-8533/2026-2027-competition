@@ -464,6 +464,7 @@ public class TeleOpCompetition extends LinearOpMode {
         mechanisms.setIntakeAlwaysOn(true);        // the intake is always IN, whatever the count and the pusher lock say; only the operator's left trigger and a reject run it OUT
         mechanisms.setLoadKeeperAllowed(true);   // the nectar wait position, the intake stop by width and the clear of a fourth element that does not fit (LoadKeeper), 2026-12-05
         mechanisms.setMixedSalvoAllowed(true);   // a load the track sensors read as mixed pollen and nectar is launched element by element (Mechanisms.MIXED_SALVO_ENABLED), 2026-12-05
+        mechanisms.setSeededBandAllowed(true);   // the flywheel runs the seeded band law with the element boost and the per-element speed log (Mechanisms.SEEDED_BAND_IN_TELEOP), 2026-12-06
         mechanisms.setAutoStopAfterSalvo(false);   // the flywheel runs the whole time ...
         mechanisms.setSpinRequested(true);         // ... from the start, until the operator stops it (left bumper)
         mechanisms.setLaunchGrid(true, "TeleOp - Competition at Start");   // the speed and the aim of every launch: the 2-D launch grid where it has data, else the 1-D launch map and the formula aim

@@ -134,13 +134,13 @@ public class MixedSalvo {
     private double moveFromDeg = 0.0, flyBefore = 0.0, flyLowest = 0.0, seconds = Double.NaN;
     private boolean wasLow = false, earlyFlipped = false;
     private String result = "-";
-    private double[] elPre = new double[0], elLow = new double[0], elTarget = new double[0];
-    private boolean[] elSet = new boolean[0], elClosed = new boolean[0];
+    private final ElementTracker elements;
 
     public MixedSalvo(Pusher pusher, Flywheel fly, FlywheelPosition position) {
         this.pusher = pusher;
         this.fly = fly;
         this.position = position;
+        this.elements = new ElementTracker(fly);
     }
 
     /** The angle, degrees past the HOLD, at which the element k (0 = first out) of the load is predicted to leave. */
@@ -218,12 +218,7 @@ public class MixedSalvo {
         for (int k = 0; k < order.size(); k++) exits.append(String.format(Locale.US, "%s%c %.0f", k > 0 ? "  " : "", order.get(k) == FlywheelPosition.Element.NECTAR ? 'N' : 'P', predictedExitDeg(order, k)));
         RunLog.event(String.format(Locale.US, "MIXED SALVO started: load %s (first out first), predicted exits (deg past the HOLD) %s | plan: %s | each stop = the last exit + MARGIN %.0f, the last move to %.0f | speeds: pollen %.0f, nectar %.0f ticks/s | arm %.1f deg past the nearest HOLD",
                 letters(order), exits, plan, MARGIN_DEG, FINISH_DEG, pollenSpeed, nectarSpeed, pusher.getAnglePastHoldDeg()));
-        int n = order.size();
-        elPre = new double[n];
-        elLow = new double[n];
-        elTarget = new double[n];
-        elSet = new boolean[n];
-        elClosed = new boolean[n];
+        elements.begin(order);
         group = 0;
         seconds = Double.NaN;
         lastStopPassed = false;
@@ -253,52 +248,8 @@ public class MixedSalvo {
         return holdTicks + deg * Pusher.TICKS_PER_REV / 360.0;
     }
 
-    /** The per-element speed record and the boost windows, from the arm's angle; call every loop while the salvo runs. */
-    private void trackElements(double pollenSpeed, double nectarSpeed) {
-        double a = turned();
-        double vel = fly.getVelocity(), filt = fly.getFilteredVelocity();
-        boolean boostOn = false;
-        double margin = Double.NaN;
-        for (int k = 0; k < order.size(); k++) {
-            double e = predictedExitDeg(order, k);
-            boolean nectar = order.get(k) == FlywheelPosition.Element.NECTAR;
-            elTarget[k] = speedFor(order.get(k), pollenSpeed, nectarSpeed);
-            if (!elSet[k] && a >= e - MEAS_PRE_DEG) {
-                elSet[k] = true;
-                elPre[k] = filt;
-                elLow[k] = vel;
-            }
-            if (elSet[k] && !elClosed[k]) {
-                elLow[k] = Math.min(elLow[k], vel);
-                if (a >= e + MEAS_POST_DEG) elClosed[k] = true;
-            }
-            double pre = nectar ? BOOST_PRE_NECTAR_DEG : BOOST_PRE_POLLEN_DEG, post = nectar ? BOOST_POST_NECTAR_DEG : BOOST_POST_POLLEN_DEG;
-            if (!BOOST_BEFORE_DOWN_STEP && nectar && k + 1 < order.size() && order.get(k + 1) == FlywheelPosition.Element.POLLEN) continue;   // a nectar followed by a pollen: no boost
-            if (a >= e - pre && a <= e + post) {
-                boostOn = true;
-                double m = nectar ? BOOST_MARGIN_NECTAR : BOOST_MARGIN_POLLEN;
-                if (Double.isNaN(margin) || m > margin) margin = m;
-            }
-        }
-        boolean boost = BOOST_ENABLED && state == State.MOVE && boostOn;
-        fly.setBoostMargin(boost ? margin : Double.NaN);
-        fly.setBoost(boost);
-    }
-
-    private void logElements() {
-        StringBuilder b = new StringBuilder();
-        for (int k = 0; k < order.size(); k++) {
-            b.append(String.format(Locale.US, "%s%d %c: %s", k > 0 ? "   " : "", k + 1, order.get(k) == FlywheelPosition.Element.NECTAR ? 'N' : 'P',
-                    elSet[k] ? String.format(Locale.US, "met %.0f (%+.0f of target %.0f), dip %.0f", elPre[k], elPre[k] - elTarget[k], elTarget[k], elPre[k] - elLow[k]) : "not reached"));
-        }
-        RunLog.event("MIXED SALVO elements (speed met, against the target of its type; dip = met less the lowest speed to " + String.format(Locale.US, "%.0f", MEAS_POST_DEG) + " deg after the exit; control " + fly.getControlMode()
-                + ", boost " + (BOOST_ENABLED ? "on" : "off") + "): " + b);
-    }
-
     private void finish(State end, String text) {
-        fly.setBoost(false);
-        fly.setBoostMargin(Double.NaN);
-        if (order.size() == elSet.length) logElements();
+        elements.finish("MIXED SALVO");
         state = end;
         result = text;
         Pusher.MOVE_TIMEOUT_S = moveTimeoutBefore;
@@ -320,7 +271,7 @@ public class MixedSalvo {
         double target = earlyFlipped && group + 1 < groups.size() ? speedFor(groups.get(group + 1).type, pollenSpeed, nectarSpeed) : ownTarget;   // after the early flip the flywheel already goes to the next group's speed
         fly.setTargetVelocity(target);
         boolean lastGroup = group == groups.size() - 1;
-        trackElements(pollenSpeed, nectarSpeed);
+        elements.update(turned(), pollenSpeed, nectarSpeed, state == State.MOVE);
 
         if (state == State.WAIT) {
             if (position.isSettled() && !settledSeen) {
