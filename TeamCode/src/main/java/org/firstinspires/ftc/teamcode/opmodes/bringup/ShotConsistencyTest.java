@@ -56,7 +56,7 @@ import java.util.Map;
  *               A: fire a salvo (with the lock on it waits for ALIGNED, at most LAUNCH_ALIGN_WAIT_SEC)                   Left bumper (hold): outtake
  *               Back: clear a pusher fault; HOLD 1 s to reseed the pose to the start pose (square the robot on the rear wall first)
  *   Either pad  D-pad up / down: set power +/- COARSE_STEP (0.05)      D-pad right / left: +/- FINE_STEP (0.01)      X: spin up / stop (stop = power 0, the wheel coasts)
- *               Y: control mode OPEN / BANG / SEEDED      Right trigger: element boost on / off (SEEDED)      B: flywheel servo POLLEN / NECTAR (the group you are launching)      Gamepad 2 right bumper: POWER / VOLTS mode      Gamepad 2 A: fire (no wait for the lock)      Gamepad 2 left trigger: outtake
+ *               Y: control mode OPEN / BANG / SEEDED      Right trigger: element boost on / off (SEEDED)      B: flywheel servo POLLEN / NECTAR (the group you are launching)      Gamepad 2 right bumper: POWER / VOLTS mode      Gamepad 2 left bumper: PARK FORWARD on / off (a nectar launch parks the arm at the launch-ready position first)      Gamepad 2 A: fire (no wait for the lock)      Gamepad 2 left trigger: outtake
  * (Never Start; no stick buttons.)
  *
  * The pusher does NOT park forward in this opmode (the target lock only aims the robot), so every salvo starts from the HOLD and the intake loads again at once.
@@ -94,6 +94,10 @@ public class ShotConsistencyTest extends LinearOpMode {
     /** POWER MAP run (gamepad 2 Back, or set this true in the Dashboard): open loop at each power from MAP_START to MAP_END, MAP_SETTLE_SEC to settle, MAP_MEASURE_SEC to measure; fits speed = a x (power x volts) - b
      *  and applies Flywheel.SEED_TICKS_PER_VOLT = a, SEED_DEAD_VOLTS = b / a for this run (copy them into Flywheel.java to keep them). */
     public static boolean RUN_POWER_MAP = false;
+    /** PARK FORWARD (gamepad 2 left bumper toggles it): a NECTAR launch first parks the arm at the launch-ready position (Pusher.LAUNCH_READY_DEG, through the pusher lock, the way the autos do) and fires from there. The 2026-12-06 00:00 run
+     *  jammed every nectar sweep from the HOLD at 108 deg past it; the one TeleOp nectar sweep that worked started with the arm already at 130 deg. PARK_WAIT_SEC is how long to wait for the lock before launching from the HOLD anyway. */
+    public static boolean PARK_FORWARD_DEFAULT = true;
+    public static double PARK_WAIT_SEC = 3.0;
     public static double MAP_START = 0.40, MAP_END = 0.90, MAP_STEP = 0.05, MAP_SETTLE_SEC = 3.0, MAP_MEASURE_SEC = 1.0;
     private static final double VOLTAGE_PERIOD_SEC = 0.5;
     private static final int MAX_ELEMENTS = 6;
@@ -272,6 +276,9 @@ public class ShotConsistencyTest extends LinearOpMode {
         final String[] ctrlNames = {"OPEN", "BANG", "SEEDED"};
         double targetSpeed = START_TARGET_SPEED;
         boolean rtWas = false;
+        boolean parkOn = PARK_FORWARD_DEFAULT;      // gamepad 2 left bumper toggles it
+        boolean parkWaiting = false, parkActive = false;   // waiting for the lock to finish before the launch is requested / the launch-ready request is open (until the salvo starts)
+        ElapsedTime parkClock = new ElapsedTime();
         boolean boostOn = BOOST_ENABLED;            // right trigger toggles it for the run (BOOST_ENABLED is where it starts)
         // the power map run
         boolean mapActive = false;
@@ -379,6 +386,10 @@ public class ShotConsistencyTest extends LinearOpMode {
                 if (dLeft) targetSpeed -= TARGET_FINE;
                 targetSpeed = Math.max(0.0, Math.min(MAX_TARGET_SPEED, targetSpeed));
                 if (targetSpeed != beforeTarget) RunLog.event(String.format(Locale.US, "COMMAND target speed %.0f -> %.0f ticks/s (%s) at %.1f in from %s", beforeTarget, targetSpeed, ctrlNames[ctrl], distance, cell));
+            }
+            if (gamepad2.leftBumperWasPressed()) {
+                parkOn = !parkOn;
+                RunLog.event("COMMAND park forward for nectar launches -> " + (parkOn ? "ON" : "off"));
             }
             if (gamepad2.rightBumperWasPressed()) {
                 voltsMode = !voltsMode;
@@ -535,11 +546,37 @@ public class ShotConsistencyTest extends LinearOpMode {
                             cell, distance, pose.position.x, pose.position.y, pose.heading.toDegrees(), setPower, ctrl == 0 ? written : fly.getLastPower(), voltsMode ? "VOLTS" : "POWER",
                             ctrl == 0 ? "" : String.format(Locale.US, ", %s target %.0f", ctrlNames[ctrl], targetSpeed), volts, fly.getFilteredVelocity(),
                             steady ? "STEADY" : "NOT steady yet: the launch waits for it", nectar ? "NECTAR" : "POLLEN", lockOn ? String.format(Locale.US, "on err %+.1f deg", lockErr) : "off"));
-                    mechanisms.requestLaunch();
+                    if (parkOn && nectar && !mechanisms.isPusherLocked() && !parkActive) {
+                        RunLog.event(String.format(Locale.US, "PARK FORWARD: the arm is %.1f deg past the HOLD; asking for the launch-ready position (%.0f deg) before the nectar launch", mechanisms.pusher != null ? mechanisms.pusher.getAnglePastHoldDeg() : Double.NaN, Pusher.LAUNCH_READY_DEG));
+                        mechanisms.requestLaunchReady();
+                        parkActive = true;
+                        parkWaiting = true;
+                        parkClock.reset();
+                    } else {
+                        mechanisms.requestLaunch();
+                    }
                     sinceFire.reset();
                     fireOutstanding = true;
                 }
             }
+
+            // ---- park forward: the launch is requested once the arm is locked at the launch-ready position ----
+            if (parkWaiting) {
+                if (mechanisms.isPusherLocked()) {
+                    parkWaiting = false;
+                    RunLog.event(String.format(Locale.US, "PARK FORWARD: locked at %.1f deg past the HOLD after %.2f s; launching from there", mechanisms.pusher != null ? mechanisms.pusher.getAnglePastHoldDeg() : Double.NaN, parkClock.seconds()));
+                    mechanisms.requestLaunch();
+                    sinceFire.reset();
+                } else if (parkClock.seconds() > PARK_WAIT_SEC) {
+                    parkWaiting = false;
+                    notice = "park forward: the arm did not lock in " + PARK_WAIT_SEC + " s, launching from the HOLD";
+                    noticeClock.reset();
+                    RunLog.event("PARK FORWARD: the pusher lock did not engage in " + PARK_WAIT_SEC + " s (" + mechanisms.getNotice() + "); launching from the HOLD");
+                    mechanisms.requestLaunch();
+                    sinceFire.reset();
+                }
+            }
+            if (parkActive && !parkWaiting && (mechanisms.isSalvoActive() || sinceFire.seconds() > 10.0)) parkActive = false;   // the salvo started (the launch-ready request ends by itself), or the launch was dropped
 
             // ---- the per-salvo, per-element log ----
             boolean salvoNow = mechanisms.isSalvoActive();
@@ -551,6 +588,7 @@ public class ShotConsistencyTest extends LinearOpMode {
                 current.target = ctrl == 0 ? Double.NaN : targetSpeed;
                 current.key = ctrl == 0 ? String.format(Locale.US, "%s open %s %.2f", nectar ? "nectar" : "pollen", voltsMode ? "volts" : "power", setPower)
                         : String.format(Locale.US, "%s %s target %.0f%s", nectar ? "nectar" : "pollen", ctrlNames[ctrl].toLowerCase(Locale.US), targetSpeed, ctrl == 2 ? (boostOn ? " boost" : " noboost") : "");
+                if (mechanisms.pusher != null && mechanisms.pusher.getAnglePastHoldDeg() > 60.0) current.key += " parked";   // the salvo started from the launch-ready position, not the HOLD
                 current.setPower = setPower;
                 current.writtenPower = ctrl == 0 ? written : fly.getLastPower();
                 current.volts = volts;
@@ -620,7 +658,7 @@ public class ShotConsistencyTest extends LinearOpMode {
             logMode[0] = ctrl == 0 ? (voltsMode ? "OPEN_VOLTS" : "OPEN_POWER") : ctrlNames[ctrl];
             logVolts[0] = volts;
 
-            mechanisms.setPusherLockWanted(false);   // the target lock only aims the robot here: the pusher does NOT park forward (23:21 run: it re-parked at 152 deg after the first salvo, the lock still on, and the intake could not load)
+            if (!parkActive) mechanisms.setPusherLockWanted(false);   // (park forward holds the launch-ready request open until the salvo starts) the target lock only aims the robot here: the pusher does NOT park forward (23:21 run: it re-parked at 152 deg after the first salvo, the lock still on, and the intake could not load)
             mechanisms.update(pose);
             RunLog.tick();
 
@@ -638,6 +676,7 @@ public class ShotConsistencyTest extends LinearOpMode {
             else if (!closed && Math.abs(written - wanted) > 0.001) why.add(String.format(Locale.US, "the power is still ramping (%.2f of %.2f)", written, wanted));
             else if (!closed && !steady) why.add(String.format(Locale.US, "the wheel is settling (%.1f of %.1f s since the power changed, speed %.0f, needs 200)", fly.getSteadySeconds(), Flywheel.MANUAL_STEADY_SEC, fly.getFilteredVelocity()));
             if (launchWaiting) why.add("waiting for the target lock to be ALIGNED");
+            if (parkWaiting) why.add(String.format(Locale.US, "parking the arm at the launch-ready position (%.1f of %.1f s)", parkClock.seconds(), PARK_WAIT_SEC));
             if (servoOk && !servo.isSettled()) why.add("the flywheel servo is still moving");
             if (mechanisms.pusher != null && mechanisms.pusher.isStalled()) why.add("the PUSHER is FAULTED (Back clears it)");
             else if (mechanisms.pusher != null && !mechanisms.pusher.isStopped() && !salvoNow) why.add("the pusher is still moving");
@@ -663,6 +702,7 @@ public class ShotConsistencyTest extends LinearOpMode {
             telemetry.addData("Flywheel", "%s   %.0f ticks/s (filtered %.0f)   %s   %.1f A", spinOn ? "SPINNING" : "OFF", fly.getVelocity(), fly.getFilteredVelocity(),
                     closed ? (steady ? "IN THE BAND" : "outside the band") : steady ? "STEADY" : String.format(Locale.US, "settling (%.1f of %.1f s since the power changed)", fly.getSteadySeconds(), Flywheel.MANUAL_STEADY_SEC), fly.getCurrentAmps());
             if (launchWaiting) telemetry.addData("Launch", "QUEUED until ALIGNED (%.1f s left)", Math.max(0.0, LAUNCH_ALIGN_WAIT_SEC - launchAlignClock.seconds()));
+            telemetry.addData("PARK FORWARD (GP2 LB)", parkOn ? "ON: a nectar launch first parks the arm at the launch-ready position" : "off: every launch starts from the HOLD");
             telemetry.addData("Salvos", "%d", salvoNo);
             if (!notice.isEmpty() && noticeClock.seconds() < 3.0) telemetry.addLine("NOTICE: " + notice);
             int from = Math.max(0, shots.size() - 4);
@@ -672,7 +712,7 @@ public class ShotConsistencyTest extends LinearOpMode {
                 telemetry.addLine(String.format(Locale.US, "#%d %s: %s | spread %.0f", s.no, s.key, elementsText(s), stdev(v)));
             }
             mechanisms.log(telemetry);
-            telemetry.addLine("GP1: stick drive (field), LT precision, RB lock, A fire, LB outtake, Back fault/reseed | either pad: D-pad up/down coarse, right/left fine (power in OPEN, target speed in the closed modes), Y mode OPEN/BANG/SEEDED, RT boost on/off, X spin/stop, B pollen/nectar | GP2 A fire, GP2 RB power/volts, GP2 Back power map");
+            telemetry.addLine("GP1: stick drive (field), LT precision, RB lock, A fire, LB outtake, Back fault/reseed | either pad: D-pad up/down coarse, right/left fine (power in OPEN, target speed in the closed modes), Y mode OPEN/BANG/SEEDED, RT boost on/off, X spin/stop, B pollen/nectar | GP2 A fire, GP2 RB power/volts, GP2 LB park forward, GP2 Back power map");
             telemetry.update();
         }
 
