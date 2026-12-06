@@ -235,6 +235,7 @@ public class PollenCameraCalibration extends LinearOpMode {
         ElapsedTime still = new ElapsedTime(), look = new ElapsedTime(), phaseClock = new ElapsedTime();
         // the look in progress
         int frames = 0, misses = 0, maxBlobs = 0;
+        final List<double[]> lookBlobs = new ArrayList<>();   // every blob of every frame of the look: tx, ty, area, width px, height px (2026-12-06: the other pollen in view are located too)
         double sTx = 0, sTy = 0, sTx2 = 0, sTy2 = 0, sTa = 0, sW = 0, sH = 0, sCap = 0, sTgt = 0, sParse = 0, sStale = 0, sTxC = 0, sTyC = 0;
         int nSize = 0;
         long lastFrameNanos = 0L;
@@ -312,6 +313,7 @@ public class PollenCameraCalibration extends LinearOpMode {
                         phase = Phase.LOOK;
                         look.reset();
                         frames = misses = maxBlobs = nSize = 0;
+                        lookBlobs.clear();
                         sTx = sTy = sTx2 = sTy2 = sTa = sW = sH = sCap = sTgt = sParse = sStale = sTxC = sTyC = 0;
                         if (camera != null && SNAPSHOTS && Math.abs(step.view.offsetDeg) < 1e-6) camera.snapshot("cal_stop" + step.view.stop);
                     }
@@ -329,6 +331,7 @@ public class PollenCameraCalibration extends LinearOpMode {
                             }
                             frames++;
                             maxBlobs = Math.max(maxBlobs, frame.blobs.length);
+                            for (PollenCamera.Blob c : frame.blobs) lookBlobs.add(new double[]{c.txDeg, c.tyDeg, c.area, c.widthPx, c.heightPx});
                             sTx += b.txDeg;
                             sTy += b.tyDeg;
                             sTx2 += b.txDeg * b.txDeg;
@@ -378,6 +381,7 @@ public class PollenCameraCalibration extends LinearOpMode {
                                 si + 1, step.label.replace(',', ' '), pose.position.x, pose.position.y, pose.heading.toDegrees(), rel[0], rel[1], pred.txDeg, pred.tyDeg, frames, frames + misses,
                                 seen ? tx : Double.NaN, seen ? ty : Double.NaN, txSd, tySd, sTa / n, nSize > 0 ? sW / nSize : Double.NaN, nSize > 0 ? sH / nSize : Double.NaN, maxBlobs,
                                 sCap / n, sTgt / n, sParse / n, sStale / n, sTxC / n, sTyC / n, inside ? 1 : 0));
+                        if (camera != null) logLookBlobs(si + 1, pose, model, pollenField, lookBlobs, frames + misses);
                         if (seen) looksWithCamera++;
                         if (inside) {
                             fitSamples.add(new PollenCameraFit.Sample(pose.position.x, pose.position.y, pose.heading.toDouble(), tx, ty));
@@ -482,6 +486,50 @@ public class PollenCameraCalibration extends LinearOpMode {
     }
 
     /** Runs the fit on the looks that are good for it, logs the result, and returns the line for the screen. */
+    /**
+     * Every blob the camera saw during the look, grouped (blobs within 1.5 deg of each other in tx and ty are one), each with where it is on the floor and in the field for the assumed mount (2026-12-06).
+     * One CALBLOB line per group: look, frames it was in, frames of the look, tx, ty, size, width and height in px, floor ahead and left of the robot, field x and y, and the distance in inches from the
+     * calibration pollen's place. The PC tool (tools/vision) merges the lines of all looks into a list of the other pollen in view.
+     */
+    private static void logLookBlobs(int look, Pose2d pose, PollenCameraModel model, Pose2d pollenField, List<double[]> blobs, int frames) {
+        List<double[]> groups = new ArrayList<>();   // sums: tx, ty, area, w, h, count, nSize
+        for (double[] b : blobs) {
+            double[] g = null;
+            for (double[] c : groups) {
+                if (Math.hypot(c[0] / c[5] - b[0], c[1] / c[5] - b[1]) <= 1.5) {
+                    g = c;
+                    break;
+                }
+            }
+            if (g == null) {
+                g = new double[7];
+                groups.add(g);
+            }
+            g[0] += b[0];
+            g[1] += b[1];
+            g[2] += b[2];
+            g[5] += 1.0;
+            if (!Double.isNaN(b[3])) {
+                g[3] += b[3];
+                g[4] += b[4];
+                g[6] += 1.0;
+            }
+        }
+        for (double[] g : groups) {
+            double tx = g[0] / g[5], ty = g[1] / g[5];
+            PollenCameraModel.Floor f = model.floor(tx, ty);
+            double fx = Double.NaN, fy = Double.NaN, dist = Double.NaN;
+            if (f.valid) {
+                double[] fld = PollenCameraModel.robotToField(pose.position.x, pose.position.y, pose.heading.toDouble(), f.fwdIn, f.leftIn);
+                fx = fld[0];
+                fy = fld[1];
+                dist = Math.hypot(fx - pollenField.position.x, fy - pollenField.position.y);
+            }
+            RunLog.event(String.format(Locale.US, "CALBLOB,%d,%d,%d,%.2f,%.2f,%.4f,%.1f,%.1f,%.1f,%.1f,%.1f,%.1f,%.1f", look, (int) g[5], frames, tx, ty, g[2] / g[5],
+                    g[6] > 0 ? g[3] / g[6] : Double.NaN, g[6] > 0 ? g[4] / g[6] : Double.NaN, f.valid ? f.fwdIn : Double.NaN, f.valid ? f.leftIn : Double.NaN, fx, fy, dist));
+        }
+    }
+
     private static String fitAndLog(List<PollenCameraFit.Sample> samples, PollenCameraModel.Mount mount, Pose2d pollenField, double pollenRadius, int looksWithCamera, boolean hasCamera, String stopped) {
         String line;
         if (!hasCamera) {
