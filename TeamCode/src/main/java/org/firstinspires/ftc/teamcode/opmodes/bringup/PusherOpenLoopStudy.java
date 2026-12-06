@@ -31,7 +31,7 @@ import java.util.Locale;
  *
  * Before Start: the track EMPTY (no pollen or nectar anywhere), the arm anywhere it can turn about 330 deg forward without hitting anything (HOLD is best: angles are measured from where it is at init), the flywheel and intake are not touched.
  * The coast is with zero power (brake); a salvo ends with the hold servo, which brakes harder, so the real stopping distance can be shorter. The battery voltage is in the log (volt column): power times the voltage matters.
- * The log is a BRINGUP log, about 20 rows a second. Duration with the defaults: about 9 minutes (the screen shows the time left).
+ * The log is a BRINGUP log, about 20 rows a second. Duration with the defaults: about 3 minutes (the screen shows the time left).
  */
 @Config
 @TeleOp(name = "Pusher Open Loop Study", group = "Bring-up")
@@ -75,7 +75,7 @@ public class PusherOpenLoopStudy extends LinearOpMode {
      * its speed against angle shows WHERE it slows (a SWEEP PROFILE line per sweep: the mean speed in each 30 deg bin). Both are run with the feed wheel OFF and ON (FEED_WHEEL_MODE; the wheel runs at FeedWheel.POWER toward
      * the hold, as in a match). The zone angles are not known in advance (NOT RECORDED): the profile finds them. The label of a trial ends _W0 (wheel off) or _W1 (on); the base trials above all run with it OFF.
      */
-    public static boolean RUN_SWEEPS = true, RUN_ZONES = true;
+    public static boolean RUN_SWEEPS = false, RUN_ZONES = false;   // both measured 2026-12-05 22:32: the ramp and the feed wheel show no friction effect unloaded, so off by default
     public static String FEED_WHEEL_MODE = "BOTH";   // OFF, ON or BOTH for the sweeps and the zone pass (ON needs the wheel configured)
     public static String SWEEP_POWERS = "0.12,0.20,0.30";
     public static double SWEEP_END_DEG = 330.0;
@@ -176,7 +176,7 @@ public class PusherOpenLoopStudy extends LinearOpMode {
         feedWheel = FeedWheel.tryCreate(hardwareMap);
         while (!isStarted() && !isStopRequested()) {
             pusher.update();
-            telemetry.addLine("Pusher Open Loop Study. The track must be EMPTY and the arm free to turn about " + (int) MAX_DEG + " deg forward. Press Start: it runs by itself (about 9 minutes).");
+            telemetry.addLine("Pusher Open Loop Study. The track must be EMPTY and the arm free to turn about " + (int) MAX_DEG + " deg forward. Press Start: it runs by itself (about 3 minutes).");
             telemetry.addData("Arm angle from its start (deg)", String.format(Locale.US, "%.1f", degNow()));
             telemetry.update();
         }
