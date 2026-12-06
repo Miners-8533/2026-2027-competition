@@ -84,6 +84,8 @@ public class Flywheel {
     public static double LOST_RECOVER_SEC = 1.0;
     public static double LOST_RECOVER_FRACTION = 0.5;
     public static int LOST_MAX_RECOVERIES = 2;
+    /** The jam release (2026-12-05, {@link #startJamRelease}): the power is taken off for JAM_COAST_SEC, then the wheel is driven BACKWARD for the given time, then the closed loop resumes. */
+    public static double JAM_COAST_SEC = 0.4;
     /** How often (ms) the motor currents are refreshed for the display. */
     public static double CURRENT_REFRESH_MS = 250.0;
 
@@ -108,6 +110,9 @@ public class Flywheel {
     private final ElapsedTime recoverTimer = new ElapsedTime();
     private int recoveries = 0;
     private String recoveredNote = null;
+    private int jamPhase = 0;   // 0 none, 1 coast, 2 reverse
+    private double jamReversePower = 0.0, jamReverseSec = 0.0;
+    private final ElapsedTime jamClock = new ElapsedTime();
 
     // Hub calls are blocking round trips, so the hub is read in one place (the velocity, at the top of update(), and the
     // currents a few times a second for the display) and written only when the power changes.
@@ -279,10 +284,36 @@ public class Flywheel {
         return n;
     }
 
+    /**
+     * Frees an element wedged in the wheel: no power for JAM_COAST_SEC, then reversePower (negative = backward) for reverseSec, then the normal control again. The stall of a jam is also what the
+     * encoder-lost detector looks for, and this ends the full power before it can say so. Built 2026-12-05, not run on the robot.
+     */
+    public void startJamRelease(double reversePower, double reverseSec) {
+        jamPhase = 1;
+        jamReversePower = Math.max(-1.0, Math.min(0.0, reversePower));
+        jamReverseSec = Math.max(0.0, reverseSec);
+        jamClock.reset();
+        lostWindowActive = false;
+    }
+
+    /** True while a jam release (the coast and the reverse) is running. */
+    public boolean isJamRelease() {
+        return jamPhase != 0;
+    }
+
     /** Call once per loop. Reads the encoder once, up front; getVelocity() and the filter use that reading. */
     public void update() {
         velocity = ENCODER_SIGN * motor.getVelocity();
-        if (LOST_DETECT_ENABLED && !encoderLost && !openLoop) detectEncoderLost();
+        if (jamPhase != 0) {
+            lostWindowActive = false;
+            if (jamPhase == 1 && jamClock.seconds() >= JAM_COAST_SEC) {
+                jamPhase = 2;
+                jamClock.reset();
+            } else if (jamPhase == 2 && jamClock.seconds() >= jamReverseSec) {
+                jamPhase = 0;
+            }
+        }
+        if (jamPhase == 0 && LOST_DETECT_ENABLED && !encoderLost && !openLoop) detectEncoderLost();
         else if (LOST_RECOVER_ENABLED && encoderLost && recoveries < LOST_MAX_RECOVERIES) detectRecovery();
         if (currentTimer.milliseconds() > CURRENT_REFRESH_MS) {
             currentA = motor.getCurrent(CurrentUnit.AMPS);
@@ -293,6 +324,10 @@ public class Flywheel {
         window[windowIndex] = velocity;
         windowIndex = (windowIndex + 1) % FILTER_SAMPLES;
 
+        if (jamPhase != 0) {
+            setPower(jamPhase == 1 ? 0.0 : jamReversePower);
+            return;
+        }
         if (targetVelocity <= 0.0) {
             openLoopSpinning = false;
         } else if (openLoop && !openLoopSpinning) {

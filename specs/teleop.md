@@ -62,6 +62,7 @@ Neither controller uses Start or Back. The driver's stick buttons are unused. An
 | Left trigger (hold) | intake OUT |
 | Right trigger (hold) | unlock a locked pusher and keep the intake IN through a FULL sequence |
 | Left bumper + B | reject. Also cancels a queued launch or a running salvo |
+| Left bumper + A | EJECT (first called the clear sweep): one full sweep at the nectar servo position and the nectar speed from the launch map, whatever the sensors read (the track is emptied without driving backwards). Same path as a launch, but never held back by the flywheel: lost, open loop or given up on a jam it goes at once, otherwise it waits for the band at most 1.5 s and then goes at whatever speed there is; not blocked in a no-shot zone; refused without nectar mode, the launch map or the position servo (2026-12-05, built, not run) |
 | X | deploy the ramp |
 | Y | stow the ramp, at once |
 | Left bumper + Y | pusher calibration sweep; again to stop it. (Refused from 2026-11-19 to 2026-11-21 while `Mechanisms.PUSHER_CHECK_ENABLED` was false; on again with the new CS4.) |

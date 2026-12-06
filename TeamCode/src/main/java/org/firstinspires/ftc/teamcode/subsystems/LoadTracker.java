@@ -32,8 +32,12 @@ public class LoadTracker {
     public static double DECIDE_SEC = 0.15;
     /** The number of occupied sensors must read the same this long before the number of elements changes. */
     public static double COUNT_STEADY_SEC = 0.25;
+    /** An element is FIRM when its score is at least this far from zero (seconds of one-sided evidence), or it has been in the tracker AGE seconds (a nectar that reads OTHER gains no score). See {@link #isFirm}. */
+    public static double FIRM_SEC = 0.30;
+    public static double FIRM_AGE_SEC = 0.70;
 
     private final ArrayList<Double> score = new ArrayList<>();
+    private final ArrayList<Double> age = new ArrayList<>();   // seconds each element has been in the tracker while it was not frozen
     private int count = 0, pendingCount = 0;
     private double pendingSince = 0.0, lastT = Double.NaN;
     private boolean valid = false, steady = true;
@@ -42,6 +46,7 @@ public class LoadTracker {
     /** Forgets everything (a salvo starts, the track is taken to be empty until the sensors say otherwise). */
     public void clear() {
         score.clear();
+        age.clear();
         count = 0;
         pendingCount = 0;
         lastT = Double.NaN;
@@ -71,8 +76,15 @@ public class LoadTracker {
             count = m;
         }
         steady = m == count;
-        while (score.size() < count) score.add(0.0);
-        while (score.size() > count) score.remove(score.size() - 1);
+        while (score.size() < count) {
+            score.add(0.0);
+            age.add(0.0);
+        }
+        while (score.size() > count) {
+            score.remove(score.size() - 1);
+            age.remove(age.size() - 1);
+        }
+        for (int i = 0; i < age.size(); i++) age.set(i, age.get(i) + dt);
         int k = score.size();
         if (k == 0 || m == 0) return;
         char[] kind = new char[k];
@@ -172,6 +184,25 @@ public class LoadTracker {
     /** The number of elements the tracker holds. */
     public int size() {
         return score.size();
+    }
+
+    /**
+     * True when the load can be launched on what the tracker knows: the count has settled and every element is FIRM (its score at least FIRM_SEC from zero either way, or it has been tracked for FIRM_AGE_SEC).
+     * An empty track is firm. The launch gate in Mechanisms waits for this, for a short time at most.
+     */
+    public boolean isFirm() {
+        if (!isSteady()) return false;
+        for (int i = 0; i < score.size(); i++) {
+            if (Math.abs(score.get(i)) < FIRM_SEC && age.get(i) < FIRM_AGE_SEC) return false;
+        }
+        return true;
+    }
+
+    /** The number of elements that are not firm yet (for the log). */
+    public int unfirmCount() {
+        int n = 0;
+        for (int i = 0; i < score.size(); i++) if (Math.abs(score.get(i)) < FIRM_SEC && age.get(i) < FIRM_AGE_SEC) n++;
+        return n;
     }
 
     /** True when the sensors' number of letters agrees with the number of elements (the count has settled). */

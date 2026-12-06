@@ -91,6 +91,7 @@ import java.util.Locale;
  *   right trigger (hold) unlock a locked pusher (the intake is IN anyway)
  *   left trigger (hold)  force the intake OUT
  *   hold left bumper + B reject (pusher reverse + outtake); also the way out of a jam: it cancels a running salvo or a queued launch
+ *   hold left bumper + A EJECT: one full sweep at the nectar servo position and the nectar speed from the launch map, whatever the sensors read; empties the track without driving backwards
  *   X / Y                deploy / stow the ramp (manual, no limits: the stow does not wait for the pose or a flower)
  *   (the pusher has no control for its LAUNCH-READY position, and since 2026-11-21 the TeleOp does not use it: LAUNCH_READY_IN_TELEOP is false, the arm stays at HOLD and every salvo starts from HOLD.
  *                        With the switch true, while a target lock or a Hive Dash is on, whatever is held, the arm moves forward to Pusher.LAUNCH_READY_DEG (141 deg past HOLD) by itself, the count on CS1 to CS4
@@ -162,7 +163,11 @@ public class TeleOpCompetition extends LinearOpMode {
      * AUTO_LAUNCH_WHEN_FULL); false = COUNT ONLY (the count is shown and logged, nothing acts on it: the intake is always IN, no lock on FULL, no auto-launch from FULL, as at Hartland). Changed only in the code or on the Dashboard before Start.
      */
     public static boolean FULL_AUTO = false;
-    private static final double DRIVE_LOCK_MAX_SEC = 2.0;
+    /**
+     * BACKSTOP only (6.0 s since 2026-12-05, was 2.0): the drive lock ends by itself when the sweep ends, and the pusher bounds the sweep (the salvo gives up after about 3 s, a jam after about 2.4 s, a reject or a fault ends it), so this
+     * only matters if the sweep never ends. At 2.0 it released the hold in the middle of 10 of the 16 mixed salvos of the 20:48 run (they take 2.0 to 3.4 s), which defeated its purpose.
+     */
+    private static final double DRIVE_LOCK_MAX_SEC = 6.0;
 
     /** An auto pose older than this is ignored (a leftover from an earlier run). */
     public static double AUTO_POSE_MAX_AGE_SEC = 300.0;
@@ -849,6 +854,7 @@ public class TeleOpCompetition extends LinearOpMode {
             }
             boolean operatorB = gamepad2.bWasPressed();   // read every loop; the reject needs the left bumper held, so it cannot be set off by accident
             if (operatorB && gamepad2.left_bumper) mechanisms.requestReject();
+            if (gamepad2.aWasPressed() && gamepad2.left_bumper) mechanisms.requestEject();   // the eject: one full nectar sweep that empties the track without driving backwards
             if (gamepad2.xWasPressed()) mechanisms.requestDeploy();
             boolean operatorY = gamepad2.yWasPressed();   // read once: with the left bumper held, Y is the pusher calibration instead of the stow
             if (operatorY && gamepad2.left_bumper) mechanisms.requestPusherCalibration();
@@ -878,6 +884,7 @@ public class TeleOpCompetition extends LinearOpMode {
                 }
             }
 
+            mechanisms.setAimLockHeld(!backupMode && (lockOn || hiveDash.state() != HiveDash.State.IDLE));   // the load type and the pre-ready arm position wait for a full track or an aim lock
             mechanisms.setPusherLockWanted(LAUNCH_READY_IN_TELEOP && !backupMode && (lockOn || hiveDash.state() != HiveDash.State.IDLE));   // the launch-ready pusher position during a target lock or a Hive Dash: OFF in the TeleOp from 2026-11-21 (LAUNCH_READY_IN_TELEOP false); the autos keep theirs
             mechanisms.update(pose);
             RunLog.tick();
@@ -956,7 +963,7 @@ public class TeleOpCompetition extends LinearOpMode {
             telemetry.addData("Hold position (from the launch request to the end of the salvo)", hold.status());
             mechanisms.log(telemetry);
             telemetry.addLine("GP1: stick drive, hold LT precision, hold RB target lock, A launch, hold D-pad left / right = HIVE DASH (drive to a cell's launch spot and launch), hold D-pad up / down = PARK DASH (drive to the left / right park corner), hold LB + RT = reseed pose, hold LB + X 1 s = BACKUP MODE (no way back)");
-            telemetry.addLine("GP2: intake automatic (IN, stops when full), hold RT = force in, hold LT = force out, RB auto-launch on/off, hold LB + B reject, X deploy, Y stow, D-pad = report the last salvo (left / right = aim, down = low, up = high = speed trim; hold LB to clear), hold LB + Y pusher calibration sweep");
+            telemetry.addLine("GP2: intake automatic (IN, stops when full), hold RT = force in, hold LT = force out, RB auto-launch on/off, hold LB + B reject, hold LB + A eject (one full nectar sweep), X deploy, Y stow, D-pad = report the last salvo (left / right = aim, down = low, up = high = speed trim; hold LB to clear), hold LB + Y pusher calibration sweep");
             telemetry.addLine("BACKUP MODE (no way back): GP1 hold LB + X for 1 s, or a Pinpoint fault");
             }
             long profiledTelemetry = LoopProfiler.start();
