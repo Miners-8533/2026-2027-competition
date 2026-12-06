@@ -67,6 +67,13 @@ public class MixedSalvo {
     public static double START_MARGIN_DEG = 15.0;
     /** The wait after the servo's travel time before the arm moves. */
     public static double SERVO_WAIT_SEC = 0.05;
+    /**
+     * RAW SPEED GATE (2026-12-06, built, not run): a group starts only when the flywheel's latest RAW speed reading is at least RAW_START_FRACTION of the group's speed, as well as the filtered speed being in the launch band. The band test
+     * uses the mean of the last 5 readings, which still reads in-band while the wheel is falling after an element: in the 00:38 run (NPNN) the arm moved on with the wheel at 1300 of 1450, and the pollen met the wheel at 1392 and 1372
+     * (-58 and -78 ticks/s). Not used while the speed sensor is overridden or lost. The BAND_TIMEOUT_SEC below still ends the wait. RAW_GATE_ENABLED false: the band alone.
+     */
+    public static boolean RAW_GATE_ENABLED = true;
+    public static double RAW_START_FRACTION = 0.98;
     /** The longest wait for the flywheel band after the servo (then the arm goes anyway, and the log says so). */
     public static double BAND_TIMEOUT_SEC = 1.5;
     /** A move of the arm may take this long (the Pusher gives a move up after MOVE_TIMEOUT_S, 3 s). */
@@ -310,7 +317,9 @@ public class MixedSalvo {
                 settledClock.reset();
             }
             boolean servoReady = settledSeen && settledClock.seconds() >= SERVO_WAIT_SEC;
-            boolean band = fly.isInLaunchBand();
+            boolean bandOnly = fly.isInLaunchBand();
+            boolean rawOk = !RAW_GATE_ENABLED || fly.isOpenLoop() || fly.isEncoderLost() || fly.isManualPower() || fly.getVelocity() >= RAW_START_FRACTION * ownTarget;
+            boolean band = bandOnly && rawOk;
             if (servoReady && (band || waitClock.seconds() > BAND_TIMEOUT_SEC)) {
                 if (group == 0) runClock.reset();
                 moveFromDeg = turned();
@@ -318,8 +327,8 @@ public class MixedSalvo {
                 flyLowest = fly.getVelocity();
                 moveClock.reset();
                 wasLow = false;
-                RunLog.event(String.format(Locale.US, "MIXED SALVO group %d of %d (%s): waited %.2f s (servo %s, flywheel %.0f of %.0f%s), the arm goes from %.1f to %.0f (%s)",
-                        group + 1, groups.size(), gr.type, waitClock.seconds(), position.target(), fly.getVelocity(), target, band ? "" : ", NOT in its band", moveFromDeg, gr.stopDeg,
+                RunLog.event(String.format(Locale.US, "MIXED SALVO group %d of %d (%s): waited %.2f s (servo %s, flywheel %.0f of %.0f, filtered %.0f%s), the arm goes from %.1f to %.0f (%s)",
+                        group + 1, groups.size(), gr.type, waitClock.seconds(), position.target(), fly.getVelocity(), target, fly.getFilteredVelocity(), band ? "" : bandOnly ? ", the RAW speed never reached " + String.format(Locale.US, "%.0f", RAW_START_FRACTION * ownTarget) : ", NOT in its band", moveFromDeg, gr.stopDeg,
                         FAST_MOVES ? String.format(Locale.US, "fast move: %.0f deg/s, %.0f deg/s2, power cap %.2f%s", MOVE_SPEED_DEG_S, MOVE_ACCEL_DEG_S2, MOVE_MAX_POWER, lastGroup || LOOSE_STOPS ? ", loose end" : "") : "plain profile"));
                 if (FAST_MOVES) {
                     pusher.startPositionMove(ticksAt(gr.stopDeg), MOVE_SPEED_DEG_S, MOVE_ACCEL_DEG_S2, MOVE_MAX_POWER, lastGroup ? TAIL_TOL_DEG : LOOSE_STOPS ? STOP_TOL_DEG : Pusher.PID_TOL_DEG, lastGroup ? TAIL_DONE_SPEED_DEG_S : LOOSE_STOPS ? STOP_DONE_SPEED_DEG_S : Pusher.PID_DONE_SPEED_DEG_S);
