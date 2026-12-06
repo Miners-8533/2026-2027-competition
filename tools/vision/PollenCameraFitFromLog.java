@@ -140,7 +140,7 @@ public final class PollenCameraFitFromLog {
         double[] start = PollenCameraFit.startValues(mount, pollenX, pollenY);
         PollenCameraFit.Result r = PollenCameraFit.fitEitherTySign(samples, start, PollenCameraFit.anglesAndPollen(), radius, 0.25, flipped);
         System.out.println("\nFIT: " + r.summary());
-        PollenCameraFit.Result lens = PollenCameraFit.fitEitherTySign(samples, start, PollenCameraFit.anglesAndLens(), radius, 0.25, new boolean[1]);
+        PollenCameraFit.Result lens = PollenCameraFit.fitWithTySign(samples, start, PollenCameraFit.anglesAndLens(), radius, 0.25, flipped[0]);
         if (lens.problem.isEmpty()) System.out.println("FIT WITH THE POLLEN EXACTLY AT ITS PLACE (lens position fitted): " + lens.summary());
         if (!r.problem.isEmpty()) return r;
         double sign = flipped[0] ? -1.0 : 1.0;

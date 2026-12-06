@@ -229,6 +229,14 @@ public final class PollenCameraFit {
         return flip ? flipped : asGiven;
     }
 
+    /** The fit with the sign of ty decided already (by an earlier fit of {@link #fitEitherTySign}): with the lens position free the negated-ty fit has a mirror solution (negative pitch and height) that can win by a hair. */
+    public static Result fitWithTySign(List<Sample> samples, double[] start, boolean[] free, double targetHeightIn, double priorDegPerIn, boolean tyFlipped) {
+        if (!tyFlipped) return fit(samples, start, free, targetHeightIn, priorDegPerIn);
+        java.util.ArrayList<Sample> negated = new java.util.ArrayList<>();
+        for (Sample s : samples) negated.add(new Sample(s.poseX, s.poseY, s.headingRad, s.txDeg, -s.tyDeg));
+        return fit(negated, start, free, targetHeightIn, priorDegPerIn);
+    }
+
     /** The picture angles a mount and a pollen position predict for one sample, less the measured ones: {tx error, ty error} in degrees; null when the pollen is behind the camera. */
     public static double[] sampleResidual(Sample s, double[] values, double targetHeightIn) {
         PollenCameraModel model = new PollenCameraModel(new PollenCameraModel.Mount(values[FWD], values[LEFT], values[HEIGHT], values[PITCH], values[YAW], values[ROLL]), targetHeightIn);
