@@ -28,8 +28,8 @@ import java.util.Locale;
 @Config
 public final class PollenCamera {
 
-    /** The master switch: false = the robot runs as if there were no camera. OFF until the camera is mounted (2026-12-03). */
-    public static boolean LIMELIGHT_PRESENT = false;
+    /** The master switch: false = the robot runs as if there were no camera. ON since 2026-12-06 (the camera is on the robot and in the hub configuration; the mount numbers are still placeholders). */
+    public static boolean LIMELIGHT_PRESENT = true;
     /** The name in the hub configuration (the Limelight shows up as an "Ethernet Device" on a scan; rename it to this). */
     public static final String DEVICE_NAME = "limelight";
     /** The Limelight pipeline (0 to 9) that finds yellow pollen, and how often the hub asks the camera for its result. */
