@@ -115,6 +115,16 @@ public class MixedSalvo {
         return g;
     }
 
+    /** A load string such as "NP?N" (first out first) as a load: P pollen, N and ? nectar; the pusher arm (A) is not an element. */
+    public static List<FlywheelPosition.Element> fromLetters(String letters) {
+        List<FlywheelPosition.Element> l = new ArrayList<>();
+        for (char ch : letters.toCharArray()) {
+            if (ch == 'P') l.add(FlywheelPosition.Element.POLLEN);
+            else if (ch == 'N' || ch == '?') l.add(FlywheelPosition.Element.NECTAR);
+        }
+        return l;
+    }
+
     public static String letters(List<FlywheelPosition.Element> order) {
         StringBuilder s = new StringBuilder();
         for (FlywheelPosition.Element e : order) s.append(e == FlywheelPosition.Element.NECTAR ? 'N' : 'P');

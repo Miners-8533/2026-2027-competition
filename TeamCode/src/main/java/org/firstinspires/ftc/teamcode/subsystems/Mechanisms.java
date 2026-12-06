@@ -237,6 +237,8 @@ public class Mechanisms {
     private boolean stopScheduled = false;
     private boolean stowPending = false;
     private boolean useLaunchMap = true;
+    private final LoadKeeper keeper = new LoadKeeper();
+    private boolean keeperAllowed = false;
     private MixedSalvo mixed;                      // built when the pusher, the flywheel and the position servo are all there
     private boolean mixedAllowed = false, mixedActive = false;
     private String steadyLetters = "", pendingLetters = "";
@@ -340,6 +342,14 @@ public class Mechanisms {
         mixedAllowed = allowed;
     }
 
+    /**
+     * True lets {@link LoadKeeper} act (the competition TeleOp, 2026-12-05): the arm waits 30 deg forward of the HOLD while a nectar is in the track, the intake stops when the track is full by width, and a fourth element that
+     * does not fit is cleared by itself. False, the default, leaves all three out (autos, tuners).
+     */
+    public void setLoadKeeperAllowed(boolean allowed) {
+        keeperAllowed = allowed;
+    }
+
     /** True while a mixed salvo runs (its arm moves stop at the type changes, so the pusher is not moving all the time). */
     public boolean isMixedSalvoActive() {
         return mixedActive;
@@ -358,12 +368,7 @@ public class Mechanisms {
     }
 
     private static List<FlywheelPosition.Element> loadFromLetters(String letters) {
-        List<FlywheelPosition.Element> l = new ArrayList<>();
-        for (char ch : letters.toCharArray()) {
-            if (ch == 'P') l.add(FlywheelPosition.Element.POLLEN);
-            else if (ch == 'N' || ch == '?') l.add(FlywheelPosition.Element.NECTAR);
-        }
-        return l;
+        return MixedSalvo.fromLetters(letters);
     }
 
     /** Builds whichever mechanisms the hardware configuration contains. */
@@ -1390,6 +1395,15 @@ public class Mechanisms {
             }
         }
 
+        // the load keeper (the competition TeleOp): the nectar wait position, the width stop, the clear of a fourth element
+        if (keeperAllowed && counter != null && pusher != null) {
+            boolean armTaken = rejectActive || manualCalibration || lockState != LockState.NONE || rehoming || (pusherCheck != null && pusherCheck.isActive());
+            if (armTaken) keeper.onArmTaken("another job has the arm (a reject, a check, a re-home or a lock)");
+            boolean idleK = !launchQueued && !salvoActive && !rejectActive && !manualOuttake && !manualCalibration && !counterOverride && lockState == LockState.NONE;
+            boolean armFreeK = !checkPending && !rehoming && (pusherCheck == null || !pusherCheck.isActive());
+            keeper.update(counter, pusher, steadyLetters, idleK, armFreeK);
+        }
+
         // rule 3: queued launch
         if (launchQueued && flywheel != null && pusher != null) {
             if (!pusher.isCalibrated()) {
@@ -1432,6 +1446,7 @@ public class Mechanisms {
                     } else if (mixedUsable && isMixedLetters(steadyLetters)) {
                         RunLog.event("MIXED SALVO not used: the sensors' reading is changing (steady " + steadyLetters + ", now " + (counter != null && counter.isValid() ? counter.sensedLetters() : "NOT READ") + "): launched in one sweep as before");
                     }
+                    if (keeperAllowed) keeper.onLaunch();
                     if (!startedMixed) pusher.startSalvo();
                     salvoActive = true;
                     salvoMinSpeed = flywheel.getVelocity();
@@ -1513,6 +1528,11 @@ public class Mechanisms {
                 RunLog.event("COMMAND pusher calibration sweep over: the intake runs again");
             }
             if (manualCalibration) mode = Intake.Mode.OFF;   // a manual calibration sweep needs a still track (a launch or reject aborts it first)
+            if (keeperAllowed && !rejectActive && !manualOuttake && !manualCalibration) {
+                Intake.Mode keeperMode = keeper.intakeOverride();
+                if (keeperMode != null) mode = keeperMode;   // a clear of the fourth element: the intake stops, then runs out a moment
+                else if (keeper.isWidthFull() && !manualIntake && !forcedIntakeIn && mode == Intake.Mode.IN) mode = Intake.Mode.OFF;   // the track is full by width: the last element would be forced out
+            }
             intake.setMode(mode);
             if (mode != prevIntakeMode) {
                 RunLog.event("INTAKE mode " + prevIntakeMode + " -> " + mode);
@@ -1524,7 +1544,9 @@ public class Mechanisms {
                 }
                 prevIntakeMode = mode;
             }
-            if (feedWheel != null) feedWheel.drive(mode == Intake.Mode.IN, mode == Intake.Mode.OUT, lockState == LockState.LOCKED, feedWheelEnabled);   // the wheel runs all the time toward the hold (reversed while the intake is OUT; it only stops with feedWheelEnabled false or STOP_WHEN_PUSHER_LOCKED)
+            double keeperWheel = keeperAllowed ? keeper.feedWheelOverride() : Double.NaN;
+            if (feedWheel != null && !Double.isNaN(keeperWheel)) feedWheel.runSigned(keeperWheel);   // a clear: the wheel backward, then stopped
+            else if (feedWheel != null) feedWheel.drive(mode == Intake.Mode.IN, mode == Intake.Mode.OUT, lockState == LockState.LOCKED, feedWheelEnabled);   // the wheel runs all the time toward the hold (reversed while the intake is OUT; it only stops with feedWheelEnabled false or STOP_WHEN_PUSHER_LOCKED)
         }
 
         long profiledIntake = LoopProfiler.start();
@@ -1925,6 +1947,7 @@ public class Mechanisms {
                 gridSpeedUsed ? String.format(Locale.US, "2-D launch grid %+.0f trim", speedTrim)
                         : useLaunchMap && !LaunchMap.isEmpty() ? String.format(Locale.US, "launch map %+.0f trim", speedTrim) : "manual");
         telemetry.addData("Pusher lock", lockText());
+        if (keeperAllowed) telemetry.addData("Load keeper", "%s%s", keeper.getStatus(), keeper.isWidthFull() ? "   TRACK FULL BY WIDTH: the intake is stopped" : "");
         if (mixedAllowed) telemetry.addData("Track load (CS1 to CS4)", "%s%s", steadyLetters.isEmpty() ? "-" : steadyLetters, mixedActive ? "   MIXED SALVO: " + (mixed.currentType() == null ? "-" : mixed.currentType() + " group " + (mixed.getGroup() + 1) + " of " + mixed.getGroupCount())
                 : isMixedLetters(steadyLetters) ? "   (mixed: a mixed salvo)" : "");
         telemetry.addData("Launch", launchQueued ? (flywheel != null && !flywheel.isInLaunchBand() ? "QUEUED, waiting: the flywheel is " + flywheel.launchBandState() : "QUEUED, starting") : salvoActive ? "SALVO running" : "idle");
