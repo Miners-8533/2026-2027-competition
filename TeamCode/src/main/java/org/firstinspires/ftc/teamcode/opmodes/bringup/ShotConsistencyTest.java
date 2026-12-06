@@ -46,7 +46,7 @@ import java.util.Map;
  * POWER or VOLTS: in POWER mode the written power is the set power. In VOLTS mode the set power means "at REFERENCE_VOLTS (12)" and the written power is that times REFERENCE_VOLTS over the battery
  * (at most MAX_POWER), so the wheel gets the same VOLTS as the battery sags. The power ramps (RAMP_PER_SEC) so a step does not slam the wheel.
  *
- * CLOSED-LOOP MODES (2026-12-05): the RIGHT TRIGGER (either pad) cycles OPEN LOOP (the above), BANG-BANG (the TeleOp's controller) and SEEDED BAND (Flywheel.CONTROL_MODE's alternative: a narrow band around the
+ * CLOSED-LOOP MODES (2026-12-05): Y (either pad) cycles OPEN LOOP (the above), BANG-BANG (the TeleOp's controller) and SEEDED BAND (Flywheel.CONTROL_MODE's alternative: a narrow band around the
  * power the open-loop map says holds the target at the battery voltage now, with a slow trim, and an element BOOST window around each element's predicted exit). In the closed modes the D-pad sets the TARGET
  * SPEED (up/down 50, right/left 10 ticks/s), the launch waits for the wheel to be in the normal launch band, and the SHOT line and key carry the mode, the target and how far the speeds met were from it.
  * POWER MAP: gamepad 2 Back (or RUN_POWER_MAP) runs the wheel open loop through MAP_START to MAP_END, measures the speed at each, fits the seed constants and applies them for the run (Back again aborts).
@@ -56,7 +56,7 @@ import java.util.Map;
  *               A: fire a salvo (with the lock on it waits for ALIGNED, at most LAUNCH_ALIGN_WAIT_SEC)                   Left bumper (hold): outtake
  *               Back: clear a pusher fault; HOLD 1 s to reseed the pose to the start pose (square the robot on the rear wall first)
  *   Either pad  D-pad up / down: set power +/- COARSE_STEP (0.05)      D-pad right / left: +/- FINE_STEP (0.01)      X: spin up / stop (stop = power 0, the wheel coasts)
- *               Y: POWER mode / VOLTS mode      B: flywheel servo POLLEN / NECTAR (the group you are launching)      Gamepad 2 A: fire (no wait for the lock)      Gamepad 2 left trigger: outtake
+ *               Y: control mode OPEN / BANG / SEEDED      Right trigger: element boost on / off (SEEDED)      B: flywheel servo POLLEN / NECTAR (the group you are launching)      Gamepad 2 right bumper: POWER / VOLTS mode      Gamepad 2 A: fire (no wait for the lock)      Gamepad 2 left trigger: outtake
  * (Never Start; no stick buttons.)
  *
  * The pusher does NOT park forward in this opmode (the target lock only aims the robot), so every salvo starts from the HOLD and the intake loads again at once.
@@ -86,7 +86,7 @@ public class ShotConsistencyTest extends LinearOpMode {
     /** The number of elements when the track sensors read none or the counter is not valid. */
     public static int ASSUME_ELEMENTS = 4;
     public static double SAMPLE_MS = 200.0;
-    /** CLOSED-LOOP modes (right trigger cycles OPEN / BANG-BANG / SEEDED BAND): the target speed, and the D-pad steps on it (up/down coarse, right/left fine). */
+    /** CLOSED-LOOP modes (Y cycles OPEN / BANG-BANG / SEEDED BAND; the right trigger toggles the element boost): the target speed, and the D-pad steps on it (up/down coarse, right/left fine). */
     public static double START_TARGET_SPEED = 1500.0, TARGET_COARSE = 50.0, TARGET_FINE = 10.0, MAX_TARGET_SPEED = 2100.0;
     /** SEEDED BAND only: the upper command is raised to center + Flywheel.BOOST_MARGIN from BOOST_PRE_DEG before each element's predicted exit to BOOST_POST_DEG after it. */
     public static boolean BOOST_ENABLED = true;
@@ -272,6 +272,7 @@ public class ShotConsistencyTest extends LinearOpMode {
         final String[] ctrlNames = {"OPEN", "BANG", "SEEDED"};
         double targetSpeed = START_TARGET_SPEED;
         boolean rtWas = false;
+        boolean boostOn = BOOST_ENABLED;            // right trigger toggles it for the run (BOOST_ENABLED is where it starts)
         // the power map run
         boolean mapActive = false;
         int mapStep = 0, mapPhase = 0, mapN = 0;
@@ -341,9 +342,14 @@ public class ShotConsistencyTest extends LinearOpMode {
             }
             mechanisms.setManualOuttake(gamepad1.left_bumper || gamepad2.left_trigger > TRIGGER_THRESHOLD);
 
-            // ---- the control mode (right trigger, either pad) and the set power or target speed (D-pad, either pad) ----
+            // ---- the control mode (Y, either pad), the element boost (right trigger, either pad), and the set power or target speed (D-pad, either pad) ----
             boolean rtNow = gamepad1.right_trigger > TRIGGER_THRESHOLD || gamepad2.right_trigger > TRIGGER_THRESHOLD;
             if (rtNow && !rtWas) {
+                boostOn = !boostOn;
+                RunLog.event(String.format(Locale.US, "COMMAND element boost -> %s (counts in SEEDED BAND only; control mode %s)", boostOn ? "ON" : "off", ctrlNames[ctrl]));
+            }
+            rtWas = rtNow;
+            if (gamepad1.yWasPressed() | gamepad2.yWasPressed()) {
                 if (mechanisms.isSalvoActive() || mapActive) {
                     notice = "mode cannot change during a salvo or the power map run";
                     noticeClock.reset();
@@ -353,7 +359,6 @@ public class ShotConsistencyTest extends LinearOpMode {
                     RunLog.event(String.format(Locale.US, "COMMAND control mode -> %s (target %.0f ticks/s, set power %.3f, battery %.2f V)", ctrlNames[ctrl], targetSpeed, setPower, volts));
                 }
             }
-            rtWas = rtNow;
             double before = setPower;
             double beforeTarget = targetSpeed;
             boolean dUp = gamepad1.dpadUpWasPressed() | gamepad2.dpadUpWasPressed();
@@ -375,7 +380,7 @@ public class ShotConsistencyTest extends LinearOpMode {
                 targetSpeed = Math.max(0.0, Math.min(MAX_TARGET_SPEED, targetSpeed));
                 if (targetSpeed != beforeTarget) RunLog.event(String.format(Locale.US, "COMMAND target speed %.0f -> %.0f ticks/s (%s) at %.1f in from %s", beforeTarget, targetSpeed, ctrlNames[ctrl], distance, cell));
             }
-            if (gamepad1.yWasPressed() | gamepad2.yWasPressed()) {
+            if (gamepad2.rightBumperWasPressed()) {
                 voltsMode = !voltsMode;
                 RunLog.event(String.format(Locale.US, "COMMAND mode -> %s (reference %.1f V, battery %.2f V)", voltsMode ? "VOLTS" : "POWER", REFERENCE_VOLTS, volts));
             }
@@ -545,7 +550,7 @@ public class ShotConsistencyTest extends LinearOpMode {
                 current.mode = ctrlNames[ctrl];
                 current.target = ctrl == 0 ? Double.NaN : targetSpeed;
                 current.key = ctrl == 0 ? String.format(Locale.US, "%s open %s %.2f", nectar ? "nectar" : "pollen", voltsMode ? "volts" : "power", setPower)
-                        : String.format(Locale.US, "%s %s target %.0f%s", nectar ? "nectar" : "pollen", ctrlNames[ctrl].toLowerCase(Locale.US), targetSpeed, ctrl == 2 && BOOST_ENABLED ? " boost" : "");
+                        : String.format(Locale.US, "%s %s target %.0f%s", nectar ? "nectar" : "pollen", ctrlNames[ctrl].toLowerCase(Locale.US), targetSpeed, ctrl == 2 ? (boostOn ? " boost" : " noboost") : "");
                 current.setPower = setPower;
                 current.writtenPower = ctrl == 0 ? written : fly.getLastPower();
                 current.volts = volts;
@@ -582,7 +587,7 @@ public class ShotConsistencyTest extends LinearOpMode {
                 }
             }
             boolean boostNow = false;
-            if (salvoNow && current != null && mechanisms.pusher != null && ctrl == 2 && BOOST_ENABLED) {
+            if (salvoNow && current != null && mechanisms.pusher != null && ctrl == 2 && boostOn) {
                 double angle = (mechanisms.pusher.getUnwrappedTicks() - current.holdBaseTicks) * 360.0 / Pusher.TICKS_PER_REV;
                 for (int k = 0; k < current.n; k++) {
                     if (angle >= current.exit[k] - BOOST_PRE_DEG && angle <= current.exit[k] + BOOST_POST_DEG) boostNow = true;
@@ -646,7 +651,7 @@ public class ShotConsistencyTest extends LinearOpMode {
             telemetry.addData("Cell (from the pose)", "%s, %.1f in   pose %.1f / %.1f / %.0f deg", cell, distance, pose.position.x, pose.position.y, pose.heading.toDegrees());
             telemetry.addData("Saved launch speed / aim here (reference)", "%.0f ticks/s%s", mapSpeed, grid.hasValues() ? String.format(Locale.US, ", grid aim %+.1f deg from the bearing", grid.residualDeg) : " (1-D map, no grid data)");
             telemetry.addData("Target lock", lockOn ? String.format(Locale.US, "ON, error %+.1f deg%s", lockErr, targetLock.isAligned() ? "  ALIGNED" : "") : "off");
-            telemetry.addData("CONTROL MODE (right trigger)", "%s", ctrl == 0 ? "OPEN LOOP: the power you set, no speed control" : ctrl == 1 ? "BANG-BANG (the TeleOp's) to the target speed" : "SEEDED BAND to the target speed" + (BOOST_ENABLED ? ", element boost on" : ""));
+            telemetry.addData("CONTROL MODE (Y)", "%s", ctrl == 0 ? "OPEN LOOP: the power you set, no speed control" : ctrl == 1 ? "BANG-BANG (the TeleOp's) to the target speed" : "SEEDED BAND to the target speed" + (boostOn ? ", element boost ON" : ", element boost off"));
             if (ctrl == 0) {
                 telemetry.addData("SET POWER", "%.2f   (%s mode%s)   written %.3f   battery %.2f V   servo %s", setPower, voltsMode ? "VOLTS" : "POWER", voltsMode ? String.format(Locale.US, ", at %.0f V", REFERENCE_VOLTS) : "", written, volts, nectar ? "NECTAR" : "POLLEN");
             } else {
@@ -667,7 +672,7 @@ public class ShotConsistencyTest extends LinearOpMode {
                 telemetry.addLine(String.format(Locale.US, "#%d %s: %s | spread %.0f", s.no, s.key, elementsText(s), stdev(v)));
             }
             mechanisms.log(telemetry);
-            telemetry.addLine("GP1: stick drive (field), LT precision, RB lock, A fire, LB outtake, Back fault/reseed | either pad: D-pad up/down coarse, right/left fine (power in OPEN, target speed in the closed modes), RT mode OPEN/BANG/SEEDED, X spin/stop, Y power/volts, B pollen/nectar | GP2 A fire, GP2 Back power map");
+            telemetry.addLine("GP1: stick drive (field), LT precision, RB lock, A fire, LB outtake, Back fault/reseed | either pad: D-pad up/down coarse, right/left fine (power in OPEN, target speed in the closed modes), Y mode OPEN/BANG/SEEDED, RT boost on/off, X spin/stop, B pollen/nectar | GP2 A fire, GP2 RB power/volts, GP2 Back power map");
             telemetry.update();
         }
 

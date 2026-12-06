@@ -21,7 +21,7 @@ Hardware: [robot_design/mechanisms.md](../robot_design/mechanisms.md).
 - **It does not wait for the speed to recover between elements.** Readiness is judged once, before the first element of a salvo; the pusher sets the spacing of the rest.
 - The motor is written only when the command changes. The motor current is refreshed every 250 ms for display and logging.
 
-**Seeded band (alternative control law, 2026-12-05, built, not run).** `Flywheel.CONTROL_MODE` is `"BANG_BANG"` (the default, the table above, so the TeleOp is unchanged) or `"SEEDED_BAND"`; `setControlModeOverride` lets an opmode (the Shot Consistency Test) switch a run. The battery voltage comes from `setBatteryVolts` (`Mechanisms` passes the log's once-a-second reading before each update; 12 V is used while it is unknown). The seed is the power the open-loop map says holds the target: seed = (target / `SEED_TICKS_PER_VOLT` 230.9 + `SEED_DEAD_VOLTS` 1.44) / volts (the 2026-12-05 map at 12.3 V only: speed = 230.9 x (power x volts - 1.44 V)). center = seed + trim; the trim follows the duty of the upper state toward 50 percent (`ADAPT_GAIN` 0.10 per second at full error, limit `TRIM_MAX` 0.15, duty time constant `DUTY_TAU_SEC` 0.6) so a wrong map or a warm motor is absorbed.
+**Seeded band (alternative control law, 2026-12-05, built, not run).** `Flywheel.CONTROL_MODE` is `"BANG_BANG"` (the default, the table above, so the TeleOp is unchanged) or `"SEEDED_BAND"`; `setControlModeOverride` lets an opmode (the Shot Consistency Test) switch a run. The battery voltage comes from `setBatteryVolts` (`Mechanisms` passes the log's once-a-second reading before each update; 12 V is used while it is unknown). The seed is the power the open-loop map says holds the target: seed = (target / `SEED_TICKS_PER_VOLT` 235.2 + `SEED_DEAD_VOLTS` 1.56) / volts (the 2026-12-05 power map at 12.1 to 12.3 V only: speed = 235.2 x (power x volts - 1.56 V), straight from 0.55 to 0.80 power; voltage scaling not yet checked on a worn battery). center = seed + trim; the trim follows the duty of the upper state toward 50 percent (`ADAPT_GAIN` 0.10 per second at full error, limit `TRIM_MAX` 0.15, duty time constant `DUTY_TAU_SEC` 0.6) so a wrong map or a warm motor is absorbed.
 
 | Condition | Motor command |
 |---|---|
@@ -71,7 +71,7 @@ with base power 0.40 for base speed 1350 ticks/s and top speed 2200 ticks/s. The
 | Recovery: speed at least / for / at most | 50 percent of target / 1.0 s / 2 times |
 | Open loop top speed / ready after | 2200 ticks/s / 1.5 s |
 | Current refresh | 250 ms |
-| Seeded band (off by default): ticks per volt / dead volts | 230.9 / 1.44 (12.3 V map only) |
+| Seeded band (off by default): ticks per volt / dead volts | 235.2 / 1.56 (12.1 to 12.3 V map only) |
 | Seeded band: upper / lower / boost margin / full-power fraction | 0.10 / 0.06 / 0.30 / 0.06 |
 
 ## 4. Flywheel position servo

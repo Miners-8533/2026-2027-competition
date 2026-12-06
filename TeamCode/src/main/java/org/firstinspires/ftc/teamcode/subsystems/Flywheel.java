@@ -261,14 +261,14 @@ public class Flywheel {
     /**
      * SEEDED BAND (2026-12-05): an alternative to the bang-bang, chosen by CONTROL_MODE ("BANG_BANG" is the default and unchanged; the Shot Consistency Test can switch a run with
      * setControlModeOverride). The motor command is a band around a SEED, the power the open-loop map says holds the setpoint at the battery voltage now:
-     * seed = (target / SEED_TICKS_PER_VOLT + SEED_DEAD_VOLTS) / volts (the 2026-12-05 open-loop map at 12.3 V: speed = 230.9 x (power x volts - 1.44 V)). center = seed + trim, where the
+     * seed = (target / SEED_TICKS_PER_VOLT + SEED_DEAD_VOLTS) / volts (the 2026-12-05 power map at 12.1 to 12.3 V: speed = 235.2 x (power x volts - 1.56 V); the first map, 230.9 and 1.44, agreed within 1 percent in the launch range). center = seed + trim, where the
      * trim slowly follows the duty of the upper state (to 50 percent) so a hot motor or a wrong map is absorbed. At or below the setpoint the command is center + UPPER_MARGIN, above it center -
      * LOWER_MARGIN; more than FULL_AUTH_FRACTION below it is full power (spin-up, a big dip) and more than FULL_AUTH_FRACTION above it is zero. Margins are small so the wheel is never driven
      * hard and the lagged speed readout cannot make it overshoot as far as the bang-bang's 1.0 does. setBoost(true) (the element-boost window of the shot test) raises the upper command to
      * center + BOOST_MARGIN, to catch the dip as an element enters the wheel.
      */
     public static String CONTROL_MODE = "BANG_BANG";
-    public static double SEED_TICKS_PER_VOLT = 230.9, SEED_DEAD_VOLTS = 1.44;
+    public static double SEED_TICKS_PER_VOLT = 235.2, SEED_DEAD_VOLTS = 1.56;   // the power map run of 2026-12-05 23:54 (11 points, 0.40 to 0.90, 12.1 to 12.3 V): straight from 0.55 to 0.80, the 0.40 point unsettled and 0.90 flattening
     public static double UPPER_MARGIN = 0.10, LOWER_MARGIN = 0.06, BOOST_MARGIN = 0.30, FULL_AUTH_FRACTION = 0.06;
     public static boolean ADAPT_ENABLED = true;
     /** Trim change per second at a 100 percent duty error (the duty is 0 to 1, the error duty - 0.5), and the limit of the trim. */
