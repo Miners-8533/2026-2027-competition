@@ -11,7 +11,7 @@ import java.util.Locale;
  * WHAT IT MEASURES. The sensor's green, blue and red counts rise while an element is in front of it. The rise over the level just before the element came (the REFERENCE: the median of the last
  * few color samples taken with nothing in front) is summed over the pass, and the three sums' SHARES of their total say the kind. The 2026-11-14 13:27 CS Pass Study (31 pollen fed, the only run
  * with CS5's color recorded while elements passed) gives for pollen: green 0.52 to 0.65, blue 0.00 to 0.13, red 0.31 to 0.46, a rise of 60 to 140 green counts per sample against an empty level
- * that wanders by about 15. NO NECTAR HAS BEEN RECORDED PASSING CS5 WITH ITS COLOR, so the two nectar limits are a first guess from the colors themselves (a red object returns mostly red, a blue
+ * that wanders by about 15. WHEN THIS WAS WRITTEN NO NECTAR HAD BEEN RECORDED PASSING CS5 WITH ITS COLOR (the logs of 2026-11-19 to 2026-12-06 hold 26 entries called red or blue nectar, with their shares, most of them from 2026-12-05; the limits have not been fitted again from them), so the two nectar limits are a first guess from the colors themselves (a red object returns mostly red, a blue
  * one mostly blue) and wait for a run with nectar: every result carries its shares so the limits can be read off the log.
  *
  * A PASS begins when the proximity is `near` or more above the empty level (below the count's own rise threshold, so the color read is already on when the entry is counted) and ends when it has

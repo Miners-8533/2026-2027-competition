@@ -24,17 +24,20 @@ import java.util.Locale;
  *
  *   1. REMOVED 2026-10-31: the intake is no longer gated on the pusher's position. (The pusher can rest a few degrees
  *      past HOLD after a salvo, and gating the intake and the next salvo on "within 8 deg of HOLD" locked both out.)
- *   2. Deploying the ramp turns the intake on; stowing turns it off unless the driver holds intake.
+ *   2. NO LONGER SO: deploying or stowing the ramp does not switch the intake (requestDeploy and requestStow only move the ramp; the autos command the intake themselves, the TeleOp's is always IN).
  *   3. The flywheel must be ready (first ball only) before a salvo. Launch is queued: it spins up if needed and
  *      launches the moment the flywheel is ready and the pusher has stopped (wherever it rests: a salvo is a full
  *      turn from the nearest HOLD), with a timeout.
  *   4. A reject is a pusher reverse plus an intake outtake for the whole reject move.
  *   5. A stow requested under a flower is remembered and happens once the pose shows the robot is clear.
- *   6. With the element counter (CS1 to CS4), the intake stops by itself when the robot holds CAPACITY (4) elements and
- *      the operator's intake toggle is cleared (they press it again after a salvo). Opponent nectar in the robot only
+ *   6. With the element counter (CS1 to CS4), the intake stops by itself when the robot is full (AUTO_STOP_INTAKE_AT_FULL; full is the one rule of FULL_BY_FIT since 2026-12-07, four elements before) and
+ *      the intake request is cleared. Not in the competition TeleOp, whose intake is always IN (setIntakeAlwaysOn): there only the load keeper stops it. Opponent nectar in the robot only
  *      raises a warning (reject is still the operator's call).
  *   Also: the flywheel stops by itself shortly after a salvo ends (unless setAutoStopAfterSalvo(false), which the
  *   competition TeleOp uses to keep the flywheel running the whole time).
+ *
+ * Since this list was written the coordinator has also taken on the pusher lock and the launch-ready position, the nectar mode and the mixed salvo (MixedSalvo), the load keeper and the load tracker,
+ * the flywheel jam release, the feed wheel, the beam break and CS5 (off since 2026-12-06). Each has its comment at its settings below; specs/mechanisms.md and specs/load.md describe them.
  *
  * Any mechanism the robot does not have yet (no matching hardware-config entry) is null and skipped, so this
  * works on a partially built chassis. Call {@link #update(Pose2d)} once per loop; autos pass it to
@@ -43,7 +46,8 @@ import java.util.Locale;
  * Naming: the pusher (hardware name "gate") and the ramp (hardware names "depolLeft" and "depolRight"); the hub
  * configuration names were kept.
  *
- * Hardware config names: motors "intake", "fly_motor_enc", "gate"; servos "depolLeft", "depolRight".
+ * Hardware config names: motors "intake", "fly_motor_enc", "gate"; servos "depolLeft", "depolRight"; and, when present, the flywheel position servo (FlywheelPosition.SERVO_NAME),
+ * the feed wheel (FeedWheel.DEVICE_NAME), the color sensors CS1 to CS5 and the beam break (BeamBreak.DEVICE_NAME).
  */
 @Config
 public class Mechanisms {
@@ -1139,7 +1143,7 @@ public class Mechanisms {
         RunLog.event("COMMAND ramp stow at Start (not commanded in INIT: the position was unknown)");
     }
 
-    /** The first command of the flywheel position servo in the TeleOp: POLLEN, held for the whole match (it was left alone in INIT; its position is unknown, the servo may have sagged). */
+    /** The first command of the flywheel position servo in the TeleOp: POLLEN (it was left alone in INIT; its position is unknown, the servo may have sagged). Until 2026-12-05 it was held there for the whole match; since then the nectar mode and the mixed salvo move it. */
     public void holdFlywheelPollenAtStart() {
         if (flywheelPosition == null) {
             RunLog.event("FLYWHEEL POSITION servo \"" + FlywheelPosition.SERVO_NAME + "\" is not in the configuration: the flywheel position is not held");

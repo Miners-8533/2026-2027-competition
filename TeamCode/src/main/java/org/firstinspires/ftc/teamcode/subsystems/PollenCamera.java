@@ -14,11 +14,11 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * THE POLLEN CAMERA (2026-12-03, a PROTOTYPE, not used by any match opmode; specs/vision.md): a Limelight 3A on top of the robot, looking forward and a little down, running a color pipeline that finds
+ * THE POLLEN CAMERA (2026-12-03, a PROTOTYPE; nothing a match opmode does depends on it: since 2026-12-06 the autos' floor mapper reads it and only logs, FloorMapper; specs/vision.md): a Limelight 3A on top of the robot, looking forward and a little down, running a color pipeline that finds
  * yellow pollen on the tiles. This class is the only code that talks to the Limelight; it hands out plain frames, and the geometry is in vision/PollenCameraModel.
  *
  * SWITCHED ON since 2026-12-06 ({@link #LIMELIGHT_PRESENT} true: the camera is on the robot since 2026-12-03 and in the hub configuration). With the switch off nothing talks to the device, whether it is configured or not, and tryCreate returns null,
- * exactly as with the CS5 and CS2 switches. The mount values below were placeholders until the Pollen Camera Calibration opmode ran (2026-12-06); they are its fit since.
+ * exactly as with the CS5 switch (CS2 had one too, from 2026-11-20 until it went back into the track on 2026-12-05). The mount values below were placeholders until the Pollen Camera Calibration opmode ran (2026-12-06); they are its fit since.
  *
  * From Limelight's documentation (read 2026-12-03): the 3A is a 640x480, 90 frames a second, ROLLING SHUTTER color sensor with a 54.5 x 42 deg picture and no lights of its own; it plugs into the Control
  * Hub's USB 3.0 port and is configured as an "Ethernet Device" (named "limelight"); a color pipeline reports each blob's angles from the picture's center, positive to the right and up, as view-plane angles;

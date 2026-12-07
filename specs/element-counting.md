@@ -216,7 +216,7 @@ It overcounted in real driving (a parked or rolling element makes several peaks)
 - The held count reaching 4 declares **FULL**.
 - The driver screen shows the held count, or a question mark when CS5 is missing or not answering.
 
-**The starting load (built 2026-11-17, not run on the robot).** CS5 only sees elements come in, so the held count does not start at 0 when the load is known:
+**The starting load (built 2026-11-17; ran while CS5 was on: eight auto runs of 2026-11-19 and 2026-11-20 started at 4, and 13 TeleOp starts from 2026-11-17 to 2026-11-19 took over the last opmode's saved count).** CS5 only sees elements come in, so the held count does not start at 0 when the load is known:
 
 | Opmode | Held at the first loop |
 |---|---|

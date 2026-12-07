@@ -22,7 +22,7 @@ import java.util.Locale;
 import java.util.function.BooleanSupplier;
 
 /**
- * The building blocks of the two duo autos: the drive legs with their timeouts, the timed steps (an {@code AUTO TIMING} log line each), the launch (aim, then launch, always: never skipped for an empty count), the ramp helpers, the wait until a time, and the jostle's end condition. They are the same pieces as in {@code AutonSolo}, with their numbers from {@link DuoAutos}.
+ * The building blocks of the duo autos (every subclass of AutonDuoBase): the drive legs with their timeouts, the timed steps (an {@code AUTO TIMING} log line each), the launch (aim, then launch, always: never skipped for an empty count), the ramp helpers, the wait until a time, and the jostle's end condition. They are the same pieces as in {@code AutonSolo}, with their numbers from {@link DuoAutos}.
  */
 final class DuoKit {
 

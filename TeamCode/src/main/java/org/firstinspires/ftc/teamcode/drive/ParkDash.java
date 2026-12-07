@@ -15,11 +15,12 @@ import java.util.Locale;
  * corner on the driver's left (up) or on the driver's right (down), and stays there while the D-pad is held. The ramp is stowed when the dash starts. Releasing the D-pad cancels at
  * once and gives the sticks back.
  *
- * It plans and follows the route the same way the Hive Dash does ({@link HiveRoute}: a straight line when clear, otherwise through the helper corners and the lane gates under the
+ * Since 2026-11-18 the route is the grid planner's, as the Hive Dash's (GRID_ROUTES on; {@link GridDash}); with the switch off, or no table for the corner,
+ * it plans and follows the route the way the Hive Dash did before ({@link HiveRoute}: a straight line when clear, otherwise through the helper corners and the lane gates under the
  * hive; each long leg driven aligned with the wheels, front or rear leading), but it has no cell: the heading is the leg's heading, and the robot does not turn on a short leg.
  * It is its own small class so the Hive Dash (untested when this was written) is not touched. The hold at the corner is {@link HoldPosition}, which the TeleOp asks for while {@link #holdWanted()}.
  *
- * The corners (blue frame, the loading zone is x 23.9 to 46.6, y 59.1 to 70.1; red is the same turned 180 degrees) are the duo autos' park poses: the audience-side corner
+ * The corners (blue frame, the loading zone is x 23.9 to 46.6, y 59.1 to 70.1; red is the same turned 180 degrees) were the duo autos' park poses when this was written (the autos park at y 55.1 now, the enabled ones at x 22 on the hive side: DuoAutos): the audience-side corner
  * (40, 60) is on the driver's left for either alliance, the hive-side corner (26, 60) on the right. Only a little of the robot has to be in the zone to count.
  *
  * Refused, with no movement, in backup mode / a Pinpoint fault / an unseeded pose, and when the robot is touching a hive support. This class touches no hardware.

@@ -18,7 +18,8 @@ import org.firstinspires.ftc.teamcode.motion.SleepAction;
  * launches out of the side it intakes). Takes pollen and nectar. Design notes: specs/intake-and-ramp.md.
  *
  * It runs ONLY while someone asks it to (never always-on), so it cannot pick up stray balls
- * and push the robot over the 4-element carry limit. Jams are the driver's job for now. Since 2026-11-05 (the intake failed mechanically in the 23:07 Solo run and the
+ * and push the robot over the 4-element carry limit. (That is this class and the autos. The competition TeleOp asks for it the whole time since 2026-11-06, Mechanisms.setIntakeAlwaysOn:
+ * the user's choice, a fifth element being the operator's to push out.) Jams are the driver's job for now. Since 2026-11-05 (the intake failed mechanically in the 23:07 Solo run and the
  * log had nothing to show why) its motor current is read every CURRENT_REFRESH_MS while it runs, logged as the sample rows' intake_amps column, and a long stretch of high or
  * low current while it is commanded is written to the run log (INTAKE HIGH CURRENT / INTAKE LOW CURRENT, with the end of the stretch and its peak).
  *

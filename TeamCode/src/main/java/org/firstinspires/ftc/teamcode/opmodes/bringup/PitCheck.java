@@ -51,7 +51,7 @@ import java.util.TreeSet;
  * battery. Nothing moves until you press A for that step, every move is short and slow, and Back stops everything.
  *
  * Automatic, no motion (right after Start): configuration (every name and type, where each device is plugged in, stale entries),
- * battery, Pinpoint, color sensors (the track must be EMPTY).
+ * battery, Pinpoint, color sensors (the track must be EMPTY). Added since: CS5, the beam break, the feed wheel, the flywheel position servo and the hub ports, each with its own result line.
  * Then, one step at a time, each asking first:
  *   flywheel   spins at low power: the encoder must count the right way (automatic), the wheel must turn the launching way (you judge)
  *   pusher     turns the arm about PUSHER_TEST_DEG forward and back to where it started (the encoder sign and the return are

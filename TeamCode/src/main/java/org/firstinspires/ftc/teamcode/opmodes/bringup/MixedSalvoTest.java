@@ -27,7 +27,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Mixed Salvo Test (written 2026-12-05; ran 16 times, 2026-12-05 17:00 to 2026-12-06 00:53, hub clock): fires the production mixed salvo ({@link MixedSalvo}) on a load labelled by hand. It is the same class the TeleOp will use, so what is tested here is what ships.
+ * Mixed Salvo Test (written 2026-12-05; ran 16 times, 2026-12-05 17:00 to 2026-12-06 00:53, hub clock): fires the production mixed salvo ({@link MixedSalvo}) on a load labelled by hand. It is the same class the TeleOp uses (since the 20:13 run of 2026-12-05, hub clock), so what is tested here is what ships.
  *
  * SENSORS ONLY (2026-12-05, user: "only use the sensors now and do not rely on me labeling"; SENSED_ONLY, default on): there are no labels. The load is the steady reading of CS1 to CS4 (first out first, CS4 first; P pollen, N nectar, ? unclassified, launched as nectar); RB is the single launch button, pressed only when the displayed detection looks right (ignored while the reading is still changing); X logs DETECTION BAD with the steady and instant reading, the stack, the beam break counts and the CS1 flags. B and Y do nothing. Where the text below speaks of labels, read the detected load.
  *

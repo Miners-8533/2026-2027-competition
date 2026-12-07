@@ -20,7 +20,7 @@ import java.util.Locale;
  * This class commands nothing when it is built (the servo sags like the ramp's when an opmode ends, and its position is unknown until the first command); the first {@link #set} commands it. Who calls it
  * (Mechanisms): fromHardware commands POLLEN for the autos and the tuners when they are built (INIT), the competition TeleOp commands it at Start (holdFlywheelPollenAtStart; nothing moves in its INIT), and
  * update() commands it on the first update if nothing has.
- * The hardware configuration needs a servo named SERVO_NAME (the channel is not decided yet: add it in the Robot Configuration under that name, or change SERVO_NAME in the Dashboard before INIT).
+ * The hardware configuration needs a servo named SERVO_NAME (the servo is on the robot and in its configuration under that name; its hub and port are NOT RECORDED in robot_design/hub-configuration.md).
  */
 @Config
 public class FlywheelPosition {

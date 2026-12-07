@@ -17,7 +17,7 @@ import java.util.concurrent.locks.LockSupport;
 /**
  * Counts the elements as they ENTER the intake, from CS5 (a REV Color Sensor V3 named "CS5", nearer the intake than the counter's CS1 to CS4). From 2026-11-17 to 2026-12-06 this was the count the robot relied on
  * (Mechanisms.COUNT_BY_ENTRIES): FULL, the driver screen, the autos' jostle end and the launched total came from it. From 2026-12-06 that switch is false (the user: CS5 misses elements since the intake
- * rework of 2026-12-03) and this count is read and logged only; the count in use is the ElementCounter's. (It began on 2026-11-14 in shadow mode, counting and logging only.)
+ * rework of 2026-12-03) and, with CS5_PRESENT false from the same day, CS5 is not read at all: no entry counter is built and there is no count from it; the count in use is the ElementCounter's. What follows describes the counter as it runs with the switch on. (It began on 2026-11-14 in shadow mode, counting and logging only.)
  *
  * A thread reads CS5's raw proximity (rawOptical: one 2-byte I2C read, about 3 ms) every PERIOD_MS (25) and runs the counting rule on each sample: EDGE counting (USE_EDGE, from 2026-11-15: an entry
  * is the signal's rise to EDGE_HI above the empty level for EDGE_CONFIRM samples, re-armed when it is back at EDGE_LO), or, with that switch off, the earlier PEAK counting ({@link PeakCounter}).

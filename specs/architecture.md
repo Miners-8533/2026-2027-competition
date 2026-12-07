@@ -157,7 +157,7 @@ Five things are kept in memory for as long as the robot app runs, so that the Te
 |---|---|---|
 | Saved pose, alliance and its time | autos at their end; the TeleOp every loop | the TeleOp's INIT, if fresh |
 | The operator's remembered aims (built 2026-11-17; run: 20 restarted TeleOps continued with them) | the TeleOp, every loop; an auto drops them | a TeleOp that adopts the device's pose |
-| CS5 held count and its time (built 2026-11-17, not run) | the autos and the TeleOp, every loop | the TeleOp's INIT, if fresh |
+| CS5 held count and its time (built 2026-11-17; in use from that evening to 2026-11-20, while CS5 was on; nothing is saved with CS5 off) | the autos and the TeleOp, every loop | the TeleOp's INIT, if fresh |
 | Pusher zero, and whether it has been verified | every opmode that builds the pusher; the pusher check | a TeleOp that continues from an auto |
 | Tunable values as edited in the Dashboard | the Dashboard | every opmode |
 
@@ -216,7 +216,7 @@ No behavior the drivers can see changes.
 | Jostle strokes by time; a time limit for the whole wall squaring | built 2026-11-19, 20; ran at the Novi Qualifier |
 | Drive-to-pose static friction term | added later; opt-in; not run |
 | Drive-to-pose gain tuning on this robot | never done |
-| CS5 held count carried between opmodes; an auto starts at 4 | built 2026-11-17; not run |
+| CS5 held count carried between opmodes; an auto starts at 4 | built 2026-11-17; ran while CS5 was on: 13 TeleOp starts took a saved count over (2026-11-17 to 2026-11-19, five of them a count above 0) and eight auto runs started at 4 (2026-11-19 and 2026-11-20). Nothing is carried while CS5 is off (since 2026-12-06) |
 | The entry count alone for full and the tally (jostle end, warning, intake stop) | built 2026-11-17; on; not run |
 | Autos: one aim trim per launch, no far-cell extra | built 2026-11-17; same aim by PC check; in every auto at the Novi Qualifier |
 | Remembered aims kept through a TeleOp restart; aim trims on the match screen | built 2026-11-17; not run |

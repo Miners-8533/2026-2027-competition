@@ -11,7 +11,7 @@ import org.firstinspires.ftc.teamcode.math.Pose2d;
  * The TeleOp also saves its pose every loop, so a TeleOp that has to be restarted mid-match picks up where the
  * robot is, not where the auto ended.
  *
- * The CS5 HELD COUNT travels the same way (2026-11-17, user: the count must be remembered from the auto to the TeleOp and through an unexpected TeleOp restart;
+ * The CS5 HELD COUNT travels the same way (with CS5 switched off, since 2026-12-06, there is none to carry: Mechanisms.getHeldForHandOver gives -1; 2026-11-17, user: the count must be remembered from the auto to the TeleOp and through an unexpected TeleOp restart;
  * specs/element-counting.md, target T3). The autos and the TeleOp save it every loop; a TeleOp starts from it while it is fresh. It has its own save time because the
  * TeleOp stops saving the POSE in backup mode and still knows its count. The operator's REMEMBERED AIMS travel too ({@link #saveAims}). {@link #clear()} drops all three.
  */

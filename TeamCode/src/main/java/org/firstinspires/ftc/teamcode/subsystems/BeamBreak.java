@@ -11,13 +11,13 @@ import java.util.Locale;
 /**
  * The digital BEAM BREAK in the reworked intake's singulated second stage (added 2026-12-03, user): it counts the elements that go through that stage. It is READ and COUNTED here and recorded in the log
  * (the {@code beam_blocked} and {@code beam_count} columns and one line per salvo, next to CS5's entry count); NOTHING in the match code acts on it yet (user, 2026-12-03: it counts the elements through the
- * stage, and CS5 stays the count the robot uses until the logs say otherwise).
+ * stage, and CS5 stays the count the robot uses until the logs say otherwise; since 2026-12-06 the count in use is the counter on CS1 to CS4 and CS5 is off).
  *
  * The configuration name is {@link #DEVICE_NAME}: a Digital Device on the Control Hub's digital input 3 (the user, 2026-12-03; robot_design/hub-configuration.md). The polarity is NOT VERIFIED:
  * {@link #BLOCKED_IS_HIGH} says whether a broken beam reads HIGH; the Pit Check reports what the beam reads with the intake empty, and refuses a "blocked" reading there.
  *
- * It is read once per loop (a digital input comes with the hub's bulk read, so it costs no extra hub traffic), so a block shorter than one loop (about 25 to 30 ms) can be missed; the shortest block seen is
- * kept ({@link #shortestBlockedMs}) so the logs show whether that happens. A thread reading it faster is the next step if they do.
+ * It is read once per loop (a digital input comes with the hub's bulk read, so it costs no extra hub traffic), so a block shorter than one loop (about 25 to 30 ms when this was written, 33 to 45 ms in the TeleOps of 2026-12-05 and 06) can be missed; the shortest block seen is
+ * kept ({@link #shortestBlockedMs}) so the logs show whether that happens. They do (2026-12-05), so a thread reads it faster: BeamThread, in the studies since 2026-12-05 and, logged only, in the match opmodes since 2026-12-06 (Mechanisms.BEAM_THREAD_ENABLED).
  */
 @Config
 public final class BeamBreak {

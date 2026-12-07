@@ -21,7 +21,7 @@ import java.util.Locale;
  * and well short of the next group's first exit.
  *
  * The owner calls pusher.update() and flywheel.update() every loop and {@link #update} after them; while the salvo runs, this class sets the flywheel's target (the pollen speed, or the nectar speed while the servo is at NECTAR) and the servo.
- * The load order is given by the caller (typed in for now; later the counter's order).
+ * The load order is given by the caller: typed in, in the Mixed Salvo Test's first runs; read from the track sensors CS1 to CS4 since 2026-12-05, in that test (SENSED_ONLY) and in the TeleOp (Mechanisms).
  */
 @Config
 public class MixedSalvo {

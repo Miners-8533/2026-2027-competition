@@ -3,7 +3,7 @@ package org.firstinspires.ftc.teamcode.opmodes;
 import com.acmerobotics.dashboard.config.Config;
 
 /**
- * The Dashboard values of the two DUO autos, "Auton - Duo Flower Side" and "Auton - Duo Garden Side" (specs/autos.md). They are a matched pair: the alliance partner runs the other one,
+ * The Dashboard values of the two DUO autos, "Auton - Duo Flower Side" and "Auton - Duo Garden Side" (specs/autos.md), and, added since, of the autos built on the same base: the Duo Daryl (D_*), Blaser's Gambit (B_*), the Duo Primary (P_*) and the Cybugs (C_*). The first two are a matched pair: the alliance partner runs the other one,
  * and the two take turns tipping the blue hive. All poses are in the BLUE frame (x, y inches, heading degrees; origin at the field center, +X toward the audience wall, +Y toward the Blue Wall);
  * red is the same path turned 180 degrees about the center. Most numbers are copied from {@code AutonSolo}, whose tuned values they start from; these are separate Dashboard values so tuning
  * one auto does not move the other.

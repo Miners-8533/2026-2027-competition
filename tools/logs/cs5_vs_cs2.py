@@ -1,5 +1,8 @@
 """Scores the robot's element count against the CS2 launch count, with no human labels (2026-11-18).
 
+FOR THE LOGS OF 2026-11-18 TO 2026-12-05 ONLY: the CS2 launch sensor was deleted from the robot code on 2026-12-05, when CS2 went back
+into the track as a slot sensor, so later logs have no cs2f column and no CS2 LAUNCH SENSOR line; and CS5 is switched off since 2026-12-06.
+
 CS2 (the sensor at the top of the feed ramp) sees each element as a salvo launches it, so the number of CS2 peaks in a salvo is
 the number of elements that LEFT. The count the robot used at that salvo (the CS5 entry count, capped at the capacity, as logged in
 the SALVO started line: "LAUNCHED n (the entry count k ...") is what it BELIEVED was held. Where the two differ, the CS5 count was

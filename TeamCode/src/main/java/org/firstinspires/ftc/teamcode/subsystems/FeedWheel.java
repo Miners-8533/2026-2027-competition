@@ -14,7 +14,7 @@ import java.util.Locale;
  * the wheel running, CS1 seeing an element persistently means the track is full.
  *
  * Since 2026-12-05 (user) Mechanisms creates it and runs it in every opmode that uses the mechanisms (the Intake Count Study only enables and disables it). It runs toward the hold whenever the intake
- * is IN or STOPPED ({@link #RUN_WHEN_INTAKE_STOPPED}), runs backwards (OUT_FRACTION of the power) while the intake is set OUT, and stops while the pusher is locked.
+ * is IN or STOPPED ({@link #RUN_WHEN_INTAKE_STOPPED}), runs backwards (OUT_FRACTION of the power) while the intake is set OUT, and runs through a locked pusher too (STOP_WHEN_PUSHER_LOCKED false since 2026-12-05; true stops it there).
  *
  * The configuration name is {@link #DEVICE_NAME} (a continuous-rotation servo on a free servo port; the port and the servo model are NOT RECORDED). A name that is not in the hub configuration, or
  * {@link #FEED_WHEEL_PRESENT} false, means "not there": {@link #tryCreate} returns null and the robot runs without it. The speed and direction are Dashboard values, so the servo type does not matter
@@ -62,7 +62,7 @@ public final class FeedWheel {
     }
 
     /**
-     * Call once per loop. Runs the wheel toward the hold while the intake runs in (and, with RUN_WHEN_INTAKE_STOPPED, while it is stopped), backwards while it runs out, and and (since 2026-12-05, user: it runs all the time) through a locked pusher too unless STOP_WHEN_PUSHER_LOCKED is set; only `enabled` false stops it.
+     * Call once per loop. Runs the wheel toward the hold while the intake runs in (and, with RUN_WHEN_INTAKE_STOPPED, while it is stopped), backwards while it runs out, and (since 2026-12-05, user: it runs all the time) through a locked pusher too unless STOP_WHEN_PUSHER_LOCKED is set; only `enabled` false stops it.
      * The servo is written only when the power changes (a hub write each).
      */
     public void drive(boolean intakeIn, boolean intakeOut, boolean pusherLocked, boolean enabled) {

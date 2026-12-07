@@ -47,7 +47,7 @@ import java.util.Map;
  * POWER or VOLTS: in POWER mode the written power is the set power. In VOLTS mode the set power means "at REFERENCE_VOLTS (12)" and the written power is that times REFERENCE_VOLTS over the battery
  * (at most MAX_POWER), so the wheel gets the same VOLTS as the battery sags. The power ramps (RAMP_PER_SEC) so a step does not slam the wheel.
  *
- * CLOSED-LOOP MODES (2026-12-05): Y (either pad) cycles OPEN LOOP (the above), BANG-BANG (the TeleOp's controller) and SEEDED BAND (Flywheel.CONTROL_MODE's alternative: a narrow band around the
+ * CLOSED-LOOP MODES (2026-12-05): Y (either pad) cycles OPEN LOOP (the above), BANG-BANG (the Flywheel's default, and the TeleOp's controller until 2026-12-06, when the TeleOp went to the seeded band) and SEEDED BAND (Flywheel.CONTROL_MODE's alternative: a narrow band around the
  * power the open-loop map says holds the target at the battery voltage now, with a slow trim, and an element BOOST window around each element's predicted exit). In the closed modes the D-pad sets the TARGET
  * SPEED (up/down 50, right/left 10 ticks/s), the launch waits for the wheel to be in the normal launch band, and the SHOT line and key carry the mode, the target and how far the speeds met were from it.
  * POWER MAP: gamepad 2 Back (or RUN_POWER_MAP) runs the wheel open loop through MAP_START to MAP_END, measures the speed at each, fits the seed constants and applies them for the run (Back again aborts).
@@ -60,7 +60,7 @@ import java.util.Map;
  *               Y: control mode OPEN / BANG / SEEDED      Right trigger: element boost on / off (SEEDED)      B: flywheel servo POLLEN / NECTAR (the group you are launching)      Gamepad 2 right bumper: POWER / VOLTS mode      Gamepad 2 left bumper: PARK FORWARD on / off (a nectar launch parks the arm at the launch-ready position first)      Gamepad 2 A: fire (no wait for the lock)      Gamepad 2 left trigger: outtake
  * (Never Start; no stick buttons.)
  *
- * The pusher does NOT park forward in this opmode (the target lock only aims the robot), so every salvo starts from the HOLD and the intake loads again at once.
+ * The pusher does NOT park forward in this opmode (the target lock only aims the robot), so every salvo starts from the HOLD and the intake loads again at once. The one exception, since 2026-12-06, is PARK FORWARD (on by default, PARK_FORWARD_DEFAULT): a NECTAR launch first parks the arm at the launch-ready position.
  * PER ELEMENT: from the pusher's angle each element's predicted exit is known (the same model the mixed salvo uses, for the number of elements the track sensors read, or ASSUME_ELEMENTS when they read none).
  * For element k the log records the wheel's filtered speed when the arm is PRE_DEG before its exit (what it meets) and the lowest speed from there to POST_DEG after the exit (the dip it causes). A SHOT
  * line per salvo lists them and their spread; sample rows are written on every loop during a salvo, so the speed as each element leaves can also be read from the rows. At the end a SHOT TABLE per

@@ -17,8 +17,8 @@ import java.util.function.IntSupplier;
 
 /**
  * Jostles an obstacle (the flower) that has to be shaken to give up its pollen. The contact point is ANCHORED: it is where the robot is when the jostle starts (pressed against the
- * obstacle). First the robot keeps pressing for START_HOLD_SEC (2026-11-05: a pause after squaring on the wall, so the pollen can come in), then each cycle backs off BACK_IN inches
- * (a small shake: 0.25 in since 2026-11-05) behind that point at BACK_POWER (or for BACK_MAX_SEC), pushes forward until it is back at the point (at least PUSH_SEC, at most PUSH_MAX_SEC), and then
+ * obstacle). First the robot keeps pressing for START_HOLD_SEC (2026-11-05: a pause after squaring on the wall, so the pollen can come in; 0 since 2026-11-20, no opening press), then each cycle backs off BACK_IN inches
+ * (a small shake: 0.25 in from 2026-11-05, 0.5 in since 2026-11-07) behind that point at BACK_POWER (or for BACK_MAX_SEC), pushes forward until it is back at the point (at least PUSH_SEC, at most PUSH_MAX_SEC), and then
  * keeps pressing for PRESS_HOLD_SEC (the long pause on the forward stroke: the robot stays under the flower before it pulls back). Measuring from where the previous cycle ended let the robot creep from x 54.3 to
  * 51.9 over 5 cycles on 2026-11-03. It repeats until {@code done} is true (the robot is full), or MAX_CYCLES cycles are done (ONE since 2026-11-05), or MIN_COUNT_TO_STOP or more are held and nothing new has come in for
  * QUIET_SEC, or the time limit passes. The heading is held at the heading it had when the jostle started, with a small limit on the turn power so the obstacle can still square the robot. The drive is in the

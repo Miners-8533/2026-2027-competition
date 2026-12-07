@@ -16,7 +16,7 @@ import java.util.Arrays;
  * Counts and identifies the elements in the transport with four REV Color Sensor V3 named CS1 to CS4, numbered along the
  * track: intake -> CS1 -> CS2 -> CS3 -> CS4 -> flywheel (CS4 is deepest, nearest the flywheel and the pusher arm). CS2 was on the feed ramp
  * from 2026-11-18 to 2026-12-05 (read by a LaunchSensor, since deleted, and not here); it is back between CS1 and CS3 and counts again, so the
- * count is 4 at most and {@link #isFull()} can be true. Its stored empty baseline is the one from before the move and needs a re-measure with
+ * count is 4 at most and {@link #isFull()} can be true. Its empty baseline was re-measured on 2026-12-05 (the table below; the one from before the move read as OTHER with the track empty) and still wants a check with
  * Color Sensors Test (the sensor was a V2 for a while and is a V3 again). From 2026-12-06 this is the robot's own count again (Mechanisms.COUNT_BY_ENTRIES false: the user dropped CS5 as a count); from 2026-11-17 until then it was the CS5 entry count. The count
  * is the number of sensors that see an element. The stack fills from the CS4 end, so the run of elements in a row from
  * CS4 is a check: an element seen without a neighbor toward the flywheel is still moving (or a misread) and sets
@@ -36,7 +36,7 @@ import java.util.Arrays;
  * for about a second while an element moves. A fourth element is reported about 1.3 s after it is first seen (COUNT_FULL_STABLE_MS is 1000 since 2026-11-04, was 500: of the 111 stretches with all four sensors lit on 2026-11-03, 79 lasted 0.5 s or more and 59 lasted 1.0 s or more). If a sensor has not been read for STALE_MS the
  * counter is not {@link #isValid() valid}, and callers should not act on it.
  *
- * The EMPTY baseline is the table below (measured 2026-10-31 with the track empty). Lighting changes the empty readings,
+ * The EMPTY baseline is the table below (first measured 2026-10-31 with the track empty; each sensor re-measured since, the last on 2026-12-05: the dates are at the table). Lighting changes the empty readings,
  * so re-measure it in the pit with ColorSensorsTest (A, with the track empty) and copy the BASELINE line into the table.
  * It cannot be captured automatically at the start of a match, because the robot may already hold elements.
  */

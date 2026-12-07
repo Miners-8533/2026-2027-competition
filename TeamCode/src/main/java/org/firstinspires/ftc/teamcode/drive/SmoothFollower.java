@@ -14,7 +14,7 @@ import java.util.Locale;
  * What it changes against {@link GridFollower}, which lost about a second per trip to its corners, its body turns and its last leg (specs/dashes.md section 6.2):
  * - the route's points are cut down to the fewest that keep the path clear (a straight line where one is clear), so the lattice's small corners go;
  * - each corner left is an ARC, as wide as the legs and the clearance allow, driven at sqrt(A_LAT x radius) with the sideways push fed forward, not a point to brake for;
- * - the robot translates in any direction while it turns, and the heading has a PLAN of its own, one of two kinds:
+ * - the robot translates in any direction while it turns, and the heading has a PLAN of its own, one of three kinds:
  *     DIRECT  one turn from the heading it has to the heading it needs at the goal (a cell's aim; a park corner keeps its heading when that fits there);
  *     CRUISE  a turn to a cruise heading, that heading kept in the middle, and a turn to the goal heading at the end. The cruise headings tried are the one the
  *             robot has (so it only turns at the end) and the four that put the front, the rear or a side along the route's longest leg (a mecanum drive

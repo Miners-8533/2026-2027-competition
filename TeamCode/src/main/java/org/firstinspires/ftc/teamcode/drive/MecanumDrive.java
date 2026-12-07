@@ -17,8 +17,8 @@ import java.util.Locale;
 
 /**
  * Minimal mecanum drivetrain: four motors, open-loop power mixing, plus a {@link Localizer}
- * for the field pose. No trajectory following here - path/pose control will live in
- * {@code org.firstinspires.ftc.teamcode.motion} (the team's own framework, not yet built).
+ * for the field pose. No trajectory following here - path/pose control lives in
+ * {@code org.firstinspires.ftc.teamcode.motion} (the team's own framework: DriveToPose and the actions).
  *
  * From-scratch replacement for last season's Road Runner {@code MecanumDrive}. The
  * power-mixing math is intentionally identical to what Road Runner's

@@ -730,7 +730,7 @@ public class AutonSolo extends LinearOpMode {
         mechanisms.setSpinRequested(true);         // ... and spins from Start, so it is at speed on arrival at each launch spot
 
         Action auto = new SequentialAction(
-                new InstantAction(mechanisms::requestLaunchReady),   // the pusher moves to the LAUNCH-READY position (156 deg) while the flywheel spins up (2026-11-19, user; it was the 90 deg lock): the preload salvo turns about 246 deg instead of 400
+                new InstantAction(mechanisms::requestLaunchReady),   // the pusher moves to the LAUNCH-READY position (Pusher.LAUNCH_READY_DEG, 141 deg; 156 on its first day) while the flywheel spins up (2026-11-19, user; it was the 90 deg lock): the preload salvo turns about 246 deg instead of 400
                 new InstantAction(() -> { if (PRELOAD_GRID_SPEED) mechanisms.setLaunchGrid(true, autoName() + ", from Start (the preload: the grid's flywheel speed only; the position and the aim are the formula's)"); }),
                 launch(drive, mechanisms, firstCell, isBlue, "preload"),   // the formula aim, no grid residual: the position and the angle of the preload are not changed (user, 2026-11-19)
                 new InstantAction(() -> mechanisms.setLaunchGrid(true, autoName() + ", after the preload")),   // from here the flywheel speed follows the 2-D launch grid (the preload kept the launch map)

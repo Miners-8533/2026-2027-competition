@@ -34,7 +34,7 @@ import java.util.Locale;
  * user gives the verdict: D-pad left = every element scored, D-pad right = one missed (once per missed element).
  *
  * The prediction is the arc-length model fitted by tools/logs/arc_length_fit.py (model B, the 15 deg steps of 2026-11-15): the element in position k leaves when the arm has turned C[its type] minus the widths of the elements behind it, plus
- * ON_ARM_SHORTER_DEG unless it rests on the arm, plus OFFSET (21: the 5 deg steps left that much later than the 15 deg ones).
+ * ON_ARM_SHORTER_DEG unless it rests on the arm, plus OFFSET (-20 as set; 21 at first: the 5 deg steps left that much later than the 15 deg ones).
  *
  * SPEED (2026-12-05, user: "pollen launched from a nectar position is absolutely no good", and nectar needs about +100 ticks/s): the flywheel speed follows the servo. FLYWHEEL is the POLLEN speed (1410, the near-cell spots 4 to 6) and NECTAR is added while the
  * servo is at the nectar position (+100), so every type change in a RUN also changes the speed, and RUN waits for the flywheel's band after the servo (up to BAND_TIMEOUT_SEC) as it did. The log has "FLYWHEEL TARGET a -> b" and "FLYWHEEL in its band ... s after the

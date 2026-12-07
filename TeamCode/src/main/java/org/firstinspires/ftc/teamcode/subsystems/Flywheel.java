@@ -19,7 +19,8 @@ import org.firstinspires.ftc.teamcode.motion.InstantAction;
  *
  * Control is last season's bang-bang plus feedforward: full power while below the setpoint, a single
  * FEED_FORWARD motor command (0 to 1) at or above it, nothing when the target is 0. Plain on purpose;
- * add compensation only after this has been tried. It does NOT wait for recovery between balls: the
+ * add compensation only after this has been tried. (Since 2026-12-05 there is a second law, the SEEDED BAND with the element boost, CONTROL_MODE: the default stays the bang-bang, and the
+ * competition TeleOp selects the seeded band since 2026-12-06, Mechanisms.SEEDED_BAND_IN_TELEOP. A wedged element is freed by the jam release, 2026-12-05.) It does NOT wait for recovery between balls: the
  * pusher sets the ball spacing, and {@link #isReady()} is meant to be checked before the
  * FIRST ball of a salvo only.
  *

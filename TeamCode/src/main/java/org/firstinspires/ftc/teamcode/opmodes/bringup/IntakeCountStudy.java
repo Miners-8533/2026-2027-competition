@@ -54,7 +54,7 @@ import java.util.regex.Pattern;
  *
  * The robot runs like a match: the real mechanisms (intake IN the whole time, the flywheel spinning at a slow SETPOINT, the pusher, the element counter on CS1 to CS4 for fullness and
  * the pusher check, read EXACTLY as in the TeleOp: one sensor every ElementCounter.READ_PERIOD_MS, cycling, standard SDK reads, no fast rate), the Pinpoint, the drive, the Dashboard and DS
- * telemetry and the run log, padded to LOOP_TARGET_MS per loop (the TeleOp's 28 to 30 ms; 0 runs flat out). The main loop does NOT read CS5 at all, and does not read CS4 on its own either:
+ * telemetry and the run log, padded to LOOP_TARGET_MS per loop (the TeleOp's 28 to 30 ms when this was written, 33 to 45 ms on 2026-12-05 and 06; 0 runs flat out). The main loop does NOT read CS5 at all, and does not read CS4 on its own either:
  * CS4's data is the counter's (the cs4_ columns repeat the counter's last read of each of CS1 to CS4).
  *
  * CS5 has its own THREAD (2026-11-14), paced at CS5_PERIOD_MS (20 ms as set, 10 ms at first; a Dashboard value read live; 0 or less runs flat out): each cycle is ONE I2C transaction, a 15-byte burst read from
@@ -76,8 +76,8 @@ import java.util.regex.Pattern;
  * PRODUCTION color pipeline ({@link EntryPipeline#edgeColor}) and classifier ({@link EntryClassifier}, EntryCounter's constants) on its own CS5 samples and matches each entry to a press by time
  * (MATCH_WINDOW_SEC; judged MATCH_SETTLE_SEC after it). Log lines: `KIND OK` / `KIND WRONG` per entry (truth, CS5's kind, its shares and rise), `KIND EXTRA ENTRY`, `KIND MISSED`, `LOAD ORDER` before each
  * salvo (the order fed against the order CS5 gave, and what CS1 to CS4 read), and a `KIND SUMMARY` confusion matrix that singles out NECTAR READ AS POLLEN, the error that jams. The salvos are launched
- * 2026-12-05: the beam break is also read right after each CS5 burst, by the CS5 thread (BEAM_THREAD, BEAM_IN_CS5_THREAD; its own thread with BEAM_POLL_MS when that is false): BEAM THREAD lines, beam_thr / beam_thr_n columns.
  * at the flywheel position of the load (POSITION_BY_LOAD, 2026-12-05: the pollen position for a pollen-only load, the nectar position for a nectar-only load; a mixed load, or nothing fed, at LAUNCH_AT_NECTAR_POSITION).
+ * 2026-12-05: the beam break is also read right after each CS5 burst, by the CS5 thread (BEAM_THREAD, BEAM_IN_CS5_THREAD; its own thread with BEAM_POLL_MS when that is false): BEAM THREAD lines, beam_thr / beam_thr_n columns.
  *
  * THE FEED WHEEL AND A FULL FLAG FROM CS1 (2026-12-04, the user; a hypothesis under test): a compliant wheel under CS1 ({@link FeedWheel}, the servo `feedWheel`, a prototype; D-pad left turns it on and off)
  * is meant to keep elements from sitting or rolling back under CS1 while the track is not full, so that CS1 seeing an element PERSISTENTLY (CS1_FULL_DWELL_SEC) means FULL, with no need for CS2 to CS4 or

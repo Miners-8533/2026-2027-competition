@@ -42,7 +42,7 @@ import java.util.Locale;
  * Gamepad 1 (one driver does everything; neither Start nor Back is used):
  *   left stick / right stick X   drive, field-oriented (stick up = away from the driver of the chosen start's alliance, as in the TeleOp) / turn
  *   left bumper (hold)           precision drive (30%), for lining up
- *   right trigger (hold)         intake IN, even when full (the intake also runs IN by itself until the robot holds 4, like the TeleOp)
+ *   right trigger (hold)         intake IN (the intake also runs IN by itself the whole time, as in the TeleOp: Mechanisms.setIntakeAlwaysOn)
  *   left trigger (hold)          intake OUT
  *   A                            launch a salvo
  *   Y                            MARK a good salvo

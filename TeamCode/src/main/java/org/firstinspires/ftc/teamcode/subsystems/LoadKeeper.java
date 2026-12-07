@@ -14,7 +14,7 @@ import java.util.Locale;
  * 1. NECTAR WAIT POSITION. A nectar firmly seen (a sensor reads red or blue nectar for NECTAR_WAIT_CONFIRM_SEC, OTHER does not count) moves the arm NECTAR_WAIT_DEG (30) forward of the HOLD so the track is longer and the last element is
  *    not forced out into the intake. The arm goes back to the HOLD when the track reads empty again. The move starts from the HOLD or from up to NECTAR_WAIT_BEYOND_DEG past the wait angle; an arm pushed more than NECTAR_WAIT_DRIFT_DEG off it goes back.
  * 2. TRACK FULL BY WIDTH. The track holds arc length, not four elements (four pollen 230 deg, one nectar and three pollen 257, two nectars and two pollen 285 does not fit): when the load the sensors read plus one more pollen would pass
- *    TRACK_CAPACITY_DEG (270, a first guess) the intake is stopped ({@link #isWidthFull}).
+ *    TRACK_CAPACITY_DEG (270, a first guess) the intake is stopped ({@link #isWidthFull}). Since 2026-12-07 the owner gives the answer instead (Mechanisms.FULL_BY_FIT, the one rule for full, with the same capacity); isWidthFull is what is used with that switch off.
  * 3. AUTO CLEAR of a fourth element that does not fit (three nectars and another element, or two nectars with a pollen last, as the sensors read it): the feed wheel runs backward with the intake stopped for CLEAR_WHEEL_BACK_SEC, the wheel
  *    stops and the intake runs out CLEAR_INTAKE_OUT_SEC, then the wheel runs forward again. One try per load. The other elements stay for the launch.
  *

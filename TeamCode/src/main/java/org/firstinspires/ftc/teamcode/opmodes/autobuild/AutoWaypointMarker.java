@@ -29,8 +29,8 @@ import java.util.Locale;
  * Auto Waypoint Marker: for building autos. The robot starts in one of the two known start positions, chosen at INIT; you drive it
  * to points on the field, press A at each one to MARK the pose, and use the marks to write the auto routines afterwards.
  *
- * Start positions (the same as TeleOp - Competition): BLUE at X = -(72 - depth / 2) (the rear wall), Y = +16, facing +X;
- * RED at X = +(72 - depth / 2) (the audience wall), Y = -16, facing -X. The robot must be placed there, still, before INIT
+ * Start positions (the same as TeleOp - Competition): BLUE at X = -(FieldGeometry.HALF_IN - the chassis's origin from its back) (the rear wall; 71 - 7.6 for ROBOT_1), Y = +16, facing +X;
+ * RED at X = +(the same) (the audience wall), Y = -16, facing -X. The robot must be placed there, still, before INIT
  * is finished, and must not be moved until Start (the Pinpoint calibrates at INIT).
  *
  * Gamepad 1 (one driver):

@@ -20,6 +20,9 @@ import java.util.Locale;
  * zone centre), target locks and launches once ALIGNED. Left / right follow the DRIVER'S view of the field (blue: left = audience cell, right = rear cell; red the other way
  * round). Releasing the D-pad cancels at once and gives the sticks back, except that a salvo already launched always finishes.
  *
+ * Since 2026-11-18 the route is the GRID PLANNER's, driven as one smooth path where a plan is clear (GRID_ROUTES and GridDash.SMOOTH, both on: {@link GridDash}). The next paragraph is the planner of before,
+ * which still drives when GRID_ROUTES is off or the grid has no table for the goal.
+ *
  * The route comes from {@link HiveRoute} (a straight line when clear, otherwise through the helper corners and the lane gates under the hive). Each leg is driven ALIGNED with
  * the wheels (front or rear leading, a mecanum chassis is about a third faster that way than strafing: TeleOp logs 2026-11-01 to 11-03 gave strafe 0.75 of forward) at the
  * dash's power along the leg with a sideways correction; the last leg drives straight at the goal point and eases off near it, so an overshoot is driven back; within

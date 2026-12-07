@@ -21,7 +21,8 @@ import org.firstinspires.ftc.teamcode.motion.InstantAction;
  * about 40 deg past a HOLD; the pusher check (PusherCheck) then parks it at CS4 and brings it back to HOLD. Design notes: specs/pusher.md.
  *
  * Control is deliberately plain: every move runs the motor at a calibratable power and cuts it when the
- * position crosses a threshold, and the brake does the rest. No PID, no velocity loop.
+ * position crosses a threshold, and the brake does the rest. No PID, no velocity loop. (That is the salvo, the reject and the return to HOLD. Since 2026-12-04 there are also
+ * POSITION MOVES with a speed profile and a PID, startPositionMove, which the mixed salvo and the load keeper use: see POSITION CONTROL below.)
  *   - A forward move (salvo, or a return to HOLD) runs at SWEEP_POWER and drops to the gentler
  *     APPROACH_POWER for the last APPROACH_DEG, then stops STOP_EARLY_DEG before the target.
  *   - A reject reverses at REJECT_POWER, finishing on the nearest HOLD behind.
@@ -34,7 +35,7 @@ import org.firstinspires.ftc.teamcode.motion.InstantAction;
  * (ENCODER_SIGN), and the motor runs WITHOUT the hub's closed-loop encoder modes.
  *
  * Landing accuracy depends on calibrating SWEEP_POWER, APPROACH_POWER and STOP_EARLY_DEG on the real pusher
- * (the Launch Map Tuner or the TeleOp); the reading to watch is the error to the nearest HOLD. Since 2026-11-05 an ACTIVE HOLD
+ * (the Launch Tuner or the TeleOp); the reading to watch is the error to the nearest HOLD. Since 2026-11-05 an ACTIVE HOLD
  * (HOLD_SERVO_ENABLED) latches the angle where the arm comes to rest and pushes it back when it drifts, besides the small nudge forward if it comes to rest a little short.
  * Call {@link #update()} once per loop.
  */
