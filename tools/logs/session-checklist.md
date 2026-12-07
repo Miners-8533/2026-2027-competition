@@ -53,7 +53,7 @@ Drive by hand to the place, hold the left bumper, press A; then the usual work (
 | Cell (tuner run) | Place | Why |
 |---|---|---|
 | NEAR | the rear-wall start pose (-63.4, 16.0) | the preload of Solo, Boomerang, Triple Tip (Run B, first) |
-| FAR | the audience-wall start pose (63.4, 7.5, 180 deg): drive there by hand, lined up the way the team lines up for that auto | the preload of Blaser's Gambit and Flower Side; the table is outside every triangle there (the mirror says 1410 ticks/s, +3.4 deg) |
+| FAR | the audience-wall start pose (63.4, 7.5, 180 deg): drive there by hand, lined up the way the team lines up for that auto | the preload of Blaser's Gambit (and the deleted Flower Side); the table is outside every triangle there (the mirror says 1410 ticks/s, +3.4 deg) |
 | either | your own: __________ | |
 | either | your own: __________ | |
 

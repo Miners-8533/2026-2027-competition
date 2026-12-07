@@ -22,8 +22,8 @@ import org.firstinspires.ftc.teamcode.util.RunLog;
 import java.util.Locale;
 
 /**
- * The shared skeleton of the duo autos (written for the Flower Side and the Garden Side; the Daryl and Blaser's Gambit are built on it too; the Garden Side, the Primary and the Cybugs were deleted 2026-12-07, tag autos-before-delete-2026-12-07): the INIT loop (alliance with the D-pad, the pose check), the log set-up, the run and the hand-over of the final pose. The subclasses give the
- * start pose and the action sequence ({@link AutonDuoFlowerSide}, {@link AutonDuoDaryl}, {@link AutonBlasersGambit}). See {@link DuoAutos} for the values and specs/autos.md for the plan.
+ * The shared skeleton of the duo autos (written for the Flower Side and the Garden Side, and now used by the Daryl and Blaser's Gambit; those two, the Primary and the Cybugs were deleted 2026-12-07, tag autos-before-delete-2026-12-07): the INIT loop (alliance with the D-pad, the pose check), the log set-up, the run and the hand-over of the final pose. The subclasses give the
+ * start pose and the action sequence ({@link AutonDuoDaryl}, {@link AutonBlasersGambit}). See {@link DuoAutos} for the values and specs/autos.md for the plan.
  */
 abstract class AutonDuoBase extends LinearOpMode {
 

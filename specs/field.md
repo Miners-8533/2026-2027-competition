@@ -69,7 +69,7 @@ All in the blue frame; red by the rotation.
 | Start | Pose (x, y, heading) | Used by |
 |---|---|---|
 | Rear wall | (-63.4, 16.0, 0 deg) | the TeleOp default, Solo, Boomerang, Triple Tip, Daryl (Garden Side, Cybugs and Primary until 2026-12-07) |
-| Audience wall | (63.4, 7.5, 180 deg) | Flower Side, Blaser's Gambit |
+| Audience wall | (63.4, 7.5, 180 deg) | Blaser's Gambit (Flower Side until 2026-12-07) |
 
 The default TeleOp start for red is (63.4, -16.0, 180 deg).
 
@@ -84,7 +84,7 @@ The default TeleOp start for red is (63.4, -16.0, 180 deg).
 
 Each is about 34 in from its cell, straight out along the cell's axis, and 8 in clear of the wall behind the robot. The y values differ from the cell's 12.75 because the launcher's line sits to the right of the robot's centerline.
 
-**Park corners** (TeleOp Park Dash): (40, 60) on the audience side and (26, 60) on the hive side. The shown autos park at (22, 55.1) on the hive side, and Flower Side at (40, 55.1) (2026-11-20 and 21; before, (26, 53.1) and (40, 53.1)). Each program's park pose and heading is in [autos.md](autos.md).
+**Park corners** (TeleOp Park Dash): (40, 60) on the audience side and (26, 60) on the hive side. The shown autos park at (22, 55.1) on the hive side, and the deleted Flower Side parked at (40, 55.1) (2026-11-20 and 21; before, (26, 53.1) and (40, 53.1)). Each program's park pose and heading is in [autos.md](autos.md).
 
 **Route points** used by the route planner: helper corners at (±36, ±40) and lane gates at (±34, 0).
 

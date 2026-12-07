@@ -10,7 +10,7 @@ All poses are in the blue frame (x toward the audience, y toward the Blue Wall; 
 
 ## 1. Places
 
-Grid status is `spot-audit.cmd` on the table of 2026-12-07 (before the tuner runs of the session checklist): MEASURED = three measured corners; MIRRORED = the audience cell is the rear cell mirrored since 2026-12-07 (the audience table still reads SEEDED until the next `make_table.py` run writes the mirror); SEEDED = a corner is from the old launch angle or estimated, a guess; OUTSIDE = outside every triangle, the grid holds its nearest edge; NO SHOT = in a triangle with a no-shot corner. Speeds in ticks/s, aim residual in degrees. Programs deleted on 2026-12-07 (Cybugs, Primary, Garden Side) are named in the tables as they were.
+Grid status is `spot-audit.cmd` on the table of 2026-12-07 (before the tuner runs of the session checklist): MEASURED = three measured corners; MIRRORED = the audience cell is the rear cell mirrored since 2026-12-07 (the audience table still reads SEEDED until the next `make_table.py` run writes the mirror); SEEDED = a corner is from the old launch angle or estimated, a guess; OUTSIDE = outside every triangle, the grid holds its nearest edge; NO SHOT = in a triangle with a no-shot corner. Speeds in ticks/s, aim residual in degrees. Programs deleted on 2026-12-07 (Cybugs, Primary, Garden Side, Flower Side) are named in the tables as they were.
 
 | Place | Pose | Used by | Origin | Grid status (speed, residual) |
 |---|---|---|---|---|
@@ -305,10 +305,35 @@ Changed 2026-11-21 to follow the other autos (the user; built, not run; this pro
 - The earlier form (the 2026-11-05 run) used the 90 deg pusher lock for the preload, both later salvos from (-61.5, 15.25) at the start wall with the formula aim, the three-step garden with the full squaring, legs at 0.6 power, one wait until 25 s before the flower salvo (which could not fit the 30 s), and the park at (26, 53.1) through the west helper.
 - The Dashboard values were `G_*` in `DuoAutos`; they went with the program (jostle deadline 20.0 s, trims 0).
 
+### 6.4 Duo Flower Side (`AutonDuoFlowerSide.java`, deleted 2026-12-07)
+
+The other half of the pair with the Garden Side: audience-wall start, every salvo into the audience cell. Built 2026-11-06, rebuilt 2026-11-21 with the learnings of Solo, Daryl and Triple Tip (built, **never run on the robot**).
+
+**Flower Side** (audience wall, start (63.4, 7.5, 180 deg)):
+
+1. From Start the flywheel takes the 2-D launch grid's speed and the pusher goes to the launch-ready position, where it stays through the wait.
+2. Aim at the audience cell at once, from the start pose with the formula aim, and rest aimed. **Wait until 9.0 s** (the user, 2026-11-21; it was 7.2 s: the partner's preload salvo, the tip, a margin), then launch the preload at once. The aim is not repeated after the wait.
+3. Audience-wall flower gather (pre-position (38, 26.3), ram, one jostle cycle, back out to (46.3, 26.3)); jostle deadline 18 s.
+4. To the Solo launch spot, blue (56, 36), the ramp stowing during the turn and the pusher going to the launch-ready position; launch the flower pollen with the grid's speed and aim.
+5. Park in the audience-side corner, (40, 55.1, 90 deg), straight from the launch spot.
+
+Changed 2026-11-21 to follow Solo, Daryl and Triple Tip (built, not run; this program has never run on the robot). Before: the 90 deg pusher lock for the preload only, the flower salvo from (61.5, 7.5) at the start wall with the formula aim, legs at 0.6 power, the park at (40, 53.1) through the point (46, 32). The grid at the start pose is an estimate (4.0 in outside the measured spots: speed 1375); at (56, 36) it is measured (speed 1371, aim residual +3.9 deg).
+
+**The first leg and the center line (accepted, the user, 2026-11-21: do not worry about clearance).** The start is at y 7.5 (the side of the robot 0.65 in from the field's center line) and the leg to the flower turns the robot 180 deg. With the turn spread evenly over the leg the footprint keeps 0.5 in on our side; if the robot turns before it has moved, a corner swings up to 2.7 in over the line.
+
+**Ran:** never. **Why retired:** never run, and the user chose to keep the program list to the autos in use; Blaser's Gambit has the same start, the same audience-flower gather and the same launch spot (56, 36).
+
+**What it knew:**
+- The preload from the audience-wall start waits for the partner's tip (9.0 s; 7.2 s before, 7.0 s in Blaser's Gambit). The robot aims at once and rests aimed through the wait, with the flywheel spinning and the pusher at launch-ready, so the salvo starts the moment the time passes.
+- The start pose y 7.5 is on no tile seam; the team lines the robot up on the tile marks (open, [autos.md](autos.md) section 9). The grid at the start pose is an estimate (4.0 in outside the measured spots: speed 1375).
+- The first leg turns the robot 180 deg at the audience wall with the side of the robot 0.65 in from the field's center line: spread evenly over the leg the footprint keeps 0.5 in on our side; if the robot turns before it has moved a corner swings up to 2.7 in over the line (accepted by the user, 2026-11-21: do not worry about clearance).
+- The park straight from (56, 36) to (40, 55.1, 90 deg) needs no via point; before, it went through (46, 32) to (40, 53.1).
+- The Dashboard values were `F_*` in `DuoAutos` (first launch not before 9.0 s, jostle deadline 18.0 s, trims 0); they went with the program.
+
 ## 7. Before deleting a program
 
 1. Tag the commit that still has it, so it can be read again (`git tag autos-before-delete-YYYY-MM-DD <commit>`, then push the tag). Done for Cybugs and Primary: `autos-before-delete-2026-12-07`.
 2. Check the program's section here has its sequence, places, costs and the lessons; check that nothing else in `TeamCode` calls it (`DuoAutos.P_*` and `DuoKit` are used by the shown programs).
 3. Remove its row from [autos.md](autos.md) and move its section to section 6 of this page if it still has something to say.
 
-Garden Side was retired the same day (section 6.3).
+Garden Side (section 6.3) and Flower Side (section 6.4) were retired the same day.

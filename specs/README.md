@@ -103,7 +103,7 @@ Collected from the pages; each is explained where it arises.
 | The launch grid: both blue cells are measured (2026-11-18) and the grid was used in every match at the Novi Qualifier. Its no-shot zone begins about 34 in from the audience cell and the driver only learns of it on arrival: up to 17 blocked presses in a playoff match | not decided ([aiming.md](aiming.md) section 4.3) |
 | A press of the driver's A just after a salvo has ended starts another salvo, whatever is held. At the Novi Qualifier that gave 5 to 15 second salvos a match, each holding the drive about 0.85 s; about half launched nothing | not decided ([teleop.md](teleop.md) section 5) |
 | A stale empty baseline on one slot sensor (CS3) kept the track from reading empty all day at the Novi Qualifier, so the pusher check after a salvo was skipped every time | the baseline was re-measured on 2026-11-21 (not run since). After any change to a sensor or the track, compare every sensor's empty reading with its stored baseline ([element-counting.md](element-counting.md) section 1.6) |
-| The autos' start pose at the audience wall (Flower Side and Blaser's Gambit, y = 7.5) is not on a tile seam, and the team lines the robot up on the tile marks | not decided ([autos.md](autos.md) section 9) |
+| The autos' start pose at the audience wall (Blaser's Gambit, and the deleted Flower Side, y = 7.5) is not on a tile seam, and the team lines the robot up on the tile marks | not decided ([autos.md](autos.md) section 9) |
 
 ## Gaps found by a rebuild
 
