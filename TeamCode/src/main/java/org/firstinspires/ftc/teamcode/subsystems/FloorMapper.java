@@ -44,7 +44,10 @@ public final class FloorMapper {
     public static boolean NECTAR = false;
     /** How long the camera stays on the pollen between two looks at a nectar color, how many pictures a nectar look takes, and when a look is given up. */
     public static int POLLEN_DWELL_MS = 400, NECTAR_FRAMES = 2, NECTAR_TIMEOUT_MS = 300;
-    /** Added to the age the camera and the SDK report for a picture. 0: the calibration's turning test of 2026-12-06 measured 53 ms against 57 ms reported. */
+    /**
+     * Added to the age the camera and the SDK report for a picture. 0: for a picture read the first time it reaches the hub the reported age is right within about 1 ms (the turning tests of 2026-12-06
+     * 01:11 and 01:24, one pollen in view: best extra delay -1 to +2 ms). Pictures the hub hands out a second time are older than they report; PollenCamera.latestIfNew drops them.
+     */
     public static double EXTRA_DELAY_MS = 0.0;
     /** A report of the map goes to the log this often (0 = only when the actions finish and at the end), with at most this many clusters of each kind. */
     public static double REPORT_EVERY_SEC = 5.0;
@@ -60,7 +63,7 @@ public final class FloorMapper {
     private final Thread workerThread;
 
     private boolean begun = false, failed = false, finished = false;
-    private long startNs, lastHubNanos = Long.MIN_VALUE;
+    private long startNs;
     private int seq = 0;
     private final int[] framesOfKind;
     private int framesOther = 0;
@@ -120,11 +123,7 @@ public final class FloorMapper {
         begun = true;
         startNs = System.nanoTime();
         stageStartNs = startNs;
-        try {
-            lastHubNanos = camera.latest().hubNanos;
-        } catch (RuntimeException ignored) {
-            // the first picture is then simply used
-        }
+        camera.latestIfNew();   // the picture already waiting was taken before the start and its age is not known: not used
         RunLog.event("FLOOR MAP on (log only: nothing it finds changes the auto). " + (NECTAR ? "Pollen, red nectar and blue nectar: the camera leaves the pollen for " + NECTAR_FRAMES + " pictures every "
                 + POLLEN_DWELL_MS + " ms." : "Pollen only."));
         RunLog.event(maps.setupLine());
@@ -148,9 +147,8 @@ public final class FloorMapper {
         double tSec = (now - startNs) / 1e9;
         history.add(now, x, y, headingRad);
 
-        PollenCamera.Frame fr = camera.latestIfNew(lastHubNanos);
+        PollenCamera.Frame fr = camera.latestIfNew();
         if (fr != null && fr.received) {
-            lastHubNanos = fr.hubNanos;
             int kind = maps.kindOf(fr.pipelineIndex);
             if (fr.pipelineIndex == wantedPipeline) wantedFrames++;
             if (kind < 0) {

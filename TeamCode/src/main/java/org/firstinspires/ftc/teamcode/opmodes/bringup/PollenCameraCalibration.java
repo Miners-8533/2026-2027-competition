@@ -23,6 +23,7 @@ import org.firstinspires.ftc.teamcode.util.RunLog;
 import org.firstinspires.ftc.teamcode.vision.PollenCalibrationPlan;
 import org.firstinspires.ftc.teamcode.vision.PollenCameraFit;
 import org.firstinspires.ftc.teamcode.vision.PollenCameraModel;
+import org.firstinspires.ftc.teamcode.vision.PoseHistory;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -53,7 +54,7 @@ import java.util.Locale;
  * the allowed rectangle or too near the pollen stops the run.
  *
  * The log is runlogs/bringup.log: a CALSETUP and a CALMOUNT line, one CAL SAMPLE and one CALDATA line per look, CAL TURN lines, CAL DRIFT, CAL FIT, and a row on every loop with the pose, the speeds, where
- * the pollen should be in the picture and what the camera reported.
+ * the pollen should be in the picture and what the camera reported (ll_new 1 = a picture read for the first time; with several blobs, the one nearest to where the pollen should be in that picture).
  */
 @Config
 @TeleOp(name = "Pollen Camera Calibration", group = "Bring-up")
@@ -250,7 +251,9 @@ public class PollenCameraCalibration extends LinearOpMode {
         final List<double[]> lookBlobs = new ArrayList<>();   // every blob of every frame of the look: tx, ty, area, width px, height px (2026-12-06: the other pollen in view are located too)
         double sTx = 0, sTy = 0, sTx2 = 0, sTy2 = 0, sTa = 0, sW = 0, sH = 0, sCap = 0, sTgt = 0, sParse = 0, sStale = 0, sTxC = 0, sTyC = 0;
         int nSize = 0;
-        long lastFrameNanos = 0L;
+        // the poses of the last loops: the row of a loop names the blob nearest to where the pollen should be for the pose the robot had when the picture was TAKEN
+        final PoseHistory history = new PoseHistory(64);
+        final double[] poseThen = new double[6];
         // the turning test in progress
         int swing = 0;
         double swingSign = 1.0;
@@ -271,9 +274,11 @@ public class PollenCameraCalibration extends LinearOpMode {
             }
 
             // ---- the camera, every loop ----
+            // A new frame is a new PICTURE (PollenCamera.isNew). Until 2026-12-06 it was a new time of arrival at the hub, which every poll has: 35 to 47 % of the "new" frames were the last picture
+            // again, so a look of FRAMES frames held about half as many pictures and the turning test's rows had every other picture twice, the second time older than it reported.
+            long frameNs = System.nanoTime();
             PollenCamera.Frame frame = camera == null ? null : camera.latest();
-            boolean newFrame = frame != null && frame.hubNanos != 0L && frame.hubNanos != lastFrameNanos;
-            if (newFrame) lastFrameNanos = frame.hubNanos;
+            boolean newFrame = camera != null && camera.isNew(frame);
 
             if (phase == Phase.DONE || phase == Phase.STOPPED) {
                 drive.stop();
@@ -509,10 +514,23 @@ public class PollenCameraCalibration extends LinearOpMode {
             double[] rel = PollenCameraModel.fieldToRobot(pose.position.x, pose.position.y, pose.heading.toDouble(), pollenField.position.x, pollenField.position.y);
             PollenCameraModel.Picture pred = model.project(rel[0], rel[1]);
             boolean hasBlob = frame != null && frame.valid && frame.blobs.length > 0;
+            // The blob of the row: the one nearest to where the pollen should be in THAT picture, which was taken about 57 ms ago (the pose history gives the pose then). Until 2026-12-06 it was the
+            // camera's first blob, which changes from one pollen to another when several are in view (the turning tests of the three-pollen runs could not be used for the camera's delay).
+            history.add(frameNs, pose.position.x, pose.position.y, pose.heading.toDouble());
+            PollenCamera.Blob rowBlob = hasBlob ? frame.blobs[0] : null;
+            if (hasBlob && frame.blobs.length > 1 && history.at(frameNs - (long) (frame.ageMs() * 1e6), poseThen)) {
+                double[] relThen = PollenCameraModel.fieldToRobot(poseThen[0], poseThen[1], poseThen[2], pollenField.position.x, pollenField.position.y);
+                PollenCameraModel.Picture predThen = model.project(relThen[0], relThen[1]);
+                if (predThen.inFront) {
+                    for (PollenCamera.Blob c : frame.blobs) {
+                        if (Math.hypot(c.txDeg - predThen.txDeg, c.tyDeg - predThen.tyDeg) < Math.hypot(rowBlob.txDeg - predThen.txDeg, rowBlob.tyDeg - predThen.tyDeg)) rowBlob = c;
+                    }
+                }
+            }
             row = String.format(Locale.US, "%.2f,%.2f,%.2f,%.2f,%.2f,%.1f,%.3f,%.3f,%.3f,%s,%d,%.2f,%.2f,%d,%d,%d,%.2f,%.2f,%.4f,%.1f,%.1f,%.1f,%.1f", pose.position.x, pose.position.y, pose.heading.toDegrees(),
                     vel == null ? Double.NaN : vel.linearVel.x, vel == null ? Double.NaN : vel.linearVel.y, vel == null ? Double.NaN : Math.toDegrees(vel.angVel), cmd.linearVel.x, cmd.linearVel.y, cmd.angVel,
                     phase, Math.min(si + 1, Math.max(1, steps.size())), pred.txDeg, pred.tyDeg, newFrame ? 1 : 0, hasBlob ? 1 : 0, frame == null ? 0 : frame.blobs.length,
-                    hasBlob ? frame.blobs[0].txDeg : Double.NaN, hasBlob ? frame.blobs[0].tyDeg : Double.NaN, hasBlob ? frame.blobs[0].area : Double.NaN,
+                    hasBlob ? rowBlob.txDeg : Double.NaN, hasBlob ? rowBlob.tyDeg : Double.NaN, hasBlob ? rowBlob.area : Double.NaN,
                     frame == null ? Double.NaN : frame.captureMs, frame == null ? Double.NaN : frame.targetingMs, frame == null ? Double.NaN : frame.parseMs, frame == null ? Double.NaN : frame.stalenessMs);
             dashboard.sendTelemetryPacket(packet);
             RunLog.tick();
@@ -523,7 +541,7 @@ public class PollenCameraCalibration extends LinearOpMode {
             if (!last.isEmpty()) telemetry.addData("Last", last);
             telemetry.addData("Looks", "%d with the camera, %d good for the fit", looksWithCamera, usedForFit);
             telemetry.addData("Now", "pollen %.1f in ahead, %.1f in left; should be at tx %+.1f, ty %+.1f%s", rel[0], rel[1], pred.txDeg, pred.tyDeg,
-                    hasBlob ? String.format(Locale.US, "; camera tx %+.1f, ty %+.1f", frame.blobs[0].txDeg, frame.blobs[0].tyDeg) : camera == null ? "" : "; camera sees nothing");
+                    hasBlob ? String.format(Locale.US, "; camera tx %+.1f, ty %+.1f", rowBlob.txDeg, rowBlob.tyDeg) : camera == null ? "" : "; camera sees nothing");
             if (!driftLine.isEmpty()) telemetry.addData("Drift", driftLine);
             if (!fitLine.isEmpty()) telemetry.addData("Fit", fitLine);
             telemetry.addData("Pose x / y (in), heading (deg)", "%.1f / %.1f / %.1f   %s", pose.position.x, pose.position.y, pose.heading.toDegrees(), loc.getDeviceStatus());

@@ -163,7 +163,8 @@ With the assumed 25 deg tilt, 25 of the 30 looks have the pollen at least 4 deg 
 
 - **Nothing here may slow or stop an auto.** Starting the camera, switching its pipeline and stopping it are HTTP requests the SDK waits on (up to 15 s when the camera hangs): they run on the mapper's own thread. The auto's loop only reads the result the SDK last received. An error in the mapper switches it off for the run and is logged. Its time is the `floor_map` section of the loop profile.
 - **Off** with `FloorMapper.ENABLED` false, with the camera switch off, or with no camera configured: then nothing talks to the camera.
-- **The pose history** (`PoseHistory`) keeps the last 64 loop poses. A picture's pose is the one at now minus its age (capture + targeting + parse + staleness, about 58 ms; the turning test measured 53 ms), interpolated, with the speed and turn rate there.
+- **The pose history** (`PoseHistory`) keeps the last 64 loop poses. A picture's pose is the one at now minus its age (capture + targeting + parse + staleness, about 57 ms; right within about 1 ms, section 7.5), interpolated, with the speed and turn rate there.
+- **A picture is used once.** The SDK asks the camera 100 times a second and stamps every answer with a new hub time, and the camera takes about 53 pictures a second: by the hub time 35 to 47 % of the "new" results are the last picture again, 7 to 14 ms older than they report. `PollenCamera.isNew()` (and `latestIfNew()` on it) knows a picture by what it holds (the camera's capture and targeting times, the number of blobs, the first blob's angles) and gives each one once. The capture and targeting times alone change 50 times a second with no blob in view.
 - **The pipelines.** The camera runs one at a time: 0 pollen, 1 red nectar, 2 blue nectar. **Only the pollen is mapped** (the user, 2026-12-06: only pollen matters for now; `FloorMapper.NECTAR` false): the camera stays on pipeline 0, every picture goes into the pollen map, and the reports hold the pollen only. With `NECTAR` true the mapper stays on the pollen for 400 ms, takes 2 pictures of one nectar color, returns to the pollen, and takes the other color next time; every result names its pipeline, so no picture goes into the wrong map, and a nectar color gets one look in about 1.2 s.
 - **From Start** (pictures taken before are dropped) until the opmode ends, also while the robot stands after its actions.
 - **The INIT screen** has one line: whether the camera is sending pictures.
@@ -187,12 +188,26 @@ Reports are written every 5 s (`periodic`), when the auto's actions finish (`act
 ### 7.5 Checks
 
 - **Self test** (`map-log.cmd --selftest`), a made-up field and drive with the robot's pipeline timing, 0.2 to 0.3 deg of noise and a camera 0.3 deg off: a lone pollen within 2.5 in as one element; three touching pollen as one cluster of about three; a pollen that falls onto floor already seen empty; a pollen driven over is gone; a pollen taken while the robot looked away is gone after the next look; yellow 5 in above the floor gives only a "one viewpoint" cluster; the map from the log lines equals the map built directly.
+- **Real motion** (the turning and driving tests of the calibration runs of 2026-12-06 01:11 and 01:24, one pollen at (0, 48), 1552 pictures read the first time they reached the hub, speeds to 46 in/s, turns to 165 deg/s). Distance of the placed pollen from where the standing robot placed it, median / 9 in 10 within, and in brackets the same without the pose at the picture's time:
+
+  | Robot | With the pose at the picture | Without |
+  |---|---|---|
+  | standing | 0.31 / 1.15 in | |
+  | turning 20 to 60 deg/s | 0.45 / 1.29 in | 2.19 / 4.00 in |
+  | turning 60 to 120 deg/s | 0.55 / 1.48 in | 2.87 / 5.58 in |
+  | turning over 120 deg/s | 0.58 / 1.09 in | 5.38 / 6.40 in |
+  | driving 10 to 20 in/s | 0.71 / 1.63 in | 1.36 / 2.21 in |
+  | driving over 20 in/s (pollen at 56 in) | 1.84 / 3.29 in | 3.25 / 5.24 in |
+
+  The reported age is right within about 1 ms (best extra delay -1 to +2 ms). What is left after it: 0.30 deg of bearing at 50 to 120 deg/s, 0.46 to 0.61 deg at 120 to 200 deg/s (3 to 4.5 ms: `sigmaTimeSec` 0.005), 0.37 to 0.5 deg of pitch while turning (`sigmaPitchDeg` 0.7). The same pictures read a second time were 0.9 to 1.0 deg off in bearing (0.44 the first time): the reason for "a picture is used once" (section 7.3). The "53 ms" the fit tool printed for the later runs came from three pollen in view (the turning test then logged the camera's first blob, which changes from one pollen to another; it now logs the blob nearest the prediction, [support-opmodes.md](support-opmodes.md) section 1.3): not a measurement.
+- **Range** (the standing looks of the four calibration runs, the fitted mount): a pollen is placed within 0.4 in out to 50 in, 1.8 in too far at 50 to 58 in and 3.1 in too far at 58 to 70 in. A repeatable pattern of 0.4 deg in ty is left that neither a simple lens distortion nor the blob's shape explains (81 looks). Mapping it needs pollen at more known points across the picture.
 - **Real blobs:** the calibration run of 2026-12-06 01:36 (30 looks, robot standing) fed in as pictures gives exactly three clusters of one element each, at (0.0, 48.0), (23.0, 59.9) and (32.9, 36.0), for pollen at (0, 48), (23.9, 59.1) and about (36, 36) (the last placed by eye and seen only from 50 in or more).
 
 ### 7.6 Open
 
-- Nothing has run with the robot moving: the pose at the picture, the pitch of a braking robot and the rolling shutter are untested.
+- The mapper itself has not run on the robot. The pose at the picture is checked on real turning and driving (section 7.5), but with one pollen and the calibration opmode's 8 ms loop; an auto loops at about 20 ms, so its pose history is coarser. What makes the 1.8 in while driving fast is not found (the pitch of a robot speeding up or braking is one candidate, not checked).
+- Far pollen is placed 2 to 3 in too far beyond 50 in (section 7.5); the map only confirms a cluster from sightings within about 58 in, and a nearer look corrects it.
 - Whether the camera sees parts of the robot or elements in its own intake (they would be mapped just ahead of the robot; the PC tool notes blobs that sit at one place in the picture).
 - The cost in loop time of the camera's polling thread and of the mapper (read `floor_map` and the loop times of the first run).
 - Nectar is not mapped for now. If it is wanted later: one look in 1.2 s is too few to confirm a nectar the robot drives past; the size of a lone nectar's blob is not measured; what the red pipeline does with pollen. One pipeline that finds all three colors (a Python pipeline on the camera) would remove the switching.
-- Every number of section 7.2 is a first guess, except the size of a lone pollen's blob.
+- Every number of section 7.2 is a first guess, except the size of a lone pollen's blob and the doubts in time, pitch and bearing (checked in section 7.5).

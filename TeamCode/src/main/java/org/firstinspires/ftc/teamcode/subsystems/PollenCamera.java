@@ -69,7 +69,7 @@ public final class PollenCamera {
         public boolean valid;
         /** True when the camera sent a result at all (with or without a target): a result without a target is a picture of floor with nothing on it. */
         public boolean received;
-        /** When the result reached the hub (the hub's clock, ns): a new value means a new picture. */
+        /** When the result reached the hub (the hub's clock, ns). NOT a sign of a new picture: every poll gets a new value, also when it brought the last picture again (see isNew). */
         public long hubNanos;
         /** Milliseconds: exposure to the start of the camera's processing, the processing, the hub's parsing, and since the result arrived. Their sum is about the age of the picture. */
         public double captureMs, targetingMs, parseMs, stalenessMs;
@@ -162,26 +162,50 @@ public final class PollenCamera {
         }
     }
 
+    // what the last picture shown to isNew looked like (see there)
+    private double seenCaptureMs = Double.NaN, seenTargetingMs = Double.NaN, seenTx = Double.NaN, seenTy = Double.NaN;
+    private int seenBlobs = -1;
+
     /**
-     * As {@link #latest()}, but null when the camera's latest result is still the one that reached the hub at {@code lastHubNanos} (or there is none): the blobs of a result are only read out once.
-     * For code that looks every loop (the floor map): the camera sends about 53 results a second, the loop runs faster than that at times.
+     * True the first time a picture is shown to it, false when the frame is the picture it was shown last (or no result at all). Show it every frame that is read, in order.
+     *
+     * The time a result reached the hub does NOT tell a new picture: the SDK asks the camera 100 times a second and stamps every answer, and the camera takes about 53 pictures a second, so nearly half
+     * the answers are the last picture again with a fresh stamp (the turning tests of 2026-12-06: 35 to 47 % of the results "new" by the stamp were repeats). A repeat reports the age of a fresh picture
+     * but is 7 to 14 ms older, which put its blobs about twice as far off while the robot turned (0.9 to 1.0 deg against 0.44). So a picture is known by what it holds: the camera's own capture and
+     * targeting times (they differ from picture to picture), the number of blobs and the first blob's angles. A picture that matches the last one in all of these is that picture again.
      */
-    public Frame latestIfNew(long lastHubNanos) {
-        try {
-            LLResult r = limelight.getLatestResult();
-            if (r == null || r.getControlHubTimeStampNanos() == lastHubNanos) return null;
-        } catch (RuntimeException e) {
-            return null;
-        }
-        return latest();
+    public boolean isNew(Frame f) {
+        if (f == null || !f.received) return false;
+        double tx = f.blobs.length > 0 ? f.blobs[0].txDeg : 0.0, ty = f.blobs.length > 0 ? f.blobs[0].tyDeg : 0.0;
+        if (f.captureMs == seenCaptureMs && f.targetingMs == seenTargetingMs && f.blobs.length == seenBlobs && tx == seenTx && ty == seenTy) return false;
+        seenCaptureMs = f.captureMs;
+        seenTargetingMs = f.targetingMs;
+        seenBlobs = f.blobs.length;
+        seenTx = tx;
+        seenTy = ty;
+        return true;
+    }
+
+    /** As {@link #latest()}, but null when the camera's latest result is a picture already handed out (see {@link #isNew}), or there is none. For code that looks every loop (the floor map). */
+    public Frame latestIfNew() {
+        Frame f = latest();
+        return isNew(f) ? f : null;
     }
 
     /** The camera's latest result. It does not wait: the SDK polls the camera on its own thread, and this reads what it last got. Never throws, never null. */
     public Frame latest() {
-        Frame f = new Frame();
         try {
             LLResult r = limelight.getLatestResult();
-            if (r == null) return f;
+            return r == null ? new Frame() : read(r);
+        } catch (RuntimeException e) {
+            return new Frame();   // a camera that stops answering must never stop the robot
+        }
+    }
+
+    /** One result as a frame. Never throws. */
+    private Frame read(LLResult r) {
+        Frame f = new Frame();
+        try {
             f.received = true;
             f.hubNanos = r.getControlHubTimeStampNanos();
             f.captureMs = r.getCaptureLatency();

@@ -42,8 +42,12 @@ public final class FloorMap {
         public double missMarginDeg = 3.0, missFullIn = 36.0, missZeroIn = 72.0;
         /** A picture with this many blobs or more may have left some out (the camera sends a limited number): it does not show floor to be empty. */
         public int missMaxBlobs = 30;
-        /** How well a blob is placed: the camera's pitch (robot rocking, calibration) and bearing (heading, calibration), a floor of position error, and the doubt in the picture's time. */
-        public double sigmaPitchDeg = 0.7, sigmaBearingDeg = 0.7, sigmaBaseIn = 1.5, sigmaTimeSec = 0.010;
+        /**
+         * How well a blob is placed: the camera's pitch (robot rocking, calibration) and bearing (heading, calibration), a floor of position error, and the doubt in the picture's time. Checked against the
+         * turning tests of 2026-12-06 (one pollen, pictures read the first time they reach the hub): the blob was 0.30 deg from its predicted bearing at 50 to 120 deg/s and 0.46 to 0.61 deg at 120 to
+         * 200 deg/s (the growth is 3 to 4.5 ms of time doubt; 0.005 here, it was a guess of 0.010), and 0.37 to 0.5 deg in pitch while turning.
+         */
+        public double sigmaPitchDeg = 0.7, sigmaBearingDeg = 0.7, sigmaBaseIn = 1.5, sigmaTimeSec = 0.005;
         /** A sighting counts fully when its error along the line of sight is at most this; a worse one counts in proportion. */
         public double refSigmaIn = 3.0;
         /**
