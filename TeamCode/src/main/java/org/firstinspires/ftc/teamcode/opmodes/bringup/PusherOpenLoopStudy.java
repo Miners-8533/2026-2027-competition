@@ -4,6 +4,7 @@ import com.acmerobotics.dashboard.FtcDashboard;
 import com.acmerobotics.dashboard.config.Config;
 import com.acmerobotics.dashboard.telemetry.MultipleTelemetry;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 
 import org.firstinspires.ftc.teamcode.subsystems.FeedWheel;
@@ -34,6 +35,7 @@ import java.util.Locale;
  * The log is a BRINGUP log, about 20 rows a second. Duration with the defaults: about 3 minutes (the screen shows the time left).
  */
 @Config
+@Disabled   // hidden from the Driver Station (2026-12-07, user); remove this line and the import to use it again
 @TeleOp(name = "Pusher Open Loop Study", group = "Bring-up")
 public class PusherOpenLoopStudy extends LinearOpMode {
 

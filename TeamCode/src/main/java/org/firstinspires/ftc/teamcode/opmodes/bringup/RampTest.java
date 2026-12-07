@@ -1,6 +1,7 @@
 package org.firstinspires.ftc.teamcode.opmodes.bringup;
 
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 
 import org.firstinspires.ftc.teamcode.drive.ChassisProfile;
@@ -14,6 +15,7 @@ import java.util.Locale;
  * TeleOp). Nothing else on the robot runs: no drive, no intake, no flywheel, no pusher. Nothing moves in INIT or at Start: the ramp servos are first commanded when a button is pressed (until then they are
  * unpowered and the screen says the position is unknown). The positions are the ones in ChassisProfile (the stowed and deployed position of each servo); the screen shows them. Never uses Start or Back.
  */
+@Disabled   // hidden from the Driver Station (2026-12-07, user); remove this line and the import to use it again
 @TeleOp(name = "Ramp Test", group = "Bring-up")
 public class RampTest extends LinearOpMode {
 

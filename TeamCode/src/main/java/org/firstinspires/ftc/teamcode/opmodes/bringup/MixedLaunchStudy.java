@@ -4,6 +4,7 @@ import com.acmerobotics.dashboard.FtcDashboard;
 import com.acmerobotics.dashboard.config.Config;
 import com.acmerobotics.dashboard.telemetry.MultipleTelemetry;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.VoltageSensor;
@@ -47,6 +48,7 @@ import java.util.Locale;
  * Procedure: the arm at HOLD and the track empty, load by hand, type the load, LB, then A (or RB). Hands out of the launcher: the elements really fly.
  */
 @Config
+@Disabled   // hidden from the Driver Station (2026-12-07, user); remove this line and the import to use it again
 @TeleOp(name = "Mixed Launch Study", group = "Bring-up")
 public class MixedLaunchStudy extends LinearOpMode {
 

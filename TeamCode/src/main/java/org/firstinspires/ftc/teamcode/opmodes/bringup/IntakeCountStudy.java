@@ -9,6 +9,7 @@ import com.qualcomm.hardware.lynx.LynxModule;
 import com.qualcomm.hardware.lynx.commands.core.LynxGetSingleDIOInputCommand;
 import com.qualcomm.hardware.rev.RevColorSensorV3;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.DigitalChannel;
 import com.qualcomm.robotcore.hardware.HardwareMap;
@@ -96,6 +97,7 @@ import java.util.regex.Pattern;
  *             D-pad left  feed wheel on / off      Right trigger  FEED WHEEL ASSESSMENT (FeedWheelAssessment: about a minute, track empty, press again to stop)      D-pad up / down  flywheel setpoint +/- 20 ticks/s     Back  clear a pusher fault
  */
 @Config
+@Disabled   // hidden from the Driver Station (2026-12-07, user); remove this line and the import to use it again
 @TeleOp(name = "Intake Count Study", group = "Bring-up")
 public class IntakeCountStudy extends LinearOpMode {
 

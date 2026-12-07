@@ -4,6 +4,7 @@ import com.acmerobotics.dashboard.FtcDashboard;
 import com.acmerobotics.dashboard.config.Config;
 import com.acmerobotics.dashboard.telemetry.MultipleTelemetry;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.VoltageSensor;
 import com.qualcomm.robotcore.util.ElapsedTime;
@@ -66,6 +67,7 @@ import java.util.Map;
  * setting gives, by element position, the mean speed it met and its dip, and the spread of the speeds within a salvo.
  */
 @Config
+@Disabled   // hidden from the Driver Station (2026-12-07, user); remove this line and the import to use it again
 @TeleOp(name = "Shot Consistency Test", group = "Bring-up")
 public class ShotConsistencyTest extends LinearOpMode {
 
