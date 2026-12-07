@@ -77,6 +77,8 @@ One arm, with some thickness, that rotates around the curved track and pushes th
 | Rest after a salvo | 40 to 60 deg | a salvo turns the arm a full turn and 40 deg more |
 
 - The arm sweeps the whole track, through the feed ramp, so it reaches the last element.
+- **Where the held elements sit (the user, 2026-12-07).** Only the third and the fourth element are touched by the feed wheel. While the wheel spins forward it presses them, and the elements ahead of them, against the back of the arm or the feed ramp. With one or two elements in the track nothing holds them: they can roll anywhere between the entrance and the arm.
+- **An element that arrives while the arm is at a ready position (behind the stack, near the entrance) ends up behind the arm** (the user, 2026-12-07) and does not go with that salvo.
 - A full salvo from HOLD is 400 deg of travel; from the lock position it is 310 deg.
 - HOLD placed by eye varies by about 5 deg.
 

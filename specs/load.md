@@ -175,7 +175,7 @@ The user, 2026-12-06: the actions that do not act yet "do not need to be actione
 | Nectar wait position | a nectar aboard | **on** in the TeleOp |
 | Automatic clear of an element that does not fit | a problem load | **on** in the TeleOp |
 | Hold the load type until the load is confident | firm, and full or an aim lock | **on** in the TeleOp |
-| Launch-ready move by itself (pre-ready) | firm, and full or an aim lock | **on** in the TeleOp |
+| Launch-ready move by itself (pre-ready) | firm and full (not an aim lock alone, from 2026-12-07: an arrival would end up behind the arm) | **on** in the TeleOp |
 | Launch gate | firm | **on** in the TeleOp |
 | Mixed salvo | kind and order | **on** in the TeleOp |
 | End a gather in an auto when full | full, confirmed | **on** |

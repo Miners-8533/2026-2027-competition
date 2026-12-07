@@ -88,10 +88,14 @@ public class Mechanisms {
      */
     public static boolean LOAD_TYPE_CONFIDENT_ONLY = true;
     /**
-     * PRE-READY (2026-12-05, user): when the load is confident and the track is full, or an aim lock is held with a firm load, the arm goes to the load's launch-ready angle by itself (MixedSalvo.launchReadyDeg, at most 141 deg) instead of
-     * at the launch request. It goes back to the HOLD PRE_READY_RELEASE_SEC after that is no longer true (the lock released, the load gone), unless a launch or another job takes the arm. TeleOp with the load keeper only.
+     * PRE-READY (2026-12-05, user): when the load is confident and the track is full, the arm goes to the load's launch-ready angle by itself (MixedSalvo.launchReadyDeg, at most 141 deg) instead of
+     * at the launch request. It goes back to the HOLD PRE_READY_RELEASE_SEC after that is no longer true (the load gone), unless a launch or another job takes the arm. TeleOp with the load keeper only.
+     * PRE_READY_ON_AIM_LOCK (false from 2026-12-07, user: "build only when full"): true brings back the move for an aim lock held with a firm part load. It is off because the intake runs on during an aim lock,
+     * and an element that arrives while the arm is forward ends up BEHIND the arm (it missed the salvo and went alone with the next: 2026-12-05 22:00, launches 4/5 and 11/12). On a full track the intake is stopped,
+     * so nothing can arrive. A mixed part load makes the launch-ready move after the request instead (READY_MOVE_ENABLED, about 1 s).
      */
     public static boolean PRE_READY_ENABLED = true;
+    public static boolean PRE_READY_ON_AIM_LOCK = false;
     public static double PRE_READY_TOL_DEG = 4.0;
     public static double PRE_READY_RELEASE_SEC = 0.6;
     /** After a flywheel jam is freed (FLY_JAM_*), the elements the salvo did not launch are ejected by an automatic eject (requestEject). The operator's launch, if one is queued, goes instead. */
@@ -1889,7 +1893,7 @@ public class Mechanisms {
             }
         }
 
-        // PRE-READY: a confident load on a full track, or with an aim lock held, takes the arm to its launch-ready angle before the launch is asked for
+        // PRE-READY: a confident load on a full track (or with an aim lock held, PRE_READY_ON_AIM_LOCK) takes the arm to its launch-ready angle before the launch is asked for
         if (keeperAllowed && pusher != null && counter != null) {
             boolean preIdle = PRE_READY_ENABLED && trackerOn && !launchQueued && !salvoActive && !rejectActive && !manualOuttake && !manualCalibration && !counterOverride && lockState == LockState.NONE && !rehoming && !checkPending
                     && !firmHold && !readyMoving && (pusherCheck == null || !pusherCheck.isActive()) && flyJam == FlyJam.NONE && !forcedNectar && pusher.isCalibrated() && !pusher.isStalled() && !pusher.isGaveUp();
@@ -1899,7 +1903,7 @@ public class Mechanisms {
             } else {
                 boolean confident = tracker.isFirm() && tracker.size() > 0;
                 boolean fullTrack = FULL_BY_FIT ? fullFast : keeper.isWidthFull() || tracker.size() >= ElementCounter.CAPACITY;
-                boolean wanted = confident && (aimLockHeld || fullTrack);
+                boolean wanted = confident && (fullTrack || (PRE_READY_ON_AIM_LOCK && aimLockHeld));   // an aim lock alone no longer moves the arm: the intake runs on and an arrival would end up behind it
                 if (preReadyMoving) {
                     preOffClock.reset();   // the release timer does not run while the arm is on its way: it ran during the whole move (1.1 to 1.4 s) and released the arm the moment it arrived (2026-12-05 22:00 log: 12 of 18)
                     if (!pusher.isPositionMoveActive()) {
@@ -1913,7 +1917,7 @@ public class Mechanisms {
                     if (Math.abs(nowDeg - ready) > PRE_READY_TOL_DEG && pusher.isStopped() && nowDeg > -PRE_READY_TOL_DEG && nowDeg < 200.0) {
                         keeper.onArmTaken("the pre-ready position takes the arm");
                         RunLog.event(String.format(Locale.US, "PRE-READY: the load %s is confident (kinds %s, stack %s) and %s: the arm goes from %.1f to %.0f deg past the HOLD (first exit predicted at %.0f, less READY_MARGIN %.0f)", tracker.decided(), tracker.kinds(), counter.slotsCompact(),
-                                aimLockHeld ? "an aim lock is held" : "the track is full", nowDeg, ready, MixedSalvo.predictedExitDeg(loadFromLetters(tracker.decided()), 0), MixedSalvo.READY_MARGIN_DEG));
+                                fullTrack ? "the track is full" : "an aim lock is held", nowDeg, ready, MixedSalvo.predictedExitDeg(loadFromLetters(tracker.decided()), 0), MixedSalvo.READY_MARGIN_DEG));
                         pusher.startPositionMove(pusher.getNearestHoldTicks() + ready * Pusher.TICKS_PER_REV / 360.0);
                         preReadyMoving = pusher.isPositionMoveActive();
                         preReadyActive = true;
@@ -1922,7 +1926,7 @@ public class Mechanisms {
                     }
                 } else if (preReadyActive) {
                     if (preOffClock.seconds() >= PRE_READY_RELEASE_SEC) {
-                        RunLog.event(String.format(Locale.US, "PRE-READY released: no aim lock and no confident full load for %.1f s: the arm goes back to the HOLD from %.1f deg", PRE_READY_RELEASE_SEC, pusher.getAnglePastHoldDeg()));
+                        RunLog.event(String.format(Locale.US, "PRE-READY released: no confident full load%s for %.1f s: the arm goes back to the HOLD from %.1f deg", PRE_READY_ON_AIM_LOCK ? " and no aim lock" : "", PRE_READY_RELEASE_SEC, pusher.getAnglePastHoldDeg()));
                         pusher.startPositionMove(pusher.getNearestHoldTicks());
                         preReadyMoving = pusher.isPositionMoveActive();
                         preReadyActive = false;

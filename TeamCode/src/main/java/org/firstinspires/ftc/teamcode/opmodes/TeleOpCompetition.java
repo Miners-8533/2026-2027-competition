@@ -888,7 +888,7 @@ public class TeleOpCompetition extends LinearOpMode {
                 }
             }
 
-            mechanisms.setAimLockHeld(!backupMode && (lockOn || hiveDash.state() != HiveDash.State.IDLE));   // the load type and the pre-ready arm position wait for a full track or an aim lock
+            mechanisms.setAimLockHeld(!backupMode && (lockOn || hiveDash.state() != HiveDash.State.IDLE));   // the load type waits for a full track or an aim lock (the pre-ready arm position for a full track only, Mechanisms.PRE_READY_ON_AIM_LOCK)
             mechanisms.setPusherLockWanted(LAUNCH_READY_IN_TELEOP && !backupMode && (lockOn || hiveDash.state() != HiveDash.State.IDLE));   // the launch-ready pusher position during a target lock or a Hive Dash: OFF in the TeleOp from 2026-11-21 (LAUNCH_READY_IN_TELEOP false); the autos keep theirs
             mechanisms.update(pose);
             RunLog.tick();
