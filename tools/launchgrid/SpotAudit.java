@@ -15,6 +15,7 @@ import java.util.Locale;
  * Per spot it prints what LaunchGridMap.lookup gives (the zone, the flywheel speed, the aim residual) and the corners of the triangle the place lies in, each as MEASURED or SEEDED/ESTIMATED and GOOD or NO SHOT,
  * the distance to the nearest no-shot spot and to the nearest measured good spot. The verdict:
  *   MEASURED    all three corners are measured good spots: the speed and aim are interpolated between real shots
+ *   MIRRORED    the audience cell since 2026-12-07 (the user: the cells are mirrors, no far-cell sweep): the corners are the rear cell's measured spots mirrored about X = 0; a spot measured on the audience side replaces the mirrored ones near it and reads MEASURED
  *   SEEDED      a corner is seeded from the old launch angle or estimated: the numbers are a guess until the spot is measured at the present angle (Launch Grid Tuner)
  *   NO SHOT     the place lies in a no-shot triangle
  *   OUTSIDE     the place lies outside every triangle: the grid holds its nearest edge (the preload's start pose is one)
@@ -61,8 +62,13 @@ public class SpotAudit {
         return !(neg && pos);
     }
 
-    static String kind(double[] r) {
-        return (r[4] == 1 ? "good" : "NO SHOT") + ", " + (r[5] == 1 ? "SEEDED/ESTIMATED" : "measured");
+    /** True when the audience table is the mirror of the rear table (LaunchGridData.BLUE_AUDIENCE_SEEDED, make_table.py AUDIENCE_MIRROR since 2026-12-07): its unflagged spots are mirrored, not measured. */
+    static boolean mirrored(HiveTarget c) {
+        return c == HiveTarget.BLUE_AUDIENCE && LaunchGridData.BLUE_AUDIENCE_SEEDED;
+    }
+
+    static String kind(HiveTarget c, double[] r) {
+        return (r[4] == 1 ? "good" : "NO SHOT") + ", " + (r[5] == 1 ? "SEEDED/ESTIMATED" : mirrored(c) ? "mirrored from the rear cell" : "measured");
     }
 
     static void audit(String label, HiveTarget cell, double x, double y) {
@@ -83,7 +89,7 @@ public class SpotAudit {
                 anyNo |= t[i][4] != 1;
                 anySeed |= t[i][5] == 1;
             }
-            verdict = anyNo ? "NO SHOT (a corner is a no-shot spot)" : (anySeed ? "SEEDED (a corner is seeded or estimated: a guess until measured)" : "MEASURED");
+            verdict = anyNo ? "NO SHOT (a corner is a no-shot spot)" : (anySeed ? "SEEDED (a corner is seeded or estimated: a guess until measured)" : mirrored(cell) ? "MIRRORED (every corner is a rear-cell spot measured at the present angle, mirrored)" : "MEASURED");
         }
         double nearestNo = 1e9, nearestMeasured = 1e9;
         for (double[] r : t) {
@@ -95,7 +101,7 @@ public class SpotAudit {
         System.out.println(String.format(Locale.US, "  (%.1f, %.1f) into %s: %s | speed %.0f ticks/s, aim residual %+.1f deg | zone %s", x, y, cell, verdict, res.speed, res.residualDeg, res.zone));
         if (tri != null) {
             for (int i : tri) {
-                System.out.println(String.format(Locale.US, "    corner (%.1f, %.1f): %s, speed %.0f, residual %+.1f", t[i][0], t[i][1], kind(t[i]), t[i][2], t[i][3]));
+                System.out.println(String.format(Locale.US, "    corner (%.1f, %.1f): %s, speed %.0f, residual %+.1f", t[i][0], t[i][1], kind(cell, t[i]), t[i][2], t[i][3]));
             }
         }
         System.out.println(String.format(Locale.US, "  nearest no-shot spot %.1f in, nearest measured good spot %s", nearestNo, nearestMeasured > 1e8 ? "none in this cell" : String.format(Locale.US, "%.1f in", nearestMeasured)));
@@ -107,7 +113,7 @@ public class SpotAudit {
         for (int i = 0; i < t.length; i++) {
             double d = Math.hypot(t[i][0] - x, t[i][1] - y);
             if (d <= radius) {
-                System.out.println(String.format(Locale.US, "  (%.1f, %.1f) %.1f in away: %s, speed %.0f, residual %+.1f", t[i][0], t[i][1], d, kind(t[i]), t[i][2], t[i][3]));
+                System.out.println(String.format(Locale.US, "  (%.1f, %.1f) %.1f in away: %s, speed %.0f, residual %+.1f", t[i][0], t[i][1], d, kind(cell, t[i]), t[i][2], t[i][3]));
             }
         }
     }
@@ -126,7 +132,7 @@ public class SpotAudit {
                     else if (r[5] == 1) seeded[k]++;
                     else measured[k]++;
                 }
-                System.out.println(String.format(Locale.US, "%s: %d measured good, %d seeded or estimated good, %d no shot", cells[k], measured[k], seeded[k], no[k]));
+                System.out.println(String.format(Locale.US, "%s: %d %s good, %d seeded or estimated good, %d no shot", cells[k], measured[k], mirrored(cells[k]) ? "mirrored or measured" : "measured", seeded[k], no[k]));
             }
         } else if (a[0].equals("spot") && a.length == 4) {
             audit("one place", HiveTarget.valueOf(a[1]), Double.parseDouble(a[2]), Double.parseDouble(a[3]));

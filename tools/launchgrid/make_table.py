@@ -54,6 +54,11 @@ USER_NO_SHOT = {"BLUE_REAR": {10}, "BLUE_AUDIENCE": set()}
 # Spots the user says CAN be shot from although the data holds an old no-shot row (2026-12-05: BLUE_REAR 16): the row is dropped, so the spot is ESTIMATED from the good neighbours until it is measured.
 USER_SHOOTABLE = {"BLUE_REAR": {16}, "BLUE_AUDIENCE": set()}
 ANGLE_CHANGE_DATE = "2026-12-04"   # data files named before this date were measured at the old launch angle
+# (2026-12-07, user) The blue audience cell is the MIRROR of the blue rear cell: no far-cell sweep is run. True: the audience table is seed_mirror of the rear table made from the data at the present
+# angle; audience CSVs from before ANGLE_CHANGE_DATE are not used (they are the old angle's); an audience CSV from after it (for example one verification spot at Solo's launch spot) REPLACES the
+# mirrored spots within MIRROR_REPLACE_IN of its spots and prints how far the mirror was from it (MIRROR CHECK). False: the audience cell is made from its own CSVs as before.
+AUDIENCE_MIRROR = True
+MIRROR_REPLACE_IN = 8.0
 PAIRS = []                          # (distance to the cell, new speed - old speed) of each spot re-measured after the angle change
 
 
@@ -134,7 +139,7 @@ def seed_mirror(spots, src_cell, dst_cell):
     for s in spots:
         mx = -s["x"]
         if not s["good"]:
-            out.append(dict(n=s["n"], x=mx, y=s["y"], good=False, speed=None, resid=None))
+            out.append(dict(n=s["n"], x=mx, y=s["y"], good=False, speed=None, resid=None, mirror=True))
             continue
         h = math.radians(s["heading"])
         ox = s["x"] + LAUNCHER_OFFSET_LEFT_IN * (-math.sin(h))
@@ -145,7 +150,7 @@ def seed_mirror(spots, src_cell, dst_cell):
         dist = math.hypot(dx, dy)
         par = math.asin(max(-0.9, min(0.9, LAUNCHER_OFFSET_LEFT_IN / dist)))
         h2 = math.degrees(math.atan2(dy, dx) - par)
-        out.append(dict(n=s["n"], x=mx, y=s["y"], good=True, speed=s["speed"], resid=residual(mx, s["y"], h2, dst_cell)))
+        out.append(dict(n=s["n"], x=mx, y=s["y"], good=True, speed=s["speed"], resid=residual(mx, s["y"], h2, dst_cell), mirror=True, est=bool(s.get("est"))))
     return out
 
 
@@ -232,13 +237,13 @@ def loo(spots):
 
 
 def java_table(name, spots, seeded):
-    lines = ["    /** %s: x, y (in), flywheel speed (ticks/s), aim residual (deg), status (1 a shot works, 0 no shot), estimated (1 = estimated from the nearest measured spots, not measured). %s */" % (name, "SEEDED by mirroring BLUE_REAR (a guess)" if seeded else "MEASURED with the Launch Grid Tuner (tools/launchgrid/data)"),
+    lines = ["    /** %s: x, y (in), flywheel speed (ticks/s), aim residual (deg), status (1 a shot works, 0 no shot), estimated (1 = estimated from the nearest measured spots, not measured). %s */" % (name, "MIRROR of BLUE_REAR (the cells are mirrors, 2026-12-07; a spot measured on this side replaces the mirrored ones nearby)" if seeded else "MEASURED with the Launch Grid Tuner (tools/launchgrid/data)"),
              "    public static final double[][] %s = {" % name]
     for s in spots:
         if s["good"]:
-            lines.append("            {%.1f, %.1f, %d, %.2f, 1, %d},  // %s" % (s["x"], s["y"], s["speed"], s["resid"], 1 if s.get("est") else 0, ("spot %d SEEDED (old-angle speed + shift)" % s["n"] if s["n"] else "ESTIMATED") if s.get("est") else "spot %d" % s["n"]))
+            lines.append("            {%.1f, %.1f, %d, %.2f, 1, %d},  // %s" % (s["x"], s["y"], s["speed"], s["resid"], 1 if s.get("est") else 0, ("spot %d SEEDED (old-angle speed + shift)" % s["n"] if s["n"] else "ESTIMATED") if s.get("est") else ("mirror of rear spot %d" % s["n"] if s.get("mirror") else "spot %d" % s["n"])))
         else:
-            lines.append("            {%.1f, %.1f, 0, 0.00, 0, 0},  // spot %d no shot" % (s["x"], s["y"], s["n"]))
+            lines.append("            {%.1f, %.1f, 0, 0.00, 0, 0},  // %s no shot" % (s["x"], s["y"], ("mirror of rear spot %d" % s["n"]) if s.get("mirror") else "spot %d" % s["n"]))
     lines.append("    };")
     pts = np.array([(s["x"], s["y"]) for s in spots])
     tri = Delaunay(pts)
@@ -268,6 +273,10 @@ def report_cell(label, spots, cell):
 def main():
     spots, dropped = load("BLUE_REAR")
     aud_spots, aud_dropped = load("BLUE_AUDIENCE")      # both loaded first: the re-measured pairs fit the seed shift for both cells
+    if AUDIENCE_MIRROR:
+        n_old = sum(1 for a in aud_spots if a["old"])
+        aud_spots = [a for a in aud_spots if not a["old"]]
+        print("AUDIENCE_MIRROR: the audience cell is the mirror of the rear cell; %d old-angle audience spots not used, %d spots measured at the present angle" % (n_old, len(aud_spots)))
     shift, shift_text = seed_shift_model()
     print("SEED " + shift_text)
     apply_seed(spots, CELLS["BLUE_REAR"], shift, "blue rear")
@@ -287,7 +296,24 @@ def main():
     data_dir = os.path.join(ROOT, "tools", "launchgrid", "data")
     est_rear = estimate_missing(spots, os.path.join(data_dir, "lattice_BLUE_REAR.csv"))
     print("blue rear: %d missing lattice spots estimated: %s" % (len(est_rear), "; ".join("(%.0f, %.0f) speed %d residual %+.1f" % (e["x"], e["y"], e["speed"], e["resid"]) for e in est_rear)))
-    if aud_spots:
+    if AUDIENCE_MIRROR:
+        aud = seed_mirror(spots, CELLS["BLUE_REAR"], CELLS["BLUE_AUDIENCE"])
+        if aud_spots:
+            meas = prepare(aud_spots, CELLS["BLUE_AUDIENCE"])
+            for m in meas:
+                cand = [a for a in aud if a["good"]]
+                near = min(cand, key=lambda a: math.hypot(a["x"] - m["x"], a["y"] - m["y"])) if cand else None
+                if m["good"] and near is not None:
+                    print("MIRROR CHECK audience spot %d at (%.1f, %.1f): measured speed %d, aim residual %+.1f deg | the mirror of the rear cell says speed %d, aim residual %+.1f deg (%.1f in away) | difference %+d ticks/s, %+.1f deg" % (
+                        m["n"], m["x"], m["y"], m["speed"], m["resid"], near["speed"], near["resid"], math.hypot(near["x"] - m["x"], near["y"] - m["y"]), m["speed"] - near["speed"], m["resid"] - near["resid"]))
+                else:
+                    print("MIRROR CHECK audience spot %d at (%.1f, %.1f): %s" % (m["n"], m["x"], m["y"], "NO SHOT measured" if not m["good"] else "no mirrored spot to compare"))
+            aud = [a for a in aud if all(math.hypot(a["x"] - m["x"], a["y"] - m["y"]) > MIRROR_REPLACE_IN for m in meas)] + meas
+            print("blue audience: the mirror of the rear cell with %d spots replaced by the %d measured ones" % (0, len(meas)))
+        est_aud = estimate_missing(aud, os.path.join(data_dir, "lattice_BLUE_AUDIENCE.csv"))
+        print("blue audience (mirrored): %d missing lattice spots estimated" % len(est_aud))
+        aud_seeded = True
+    elif aud_spots:
         # (2026-11-18) the far cell is measured: its own spots, not the mirror of the near cell. A far spot the tuner could not test is estimated from the nearest measured ones.
         print("blue audience (MEASURED): %d spots (%d GOOD, %d NO SHOT); dropped: %s" % (len(aud_spots), sum(s["good"] for s in aud_spots), sum(not s["good"] for s in aud_spots),
                                                                                   "; ".join("spot %d (%s)" % d for d in aud_dropped) or "none"))
@@ -322,4 +348,6 @@ def main():
 
 
 if __name__ == "__main__":
+    if "--out" in sys.argv:
+        OUT = sys.argv[sys.argv.index("--out") + 1]   # write the table somewhere else (a trial; the robot's LaunchGridData.java is not touched)
     main()

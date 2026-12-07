@@ -88,7 +88,7 @@ public class LaunchGridTuner extends LinearOpMode {
     public static double START_X_IN = -63.4;
     public static double START_Y_IN = 16.0;   // 2026-11-18: the same y as the TeleOp and the autos at the rear wall (it was 16.5, so the earlier grid data sits 0.5 in off in their frame)
     public static double START_HEADING_DEG = 0.0;
-    /** Grid spacing, inches (12: 30 spots for the near cell, 29 for the far, in the FULL grid; the default sweep visits 20 of each, NEAR_SPOTS / FAR_SPOTS). */
+    /** Grid spacing, inches (12: 30 spots for the near cell, 29 for the far, in the FULL grid; the default sweep visits only the spots with no measurement at the present launch angle, NEAR_SPOTS / FAR_SPOTS). */
     public static double PITCH_IN = 12.0;
     /** A shot more than this many degrees off the opening's normal is not tried (a shot nearly parallel to the face cannot enter the cell). */
     public static double ANGLE_LIMIT_DEG = 75.0;
@@ -125,16 +125,24 @@ public class LaunchGridTuner extends LinearOpMode {
      *    column nearest the cell every other spot, 1, 3, 5, 7, 9 (y 59 to -36; 5 is straight in front of the cell). Left out: 2, 4, 6, 8, 11, 13, 15, 17, 19, 26, 28. TWO EXTRA spots, (58, 10) and
      *    (56, 20): half of the salvos into this cell went from x 55 to 62, y 5 to 25, where the full grid has NO spot (the lattice points there fail on the flower stand), so the grid only
      *    interpolated across that gap, and beside it are the no-shot spots that blocked launches in the playoffs.
-     * 2026-12-05: the near cell's spots 1-6 are left out of NEAR_SPOTS because they were measured at the new angle that day (see NEAR_SPOTS).
+     * (The 20-spot rule above was the plan of 2026-12-04; the lists in use now are the ones under it, 2026-12-07.)
      * A spot that is not visited gets an ESTIMATE from its measured neighbours when the table is made (tools/launchgrid/make_table.py), marked as estimated.
      */
     /**
-     * (2026-12-05, user: do not repeat the spots with good measurements) the near cell was re-measured at the new angle on 2026-12-05 (spots 1-6, 8, 11, 13, 15, 17-19, 21, 22, 24, 26, 28, 30; pollen and nectar). What is left is the
-     * spots the user was not sure about: 7, 9, 12 and 14 (the others not measured are estimated: 20 and 23; 10 is a no shot; 16, 25, 27 and 29 are old no-shot rows kept until someone retests them).
-     * The full default sweep before that was "1-6,8,10,11,13,15,17-19,21,22,24,26,28,30".
+     * THE DEFAULT SWEEP NOW (2026-12-07, user: do not rerun the spots we already gathered data on; the audience cell is the mirror of the rear cell, so no far-cell sweep is run). The lists hold only
+     * the spots that have NO measurement at the present launch angle (data files from 2026-12-04 on; tools/launchgrid/data):
+     *  - NEAR (rear) cell: 20 and 23 (measured only at the old angle, now seeded in the table) and 16, 25, 27 and 29 (old-angle no-shot rows; a quick B each unless the angle changed the answer).
+     *    Everything else was measured on 2026-12-05 (spots 1-15, 17-19, 21, 22, 24, 26, 28, 30; 9, 10, 11 and 26 are no shots). The full default sweep before that was "1-6,8,10,11,13,15,17-19,21,22,24,26,28,30",
+     *    then "7,9,12,14" on 2026-12-05.
+     *  - FAR (audience) cell: only spot 23, (57.2, 35.9), 1.2 in from Solo's launch spot (56, 36): ONE check of the mirror where Solo's three salvos are launched from (tools/launchgrid/make_table.py prints
+     *    "MIRROR CHECK" with the difference; it replaces the mirrored spots near it). Skip it by setting RETEST_SPOTS to a spot of the near cell or by not choosing the far cell. The other far spots (1-22, 24-29) were
+     *    last measured on 2026-11-18 at the old angle and are not used any more (make_table.py AUDIENCE_MIRROR).
+     * Selecting the far cell at INIT still gives the same start (the rear wall) and then the side of the field that is open for that cell.
+     * Marked points ([left bumper hold] + A, see MARK_* below) are for places that are in no list: Solo's start pose, a place beside a flower, the edge of the launchable range.
+     * Run order and the settings for each run: tools/logs/session-checklist.md.
      */
-    public static String NEAR_SPOTS = "7,9,12,14", FAR_SPOTS = "1,3,5,7,9,10,12,14,16,18,20-25,27,29";
-    public static String NEAR_EXTRA_SPOTS = "", FAR_EXTRA_SPOTS = "58,10;56,20";
+    public static String NEAR_SPOTS = "16,20,23,25,27,29", FAR_SPOTS = "23";
+    public static String NEAR_EXTRA_SPOTS = "", FAR_EXTRA_SPOTS = "";
     public static double ANGLE_STEP_DEG = 0.5;
     public static double SPEED_STEP = 20.0;
     public static double MAX_ANGLE_TRIM_DEG = 20.0;
