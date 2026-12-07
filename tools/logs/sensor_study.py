@@ -1,4 +1,4 @@
-"""Summarizes a Color Sensor Study log (the BRINGUP kind): the four guided steps, in order.
+"""Summarizes a Color Sensor Study log (the BRINGUP kind; the opmode was deleted 2026-12-07, so this reads old logs only): the four guided steps, in order.
 
     python tools/logs/sensor_study.py                      # the newest bringup log under robot-logs/
     python tools/logs/sensor_study.py path\\to\\bringup.log

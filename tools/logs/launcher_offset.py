@@ -1,4 +1,4 @@
-"""Summarizes the good-salvo marks of a Launcher Offset Finder log (the BRINGUP kind).
+"""Summarizes the good-salvo marks of a Launcher Offset Finder log (the BRINGUP kind; the opmode was deleted 2026-12-07, so this reads old logs only).
 
     python tools/logs/launcher_offset.py                    # the newest bringup log under robot-logs/
     python tools/logs/launcher_offset.py path\to\bringup.log

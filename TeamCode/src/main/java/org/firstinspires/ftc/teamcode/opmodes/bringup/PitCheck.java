@@ -404,7 +404,7 @@ public class PitCheck extends LinearOpMode {
             if (c.alpha <= 0.0 || Double.isNaN(dist) || dist > 100.0) {
                 record(name, Verdict.FAIL, "no usable reading (" + reading + "): check the cable and that it is on its own I2C bus");
             } else if (!ElementCounter.looksEmpty(i, r, g, b, c.alpha, dist)) {
-                record(name, Verdict.FAIL, "answers, but does not match its EMPTY baseline (" + reading + "): something is in the track, or the lighting changed (re-measure the baseline with Color Sensors Test)");
+                record(name, Verdict.FAIL, "answers, but does not match its EMPTY baseline (" + reading + "): something is in the track, or the lighting changed (re-measure the empty baseline: this reading is one read of the empty track; ElementCounter's table takes medians, from the TR lines of a run with the track empty)");
             } else {
                 record(name, Verdict.PASS, reading);
             }

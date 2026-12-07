@@ -1,4 +1,4 @@
-"""Fits the arc-length model of the pusher to the EXIT marks of Pusher Index Test logs (the BRINGUP kind).
+"""Fits the arc-length model of the pusher to the EXIT marks of Pusher Index Test logs (the BRINGUP kind; the opmode was deleted 2026-12-07, so this reads old logs only).
 
     python tools/logs/arc_length_fit.py                         # the three 2026-11-15 logs: 213503, 214130, 215318
     python tools/logs/arc_length_fit.py path\to\a_bringup.log ...

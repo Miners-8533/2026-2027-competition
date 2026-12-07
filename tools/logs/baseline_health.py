@@ -12,7 +12,7 @@ Two sources, the better one first:
     ('O' and 'A' at CS4 are the pusher arm's edge and are not counted.)
 
 Verdict per sensor: OK (median shift under 0.02), WATCH (0.02 to 0.03, or a phantom after 1 salvo), RE-MEASURE (0.03 or more, or a phantom after 2 or more salvos).
-To re-measure: Color Sensor Study, an empty STILL take in the pit, copy the medians into ElementCounter (see specs/support-opmodes.md). CS4 sees the pusher arm part of the time,
+To re-measure (the Color Sensor Study was deleted 2026-12-07): take the medians of an empty track from the TR lines or the raw sample columns of any run, and copy them into ElementCounter. CS4 sees the pusher arm part of the time,
 so its shift is split by the `arm` flag and judged on the `clear` rows.
 """
 import argparse
@@ -128,7 +128,7 @@ def main():
             print("CS%d: %s   (no shift lines; judged on the salvos only) left a phantom after %d of %d salvos" % (i + 1, verdict(0.0, ph), ph, all_salvos))
         else:
             print("CS%d: no empty-track data in these logs" % (i + 1))
-    print("\nThe thresholds: presence ON at a shift of 0.05, OFF below 0.03. RE-MEASURE the baselines in the pit (Color Sensor Study, empty STILL take) when any sensor says so.")
+    print("\nThe thresholds: presence ON at a shift of 0.05, OFF below 0.03. RE-MEASURE the baselines in the pit (medians of an empty-track run, see the top of this file) when any sensor says so.")
 
 
 if __name__ == "__main__":

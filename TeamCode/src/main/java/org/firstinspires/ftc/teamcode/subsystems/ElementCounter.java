@@ -41,7 +41,7 @@ import java.util.Arrays;
  * In a SWEEP ({@link #setSweep}, 2026-12-07: a salvo, a reject, the arm's ready move) the order changes: one read on every loop, CS4 on every second one, and CS4 measures its colour every 25 ms.
  *
  * The EMPTY baseline is the table below (first measured 2026-10-31 with the track empty; each sensor re-measured since, the last on 2026-12-05: the dates are at the table). Lighting changes the empty readings,
- * so re-measure it in the pit (the Pit Check reads the baselines; the Color Sensors Test that measured them was deleted 2026-12-07, git history) and copy the BASELINE line into the table.
+ * so re-measure it in the pit (the Pit Check shows one read of each empty sensor and whether it matches the table; the Color Sensors Test that measured the medians was deleted 2026-12-07, git history, so take the medians from the TR lines or the raw sample columns of a run with the track empty) and copy them into the table.
  * It cannot be captured automatically at the start of a match, because the robot may already hold elements.
  */
 @Config
@@ -117,7 +117,7 @@ public class ElementCounter {
     public static boolean LONE_CS3_OTHER_RULE = true;
     /**
      * SWEEP READING (2026-12-07, user: a second check of what was held, from what slides past CS4 in a salvo; built, NOT run on the robot). While the owner says a sweep is on ({@link #setSweep}: a salvo, a reject, the
-     * arm's ready move before a launch) a sensor is read every SWEEP_READ_PERIOD_MS (0: on every loop) in place of READ_PERIOD_MS, and CS4 takes one of every SWEEP_CS4_EVERY reads (2: CS4, CS1, CS4, CS2, CS4, CS3; never
+     * arm's ready move before a launch; the Track Sensor Position Study keeps it on for its whole run) a sensor is read every SWEEP_READ_PERIOD_MS (0: on every loop) in place of READ_PERIOD_MS, and CS4 takes one of every SWEEP_CS4_EVERY reads (2: CS4, CS1, CS4, CS2, CS4, CS3; never
      * under 2, so CS1 to CS3 are still read and the counter stays valid). Before, CS4 was read every 160 to 240 ms: at the arm's 320 deg/s that is 50 to 75 deg between reads, about one pollen (57.5 deg), and the
      * sweep showed only the order of the kinds in a slow mixed salvo. With CS4_FAST_IN_SWEEP CS4 also measures its colour every 25 ms during the sweep, in place of the SDK's 100 ms (the resolution stays the SDK's
      * 16 bit, which is a 25 ms exposure either way, so the brightness scale and the baseline do not change; the proximity, and with it the distance, is not touched). The rate is set by reflection, as for CS5
@@ -172,7 +172,7 @@ public class ElementCounter {
      * Color Sensor Study (874 rows, two runs): CS2's empty view had changed (alpha 0.080 -> 0.023, shares 0.29/0.42/0.29 -> 0.33/0.43/0.24), which put it 0.06 from
      * the old baseline, over the 0.05 ON threshold, so the empty track read one POLLEN at CS2 for good and the count was always one too high. (Measured
      * 2026-10-31: alpha 0.077 0.080 0.173 0.038, distance 3.68 5.23 4.11 7.87, shares 0.32/0.38/0.30 0.29/0.42/0.29 0.28/0.40/0.32 0.30/0.39/0.31.)
-     * Lighting and the sensor views change: re-measure in the pit (Color Sensor Study: an empty STILL take) and copy the medians here.
+     * Lighting and the sensor views change: re-measure in the pit (the Color Sensor Study is deleted: medians of an empty track from the TR lines or the raw sample columns of any run) and copy them here.
      */
     // CS4 re-measured 2026-11-19 (user: the new normal for this sensor): its empty view now reads about 3 cm, not 7.7 (the 19:53 TeleOp read 6.1 to 6.9, every run from 21:45 on 2.7 to 2.9). The Pusher
     // Calibration Test's two empty baselines, the arm at HOLD (alpha 0.078, 2.74 cm, 0.237/0.429/0.335) and the arm 40 deg past it (0.055, 3.13 cm, 0.263/0.430/0.306), averaged, so both are within about 0.02 of it.

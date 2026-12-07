@@ -107,7 +107,7 @@ public final class ChassisProfile {
 
     /**
      * First draft of the new chassis. Motor and pod directions come from the Motor Map Test and Pinpoint
-     * Push Test. The offsets are the prototype's, NOT yet tuned here (rerun Pinpoint Offset Check),
+     * Push Test. The offsets are the prototype's, NOT yet tuned here (the Pinpoint Offset Check that tunes them was deleted 2026-12-07, git history),
      * and the 18 x 14 in footprint is assumed.
      */
     public static final ChassisProfile DRAFT_1 = new ChassisProfile("DRAFT_1",
