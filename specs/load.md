@@ -197,13 +197,23 @@ There is no truth yet for what the robot really held: 29 hand-typed loads, hand 
 | **The CS1 full flag** | in the competition TeleOp's log from 2026-12-06 (section 2.9a there) |
 | **The salvo sweep** | an idea: the arm pushes the whole load past CS4 during a salvo, so the log already holds a scan of every launched load ([idea-queue.md](idea-queue.md) item 11). Waits for the video |
 
+### 7.1 The load fit: a PC replay, not on the robot (2026-12-07)
+
+The letters are read one sensor at a time. The fit asks instead which loads can explain all four readings at once, given where the sensors are, where the arm is, and how wide a pollen and a nectar are. It answers with every load that fits, so it also says when it cannot tell.
+
+- **Packed and loose (the user, 2026-12-07).** Three or four elements are pressed against the arm's back by the feed wheel, so their places are known. One or two roll freely, so one can sit between two sensors.
+- **A second look by moving the arm** is valid only with three elements aboard (the user): the move to the 30 deg wait then also makes room for a fourth, except with three of a kind.
+- **State.** `tools/logs/load_fit.py` replays logs ([tools.md](tools.md) section 4.1). On the 20 typed-label launches it is wrong in none, right and sure in 14; today's letter rules are right in 18. Its doubt is between three and four elements at the 30 deg wait.
+- **It waits on the sensor angles.** Only CS4's is known (326.7). The labelled logs leave CS2, CS3 and the arm's back each 30 to 70 deg of room, and the fit's answers move with them (27 to 56 % right and sure). Nothing of the fit is built on the robot until the angles are measured. For that: the CAD (asked for), and the Track Sensor Position Study, a bench opmode built 2026-12-07 and not yet run ([support-opmodes.md](support-opmodes.md) section 3.2).
+
 ## 8. Open
 
+- **The sensor angles of CS1 to CS3 are not measured** (section 7.1); the arm alone cannot measure them, since those sensors do not see it. The Track Sensor Position Study is built for it and waits to be run.
 - **Any order of two nectar and two pollen should work (the intent); three of the six orders do not** (a pollen last, section 2). Not being worked on; whether the cure is in the pusher or in how the arm moves is not known.
 - The capacity number (270 deg) and the two widths are first guesses. They give the as-built answer to "would one more pollen fit" for every load of three.
 - How often the snapshot misses an element in a crowded track since the rework: no truth yet.
 - Whether a count of arrivals (the beam break) or the CS1 full flag should take over full: waits for the match video.
 - A fifth element in the intake is invisible.
-- A nectar at the back that is read but does not go with the salvo (section 5.6): where it sits and why the arm does not take it is not known. Counted as a pollen for full, it lets the intake run on with N, P, N aboard.
+- A nectar at the back that is read but does not go with the salvo (section 5.6). Explained 2026-12-07 (the user): it arrived while the arm stood forward at a ready position and ended up behind the arm. The early move no longer happens for an aim lock alone ([mechanisms.md](mechanisms.md) section 3.3); not yet seen on the robot. Counted as a pollen for full, such an element lets the intake run on with N, P, N aboard.
 - With all four sensors holding something and an "other" between a pollen and a nectar, the sensors cannot tell three elements (P, a nectar over two sensors, P) from four (N, P, P, N with a pollen read as "other"): it is kept as an element.
 - An arm move can hide the front element from CS4 (the tracker then drops one): three launches went one pollen short on the tracker's word after the pre-ready move; whether the element was there is not known without video.

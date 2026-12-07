@@ -62,8 +62,49 @@ Other tools in the same folder fit the drive model from logs and report a Drive 
 | Launcher offset | the launcher's sideways offset from marked launches |
 | CS5 counting | replays entry counting on a logged run |
 | Cycle times | splits each TeleOp cycle into salvo, collect, transit and lock; pollen per minute |
+| Load fit | replays a log through the load fit: which loads can explain the four track sensors' readings, given where the sensors and the arm are (section 4.1). A design check; nothing of it is on the robot |
 
 The log's event prefixes and column names are these tools' input format ([logging.md](logging.md)); renaming one breaks the tools that read it.
+
+### 4.1 Load fit (`tools/logs/load_fit.py`, 2026-12-07)
+
+**Purpose.** Try on logged runs the idea that the load can be worked out from where the sensors are, before any of it is built on the robot ([load.md](load.md) section 7.1).
+
+| Command | Does |
+|---|---|
+| `calibrate` | from the typed-label Mixed Salvo Test logs: for each sensor, the range of places the labelled loads allow |
+| `score` | the labelled launches: the fit's answer beside the letters' answer and today's letter rules |
+| `replay <log>` | every standing reading of one run (a Mixed Salvo Test or a TeleOp): the fit, the rules, the tracker, and what was launched |
+| `explain <letters> <arm deg>` | one reading (CS1 first): every load's cost |
+| `positions <log>` | a Track Sensor Position Study run ([support-opmodes.md](support-opmodes.md) section 3.2): each pass's edges, the GAP and the angles of CS1 to CS3, the median over the passes and how far the passes differ. `--from-raw` judges "sees the pollen" from the logged raw values instead of the robot's own flags |
+
+**The model.** Arm degrees; a place is the arm angle at which the arm's centre is there.
+
+- The elements stand in a row in front of the arm's back. With the arm `a` degrees past the HOLD, the front of the row is at most at `360 + a - GAP`.
+- A pollen takes 57.5 deg and a nectar 85.1; the first out is at the front.
+- Three or four elements are packed against the arm's back (the feed wheel presses the third and fourth). One or two are loose and can be anywhere between the arm's back and the entrance.
+- A sensor well inside an element reads its kind. Within `EDGE_DEG` 7 of a joint or an end it may read either neighbour, "other" or, at an end, nothing. An element is seen over its own width only.
+- A load's cost is what its best placement leaves unexplained. The answer is every load within 0.9 of the lowest cost, the most tightly packed first. One load means the fit is sure.
+- Only readings with the arm stopped between -8 and 45 deg past the HOLD are fitted (the HOLD and the 30 deg nectar wait).
+- Where the log has raw values (`TRACK` lines of the Mixed Salvo Test, `TRACK RAW` lines from 2026-12-07), the letters first go through the two rules that need them, so an old log is judged as the robot would judge it now.
+
+**The numbers in the file are PROVISIONAL.** CS4 is at 326.7 (`PusherCheck.ARM_CENTER_DEG`). CS1 142, CS2 203.5, CS3 265 and `GAP_DEG` 20 are not measured: CS1 + GAP comes from `calibrate`, and CS2 and CS3 are spaced evenly between CS1 and CS4.
+
+**What the labelled logs say (2026-12-07; 20 typed-label launches, 121 s of standing readings, hand fed).**
+
+| | Result |
+|---|---|
+| Where the sensors are (`calibrate`) | CS1 + GAP is 158 to 166. CS2 + GAP can be 184 to 254, CS3 + GAP 242 to 311, and the GAP 1 to 34: nearly all labelled loads are full loads at the 30 deg wait, which do not tell these apart |
+| The fit at the launch request (`score`) | right and sure 14, right but not sure 3, the load in the answer but not first 3, wrong 0 |
+| The letters as logged | right 16, wrong 4 |
+| Today's letter rules | right 18, wrong 2 |
+| Over the standing time | the fit right and sure 56 %, the load in its answer 97 %; the rules right 68 % |
+| Other sensor places inside the ranges | right and sure from 27 to 56 %, the load in the answer 96 to 97 % |
+
+- **The fit is rarely wrong and often not sure.** Its doubt is between three and four elements: at the 30 deg wait the tail of a three-element row and the last pollen of a four-element row both end within a few degrees of CS1.
+- **The answers move with the sensor places**, and these logs do not fix them. Measured angles (to about 3 deg) are needed before the fit is judged or built on the robot.
+- **The arm cannot be used to measure CS1 to CS3**: in every logged sweep of an empty track those three sensors read nothing as the arm passed. Ways open: the angles from the CAD (asked for, 2026-12-07), and the Track Sensor Position Study (built 2026-12-07, not run): one pollen on the arm's back, the arm stepped backward along the track. `positions` turns its log into the numbers for this file; checked on a made-up log with known angles, it gave them back within 1.3 deg at 2 deg steps.
+- A seen arm width of about 33 deg at CS4 (`PUSHER CHECK ... crossing` lines) puts the arm's back about 16 deg behind its centre, inside the GAP's range.
 
 ## 5. Launch grid tools
 
