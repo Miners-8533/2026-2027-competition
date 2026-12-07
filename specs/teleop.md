@@ -108,7 +108,7 @@ There are four ways a salvo is requested. Each logs a full aim line: pose, cell,
 1. **Driver A.** Launches at once, with any number of elements, locked or not. If the lock is on but not yet aligned, the launch **waits** for aligned, at most 1.5 s; it is dropped if the lock is released or the time passes. A launch from a no-shot zone of the launch grid is refused ([aiming.md](aiming.md) section 4.3). **Every press counts:** a press while a salvo is running is ignored, and a press after it has ended starts another salvo, whatever is held.
 2. **Hive Dash**, on arrival ([dashes.md](dashes.md)).
 3. **Auto-launch**, when armed (section 6).
-4. From a FULL robot, by way of auto-launch being armed (section 7). With CS5 switched off, as it was from 2026-11-20 to 2026-12-03 ([element-counting.md](element-counting.md)), the robot is never FULL and this way never happens; it is on again since 2026-12-03.
+4. From a FULL robot, by way of auto-launch being armed (section 7). With CS5 switched off, as it was from 2026-11-20 to 2026-12-03 ([element-counting.md](element-counting.md)), the robot is never FULL and this way never happens; it was on from 2026-12-03 to 2026-12-06 and is off again since (the user dropped CS5 as a count), so this way does not happen now.
 
 > **Seen at the Novi Qualifier (2026-11-21).** The driver presses A several times for one launch, so 5 to 15 salvos a match were second salvos that started 0.1 to 0.2 s after the first had ended. Each holds the drive for the sweep again (about 0.85 s from HOLD, 0.65 s from launch-ready), and in about two thirds of them the driver was already at full stick. By the flywheel's speed about half of them launched nothing and about a quarter launched a leftover element. Nothing was changed for it.
 
@@ -143,6 +143,8 @@ While armed and the target lock is on:
 5. It acts at most once per lock. Releasing the lock re-arms it.
 
 ## 7. FULL AUTO and COUNT ONLY
+
+**FULL in this section is the CS5 entry FULL, which is never declared while CS5 is off (from 2026-12-06).** What full means now, and what acts on it in the TeleOp (the intake stop by width, the pre-ready move), is in [load.md](load.md); auto-launch when full has no source and is not to be actioned yet (the user, 2026-12-06).
 
 Not chosen at INIT any more (removed 2026-11-18, user): the TeleOp always runs COUNT ONLY. `TeleOpCompetition.FULL_AUTO` (false) turns FULL AUTO on, in the code or on the Dashboard before Start; it is not switchable after Start.
 
@@ -197,7 +199,7 @@ The match screen uses the Driver Station's HTML display mode, which is the only 
 |---|---|
 | Alerts | at most three, red first. Blank when all is well |
 | Alliance | `BLUE` or `RED`, the largest text, in the alliance color |
-| Flywheel and count | `READY` (green), `SPIN UP` or `SLOWING` (yellow), `NO FLY` (red); then `N HELD`, green when full, or `? HELD` in yellow when the count is not reading |
+| Flywheel and count | `READY` (green), `SPIN UP` or `SLOWING` (yellow), `NO FLY` (red); then `N HELD`, green when all four track sensors see an element (one of the three rules for full, [load.md](load.md) section 5.4: a load that is full with three elements is not shown green), or `? HELD` in yellow when the count is not reading |
 | Activity | only when there is one (below) |
 | Target | `REAR 36 in` or `AUDIENCE 34 in`; `FIXED 42 in` in backup mode |
 | Pose | x, y, heading |

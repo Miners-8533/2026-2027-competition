@@ -75,6 +75,43 @@ When the pusher **gave up**, the salvo still ends as a salvo: the salvo counter 
 
 While a launch is queued or a salvo runs, and for 0.6 s after, the run log writes a row on every loop.
 
+The subsections below are the competition TeleOp's additions of 2026-12-05 for a load of pollen and nectar. They need the load as [load.md](load.md) describes it. The autos and the tuners launch as above. All of it ran in the practice TeleOps of 2026-12-05 20:48 to 2026-12-06 01:00; none of it in a match.
+
+### 3.1 The mixed salvo
+
+A load that holds both pollen and nectar is launched by `MixedSalvo`: the arm stops where the kind changes, and the position servo and the speed follow each element ([flywheel.md](flywheel.md) section on the position servo; [pusher.md](pusher.md)). Any other load, and a mixed load the salvo refuses, goes out in one sweep. Switch: `MIXED_SALVO_ENABLED`; only an opmode that calls `setMixedSalvoAllowed` gets it.
+
+### 3.2 The launch gate
+
+A launch request does not fix the load at once. It waits until the load tracker's count has settled and every element is firm, and only then decides the load type, the servo position, the speed and whether it is a mixed salvo.
+
+- It waits at most `LAUNCH_GATE_MAX_SEC` 0.8 s, counted only while the tracker is not frozen by an arm move, and `LAUNCH_GATE_HARD_SEC` 2.5 s in all.
+- **Safe choice.** When the load is not launched as a mixed salvo (the count did not settle, the salvo refused, or the tracker and the sensors disagree) and any nectar was seen, the one sweep uses the NECTAR position and speed.
+- Why: the 20:48 run of 2026-12-05 launched 0.1 to 0.6 s after elements arrived, sent a nectar at the pollen position twice (two flywheel jams) and two mixed loads as all nectar.
+- Every launch writes a `LAUNCH SUMMARY` line with the load, the gate wait and whether the tracker and the sensors agreed. Switch: `LAUNCH_GATE_ENABLED`.
+
+### 3.3 The load type, and getting ready before the request
+
+- **The load type** (the servo position and the speed) changes only when the load is confident: the tracker is firm and has an element, and the track is full or an aim lock is held (the driver's target lock, a Hive Dash). A launch request still fixes it at the gate. Before, it followed every flicker (113 servo moves in the 20:48 run). Switch: `LOAD_TYPE_CONFIDENT_ONLY`.
+- **Pre-ready.** Under the same condition the arm goes by itself to the load's launch-ready angle (the first element's predicted exit less 30 deg, at most 141 deg past the HOLD), so the salvo starts with the first element nearly at the flywheel. It goes back to the HOLD `PRE_READY_RELEASE_SEC` 0.6 s after the condition ends, counted from the arm's arrival. Switch: `PRE_READY_ENABLED`.
+- **Launch-ready move at the request.** A mixed load that was not pre-readied makes the same move while the launch waits for the flywheel. Switch: `READY_MOVE_ENABLED`.
+- "Full" here is either rule of [load.md](load.md) section 5.4.
+
+### 3.4 The firm HOLD
+
+After a mixed salvo that finished, and after a pusher check, the arm goes back to the nearest HOLD and tries again, up to `FIRM_HOLD_TRIES` 3 times, until it rests within `FIRM_HOLD_TOL_DEG` 2.0 of it. Switch: `FIRM_HOLD_ENABLED`.
+
+### 3.5 The eject
+
+The operator's left bumper + A ([teleop.md](teleop.md)) empties the track as one full sweep at the nectar position and the nectar speed, whatever the sensors read, so the robot does not have to drive backward for a reject.
+
+- It is never held back by the flywheel: with the flywheel lost, in open loop or given up on a jam it goes at once; otherwise it waits for the launch band at most `EJECT_SPINUP_MAX_SEC` 1.5 s.
+- Refused without nectar mode, the launch map or the position servo.
+
+### 3.6 Flywheel jam recovery
+
+A flywheel driven at full power that reads under `FLY_JAM_SPEED` 150 ticks/s for `FLY_JAM_DETECT_SEC` 0.30 s, just after it was at speed, has an element wedged in it. The salvo stops with the arm where it is, the wheel coasts and then reverses (`FLY_JAM_REVERSE_POWER` -0.35 for 0.5 s). If the speed is not back after 0.9 s there is one stronger try, then a notice (the operator rejects). After a jam is freed, the elements the salvo did not launch go out by an automatic eject (`FLY_JAM_AUTO_EJECT`). The reverse direction and strength are untested guesses.
+
 ## 4. Reject
 
 A reject is a pusher reverse together with an intake outtake.
@@ -96,11 +133,12 @@ The intake mode is decided fresh each update. Later rules override earlier ones.
 3. OUT while a reject runs or the manual outtake is held.
 4. IN if an auto has forced the intake in (section 9), unless rule 3 applies.
 5. OFF during an operator calibration sweep of the pusher.
+6. In the competition TeleOp (the load keeper, [load.md](load.md) section 5.3): OFF while the track is full by width, unless the operator holds the intake in or an auto forces it; and during an automatic clear the keeper sets the intake and the feed wheel.
 
 **Without it (the default, used by some test opmodes).**
 
 1. IN if the intake was requested or the ramp is deployed.
-2. A full robot stops it, clears the request and raises a notice. Full is by the CS5 entry count (by the slot count with the "count by entries" switch off).
+2. A full robot stops it, clears the request and raises a notice. Full here is all four track sensors lit (from 2026-12-06; by the CS5 entry count before).
 3. OUT while a reject runs or the manual outtake is held.
 4. OFF while the pusher is locked or locking.
 5. OFF during a calibration sweep.
@@ -136,13 +174,23 @@ Every change of mode is logged. The stretches during which the intake ran OUT ar
 
 ### 7.1 Declaring FULL
 
-The robot is **FULL** when 4 elements have entered, by the CS5 entry count, since the track was last emptied. The count restarts at 0 when a salvo starts or a reject finishes. An entry whose peak fell while the intake was running OUT (or within 0.4 s after) is not counted.
+**The definition (the user, 2026-12-06): the robot is full when one more pollen would not fit.** It is not "four elements": NPN and NNN are full with three. The definition, its numbers and its users are in [load.md](load.md).
 
-The CS1 to CS4 count plays no part in declaring FULL: those sensors do not see every element when the track is crowded.
+**As built there are three rules** ([load.md](load.md) section 5.4):
 
-FULL is always declared and logged. Whether anything **acts** on it depends on the opmode: the competition TeleOp acts only in FULL AUTO mode (off: the code's `FULL_AUTO` is false); COUNT ONLY mode and every other opmode do not.
+| Rule | Decides |
+|---|---|
+| all four track sensors see an element (`isFull`) | `FULL` on the screen, the "Full" warning, the end of a gather in an auto |
+| one more pollen would not fit by width (`LoadKeeper.isWidthFull`) | the intake stop in the TeleOp |
+| either | the pre-ready move and the load type (section 3.3) |
+
+Making them one is a target, not built.
+
+**Until 2026-12-06** the robot was FULL when 4 elements had entered by the CS5 entry count since the track was last emptied, and the track sensors played no part. CS5 is switched off ([element-counting.md](element-counting.md)), so that FULL is never declared now, and what was built on it does not run: the FULL sequence of section 7.2, the TeleOp's auto-launch when FULL, and the lock when FULL. The competition TeleOp did not act on it either (`FULL_AUTO` false).
 
 ### 7.2 The FULL sequence (TeleOp, FULL AUTO)
+
+**Not in use:** it starts from the CS5 entry FULL, which is never declared while CS5 is off (section 7.1). Kept as the record of what was built.
 
 | Step | Intake | Pusher | Screen text |
 |---|---|---|---|

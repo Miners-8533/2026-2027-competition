@@ -18,8 +18,9 @@ Start with [architecture.md](architecture.md). It explains the layers, the contr
 | [flywheel.md](flywheel.md) | flywheel speed control, sensor failure, position servo, launch map |
 | [pusher.md](pusher.md) | the pusher's moves, jam handling, active hold, the pusher check |
 | [mixed-launch-study.md](mixed-launch-study.md) | launching a mixed load of pollen and nectar by stopping the pusher where the type changes: the study and its tests (2026-12-04) |
-| [element-counting.md](element-counting.md) | the slot count (CS1 to CS4) and the entry count (CS5) |
-| [mechanisms.md](mechanisms.md) | the coordinator: launching, reject, intake rules, FULL, the pusher lock, warnings |
+| [load.md](load.md) | **what the robot must know about the elements it holds** (how many, what kind, full), why, who needs it and how it is answered today; the definition of full |
+| [element-counting.md](element-counting.md) | the sensors behind it: the track sensors (CS1 to CS4), the beam break, the CS1 full flag, and the entry count (CS5, switched off) |
+| [mechanisms.md](mechanisms.md) | the coordinator: launching (mixed salvo, launch gate, pre-ready, eject, flywheel jam recovery), reject, intake rules, full, the pusher lock, warnings |
 | [aiming.md](aiming.md) | aim heading, target lock, auto-launch zones, launch grid |
 | [dashes.md](dashes.md) | route planner, Hive Dash, Park Dash, grid routes |
 | [teleop.md](teleop.md) | the competition TeleOp: INIT, controls, automatic behavior, backup mode, the screen |

@@ -1,11 +1,13 @@
-# Element counting
+# Element sensing: the track sensors, the entry sensors and their counts
 
-The robot counts what it holds in two independent ways.
+**What this page is.** The reference for the sensors that see elements and for the counts made from them. What the robot is trying to know (how many it holds, what kind each element is, whether it is full), who needs it and which rule is in use is in **[load.md](load.md)**; read that first.
 
-| Count | Sensors | Answers | Used for |
-|---|---|---|---|
-| **Slot count** | CS1 to CS4 along the track (CS2 is back between CS1 and CS3 since 2026-12-05, the user; it was at the top of the feed ramp from 2026-11-18 to 2026-12-05, section 1.8; the launch sensor built for it is deleted and target T11, section 6, is withdrawn) | which kind of element sits at each of four places | the pusher check (the track reads empty), the opponent-nectar warning, seeing the pusher arm, the log |
-| **Entry count** | CS5 at the entrance | how many elements have come in since the track was emptied, and what each one is (section 2.8, built 2026-11-17, not run on the robot) | **how many are held, and full**: FULL and its sequence, the driver screen, the end of a flower jostle in the autos, the "Full" warning, the launched tally. The kinds make the **load order**, which is logged and not yet acted on |
+| Part of this page | Sensors | State |
+|---|---|---|
+| **The track sensors and the slot count** (section 1) | CS1 to CS4 along the track | **in use**: the kinds, the count and full all come from them. Also the pusher check (the track reads empty), the opponent-nectar warning and seeing the pusher arm |
+| **The entry count** (sections 2.1 to 2.8, 2.10) | CS5 at the entrance | **switched off 2026-12-06**: it misses elements since the intake rework. Kept as the record of how it was built |
+| **The beam break** (section 2.9) | a beam across the second stage | **logged only**, read on its own thread in the competition TeleOp |
+| **The CS1 full flag** (section 2.9a) | CS1 with the feed wheel | **logged only** in the competition TeleOp |
 
 **From 2026-12-06 the SLOT count is the count again, and CS5 is dropped as a count** (the user, after the log review below; `Mechanisms.COUNT_BY_ENTRIES` false; built, not run on the robot). Full (`isFull`: the autos' jostle end, the "Full" warning, the non-always-on intake stop), the driver screen's `N HELD` and the launched tally come from the counter on CS1 to CS4. **CS5 is also switched OFF from the same day** (the user; `EntryCounter.CS5_PRESENT` false): nothing reads it, its thread is not started, its columns are empty and there are no `CS5 ENTRY` or `CS5 KIND` lines, no held count or load order is saved or handed from an auto to the TeleOp, and no FULL by entries exists (so the TeleOp's auto-launch when FULL and the lock when FULL have no source). Why: its reads cost loop time for a count nothing uses (a CS5 thread at 20 ms took the TeleOp loop from 26 to 40 ms in the study of 2026-11, section 2). The Pusher Calibration Test and the Intake Count Study still turn it on for themselves. The paragraphs below this one describe the entry count as it was built and are kept for the record.
 
