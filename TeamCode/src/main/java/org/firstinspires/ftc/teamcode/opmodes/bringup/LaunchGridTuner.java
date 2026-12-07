@@ -54,12 +54,20 @@ import java.util.Locale;
  * 0), the AIM IS LOCKED to the pollen aim (D-pad left / right is refused: only the speed is trimmed), and Y fires a nectar salvo (load a nectar, red or blue: they fly the same). A takes both the pollen and the nectar
  * results (the nectar's only when a nectar salvo was fired here) and goes to the next spot; the servo goes back to POLLEN. The GRID POINT line gets a NECTAR segment and a GRID TABLE NECTAR line carries the speeds.
  *
+ * MARK A POINT HERE (2026-12-07, the user: pick points that are very specific, near the flower or at the edge of the launchable range): drive the robot BY HAND to the place, then HOLD THE LEFT BUMPER
+ * and press A. That position becomes a spot of its own, put in front of the spot the screen showed (so the sweep goes on with that one after it): the robot turns in place to the aim at the cell
+ * (the same aim, the launch map's speed and the trims as at every grid spot), and then the usual work follows: load, Y fires, D-pad trims, A takes it, B says no shot. Nothing is refused: the grid's
+ * rules (open side, 12 in out, the angle limit, the supports, the flower stands, the walls) are only checked and reported, because the marked place is a place the robot is really standing. A marked
+ * spot is numbered 201, 202, ... in this run; tools/launchgrid/log_to_csv.py gives it a number from its position, so a marked spot of one run never replaces another run's. LEFT BUMPER + X removes
+ * the marked spot on the screen when nothing is recorded for it (a mark by mistake). A TAP of the left bumper is still the pollen / nectar pass (it acts when the bumper is let go, unless A or X was used with it).
+ *
  * Gamepad 1:
  *   Right trigger (HOLD)   drive to the spot          Left stick / right stick X   drive / turn by hand (robot oriented)    Right bumper (hold): precision (30%)
  *   Y                      fire a salvo (the flywheel is already spinning)
  *   D-pad up / down        speed +/- SPEED_STEP ticks/s            D-pad left / right   aim left / right by ANGLE_STEP_DEG (turns the robot)
  *   A                      this spot is done: take its trims as good and go to the next      B   no shot is possible from here: next      X   back one spot
- *   Left bumper            POLLEN / NECTAR pass at this spot (nectar: servo to the nectar position, D-pad up / down trim the nectar's speed delta, the aim is locked)
+ *   Left bumper (tap)      POLLEN / NECTAR pass at this spot (nectar: servo to the nectar position, D-pad up / down trim the nectar's speed delta, the aim is locked)
+ *   Left bumper (hold) + A MARK A POINT HERE (the robot's position becomes a spot, it turns to the aim)        Left bumper (hold) + X   remove the marked spot on the screen (nothing recorded yet)
  *   (the intake is ALWAYS IN, as in the TeleOp)                    Left trigger (hold)   outtake
  *   Back                   clear a pusher fault; HOLD it 1 s to reseed the pose to the start pose (square the robot on the wall first)
  *
@@ -134,6 +142,8 @@ public class LaunchGridTuner extends LinearOpMode {
     public static boolean FORCE_DRIVE = true;
     /** The power cap of the turn in place after an angle trim. */
     public static double REAIM_POWER = 0.3;
+    /** The power cap of the turn to the aim after a point was marked (a bigger turn than a trim), and its time limit, seconds (2026-12-07). */
+    public static double MARK_TURN_POWER = 0.5, MARK_TURN_TIMEOUT_SEC = 4.0;
     /** The re-aim's heading tolerance, degrees: under ANGLE_STEP_DEG (the first 0.5 deg press was inside the old 0.7 deg and never moved), with the stiction term in DriveToPose (2026-11-13). */
     public static double REAIM_TOL_DEG = 0.25;
     /** Start a spot with the previous spot's trims instead of none. */
@@ -149,6 +159,9 @@ public class LaunchGridTuner extends LinearOpMode {
     private static final double PRECISION_SCALE = 0.30;
 
     private enum State { DRIVING, AT_POINT }
+
+    /** The marked spots of a run are numbered MARK_NUMBER_BASE + 1, + 2, ... (the extra spots of EXTRA_SPOTS are 101 and up, the grid's own 1 to 30). */
+    private static final int MARK_NUMBER_BASE = 200;
 
     // what the log's sample rows show
     private double logX, logY, logHeadingDeg, logTargetHeadingDeg, logAngleTrim, logSpeedTrim, logSetpoint;
@@ -414,6 +427,8 @@ public class LaunchGridTuner extends LinearOpMode {
         long noticeUntilNs = 0L;
         boolean backDown = false, reseeded = false;
         ElapsedTime backHold = new ElapsedTime();
+        boolean lbWas = false, lbChord = false;   // the left bumper: a tap is the nectar pass, held with A or X it marks or removes a point (2026-12-07)
+        int markCount = 0;
 
         while (opModeIsActive()) {
             drive.updatePoseEstimate();
@@ -423,12 +438,76 @@ public class LaunchGridTuner extends LinearOpMode {
             boolean deadMan = gamepad1.right_trigger > TRIGGER_THRESHOLD;
             boolean sticksMoved = Math.abs(gamepad1.left_stick_x) > STICK_CANCEL || Math.abs(gamepad1.left_stick_y) > STICK_CANCEL || Math.abs(gamepad1.right_stick_x) > STICK_CANCEL;
 
+            // ---- MARK A POINT HERE (left bumper held + A) and remove it again (left bumper held + X) ----
+            boolean aEdge = gamepad1.aWasPressed(), xEdge = gamepad1.xWasPressed();
+            boolean lb = gamepad1.left_bumper;
+            if (lb && !lbWas) lbChord = false;
+            if (lb && aEdge) {
+                aEdge = false;
+                lbChord = true;
+                if (nectarMode) setNectarMode(mechanisms, false, "a point was marked");
+                double mx = pose.position.x, my = pose.position.y;
+                LaunchGrid.Verdict verdict = LaunchGrid.check(mx, my, cell, ANGLE_LIMIT_DEG, TargetLock.MIN_DISTANCE_IN, FieldGeometry.HALF_IN - WALL_MARGIN_IN, aimFor(cell), params);
+                LaunchGrid.Point np = LaunchGrid.spotAt(mx, my, cell, aimFor(cell));
+                int at = finished || pts.isEmpty() ? pts.size() : idx;
+                markCount++;
+                insertSpot(at, np, MARK_NUMBER_BASE + markCount);
+                idx = at;
+                finished = false;
+                pt = np;
+                state = State.AT_POINT;
+                planned = false;
+                current = null;
+                legs.clear();
+                legIsVia.clear();
+                legIdx = 0;
+                blocked = false;
+                routeNote = "marked by hand";
+                reaim = new DriveToPose(drive, new Pose2d(mx, my, np.headingRad)).withTolerance(1.0, REAIM_TOL_DEG).withMaxOutput(MARK_TURN_POWER).withTimeout(MARK_TURN_TIMEOUT_SEC).withStiction(true);
+                reaimTarget = np.headingRad;
+                reaimFrom = pose.heading.toDouble();
+                reaimClock.reset();
+                String rules = verdict == LaunchGrid.Verdict.VALID ? "inside the grid's rules" : "OUTSIDE the grid's rules (" + verdict + "), kept anyway";
+                notice = String.format(Locale.US, "MARKED spot %d at (%.1f, %.1f), %.1f in from %s, %s: turning to the aim %.1f deg (LB + X removes it)", no(idx), mx, my, np.distanceIn, cell, rules, Math.toDegrees(np.headingRad));
+                noticeUntilNs = System.nanoTime() + 8_000_000_000L;
+                RunLog.event(String.format(Locale.US, "MARK spot %d at (%.1f, %.1f, %.1f deg): %.1f in from %s, aim heading %.1f deg, launch map speed %.0f ticks/s, %s; put in front of position %d of %d",
+                        no(idx), mx, my, pose.heading.toDegrees(), np.distanceIn, cell, Math.toDegrees(np.headingRad), mapSpeed(np.distanceIn), rules, idx + 1, pts.size()));
+            }
+            if (lb && xEdge) {
+                xEdge = false;
+                lbChord = true;
+                if (pt != null && !finished && spotNo[idx] > MARK_NUMBER_BASE && status[idx] == ' ' && salvos[idx] == 0 && nectarSalvos[idx] == 0) {
+                    if (nectarMode) setNectarMode(mechanisms, false, "a marked point was removed");
+                    RunLog.event("MARK removed: spot " + no(idx));
+                    removeSpot(idx);
+                    current = null;
+                    reaim = null;
+                    planned = false;
+                    if (pts.isEmpty()) {
+                        idx = 0;
+                        finished = true;
+                        pt = null;
+                        drive.stop();
+                    } else {
+                        idx = Math.min(idx, pts.size() - 1);
+                        pt = pts.get(idx);
+                        state = State.DRIVING;
+                    }
+                    notice = "The marked point was removed";
+                } else {
+                    notice = "LB + X removes only a marked spot that has no salvo or result yet";
+                }
+                noticeUntilNs = System.nanoTime() + 5_000_000_000L;
+            }
+            boolean lbTap = !lb && lbWas && !lbChord;
+            lbWas = lb;
+
             // at the spot: arrived by the auto drive, or by hand to within HERE_IN of it
             boolean here = pt != null && !finished && (state == State.AT_POINT || Math.hypot(pose.position.x - pt.x, pose.position.y - pt.y) < HERE_IN);
 
             // ---- controls that change the spot ----
             if (pt != null && !finished) {
-                boolean aPressed = gamepad1.aWasPressed(), bPressed = gamepad1.bWasPressed();
+                boolean aPressed = aEdge, bPressed = gamepad1.bWasPressed();
                 if (aPressed && !here) {
                     aPressed = false;
                     notice = "A ignored: the robot is not at spot " + no(idx) + " yet: HOLD the RIGHT TRIGGER to drive there (B = no shot from here, X = back)";
@@ -464,7 +543,7 @@ public class LaunchGridTuner extends LinearOpMode {
                         reaim = null;
                         pt = pts.get(idx);
                     }
-                } else if (gamepad1.xWasPressed() && idx > 0) {
+                } else if (xEdge && idx > 0) {
                     if (nectarMode) setNectarMode(mechanisms, false, "back one spot");
                     idx--;
                     state = State.DRIVING;
@@ -477,7 +556,7 @@ public class LaunchGridTuner extends LinearOpMode {
             }
             if (pt != null) {
                 // speed trim (always) and angle trim (turns the robot when it is at the spot)
-                if (gamepad1.leftBumperWasPressed()) {
+                if (lbTap) {
                     setNectarMode(mechanisms, !nectarMode, nectarMode ? "left bumper" : "left bumper, spot " + no(idx));
                     notice = nectarMode ? "NECTAR pass: load a nectar; D-pad up / down trim its speed, the aim is locked to the pollen aim; Y fires; left bumper = back to pollen" : "POLLEN pass";
                     noticeUntilNs = System.nanoTime() + 6_000_000_000L;
@@ -681,7 +760,7 @@ public class LaunchGridTuner extends LinearOpMode {
             if (pt != null && !finished && state != State.AT_POINT && !here) telemetry.addLine("*** HOLD THE RIGHT TRIGGER to drive to spot " + no(idx) + " (nothing moves by itself) ***");
             if (System.nanoTime() < noticeUntilNs) telemetry.addLine("*** " + notice + " ***");
             if (pt != null) {
-                telemetry.addData("Spot", "%d (%d of %d to visit) at (%.1f, %.1f)%s   %.1f in from %s   %s", no(idx), idx + 1, pts.size(), pt.x, pt.y, pt.slid ? " (slid off a wall)" : "", pt.distanceIn, cell,
+                telemetry.addData("Spot", "%d%s (%d of %d to visit) at (%.1f, %.1f)%s   %.1f in from %s   %s", no(idx), no(idx) > MARK_NUMBER_BASE ? " MARKED" : "", idx + 1, pts.size(), pt.x, pt.y, pt.slid ? " (slid off a wall)" : "", pt.distanceIn, cell,
                         finished ? "GRID COMPLETE" : state == State.AT_POINT ? "AT THE SPOT" : "hold RIGHT TRIGGER to drive here");
                 telemetry.addData("Route", routeNote);
                 telemetry.addData("Aim", "heading %.1f deg = geometric aim %.1f %+.1f trim; robot is at %.1f (error %.1f)", targetHeadingDeg, Math.toDegrees(pt.headingRad), angleTrim[idx],
@@ -699,7 +778,7 @@ public class LaunchGridTuner extends LinearOpMode {
             telemetry.addData("Drive", driveMode);
             telemetry.addData("Pose x / y (in), heading (deg)", "%.1f / %.1f / %.1f", pose.position.x, pose.position.y, pose.heading.toDegrees());
             mechanisms.log(telemetry);
-            telemetry.addLine("RT hold drive, Y fire, A next, B no shot, X back, D-pad up/down speed, left/right aim, LB pollen / nectar pass, LT outtake, Back clear fault (hold = reseed pose)");
+            telemetry.addLine("RT hold drive, Y fire, A next, B no shot, X back, D-pad up/down speed, left/right aim, LB tap pollen / nectar pass, LB hold + A mark a point here, LB hold + X remove it, LT outtake, Back clear fault (hold = reseed pose)");
             telemetry.update();
             dashboard.sendTelemetryPacket(packet);
         }
@@ -712,6 +791,86 @@ public class LaunchGridTuner extends LinearOpMode {
         mechanisms.setManualOuttake(false);
         mechanisms.stopFlywheel();
         mechanisms.update(drive.getPose());
+    }
+
+    // ---- marked spots (2026-12-07): the per-spot arrays grow and shrink with the list ----
+    private static double[] insD(double[] a, int at, double v) {
+        double[] b = new double[a.length + 1];
+        System.arraycopy(a, 0, b, 0, at);
+        b[at] = v;
+        System.arraycopy(a, at, b, at + 1, a.length - at);
+        return b;
+    }
+
+    private static int[] insI(int[] a, int at, int v) {
+        int[] b = new int[a.length + 1];
+        System.arraycopy(a, 0, b, 0, at);
+        b[at] = v;
+        System.arraycopy(a, at, b, at + 1, a.length - at);
+        return b;
+    }
+
+    private static char[] insC(char[] a, int at, char v) {
+        char[] b = new char[a.length + 1];
+        System.arraycopy(a, 0, b, 0, at);
+        b[at] = v;
+        System.arraycopy(a, at, b, at + 1, a.length - at);
+        return b;
+    }
+
+    private static double[] delD(double[] a, int at) {
+        double[] b = new double[a.length - 1];
+        System.arraycopy(a, 0, b, 0, at);
+        System.arraycopy(a, at + 1, b, at, a.length - at - 1);
+        return b;
+    }
+
+    private static int[] delI(int[] a, int at) {
+        int[] b = new int[a.length - 1];
+        System.arraycopy(a, 0, b, 0, at);
+        System.arraycopy(a, at + 1, b, at, a.length - at - 1);
+        return b;
+    }
+
+    private static char[] delC(char[] a, int at) {
+        char[] b = new char[a.length - 1];
+        System.arraycopy(a, 0, b, 0, at);
+        System.arraycopy(a, at + 1, b, at, a.length - at - 1);
+        return b;
+    }
+
+    /** Puts a spot with no results into the list at a position. */
+    private void insertSpot(int at, LaunchGrid.Point p, int number) {
+        pts.add(at, p);
+        spotNo = insI(spotNo, at, number);
+        status = insC(status, at, ' ');
+        angleTrim = insD(angleTrim, at, 0.0);
+        speedTrim = insD(speedTrim, at, 0.0);
+        salvos = insI(salvos, at, 0);
+        flownHeadingDeg = insD(flownHeadingDeg, at, 0.0);
+        donePoseX = insD(donePoseX, at, 0.0);
+        donePoseY = insD(donePoseY, at, 0.0);
+        doneSpeed = insD(doneSpeed, at, 0.0);
+        nectarDelta = insD(nectarDelta, at, 0.0);
+        nectarSalvos = insI(nectarSalvos, at, 0);
+        doneNectarSpeed = insD(doneNectarSpeed, at, Double.NaN);
+    }
+
+    /** Takes a spot out of the list again. */
+    private void removeSpot(int at) {
+        pts.remove(at);
+        spotNo = delI(spotNo, at);
+        status = delC(status, at);
+        angleTrim = delD(angleTrim, at);
+        speedTrim = delD(speedTrim, at);
+        salvos = delI(salvos, at);
+        flownHeadingDeg = delD(flownHeadingDeg, at);
+        donePoseX = delD(donePoseX, at);
+        donePoseY = delD(donePoseY, at);
+        doneSpeed = delD(doneSpeed, at);
+        nectarDelta = delD(nectarDelta, at);
+        nectarSalvos = delI(nectarSalvos, at);
+        doneNectarSpeed = delD(doneNectarSpeed, at);
     }
 
     private String resultLine(int i, Pose2d pose) {

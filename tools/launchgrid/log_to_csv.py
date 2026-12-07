@@ -3,7 +3,7 @@
     python tools/launchgrid/log_to_csv.py robot-logs/2026-11-14/101500_bringup.log tools/launchgrid/data/2026-11-14_BLUE_REAR_retest_101500.csv
 
 Since 2026-12-04 a GRID POINT line may carry a "| NECTAR speed ..." segment (the Launch Grid Tuner's nectar pass); its speed, delta and salvos go in the last three columns (blank when not tested).
-One row per GRID POINT line: the spot NUMBER in the full grid (a retest keeps its numbers; extra spots are 101, 102, ...), the spot, the status, the speed and the aim the operator
+One row per GRID POINT line: the spot NUMBER in the full grid (a retest keeps its numbers; extra spots are 101, 102, ...; a spot marked by hand in the tuner, 201 and up in its run, is numbered from its position, see spot_number), the spot, the status, the speed and the aim the operator
 left it with, the salvos fired and the pose reached. make_table.py reads every tools/launchgrid/data/*_BLUE_REAR_*.csv in name order and a later file REPLACES an earlier one's row
 for the same spot number (so a retest corrects the first run); extra spots (101 and up) are added to the table as spots of their own.
 """
@@ -19,6 +19,15 @@ PATTERN = re.compile(
 NECTAR = re.compile(r"[|] NECTAR speed (\d+) ticks/s \(pollen (\d+) ([+-]\d+) delta\), (\d+) nectar salvo")
 HEADER = ["spot", "spot_x", "spot_y", "distance_in", "status", "speed_ticks_s", "map_speed", "speed_trim", "aim_heading_deg", "geometric_heading_deg", "angle_trim_deg",
           "salvos_fired", "pose_x", "pose_y", "pose_heading_deg", "off_spot_in", "nectar_speed_ticks_s", "nectar_delta", "nectar_salvos"]
+
+
+def spot_number(num, x, y):
+    """The spot number for the CSV. A spot MARKED by hand in the Launch Grid Tuner (2026-12-07) is numbered 201, 202, ... in its run, so two runs would give the same numbers to different places and
+    make_table.py would let one replace the other: it is numbered from its position instead (100000 + (x + 100 rounded) * 1000 + (y + 100 rounded)), so the same place measured again replaces itself only."""
+    n = int(num)
+    if n > 200:
+        return 100000 + (int(round(x)) + 100) * 1000 + (int(round(y)) + 100)
+    return n
 
 
 def nectar_cells(line):
@@ -42,7 +51,7 @@ def main():
             good = m.group(6).startswith("GOOD")
             x, y = float(m.group(2)), float(m.group(3))
             px, py, ph = float(m.group(14)), float(m.group(15)), float(m.group(16))
-            w.writerow([m.group(1), x, y, m.group(5), "GOOD" if good else "NO_SHOT"] + ([m.group(7), m.group(8), m.group(9), m.group(10), m.group(11), m.group(12)] if good else [""] * 6)
+            w.writerow([spot_number(m.group(1), x, y), x, y, m.group(5), "GOOD" if good else "NO_SHOT"] + ([m.group(7), m.group(8), m.group(9), m.group(10), m.group(11), m.group(12)] if good else [""] * 6)
                        + [m.group(13), px, py, ph, round(math.hypot(px - x, py - y), 1)] + nectar_cells(line))
             n += 1
     print("wrote %d spots to %s" % (n, dst))
