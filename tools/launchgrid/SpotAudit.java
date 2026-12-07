@@ -36,9 +36,9 @@ public class SpotAudit {
 
     // Blue frame; the numbers are the ones of specs/auto-pieces.md section 1 and specs/autos.md (sections 3 to 7). Red is the same turned 180 deg, with the cells swapped.
     static final Prog[] PROGRAMS = {
-            new Prog("Start pose at the rear wall: the preload (Solo, Triple Tip)", HiveTarget.BLUE_REAR, -63.4, 16.0),
+            new Prog("Start pose at the rear wall: the preload (Solo)", HiveTarget.BLUE_REAR, -63.4, 16.0),
             new Prog("Audience launch spot (Solo's three salvos, Daryl, Blaser's Gambit)", HiveTarget.BLUE_AUDIENCE, 56.0, 36.0),
-            new Prog("Triple Tip's rear spot (and Blaser's Gambit's)", HiveTarget.BLUE_REAR, -55.6, 26.2),
+            new Prog("Rear launch spot (Daryl, Blaser's Gambit)", HiveTarget.BLUE_REAR, -55.6, 26.2),
             new Prog("Rear spot at the start wall (route point)", HiveTarget.BLUE_REAR, -61.5, 15.25),
             new Prog("Audience spot at the wall (route point, the audience-wall start)", HiveTarget.BLUE_AUDIENCE, 61.5, 7.5),
             new Prog("Audience launch spot on the flower line (hidden Cybugs, Primary)", HiveTarget.BLUE_AUDIENCE, 50.0, 26.3),

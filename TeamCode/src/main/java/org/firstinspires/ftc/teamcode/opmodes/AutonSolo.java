@@ -77,28 +77,6 @@ public class AutonSolo extends LinearOpMode {
         return "Auton - Solo";
     }
 
-    /**
-     * False: the Solo auto. True ({@link AutonTripleTip}, 2026-11-20, user): the same up to and including the first flower gather, then the REAR FINISH below instead of the flower salvo into the second cell.
-     */
-    protected boolean rearFinish() {
-        return false;
-    }
-
-    /**
-     * THE REAR FINISH (Auton - Triple Tip, 2026-11-20, the user's design; the Triple Tip itself has not run on the robot, its rear launch spot and its park ran in the Daryl and the Boomerang (deleted 2026-12-07) on 2026-11-21). The partner waits and launches with our garden salvo, so the second cell tips and the FIRST cell (the one the
-     * preload went into: blue the rear cell, red the audience cell) faces up again. After the first flower gather the robot goes around the OUTSIDE of the hive on its own half (the east helper, then the west helper
-     * (WEST_HELPER_X / Y): never under the hive, whose lane is the field's center line) to REAR_LAUNCH (first blue (-50, 24), 30.6 in from the cell; see the note at the value for the spot in use: the 2-D grid's good zone for that cell, 22 deg off its axis), launches the flower pollen into the first cell, gathers the alliance-wall flower (27 in away), launches from the same spot again (8 pollen: the third tip), and parks at FINAL_PARK through
-     * REAR_PARK_VIA (a straight run from the launch spot to the park passes within an inch of the hive's foot bar; through the via point the footprint keeps 4.4 in at any heading) at REAR_PARK_HEADING_DEG
-     * (30 deg: nearer the way the robot comes in than the Solo's 90; the front corner is then inside the loading zone). The wall flower's jostle ends by REAR_WALL_JOSTLE_DEADLINE_SEC.
-     */
-    // (-55.6, 26.2) from 2026-11-20 (user: (-50, 24) was too close to the cell, back away 6 in): 6 in farther along the line from the cell through the old spot, so the same 22 deg off the cell's axis; 36.7 in from
-    // the cell, the grid's good zone (speed 1386, aim residual +9.8 deg, heading -11.7 deg blue); the robot's back corner is 5 to 6 in from the rear wall there.
-    public static double REAR_LAUNCH_X = -55.6, REAR_LAUNCH_Y = 26.2, REAR_AIM_TRIM_DEG = 0.0;
-    public static double WEST_HELPER_X = -36.0, WEST_HELPER_Y = 40.0;
-    public static double REAR_WALL_JOSTLE_DEADLINE_SEC = 23.5;
-    public static double REAR_PARK_VIA_X = -20.0, REAR_PARK_VIA_Y = 44.0, REAR_PARK_HEADING_DEG = 30.0;
-
-
     // ---- the path, BLUE frame: x, y in inches, heading in degrees (the start pose comes from the chassis profile) ----
     // The x values are the waypoint marks of 2026-11-02 + 1.0: those were recorded in a pose frame seeded at x = -64.4 (a 72 in field half-width), and the walls are
     // at 71 (start x = -63.4), so the same physical places read 1.0 more. (Odometry only adds displacement to the seed, so shifting every x is exact; y is unchanged.)
@@ -680,19 +658,6 @@ public class AutonSolo extends LinearOpMode {
         Pose2d thirdSpot = new Pose2d(thirdXY.position.x, thirdXY.position.y, thirdHeading + Math.toRadians(THIRD_AIM_TRIM_DEG));
         RunLog.event("AUTO third launch spot " + THIRD_LAUNCH_X + ", " + THIRD_LAUNCH_Y + " (blue frame) " + (THIRD_SALVO_ENABLED ? "ON" : "OFF (the park runs)") + " in the grid: " + gridThird.describe());
         Pose2d finalPark = forAlliance(pose(FINAL_PARK_X, FINAL_PARK_Y + FINAL_PARK_OVERSHOOT_IN, FINAL_PARK_HEADING_DEG), isBlue);
-        // the rear finish (Auton - Triple Tip): the first cell's launch spot with the grid's aim, the west helper at that heading, and the park through its via point
-        final double rearLaunchX = REAR_LAUNCH_X, rearLaunchY = REAR_LAUNCH_Y;
-        Pose2d rearXY = forAlliance(pose(rearLaunchX, rearLaunchY, 0.0), isBlue);
-        LaunchGridMap.Result gridRear = LaunchGridMap.lookup(firstCell, rearXY.position.x, rearXY.position.y);
-        double rearHeading = (gridRear.hasValues()
-                ? Math.atan2(firstCell.y - rearXY.position.y, firstCell.x - rearXY.position.x) + Math.toRadians(gridRear.residualDeg)
-                : TargetLock.aimHeadingRad(rearXY.position.x, rearXY.position.y, firstCell, 0.0)) + Math.toRadians(REAR_AIM_TRIM_DEG);
-        Pose2d rearSpot = new Pose2d(rearXY.position.x, rearXY.position.y, rearHeading);
-        Pose2d westXY = forAlliance(pose(WEST_HELPER_X, WEST_HELPER_Y, 0.0), isBlue);
-        Pose2d westHelper = new Pose2d(westXY.position.x, westXY.position.y, rearHeading);   // arrives turned to the launch heading, as the first crossing does
-        Pose2d rearParkVia = forAlliance(pose(REAR_PARK_VIA_X, REAR_PARK_VIA_Y, REAR_PARK_HEADING_DEG), isBlue);
-        Pose2d rearPark = forAlliance(pose(FINAL_PARK_X, FINAL_PARK_Y + FINAL_PARK_OVERSHOOT_IN, REAR_PARK_HEADING_DEG), isBlue);
-        if (rearFinish()) RunLog.event("AUTO rear launch spot " + rearLaunchX + ", " + rearLaunchY + " (blue frame) for " + firstCell + " in the grid: " + gridRear.describe());
 
         RunLog.event("AUTO launch spot " + LAUNCH_X + ", " + LAUNCH_Y + " (blue frame) in the grid: " + gridAtSpot.describe());
         RunLog.event(String.format(Locale.US, "SETUP profile %s, alliance %s, start pose (%.1f, %.1f, %.1f deg), cells %s then %s, launch spot (%.1f, %.1f, %.1f deg), %s",
@@ -755,37 +720,7 @@ public class AutonSolo extends LinearOpMode {
                 flowerHold("flower jostle", drive, mechanisms, JOSTLE_DEADLINE_SEC),
                 note("Back off the flower to the launch spot (intake still ON)"),
                 FLOWER_TURN_WHILE_BACKING ? new InstantAction(() -> { }) : backOutLeg("flower back-out (straight)", drive, flowerBack),
-                rearFinish()
-                        ? new SequentialAction(
-                                note("Rear finish: around the outside of the hive to the first cell's side (never under it), launch, the alliance-wall flower, launch again, park"),
-                                new InstantAction(mechanisms::requestStowNow),   // clear of the flower: the ramp stows on the way
-                                new InstantAction(() -> mechanisms.setOpenCell(firstCell)),   // the partner's salvo tipped the second cell: the first cell is up again, the flywheel follows its distance
-                                crossLeg("east helper (outside the support rails)", drive, finalHelper, CROSS_FIELD_MAX_POWER, true),
-                                crossLeg("west helper (outside the support rails)", drive, westHelper, CROSS_FIELD_MAX_POWER, true),
-                                new InstantAction(mechanisms::requestLaunchReady),   // the arm goes to the launch-ready position on this last leg
-                                crossLeg("rear launch spot 1", drive, rearSpot, CROSS_FIELD_MAX_POWER, false),
-                                timed("ramp stow (wait)", rampTo(mechanisms, false)),
-                                launch(drive, mechanisms, firstCell, isBlue, "flower pollen (first cell)", REAR_AIM_TRIM_DEG, true),
-
-                                note("The alliance-wall flower"),
-                                new InstantAction(mechanisms::requestDeploy),   // deploys on the way
-                                timed("drive: wall flower pre-position", legDrive(drive, wallPre).withTolerance(WALL_PRE_POS_TOL_IN, WALL_PRE_HEADING_TOL_DEG)),
-                                timed("ramp deploy (wait)", rampTo(mechanisms, true)),
-                                mechanisms.setIntake(true),
-                                mechanisms.forceIntakeIn(true),
-                                ramLeg("ram the wall flower", drive, wallRam, FLOWER_RAM_POWER, FLOWER_RAM_SEC),
-                                flowerHold("wall flower jostle", drive, mechanisms, REAR_WALL_JOSTLE_DEADLINE_SEC),
-                                backOutLeg("wall flower back-out (straight)", drive, wallBack, WALL_BACKOUT_TOL_IN),
-                                new InstantAction(mechanisms::requestStowNow),   // clear of the flower: the ramp stows on the way
-                                new InstantAction(mechanisms::requestLaunchReady),
-                                launchLeg("rear launch spot 2", drive, rearSpot),
-                                timed("ramp stow (wait)", rampTo(mechanisms, false)),
-                                launch(drive, mechanisms, firstCell, isBlue, "wall flower pollen (first cell)", REAR_AIM_TRIM_DEG, true),
-
-                                note("Park through the via point (clear of the hive's foot bar)"),
-                                crossLeg("park via point", drive, rearParkVia, CROSS_FIELD_MAX_POWER, true),
-                                parkLeg("park (hive-side corner, full power)", drive, rearPark))
-                        : new SequentialAction(
+                new SequentialAction(
                         new InstantAction(mechanisms::requestLaunchReady),   // the arm goes to the launch-ready position while the robot turns to the launch spot
                         stowWhenTurned(launchLeg("launch spot 2", drive, launchSpotFlower), drive, mechanisms, flowerPre.heading.toDouble()),   // the ramp stows during the turn
                         timed("ramp stow (wait)", rampTo(mechanisms, false)),
@@ -818,7 +753,7 @@ public class AutonSolo extends LinearOpMode {
                                                         timed("ramp stow (wait)", rampTo(mechanisms, false)),
                                                         launch(drive, mechanisms, thirdCell, isBlue, "wall flower pollen", THIRD_AIM_TRIM_DEG, true))
                                                 : new InstantAction(() -> { }),
-                                        parkLeg("park (hive-side corner, full power)", drive, finalPark),   // tried even when little time is left: the auto ends at 30 s (the deleted Boomerang arrived from the rear side: the same corner at REAR_PARK_HEADING_DEG)
+                                        parkLeg("park (hive-side corner, full power)", drive, finalPark),   // tried even when little time is left: the auto ends at 30 s (Solo arrives from the audience side and parks at 90 deg)
                                         timed("ramp stow (wait)", rampTo(mechanisms, false))
                                         ),
                                 new SequentialAction(

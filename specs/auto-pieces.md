@@ -10,7 +10,7 @@ All poses are in the blue frame (x toward the audience, y toward the Blue Wall; 
 
 ## 1. Places
 
-Grid status is `spot-audit.cmd` on the table of 2026-12-07 (before the tuner runs of the session checklist): MEASURED = three measured corners; MIRRORED = the audience cell is the rear cell mirrored since 2026-12-07 (the audience table still reads SEEDED until the next `make_table.py` run writes the mirror); SEEDED = a corner is from the old launch angle or estimated, a guess; OUTSIDE = outside every triangle, the grid holds its nearest edge; NO SHOT = in a triangle with a no-shot corner. Speeds in ticks/s, aim residual in degrees. Programs deleted on 2026-12-07 (Cybugs, Primary, Garden Side, Flower Side, Boomerang) are named in the tables as they were.
+Grid status is `spot-audit.cmd` on the table of 2026-12-07 (before the tuner runs of the session checklist): MEASURED = three measured corners; MIRRORED = the audience cell is the rear cell mirrored since 2026-12-07 (the audience table still reads SEEDED until the next `make_table.py` run writes the mirror); SEEDED = a corner is from the old launch angle or estimated, a guess; OUTSIDE = outside every triangle, the grid holds its nearest edge; NO SHOT = in a triangle with a no-shot corner. Speeds in ticks/s, aim residual in degrees. Programs deleted on 2026-12-07 (Cybugs, Primary, Garden Side, Flower Side, Boomerang, Triple Tip) are named in the tables as they were.
 
 | Place | Pose | Used by | Origin | Grid status (speed, residual) |
 |---|---|---|---|---|
@@ -365,10 +365,28 @@ Steps of the last two matches (the 18:13 red run, 28.5 s, and the 19:33 blue run
 - In its first match (M7) the garden gather came up short (two held, the squaring ended 1.8 in from the wall) and the second cell was not tipped in the auto.
 - It works only with `THIRD_SALVO_ENABLED`; without that salvo there is no last salvo to move.
 
+### 6.6 Triple Tip (`AutonTripleTip.java`, deleted 2026-12-07)
+
+The user's design of 2026-11-20; **never run on the robot**. A two-line subclass of `AutonSolo` (the hook `rearFinish()`); the branch it switched on in `AutonSolo` (the west helper, the rear launch spot, the two salvos into the first cell, the park through the via point) and its settings (`REAR_LAUNCH_X / Y`, `REAR_AIM_TRIM_DEG`, `WEST_HELPER_X / Y`, `REAR_WALL_JOSTLE_DEADLINE_SEC`, `REAR_PARK_VIA_X / Y`, `REAR_PARK_HEADING_DEG`) were removed with it. Rear-wall start (-63.4, 16, 0 deg); the partner launches with our garden salvo.
+
+1. Solo up to and including the first flower gather: the preload into the first (rear) cell (tip 1), the garden, the garden salvo into the second (audience) cell from (56, 36), the audience-wall flower.
+2. The partner waits and launches with our garden salvo, so the second cell tips (tip 2) and the first cell faces up again.
+3. Around the **outside** of the hive on our own half (east helper, then west helper (-36, 40); never under the hive, whose lane is the field's center line) to the rear launch spot (-55.6, 26.2); launch the flower pollen into the first cell.
+4. The Blue Wall flower (27 in away), jostle deadline 23.5 s; back to the same rear launch spot; launch (8 pollen: tip 3).
+5. Park at (22, 55.1) through the via point (-20, 44) at heading 30 deg.
+
+**Why retired:** never run; the user chose to retire it with the others. Its rear spot and park path ran in Daryl and (until its deletion) Boomerang, and Daryl and Blaser's Gambit still use them.
+
+**What it knew:**
+- The rear launch spot began at (-50, 24), 30.6 in from the cell, 22 deg off its axis; the user moved it to **(-55.6, 26.2)** on 2026-11-20 ("too close to the cell, back away 6 in"): 6 in farther along the line from the cell through the old spot, the same 22 deg off the axis, 36.7 in from the cell, in the grid's good zone, the robot's back corner 5 to 6 in from the rear wall. Every other rear-spot auto took this spot and it is the audit's MEASURED spot (1403 ticks/s, +5.4 deg on the 2026-12-07 table).
+- The park goes through (-20, 44) because a straight run from the rear launch spot to the park passes within an inch of the hive's foot bar; through the via point the footprint keeps 4.4 in at any heading. The heading 30 deg is nearer the way the robot comes in than 90, and the front corner is then inside the loading zone.
+- Going around the hive through two helper points (east, then west) keeps the robot off the center line, which is the partner's lane; the crossing costs about 2.6 s for the east helper (Solo's logs) and 0.8 s for the final helper.
+- Its idea (the first cell faces up again after the partner's tip, so two more salvos go into it) is the same idea as Daryl's last salvo and Blaser's Gambit's rear salvos.
+
 ## 7. Before deleting a program
 
 1. Tag the commit that still has it, so it can be read again (`git tag autos-before-delete-YYYY-MM-DD <commit>`, then push the tag). Done for Cybugs and Primary: `autos-before-delete-2026-12-07`.
 2. Check the program's section here has its sequence, places, costs and the lessons; check that nothing else in `TeamCode` calls it (`DuoAutos.P_*` and `DuoKit` are used by the shown programs).
 3. Remove its row from [autos.md](autos.md) and move its section to section 6 of this page if it still has something to say.
 
-Garden Side (section 6.3), Flower Side (section 6.4) and Boomerang (section 6.5) were retired the same day.
+Garden Side (section 6.3), Flower Side (section 6.4), Boomerang (section 6.5) and Triple Tip (section 6.6) were retired the same day. Four programs remain: Solo, Daryl, Blaser's Gambit and the shared pieces.
