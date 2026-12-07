@@ -226,7 +226,7 @@ Lock states: none, locking, locked, unlocking.
 
 No count and no FULL ever locks the pusher (`FULL_LOCKS_PUSHER` is false). The master switch `PUSHER_LOCK_ENABLED` is on.
 
-**Preload pre-position (autos).** At the very start of an auto the arm is moved to the lock angle while the flywheel spins up, so the preload salvo turns 310 deg instead of 400 and finishes about 0.3 s sooner. This calls the pusher's lock move directly and is independent of the switches above. Only the hidden programs Cybugs and Primary still do this (`preparePusherForLaunch`, 90 deg); the shown autos ask for the launch-ready position at Start instead.
+**Preload pre-position (autos).** At the very start of an auto the arm is moved to the lock angle while the flywheel spins up, so the preload salvo turns 310 deg instead of 400 and finishes about 0.3 s sooner. This calls the pusher's lock move directly and is independent of the switches above. Only the hidden programs Cybugs and Primary did this until their deletion on 2026-12-07 (`preparePusherForLaunch`, 90 deg); the shown autos ask for the launch-ready position at Start instead.
 
 ## 8. Ramp
 

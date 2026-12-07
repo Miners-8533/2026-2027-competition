@@ -210,7 +210,7 @@ The -2.5 deg trims, left only in the hidden Cybugs and Primary, are the net of t
 
 ## 6. Retired programs
 
-Both are complete code, `@Disabled`, still in `TeamCode`. This section is what they knew; the code can be deleted once the user says so (tag the commit first, section 7). Both use `DuoAutos.P_*` and the `DuoKit` pieces, which the shown programs use too, so those stay.
+Both were complete code, `@Disabled`, and were **deleted on 2026-12-07** (the user). The code is at the git tag `autos-before-delete-2026-12-07` (commit `aeb91f4`): `git show autos-before-delete-2026-12-07:TeamCode/src/main/java/org/firstinspires/ftc/teamcode/opmodes/AutonCybugs.java`. This section is what they knew. The `DuoAutos` values only they used (`P_AUD_LAUNCH`, `P_REAR_LAUNCH`, the Primary's trims, jostle deadlines and latest starts, and `C_*`) went with them; the P_ names the shown duo autos share (the leg powers and the east helper) stay, and `DuoKit` is unchanged.
 
 ### 6.1 Cybugs (`AutonCybugs.java`, hidden)
 
@@ -282,7 +282,7 @@ Steps of the 01:57 run (garden included, 29.97 s):
 
 ## 7. Before deleting a program
 
-1. Tag the commit that still has it, so it can be read again (`git tag autos-before-delete-YYYY-MM-DD <commit>`, then push the tag). Not done yet: nothing here has been deleted.
+1. Tag the commit that still has it, so it can be read again (`git tag autos-before-delete-YYYY-MM-DD <commit>`, then push the tag). Done for Cybugs and Primary: `autos-before-delete-2026-12-07`.
 2. Check the program's section here has its sequence, places, costs and the lessons; check that nothing else in `TeamCode` calls it (`DuoAutos.P_*` and `DuoKit` are used by the shown programs).
 3. Remove its row from [autos.md](autos.md) and move its section to section 6 of this page if it still has something to say.
 

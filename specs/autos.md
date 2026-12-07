@@ -1,6 +1,6 @@
 # Autonomous opmodes
 
-Six 30-second programs. All are built from the same pieces: drive legs, aim, launch, ramp moves, the garden pickup, the flower gather, and a park. The pieces, the places and the parameters are specified once in [auto-pieces.md](auto-pieces.md) (since 2026-12-07); this page lists the programs and gives each as a sequence of them, with its status.
+30-second programs. All are built from the same pieces: drive legs, aim, launch, ramp moves, the garden pickup, the flower gather, and a park. The pieces, the places and the parameters are specified once in [auto-pieces.md](auto-pieces.md) (since 2026-12-07); this page lists the programs and gives each as a sequence of them, with its status.
 
 Building blocks: [motion.md](motion.md), [mechanisms.md](mechanisms.md), [aiming.md](aiming.md). Positions and rules: [field.md](field.md).
 
@@ -11,12 +11,10 @@ Building blocks: [motion.md](motion.md), [mechanisms.md](mechanisms.md), [aiming
 | Auton - Triple Tip | rear | yes | (2026-11-20, built, not run) Solo up to the first flower gather, the partner launches with our garden salvo; then around the outside of the hive to the first cell's side, two salvos into the first cell from blue (-55.6, 26.2) with the alliance-wall flower between them, and the park through (-20, 44) |
 | Auton - Blaser's Gambit | audience | yes | (2026-11-21; run three times that day outside a match, none finished its actions) a triple tip from the audience wall: the preload after a 7 s wait and the audience flower into the audience cell, the Blue Wall flower and the garden into the rear cell from the Triple Tip's launch spot; the salvos come before the park, which is tried last |
 | Auton - Duo Daryl | rear | yes | garden first; since 2026-11-20 the garden salvo launches from blue (56, 36) with the 2-D grid's speed and aim, every salvo from the launch-ready pusher position, the preload takes the grid's flywheel speed, and it parks at (22, 55.1); since 2026-11-21 the Blue Wall flower's pollen go into the original (preload's) cell from blue (-55.6, 26.2) and the partner wait, the second audience-cell salvo and the audience flower are gone (the version of 2026-11-20 ran once at the Novi Qualifier, as practice; the new finish ran three times that afternoon outside a match and finished once, in 27.0 s) |
-| Auton - Cybugs | rear | hidden | Daryl without the last flower; ends about 5 s early |
 | Auton - Duo Garden Side | rear | yes (from 2026-11-21) | one half of a matched pair; since 2026-11-21 with the changes of the other autos and its last two salvos as late as the park allows (section 6), built, not run in this form (the program ran once, on 2026-11-05) |
 | Auton - Duo Flower Side | audience | yes (from 2026-11-21) | the other half of the pair; since 2026-11-21 with the Solo and Daryl changes (section 6), built, never run |
-| Auton - Duo Primary | rear | hidden | the longest program; does not fit 30 s with every step |
 
-A hidden program is complete code that is disabled from the Driver Station list. Since 2026-11-19 (the user) only Solo and Daryl are shown; Triple Tip was added 2026-11-20, Flower Side, Blaser's Gambit, Garden Side and Boomerang 2026-11-21.
+A hidden program is complete code that is disabled from the Driver Station list. Cybugs and Primary, the two hidden ones, were deleted on 2026-12-07 (the user; [auto-pieces.md](auto-pieces.md) section 6). Since 2026-11-19 (the user) only Solo and Daryl are shown; Triple Tip was added 2026-11-20, Flower Side, Blaser's Gambit, Garden Side and Boomerang 2026-11-21.
 
 ## 1. Common frame
 
@@ -100,18 +98,7 @@ The 23.8 s is 30 s less a 2.0 s buffer, 3.2 s for the park (the via point about 
 
 ## 5. Auton - Cybugs
 
-Hidden, retired: its sequence, timings and lessons are kept in [auto-pieces.md](auto-pieces.md) section 6.1.
-
-Start: rear wall. Daryl's first four steps, then a finish that stops collecting.
-
-1. to 4. As Daryl, without the partner wait.
-5. Set the target to the **rear** cell; drive to the rear spot at the start wall; wait for the ramp to stow; **wait 1.0 s** with the flywheel spinning; launch the flower pollen (trim 0).
-6. **Run the intake OUT for the rest of the program**, so nothing more is picked up on the way to the park.
-7. West helper, then park in the hive-side corner.
-
-Measured duration 24.9 to 25.9 s.
-
-Because the outtake counts as busy, the automatic pusher check after the last salvo is skipped; the TeleOp's start-up check covers it.
+Deleted 2026-12-07 (the user). Its sequence, timings and lessons are in [auto-pieces.md](auto-pieces.md) section 6.1; the code is in git at the tag `autos-before-delete-2026-12-07`.
 
 ## 6. Auton - Duo Garden Side and Duo Flower Side
 
@@ -157,11 +144,7 @@ Estimated times, from the Solo run of 2026-11-20 00:23 where the legs match: pre
 
 ## 7. Auton - Duo Primary
 
-Hidden, retired: its sequence, timings and lessons are kept in [auto-pieces.md](auto-pieces.md) section 6.2.
-
-Start: rear wall. Preload at the rear cell; Blue Wall flower gather (deadline 12 s); east helper to the audience launch spot, launch at the audience cell (trim -2.5 deg); audience-wall flower gather (deadline 21 s); east and west helpers to the rear launch spot, launch at the rear cell; garden pickup and a second launch from the rear spot, **skipped if it would start after 18 s**; west helper, park in the hive-side corner.
-
-With the garden it ran past 30 s and lost its park, hence the skip.
+Deleted 2026-12-07 (the user). Its sequence, timings and lessons are in [auto-pieces.md](auto-pieces.md) section 6.2; the code is in git at the tag `autos-before-delete-2026-12-07`.
 
 ## 8. Parameters
 
@@ -169,12 +152,12 @@ Moved on 2026-12-07 to [auto-pieces.md](auto-pieces.md) section 5.
 
 ## 9. Status
 
-- Solo, Daryl and Cybugs ran at or just before Hartland and are in the tested build. In one Hartland match Daryl lost its park after colliding with the partner, and one Solo run started very late; neither is a reason to change the programs.
+- Solo, Daryl and Cybugs (deleted 2026-12-07) ran at or just before Hartland and are in the tested build. In one Hartland match Daryl lost its park after colliding with the partner, and one Solo run started very late; neither is a reason to change the programs.
 - **The Novi Qualifier (2026-11-21), on `integration`.** Solo ran in six matches (Q9, Q17, Q23, Q28, Q40 and playoff match 3): it finished in 27.6 to 29.1 s in three of them and was cut off by the 30 s in the other three (Q9, Q17, M3). Boomerang ran in five playoff matches and finished and parked every time (26.9 to 28.5 s); in its first (M7) the garden gather came up short (two held, the squaring ended 1.8 in from the wall) and the second cell was not tipped in the auto. In every run the preload salvo waited about 0.8 s for the flywheel to reach its band.
 - Run outside a match that day: Daryl's new finish (three runs, one finished, in 27.0 s) and Blaser's Gambit (three runs, none finished). Not run: Triple Tip, Boomerang's moved launch spot.
 - **Open: the start pose at the audience wall** (Flower Side and Blaser's Gambit, y = 7.5). The team lines the robot up on the tile marks, and y = 7.5 is on no seam (the user, 2026-11-21). Which seam and which part of the robot is not decided.
 - Garden Side is shown on the Driver Station again from 2026-11-21 with the changes of section 6; it ran once, on 2026-11-05, and not since.
-- Primary is hidden. Flower Side is shown again from 2026-11-21 (the user) with the changes of section 6; it has never run on the robot.
+- Flower Side is shown again from 2026-11-21 (the user) with the changes of section 6; it has never run on the robot.
 - **The drive gains were never tuned on this robot**, so every program relies on loose tolerances, time caps and, at the wall, physical squaring. The autos are due a rework. Target T2 ([motion.md](motion.md) section 2.1) comes first: the rework is built on a drive that passes its acceptance test, and the leg table of section 2.1 is then revised so that each coarse tolerance states its purpose. "The drive stalls short" stops being one.
 - Path checks on a PC sweep the robot's footprint along the duo legs against the hive supports and flower stands; the paths clear them.
 

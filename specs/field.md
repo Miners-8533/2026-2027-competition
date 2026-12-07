@@ -68,7 +68,7 @@ All in the blue frame; red by the rotation.
 
 | Start | Pose (x, y, heading) | Used by |
 |---|---|---|
-| Rear wall | (-63.4, 16.0, 0 deg) | the TeleOp default, Solo, Boomerang, Triple Tip, Daryl, Cybugs, Garden Side, Primary |
+| Rear wall | (-63.4, 16.0, 0 deg) | the TeleOp default, Solo, Boomerang, Triple Tip, Daryl, Garden Side (Cybugs and Primary until 2026-12-07) |
 | Audience wall | (63.4, 7.5, 180 deg) | Flower Side, Blaser's Gambit |
 
 The default TeleOp start for red is (63.4, -16.0, 180 deg).

@@ -3,7 +3,7 @@ package org.firstinspires.ftc.teamcode.opmodes;
 import com.acmerobotics.dashboard.config.Config;
 
 /**
- * The Dashboard values of the two DUO autos, "Auton - Duo Flower Side" and "Auton - Duo Garden Side" (specs/autos.md), and, added since, of the autos built on the same base: the Duo Daryl (D_*), Blaser's Gambit (B_*), the Duo Primary (P_*) and the Cybugs (C_*). The first two are a matched pair: the alliance partner runs the other one,
+ * The Dashboard values of the two DUO autos, "Auton - Duo Flower Side" and "Auton - Duo Garden Side" (specs/autos.md), and, added since, of the autos built on the same base: the Duo Daryl (D_*), Blaser's Gambit (B_*), and, under the P_ names the Duo Primary left behind, the path speeds and the east helper that Flower Side, Garden Side, Daryl and Blaser's Gambit still use (Primary and Cybugs were deleted 2026-12-07, tag autos-before-delete-2026-12-07, specs/auto-pieces.md section 6). The first two are a matched pair: the alliance partner runs the other one,
  * and the two take turns tipping the blue hive. All poses are in the BLUE frame (x, y inches, heading degrees; origin at the field center, +X toward the audience wall, +Y toward the Blue Wall);
  * red is the same path turned 180 degrees about the center. Most numbers are copied from {@code AutonSolo}, whose tuned values they start from; these are separate Dashboard values so tuning
  * one auto does not move the other.
@@ -78,26 +78,11 @@ public final class DuoAutos {
     /** UNUSED from 2026-11-21: F parks straight from its flower launch spot (56, 36), which is already clear of the flower and the support rails. Before: F's way to its park went through this point first (it left from (61.5, 7.5), below the flower); heading is the park heading. */
     public static double F_PARK_VIA_X = 46.0, F_PARK_VIA_Y = 32.0;
 
-    // ---- Auton - Duo Primary (2026-11-06, specs/autos.md): the rear-wall start of G with a longer program ----
-    /**
-     * The launch spot for the AUDIENCE cell after the Blue Wall flower: the solo auto's, on the audience flower's line (the flower gather follows it), the far cell so the aim takes the far-cell
-     * extra. The launch spot for the REAR cell after the audience flower and after the garden: its mirror, (-50, 26.3), 31.6 in from the rear cell like the audience one is from its cell, 22 in
-     * from the garden's pre-position. Blue frame, heading is the computed aim.
-     */
-    public static double P_AUD_LAUNCH_X = 50.0, P_AUD_LAUNCH_Y = 26.3;
-    public static double P_REAR_LAUNCH_X = -50.0, P_REAR_LAUNCH_Y = 26.3;
+    // ---- the P_ names (from the Duo Primary of 2026-11-06, deleted 2026-12-07, specs/auto-pieces.md section 6.2): still the shared leg powers and the east helper ----
     /** The helper point outside the hive's support rails on the audience side, for the trips between the Blue Wall side and the audience side (the west one is HELPER_X / HELPER_Y). */
     public static double P_EAST_HELPER_X = 36.0, P_EAST_HELPER_Y = 40.0, P_HELPER_HEADING_DEG = 180.0;
-    public static double P_PRELOAD_TRIM_DEG = 0.0, P_WALL_TRIM_DEG = -2.5, P_AUD_FLOWER_TRIM_DEG = 0.0, P_GARDEN_TRIM_DEG = 0.0; // the salvos into the audience cell from (50, 26.3) (blue; the far cell from the rear-wall start) use -8.0, the solo auto's total trim there (user, 2026-11-07: the solo's landed left; -4.5 still landed left)
-    /** Each flower jostle ends by this many seconds into the auto at the latest (it also ends after its one back-and-forth or when the robot is full). */
-    public static double P_WALL_JOSTLE_DEADLINE_SEC = 12.0, P_AUD_JOSTLE_DEADLINE_SEC = 21.0;
     /**
-     * A step that starts after this many seconds into the auto is skipped (logged as AUTO SKIP) so the park still happens: the audience flower (gather and back-out) and the garden (gather, return
-     * and salvo). 99 = never skipped. The garden's is 18 s since 2026-11-06 (the first full run reached it at 21.8 s and lost the park); the audience flower's stays 99 (it started at 10.4 s).
-     */
-    public static double P_AUD_FLOWER_LATEST_START_SEC = 99.0, P_GARDEN_LATEST_START_SEC = 18.0;   // the garden at 18 s: the 01:57 run reached it at 21.8 s, ran its salvo to 28.1 s and the park was cut off at 30 s; garden step 6.3 s + park 3.0 s need a start by about 20.7 s, 18 leaves margin. The user (2026-11-06): skip the garden to protect the park for now
-    /**
-     * The Primary's path speeds, the solo auto's (2026-11-05): every ordinary leg at P_LEG_MAX_POWER (the drive's default is 0.6), the helper and cross-field legs at P_CROSS_MAX_POWER, and the
+     * The duo autos' path speeds, the solo auto's (2026-11-05): every ordinary leg at P_LEG_MAX_POWER (the drive's default is 0.6), the helper and cross-field legs at P_CROSS_MAX_POWER, and the
      * pass-through legs end the moment they are near (P_PASS_SETTLE_SEC instead of the drive's 0.20 s). The other two duo autos keep their old speeds.
      */
     public static double P_LEG_MAX_POWER = 0.85, P_CROSS_MAX_POWER = 1.0, P_PASS_SETTLE_SEC = 0.0;
@@ -173,11 +158,6 @@ public final class DuoAutos {
     public static double TIMEOUT_BASE_SEC = 1.0, TIMEOUT_IN_PER_S = 22.0, TIMEOUT_MIN_SEC = 1.5, TIMEOUT_TURN_EXTRA_SEC = 0.5, TIMEOUT_MAX_SEC = 8.0;
     public static double COARSE_POS_IN = 3.0, COARSE_HEADING_DEG = 10.0;
     public static double LAUNCH_POS_TOL_IN = 3.0, LAUNCH_HEADING_TOL_DEG = 12.0;   // 3 in and 12 deg from 2026-11-20 (were 2.5 and 6): the Daryl auto's speed and aim are looked up on the 2-D grid at the real pose, as the Solo auto's
-    // ---- Cybugs (2026-11-07, built from Daryl) ----
-    /** The salvo from the rear launch spot at the start wall into the rear cell (the cell near the start): the preload from beside it needs no trim. */
-    public static double C_REAR_TRIM_DEG = 0.0;
-    /** A pause at the rear launch spot before the last salvo, the flywheel spinning (user, 2026-11-07: 2 s, then 1 s). */
-    public static double C_LAST_SALVO_WAIT_SEC = 1.0;
     public static double CROSS_FIELD_MAX_POWER = 0.85;
     public static double SLOW_IN_PER_S_PER_POWER = 40.0;
 }

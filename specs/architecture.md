@@ -199,7 +199,7 @@ No behavior the drivers can see changes.
 | Queued launch, launch band, reject, pusher check, jam handling | in the tested build |
 | Target lock, auto-launch, hold position, reports, backup mode | in the tested build |
 | Hive Dash and Park Dash (hand-placed route points) | in the tested build; judged too slow to use as they are, and known to cut clearances fine at present speeds |
-| Solo, Daryl, Cybugs autos, as at Hartland | in the tested build |
+| Solo, Daryl, Cybugs (deleted 2026-12-07) autos, as at Hartland | in the tested build |
 | Solo with the launch grid, the launch-ready pusher and one launch spot (2026-11-19, 20) | ran in six matches at the Novi Qualifier |
 | Boomerang (2026-11-21) | ran in five playoff matches at the Novi Qualifier and finished every time; its launch spot moved 2 in afterwards, not run |
 | Daryl's new finish; Blaser's Gambit (2026-11-21) | each run three times on 2026-11-21 outside a match; Daryl finished once, Blaser's Gambit has not finished its actions |
