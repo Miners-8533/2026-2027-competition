@@ -115,6 +115,7 @@ These prefixes are relied on by the analysis tools, so they are part of the inte
 | `INTAKE`, `FLYWHEEL` | mode changes, current stretches, encoder lost and back |
 | `ELEMENTS`, `COUNTER` | slot count changes, stored baselines, the once-a-second empty-track health line |
 | `POSITION PASS`, `POSITION STEP`, `POSITION RESULT` | the Track Sensor Position Study ([support-opmodes.md](support-opmodes.md) section 3.2): a pass's start and end (per sensor: from where the pollen was seen, its edge, the seen width), one line per stop (the arm angle measured, its target, which sensors see the pollen, the raw readings of all four), and the pass's result (the GAP and the angles of CS1 to CS3, and where CS4 saw the arm). `tools/logs/load_fit.py positions` reads the `POSITION STEP` lines |
+| `TR` | one short line for EVERY read of a track sensor (from 2026-12-07, `Mechanisms.TRACK_READ_LOG`; every opmode with the mechanisms, and the Mixed Salvo Test; built, not run on the robot): `TR <sensor 1 to 4> <slot letter> <red> <green> <blue> <alpha> <distance cm> <arm deg> [s or f]`. The three colour shares and the alpha are in thousandths; the arm angle is the one of the column `pusher_deg` (`-` when not known); `s` marks a read in a sweep and `f` a read of CS4 at its 25 ms rate ([element-counting.md](element-counting.md) section 1.1). For example `TR 4 P 262 441 297 193 2.41 31.2 f`. About 25 lines a second, about 45 bytes each; no extra sensor read. A `TRACK READ log` line at the start gives the format and the sweep settings. This is the data for trying any way of working out the load on the logs afterwards |
 | `TRACK RAW` | the raw readings behind the slot text (from 2026-12-07, `Mechanisms.TRACK_RAW_LOG`; every opmode with the track sensors): one line at every change of the slot text, and one a second while a sensor reads OTHER or is lit but shown empty. Per sensor: letter, colour shift, alpha, distance, the three colour shares, and `lit` while its presence test is on; with the load string and the arm angle. Before this a TeleOp log held no raw value of an occupied sensor |
 | `CS5 ENTRY`, `ENTRY` | each entry, FULL, resets, the thread's statistics and health |
 | `CS5 KIND` | the kind of an entry, with its color shares, total rise and number of color values, and the load order after it; `CS5 KIND OFF` when the color reads were given up for the run. The form of these lines, and of the load order on the `ENTRY COUNT` and `SALVO started` lines, is given in [element-counting.md](element-counting.md) section 2.8 |
@@ -261,7 +262,7 @@ Loop profile tables, settings changes between runs, sensor baseline health, laun
 
 ## 6. What is not logged
 
-Raw color sensor readings in match opmodes (only the classified slots and, when the track is empty, the color shifts); motor currents other than those named above.
+Motor currents other than those named above. (The raw readings of the track sensors are logged from 2026-12-07: the `TR` lines, section 1.6.)
 
 ## 7. Dashboard
 

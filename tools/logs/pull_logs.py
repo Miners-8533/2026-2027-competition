@@ -155,7 +155,8 @@ def summarize(lines):
             parts = line.split(",", 2)
             if len(parts) < 3:
                 continue
-            s["events"] += 1
+            if not parts[2].startswith("TR "):   # the line per track sensor read (2026-12-07, about 25 a second) is data, not an event
+                s["events"] += 1
             t = to_float(parts[1])
             if t == t:
                 s["duration_s"] = max(s["duration_s"], t)

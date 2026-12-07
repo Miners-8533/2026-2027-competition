@@ -321,6 +321,14 @@ public class Mechanisms {
      */
     public static boolean TRACK_RAW_LOG = true;
     public static double TRACK_RAW_STANDING_SEC = 1.0;
+    /**
+     * TRACK READ log lines (2026-12-07, user: gather the raw values in the competition TeleOp, so that any way of working out the load can be tried on the logs afterwards; built, NOT run on the robot): one short line for
+     * EVERY read of a track sensor, in every opmode with the mechanisms: "TR", the sensor, its slot letter, the colour shares and the alpha in thousandths, the distance, the arm angle (as the column pusher_deg) and a
+     * mark for a read in a sweep (ElementCounter.readLine). About 25 lines a second, about 45 bytes each; no extra sensor read. The TRACK RAW lines above stay (the PC tools read them). false turns it off.
+     * THE SWEEP (ElementCounter.SWEEP_READING): while a salvo or a reject runs, and during the arm's ready move before a launch (the pre-ready move, and a position move while a launch is queued), the counter reads a
+     * sensor on every loop, CS4 on every second read, and CS4 measures its colour every 25 ms: the load slides past CS4 then, which is a second look at what was held.
+     */
+    public static boolean TRACK_READ_LOG = true;
     public static double BEAM_THREAD_POLL_MS = 15.0;
     public static boolean BEAM_THREAD_PAUSE_IN_SALVO = true;
     public static double BEAM_THREAD_STATS_SEC = 30.0;
@@ -449,6 +457,8 @@ public class Mechanisms {
     private final List<String> prevWarnings = new ArrayList<>();
     private int prevCount = -1;
     private String trackRawLast = "";
+    private long trackReadSeq = -1L;
+    private boolean cs4RateProblemLogged = false;
     private final ElapsedTime trackRawClock = new ElapsedTime();
     private Pusher.State prevPusherState = null;
     private Intake.Mode prevIntakeMode = null;
@@ -1205,6 +1215,7 @@ public class Mechanisms {
         checkPending = false;
         if (intake != null) intake.setMode(Intake.Mode.OFF);
         if (feedWheel != null) feedWheel.stop();
+        if (counter != null) counter.setSweep(false);   // CS4 back to its usual colour rate
         if (flywheel != null) flywheel.stop();
         if (pusher != null) pusher.stopNow();
         RunLog.event("STOP ALL: the intake, the flywheel and the pusher are off (the opmode is ending)");
@@ -1549,8 +1560,17 @@ public class Mechanisms {
                 counter.setArmNear(angle <= ARM_NEAR_AHEAD_DEG || angle >= 360.0 - ARM_NEAR_BEHIND_DEG);
             }
             long profiledCounter = LoopProfiler.start();
+            counter.setSweep(salvoActive || rejectActive || preReadyMoving || (launchQueued && pusher != null && pusher.isPositionMoveActive()));   // the load slides past CS4: read CS4 more often (a hub write at a change)
             counter.update();
             LoopProfiler.stop("mech.counter", profiledCounter);   // one color sensor read every READ_PERIOD_MS, so the maximum is the read
+            if (TRACK_READ_LOG && counter.readSeq() != trackReadSeq) {   // a line for the read just made
+                trackReadSeq = counter.readSeq();
+                RunLog.event(counter.readLine(pusher != null && pusher.isCalibrated() ? pusher.getAngleDeg() : Double.NaN));
+            }
+            if (!cs4RateProblemLogged && counter.cs4RateProblem() != null) {
+                cs4RateProblemLogged = true;
+                RunLog.event("SWEEP READING: the colour rate of CS4 could not be set (" + counter.cs4RateProblem() + "): CS4 stays as it was, the rest of the sweep reading goes on");
+            }
             if (counterOverride) {
                 warn(WarningCode.COUNTER_OVERRIDE, "COUNTER OVERRIDE: no 4-element stop and no element warnings; the intake runs until you turn it off");
             } else if (!counter.isValid()) {
@@ -1611,6 +1631,10 @@ public class Mechanisms {
         if (counter != null && !baselinesLogged) {
             baselinesLogged = true;
             RunLog.event("COUNTER baselines: " + ElementCounter.describeBaselines() + " | presence ON at shift " + ElementCounter.COLOR_SHIFT_ON + ", OFF below " + ElementCounter.COLOR_SHIFT_OFF);
+            RunLog.event(String.format(Locale.US, "TRACK READ log %s: TR <sensor> <letter> <red> <green> <blue> <alpha> (thousandths) <distance cm> <arm deg> [s = a read in a sweep, f = CS4 at 25 ms] | sweep reading %s",
+                    TRACK_READ_LOG ? "ON" : "off", !ElementCounter.SWEEP_READING ? "off"
+                            : String.format(Locale.US, "ON in a salvo, a reject and the arm's ready move: a read every %.0f ms (0 = every loop), CS4 one read in %d, CS4's colour every %s",
+                                    ElementCounter.SWEEP_READ_PERIOD_MS, Math.max(2, ElementCounter.SWEEP_CS4_EVERY), ElementCounter.CS4_FAST_IN_SWEEP ? "25 ms" : "100 ms (as always)")));
         }
         if (counter != null && HEALTH_LOG_SEC > 0.0 && counter.isValid() && !counterOverride && !counter.isFrozen() && counter.count() == 0 && healthTimer.seconds() >= HEALTH_LOG_SEC) {
             healthTimer.reset();
@@ -2582,12 +2606,12 @@ public class Mechanisms {
     }
 
     /** The column names of {@link #sampleRow()}, for {@link RunLog#setSampler}. */
-    public static final String SAMPLE_COLUMNS = "setpoint,fly_target,fly_vel,fly_ready,pusher_state,pusher_deg,pusher_vel,pusher_amps,intake_mode,ramp,count,slots,launch,warnings,overrides,check,fly_power,fly_amps,pusher_lock,pusher_hold,intake_amps,cs5_entries,cs5_held,cs5_full,cs5_prox,cs5f,launched_total,cs5_load,beam_blocked,beam_count,cs5s,fly_pos,load_type,trk,trk_kinds,trk_state,gate,fly_jam,eject,mixed,pre_ready,keeper,aim_lock,beam_thr,beam_thr_raw,cs1_occ,cs1_raw,cs1_full,cs1_conf,full_now,full";
+    public static final String SAMPLE_COLUMNS = "setpoint,fly_target,fly_vel,fly_ready,pusher_state,pusher_deg,pusher_vel,pusher_amps,intake_mode,ramp,count,slots,launch,warnings,overrides,check,fly_power,fly_amps,pusher_lock,pusher_hold,intake_amps,cs5_entries,cs5_held,cs5_full,cs5_prox,cs5f,launched_total,cs5_load,beam_blocked,beam_count,cs5s,fly_pos,load_type,trk,trk_kinds,trk_state,gate,fly_jam,eject,mixed,pre_ready,keeper,aim_lock,beam_thr,beam_thr_raw,cs1_occ,cs1_raw,cs1_full,cs1_conf,full_now,full,pusher_power,feed_wheel";
 
     /** One log row of the mechanisms' state, from values already read this loop (no hub reads). */
     public String sampleRow() {
         String launch = launchQueued ? "queued" : salvoActive ? "salvo" : rejectActive ? "reject" : "idle";
-        return String.format(Locale.US, "%.0f,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%d,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%d,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s",
+        return String.format(Locale.US, "%.0f,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%d,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%d,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s",
                 lastSetpoint,
                 flywheel == null ? "" : String.format(Locale.US, "%.0f", flywheel.getTargetVelocity()),
                 flywheel == null ? "" : String.format(Locale.US, "%.0f", flywheel.getVelocity()),
@@ -2631,7 +2655,9 @@ public class Mechanisms {
                 beamThread == null || !beamThreadAnnounced ? "" : String.valueOf(beamThread.mergedCount()),
                 beamThread == null || !beamThreadAnnounced ? "" : String.valueOf(beamThread.count()),
                 cs1FlagAnnounced ? cs1Flag.columns() : ",,,",
-                FULL_BY_FIT ? (fullFast ? "1" : "0") : "", fullNow ? "1" : "0");
+                FULL_BY_FIT ? (fullFast ? "1" : "0") : "", fullNow ? "1" : "0",
+                pusher == null ? "" : String.format(Locale.US, "%.2f", pusher.getAppliedPower() + 0.0),
+                feedWheel == null ? "" : String.format(Locale.US, "%.2f", (FeedWheel.REVERSED ? -feedWheel.power() : feedWheel.power()) + 0.0));   // + toward the hold; + 0.0 so a stopped wheel reads 0.00 and not -0.00
     }
 
     public void log(Telemetry telemetry) {

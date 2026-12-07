@@ -195,7 +195,7 @@ There is no truth yet for what the robot really held: 29 hand-typed loads, hand 
 | **Video of matches** (the user, 2026-12-06) | to be taken; a view of the intake lets arrivals be counted |
 | **The beam break thread** | in the competition TeleOp's log from 2026-12-06 (15 ms; [element-counting.md](element-counting.md) section 2.9) |
 | **The CS1 full flag** | in the competition TeleOp's log from 2026-12-06 (section 2.9a there) |
-| **The salvo sweep** | an idea: the arm pushes the whole load past CS4 during a salvo, so the log already holds a scan of every launched load ([idea-queue.md](idea-queue.md) item 11). Waits for the video |
+| **The salvo sweep** | an idea: the arm pushes the whole load past CS4 during a salvo, so the log already holds a scan of every launched load ([idea-queue.md](idea-queue.md) item 11). From 2026-12-07 CS4 is read more often during the sweep and every read is logged raw ([element-counting.md](element-counting.md) section 1.1; built, not run on the robot); the tool that reads the load from it is not built. Waits for the video |
 
 ### 7.1 The load fit: a PC replay, not on the robot (2026-12-07)
 

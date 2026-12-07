@@ -37,6 +37,7 @@ The rest of this section was measured with `CS2` in this place, between `CS1` an
 
 - Each gives color (red, green, blue, and a brightness called alpha) and a distance.
 - With the SDK's standard settings a sensor produces a new value only every 100 ms, and one read takes about 13 ms. Reading all four in one loop would cost about 54 ms, so they must be read one at a time.
+- The 100 ms is how often a colour measurement is made, not how long it takes: the SDK's 16-bit resolution is a 25 ms exposure. Asking for a measurement every 25 ms therefore gives the same values four times as often (SDK 12.0.0 sources, `BroadcomColorSensor.Parameters`). `CS4` is put at 25 ms while the arm sweeps the load past it, from 2026-12-07 (built, not run on the robot).
 - The sensor's hardware gain is fixed at 3x; the software gain is 1.0 (a higher value only clips bright readings).
 - `CS1` to `CS3` look at a near wall of the track. Brightness and distance change little when an element arrives, so **color is the reliable cue**, judged against each sensor's own empty reading.
 

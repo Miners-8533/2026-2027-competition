@@ -1,6 +1,8 @@
 package org.firstinspires.ftc.teamcode.subsystems;
 
 import com.acmerobotics.dashboard.config.Config;
+import com.qualcomm.hardware.broadcom.BroadcomColorSensor;
+import com.qualcomm.hardware.broadcom.BroadcomColorSensorImpl;
 import com.qualcomm.robotcore.hardware.ColorSensor;
 import com.qualcomm.robotcore.hardware.DistanceSensor;
 import com.qualcomm.robotcore.hardware.HardwareMap;
@@ -10,6 +12,7 @@ import com.qualcomm.robotcore.hardware.NormalizedRGBA;
 import org.firstinspires.ftc.robotcore.external.Telemetry;
 import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 
+import java.lang.reflect.Method;
 import java.util.Arrays;
 
 /**
@@ -35,6 +38,7 @@ import java.util.Arrays;
  * goes up; COUNT_FULL_STABLE_MS when it reaches CAPACITY, so four are certain before the intake stops; COUNT_FALL_STABLE_MS when it goes down), because the end sensor flickers
  * for about a second while an element moves. A fourth element is reported about 1.3 s after it is first seen (COUNT_FULL_STABLE_MS is 1000 since 2026-11-04, was 500: of the 111 stretches with all four sensors lit on 2026-11-03, 79 lasted 0.5 s or more and 59 lasted 1.0 s or more). If a sensor has not been read for STALE_MS the
  * counter is not {@link #isValid() valid}, and callers should not act on it.
+ * In a SWEEP ({@link #setSweep}, 2026-12-07: a salvo, a reject, the arm's ready move) the order changes: one read on every loop, CS4 on every second one, and CS4 measures its colour every 25 ms.
  *
  * The EMPTY baseline is the table below (first measured 2026-10-31 with the track empty; each sensor re-measured since, the last on 2026-12-05: the dates are at the table). Lighting changes the empty readings,
  * so re-measure it in the pit with ColorSensorsTest (A, with the track empty) and copy the BASELINE line into the table.
@@ -111,6 +115,19 @@ public class ElementCounter {
      * catches what is left. false: it counts as before.
      */
     public static boolean LONE_CS3_OTHER_RULE = true;
+    /**
+     * SWEEP READING (2026-12-07, user: a second check of what was held, from what slides past CS4 in a salvo; built, NOT run on the robot). While the owner says a sweep is on ({@link #setSweep}: a salvo, a reject, the
+     * arm's ready move before a launch) a sensor is read every SWEEP_READ_PERIOD_MS (0: on every loop) in place of READ_PERIOD_MS, and CS4 takes one of every SWEEP_CS4_EVERY reads (2: CS4, CS1, CS4, CS2, CS4, CS3; never
+     * under 2, so CS1 to CS3 are still read and the counter stays valid). Before, CS4 was read every 160 to 240 ms: at the arm's 320 deg/s that is 50 to 75 deg between reads, about one pollen (57.5 deg), and the
+     * sweep showed only the order of the kinds in a slow mixed salvo. With CS4_FAST_IN_SWEEP CS4 also measures its colour every 25 ms during the sweep, in place of the SDK's 100 ms (the resolution stays the SDK's
+     * 16 bit, which is a 25 ms exposure either way, so the brightness scale and the baseline do not change; the proximity, and with it the distance, is not touched). The rate is set by reflection, as for CS5
+     * (EntryCounter); if that fails CS4 stays at 100 ms and {@link #cs4RateProblem} says why. Nothing in the count, the slots or the rules changes: this is for the log (Mechanisms.TRACK_READ_LOG). SWEEP_READING false:
+     * the reads are as before at all times.
+     */
+    public static boolean SWEEP_READING = true;
+    public static int SWEEP_CS4_EVERY = 2;
+    public static double SWEEP_READ_PERIOD_MS = 0.0;
+    public static boolean CS4_FAST_IN_SWEEP = true;
 
     /** Pollen: green at least this many times blue (a dim or far pollen reads about 1.5; the empty views read 1.25-1.45), modest red. */
     public static double POLLEN_MIN_GREEN_OVER_BLUE = 1.5;
@@ -196,6 +213,12 @@ public class ElementCounter {
     private long countIgnoredUntilNs = 0L;
     private int nextSensor = 0;
     private long lastReadNs = 0L;
+    private boolean sweep = false, cs4Fast = false;
+    private int sweepTurn = 0;
+    private int lastRead = -1;
+    private long readSeq = 0L;
+    private Method lsRate = null;
+    private String cs4RateProblem = null;
     private int stableCount = 0;
     private int rawCount = 0;
     private long rawSinceNs = 0L;
@@ -258,10 +281,19 @@ public class ElementCounter {
     /** Call once per loop. Reads at most one sensor, and only every READ_PERIOD_MS. */
     public void update() {
         long now = System.nanoTime();
-        if ((now - lastReadNs) / 1e6 >= READ_PERIOD_MS) {
+        if ((now - lastReadNs) / 1e6 >= (sweep ? SWEEP_READ_PERIOD_MS : READ_PERIOD_MS)) {
             lastReadNs = now;
-            readSensor(nextSensor, now);
-            nextSensor = (nextSensor + 1) % N;
+            int i;
+            if (sweep && sweepTurn++ % Math.max(2, SWEEP_CS4_EVERY) == 0) {
+                i = ARM_SENSOR;   // a sweep: CS4 has its own turns
+            } else {
+                if (sweep && nextSensor == ARM_SENSOR) nextSensor = (nextSensor + 1) % N;   // ... and is left out of the cycle of the other three
+                i = nextSensor;
+                nextSensor = (nextSensor + 1) % N;
+            }
+            readSensor(i, now);
+            lastRead = i;
+            readSeq++;
         }
         if (frozen) return;   // the pusher lock: the sensors are still read (and logged) but the count stays where it was
         // the count changes only after the raw count has been steady for the COUNT_RISE / FULL / FALL_STABLE_MS of its direction
@@ -304,6 +336,68 @@ public class ElementCounter {
         if (slot[i] == Slot.OTHER && POLLEN_RELAXED_CS1_TO_CS3 && i != ARM_SENSOR && shareG >= POLLEN_RELAXED_GREEN_OVER_BLUE * shareB && shareR <= POLLEN_MAX_RED) {
             slot[i] = Slot.POLLEN;   // a pollen just under the usual green/blue limit (squeezed beside a nectar)
         }
+    }
+
+    /**
+     * SWEEP READING on or off (see SWEEP_READING): call every loop with whether the arm is sweeping the load past CS4. A change costs one hub write (CS4's colour rate) when CS4_FAST_IN_SWEEP is on.
+     */
+    public void setSweep(boolean on) {
+        boolean want = on && SWEEP_READING;
+        if (want == sweep) return;
+        sweep = want;
+        sweepTurn = 0;
+        setCs4Fast(want && CS4_FAST_IN_SWEEP);
+    }
+
+    /** CS4's colour measurement rate: 25 ms (fast) or the SDK's 100 ms, at the SDK's own resolution. After a failure it is not tried again. */
+    private void setCs4Fast(boolean fast) {
+        if (fast == cs4Fast || cs4RateProblem != null) return;
+        try {
+            if (!(color[ARM_SENSOR] instanceof BroadcomColorSensorImpl)) throw new IllegalStateException("CS4 is not a REV Color Sensor V3");
+            if (lsRate == null) {
+                lsRate = BroadcomColorSensorImpl.class.getDeclaredMethod("setLSRateAndRes", BroadcomColorSensor.LSResolution.class, BroadcomColorSensor.LSMeasurementRate.class);
+                lsRate.setAccessible(true);
+            }
+            lsRate.invoke(color[ARM_SENSOR], BroadcomColorSensor.Parameters.lightSensorResolution, fast ? BroadcomColorSensor.LSMeasurementRate.R25ms : BroadcomColorSensor.LSMeasurementRate.R100ms);
+            cs4Fast = fast;
+        } catch (Exception e) {
+            cs4RateProblem = String.valueOf(e);
+        }
+    }
+
+    /** Null, or why CS4's colour rate could not be changed (it then stays where it was). */
+    public String cs4RateProblem() {
+        return cs4RateProblem;
+    }
+
+    /** True while the sweep reading is on. */
+    public boolean isSweep() {
+        return sweep;
+    }
+
+    /** Goes up by one with every sensor read (the owner logs a line per read). */
+    public long readSeq() {
+        return readSeq;
+    }
+
+    /**
+     * The read just made, as one short log line: "TR", the sensor (1 to 4), its slot letter, the red, green and blue shares and the alpha in thousandths, the distance in cm, the arm angle given (the caller's, as the
+     * sample column pusher_deg; "-" when unknown), then "s" for a read in a sweep or "f" for CS4 at its 25 ms rate. For example "TR 4 P 262 441 297 193 2.41 31.2 f". Empty before the first read.
+     */
+    public String readLine(double armDeg) {
+        int i = lastRead;
+        if (i < 0) return "";
+        StringBuilder s = new StringBuilder(48);
+        s.append("TR ").append(i + 1).append(' ').append(symbol(slot[i]))
+                .append(' ').append(Math.round(lastShares[i][0] * 1000.0)).append(' ').append(Math.round(lastShares[i][1] * 1000.0)).append(' ').append(Math.round(lastShares[i][2] * 1000.0))
+                .append(' ').append(Math.round(lastAlpha[i] * 1000.0)).append(' ');
+        if (Double.isNaN(lastDist[i])) s.append('-');
+        else s.append(Math.round(lastDist[i] * 100.0) / 100.0);
+        s.append(' ');
+        if (Double.isNaN(armDeg)) s.append('-');
+        else s.append(Math.round(armDeg * 10.0) / 10.0);
+        if (sweep) s.append(i == ARM_SENSOR && cs4Fast ? " f" : " s");
+        return s.toString();
     }
 
     private boolean isElement(int i) {

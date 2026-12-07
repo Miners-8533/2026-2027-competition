@@ -17,6 +17,7 @@ import org.firstinspires.ftc.teamcode.subsystems.FeedWheel;
 import org.firstinspires.ftc.teamcode.subsystems.Flywheel;
 import org.firstinspires.ftc.teamcode.subsystems.FlywheelPosition;
 import org.firstinspires.ftc.teamcode.subsystems.Intake;
+import org.firstinspires.ftc.teamcode.subsystems.Mechanisms;
 import org.firstinspires.ftc.teamcode.subsystems.MixedSalvo;
 import org.firstinspires.ftc.teamcode.subsystems.Pusher;
 import org.firstinspires.ftc.teamcode.subsystems.PusherCheck;
@@ -163,6 +164,7 @@ public class MixedSalvoTest extends LinearOpMode {
     private final ElapsedTime waitClock = new ElapsedTime();
     private double nectarSeenSince = Double.NaN;
     private String lastStack = "", pendingStack = "";
+    private long trackReadSeq = -1L;
     private String steadySensed = "", pendingSensed = "";
     private final ElapsedTime sensedClock = new ElapsedTime();
     private int badCount = 0;
@@ -395,7 +397,12 @@ public class MixedSalvoTest extends LinearOpMode {
             if (counter != null) {
                 double angle = pusher.getAngleDeg();
                 counter.setArmNear(angle <= ARM_NEAR_DEG || angle >= 360.0 - ARM_NEAR_DEG);
+                counter.setSweep(salvo.isActive());   // 2026-12-07: the sweep reading and a TR line per read, as in the match opmodes (ElementCounter.SWEEP_READING), here with the typed labels as the truth
                 counter.update();
+                if (Mechanisms.TRACK_READ_LOG && counter.readSeq() != trackReadSeq) {
+                    trackReadSeq = counter.readSeq();
+                    RunLog.event(counter.readLine(angle));
+                }
                 // a change of the track's stack is logged once it has read the same for STACK_STEADY_SEC (CS2 and CS3 flicker), with each sensor's readings against its baseline
                 String stack = counter.isValid() ? counter.slotsCompact() : "";
                 if (!stack.equals(pendingStack)) {
@@ -921,6 +928,7 @@ public class MixedSalvoTest extends LinearOpMode {
             intake.update();
         }
         if (feedWheel != null) feedWheel.stop();
+        if (counter != null) counter.setSweep(false);   // CS4 back to its usual colour rate
         fly.setTargetVelocity(0.0);
         fly.update();
         fly.setControlModeOverride(null);

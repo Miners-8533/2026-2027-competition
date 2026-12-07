@@ -44,6 +44,12 @@ Sensor physics and measured signatures: [robot_design/sensors.md](../robot_desig
 ### 1.1 Reading
 
 - **One sensor is read every 40 ms**, in rotation, and never more than one per loop. A full refresh of the four takes about 160 ms, and more when the loop itself is longer than 40 ms (three sensors and about 120 ms while CS2 was on the feed ramp, 2026-11-18 to 2026-12-05). (Each read blocks about 13 ms and the sensors only produce a new value every 100 ms.)
+- **In a sweep the order changes** (`ElementCounter.SWEEP_READING`, 2026-12-07, the user; built, not run on the robot). A sweep is a salvo, a reject, or the arm's ready move before a launch (the pre-ready move, or a position move while a launch is queued): the load then slides past CS4, which is a second look at what was held ([load.md](load.md) section 7). The owner says when (`setSweep`); the Mixed Salvo Test does the same during its salvo. In a sweep:
+  - a sensor is read on every loop (`SWEEP_READ_PERIOD_MS` 0), not every 40 ms;
+  - CS4 takes every second read (`SWEEP_CS4_EVERY` 2): CS4, CS1, CS4, CS2, CS4, CS3. CS1 to CS3 are still read about every 0.2 s, so the counter stays valid;
+  - CS4 measures its colour every 25 ms in place of the SDK's 100 ms (`CS4_FAST_IN_SWEEP`). The resolution stays the SDK's 16 bit, a 25 ms exposure at either rate, so the brightness scale and the stored empty reading do not change; the proximity and the distance are not touched. The rate is set by reflection, as for CS5; if that fails CS4 stays at 100 ms and a `SWEEP READING` line says why. It is set back when the sweep ends and when the opmode stops.
+  - Why: the arm sweeps at about 320 deg/s, so a pollen is under CS4 for about 0.18 s. Read every 160 to 240 ms, CS4 saw about one value per pollen; now about one every 60 to 80 ms (20 to 25 deg of arm travel).
+  - Nothing in the count, the slots or the rules changes. The cost is up to about 5 ms a loop during the sweep, and one hub write at its start and end.
 - The counter is **valid** only while every sensor has been read within the last 1 s. Callers must not act on it otherwise.
 - The four track sensors CS1 to CS4 must be configured, or the counter does not exist (CS2 is needed again since 2026-12-05).
 
@@ -129,6 +135,7 @@ To catch a stale baseline, while the track reads empty the coordinator logs the 
 | Name | Value |
 |---|---|
 | Read period | 40 ms |
+| In a sweep: read period / CS4's share of the reads / CS4's colour rate | every loop / one in 2 / 25 ms (`SWEEP_READING` on, `CS4_FAST_IN_SWEEP` on) |
 | Stale after | 1000 ms |
 | Presence debounce | 150 ms |
 | Count steady: rise / full / fall | 150 / 1000 / 300 ms |
