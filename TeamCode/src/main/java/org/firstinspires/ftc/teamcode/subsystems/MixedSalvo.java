@@ -128,7 +128,7 @@ public class MixedSalvo {
     private List<FlywheelPosition.Element> order = new ArrayList<>();
     private List<Group> groups = new ArrayList<>();
     private int group = 0;
-    private double holdTicks = 0.0, moveTimeoutBefore = 0.0;
+    private double holdTicks = 0.0;
     private boolean settledSeen = false, lastStopPassed = false;
     private final ElapsedTime waitClock = new ElapsedTime(), settledClock = new ElapsedTime(), runClock = new ElapsedTime(), moveClock = new ElapsedTime(), lowClock = new ElapsedTime();
     private double moveFromDeg = 0.0, flyBefore = 0.0, flyLowest = 0.0, seconds = Double.NaN;
@@ -207,8 +207,7 @@ public class MixedSalvo {
         order = new ArrayList<>(load);
         groups = plan(order);
         holdTicks = pusher.getNearestHoldTicks();
-        moveTimeoutBefore = Pusher.MOVE_TIMEOUT_S;
-        Pusher.MOVE_TIMEOUT_S = Math.max(Pusher.MOVE_TIMEOUT_S, MOVE_TIMEOUT_SEC);
+        pusher.setMoveTimeoutFloor(MOVE_TIMEOUT_SEC);   // on this Pusher, not the static MOVE_TIMEOUT_S (a crash before finish() left the static raised for every later opmode)
         StringBuilder plan = new StringBuilder();
         for (int g = 0; g < groups.size(); g++) {
             Group gr = groups.get(g);
@@ -252,7 +251,7 @@ public class MixedSalvo {
         elements.finish("MIXED SALVO");
         state = end;
         result = text;
-        Pusher.MOVE_TIMEOUT_S = moveTimeoutBefore;
+        pusher.setMoveTimeoutFloor(0.0);
         RunLog.event("MIXED SALVO " + (end == State.DONE ? "DONE" : "FAILED") + ": " + text);
     }
 
@@ -319,7 +318,10 @@ public class MixedSalvo {
             RunLog.event(String.format(Locale.US, "MIXED SALVO early flip: the arm is at %.1f deg, %.1f short of the group %d stop (%.0f); the servo goes to %s and the flywheel to %.0f ticks/s now (flywheel %.0f)",
                     turned(), gr.stopDeg - turned(), group + 1, gr.stopDeg, next, target, vel));
         }
-        boolean low = vel < STALL_FRACTION * ownTarget;
+        // 2026-12-07 (code review): no stall test without a speed reading. With the encoder lost (or the open-loop override) the speed reads about 0 while the wheel runs at a fixed power, and every mixed
+        // salvo ended here 0.12 s into its first move as "STALLED"; the start gate above already makes the same exception.
+        boolean speedRead = !fly.isOpenLoop() && !fly.isEncoderLost();
+        boolean low = speedRead && vel < STALL_FRACTION * ownTarget;
         if (low && !wasLow) lowClock.reset();
         wasLow = low;
         if (low && lowClock.seconds() >= STALL_SEC) {
@@ -330,8 +332,14 @@ public class MixedSalvo {
         if (pusher.isPositionMoveActive()) return;
         RunLog.event(String.format(Locale.US, "MIXED SALVO group %d (%s) moved %.1f to %.1f deg in %.2f s (%s) | flywheel before %.0f, lowest %.0f (DIP %.0f), now %.0f of %.0f",
                 group + 1, gr.type, moveFromDeg, turned(), moveClock.seconds(), pusher.getLastResult(), flyBefore, flyLowest, flyBefore - flyLowest, vel, target));
+        double lastExit = predictedExitDeg(order, gr.last);
         if (pusher.isStalled()) {
             finish(State.FAILED, "the pusher faulted: " + pusher.getLastResult());
+        } else if (turned() < lastExit) {
+            // 2026-12-07 (code review): a move that ended short of the predicted exit of its group's last element has not launched the group (a jam: the position move ends 0.6 s after its profile
+            // arrives, as TIMED OUT, which is neither a fault nor a give-up). Before, the next group went on with the other type's position and speed, and a last group ended as DONE.
+            finish(State.FAILED, String.format(Locale.US, "the arm stopped at %.1f deg past the HOLD, short of the predicted exit (%.0f) of element %d, the last of group %d of %d (%s): %s", turned(), lastExit, gr.last + 1, group + 1, groups.size(), gr.type,
+                    pusher.getLastResult()));
         } else if (lastGroup) {
             finish(State.DONE, String.format(Locale.US, "load %s, %d type change(s), %s from the first move to the last element's stop, arm now %.1f deg past the HOLD", letters(order), groups.size() - 1,
                     Double.isNaN(seconds) ? "last stop not reached" : String.format(Locale.US, "%.2f s", seconds), turned()));

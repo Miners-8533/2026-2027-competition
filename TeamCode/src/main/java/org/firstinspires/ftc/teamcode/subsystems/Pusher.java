@@ -270,6 +270,7 @@ public class Pusher {
     private boolean pidLastTimedOut = false, pidLastEndedClose = false;
     private boolean lockSeek = false;   // the SEEK in progress is the lock (startLock): the only seek the jam resolution backs off
     private boolean gaveUp = false;   // the last move timed out (MOVE_TIMEOUT_S): the arm stays where it is until the next move is commanded
+    private double moveTimeoutFloorS = 0.0;   // setMoveTimeoutFloor: a move may take at least this long before it is given up (0 = MOVE_TIMEOUT_S alone)
     private String faultReason = "";
     private double progressBest = Double.NEGATIVE_INFINITY;
     private double moveStartTicks = 0.0;
@@ -387,6 +388,14 @@ public class Pusher {
 
     public boolean isStalled() {
         return state == State.STALLED;
+    }
+
+    /**
+     * A move is given up after MOVE_TIMEOUT_S or this many seconds, whichever is longer; 0 = MOVE_TIMEOUT_S alone. For a caller whose moves are long (a mixed salvo). It belongs to this Pusher, so it ends
+     * with the opmode (2026-12-07, code review: the mixed salvo raised the static MOVE_TIMEOUT_S and put it back when it finished, which a crash in between left raised for every later opmode).
+     */
+    public void setMoveTimeoutFloor(double seconds) {
+        moveTimeoutFloorS = Math.max(0.0, seconds);
     }
 
     /** True after a move gave up (took longer than MOVE_TIMEOUT_S): the arm was left where it is, with no nudge to HOLD, until a new move starts. */
@@ -915,7 +924,7 @@ public class Pusher {
     /** metricDeg must INCREASE as the move succeeds. Faults if it stops gaining. */
     private void monitorProgress(double metricDeg) {
         if (!FAULTS_ENABLED) {
-            if (moveTimer.seconds() > MOVE_TIMEOUT_S) {
+            if (moveTimer.seconds() > Math.max(MOVE_TIMEOUT_S, moveTimeoutFloorS)) {
                 lastResult = String.format("%s gave up after %.2f s without finishing (no fault: faults are off): travelled %.0f deg", state, moveTimer.seconds(),
                         Math.abs(getUnwrappedTicks() - moveStartTicks) * 360.0 / TICKS_PER_REV);
                 pendingSettle = false;

@@ -117,6 +117,13 @@ public class Mechanisms {
     public static boolean FLY_JAM_RECOVERY_ENABLED = true;
     public static double FLY_JAM_SPEED = 150.0;
     public static double FLY_JAM_DETECT_SEC = 0.30;
+    /**
+     * A jam also needs this motor current, amps (0 = no current condition, as before 2026-12-07). A wheel that is really stopped at full power draws the stall current; a wheel that still spins while its
+     * ENCODER has stopped reading (the same speed reading of 0) draws little, and reversing it is wrong: that case is left to the flywheel's own encoder-lost test (Flywheel.LOST_DETECT_SEC). From the four
+     * jams in the logs of 2026-12-05 (21:29 and 21:57): 9.0 to 10.3 A once stopped (6.8 to 7.8 while still slowing down); at full power above 800 ticks/s the highest reading in those runs was 6.9 A and at
+     * 1400 ticks/s 4.6 A. Code review 2026-12-07, not run on the robot.
+     */
+    public static double FLY_JAM_MIN_AMPS = 6.0;
     public static double FLY_JAM_UP_SPEED = 800.0;
     public static double FLY_JAM_UP_WINDOW_SEC = 2.5;
     public static double FLY_JAM_REVERSE_POWER = -0.35;
@@ -395,7 +402,7 @@ public class Mechanisms {
     private int flyJamTries = 0;
     private double flyJamUpT = -1e9;
     private final ElapsedTime flyJamClock = new ElapsedTime();
-    private boolean flyJamWindow = false;
+    private boolean flyJamWindow = false, flyJamLowAmpsLogged = false;
     private final ElapsedTime flyJamWindowClock = new ElapsedTime();
     private final LoadTracker tracker = new LoadTracker();   // what the track holds, in order, with a confidence per element (2026-12-05; replaces the instant letters in the TeleOp)
     private boolean trackerOn = false;
@@ -996,14 +1003,25 @@ public class Mechanisms {
         boolean stalled = flywheel.getTargetVelocity() > 500.0 && flywheel.getLastPower() >= 0.9 && v < FLY_JAM_SPEED && now - flyJamUpT < FLY_JAM_UP_WINDOW_SEC;
         if (!stalled) {
             flyJamWindow = false;
+            flyJamLowAmpsLogged = false;
             return;
         }
+        if (FLY_JAM_MIN_AMPS > 0.0) flywheel.requestCurrentRead();   // a fresh current with the next flywheel update, for the test below (the display's refresh is a few times a second)
         if (!flyJamWindow) {
             flyJamWindow = true;
             flyJamWindowClock.reset();
             return;
         }
         if (flyJamWindowClock.seconds() < FLY_JAM_DETECT_SEC) return;
+        if (FLY_JAM_MIN_AMPS > 0.0 && flywheel.getCurrentAmps() < FLY_JAM_MIN_AMPS) {   // no speed reading but no stall current either: the wheel is not held; it stays under watch (a current that rises is a jam after all)
+            if (!flyJamLowAmpsLogged) {
+                flyJamLowAmpsLogged = true;
+                RunLog.event(String.format(Locale.US, "FLYWHEEL speed reads %.0f of %.0f ticks/s at power %.2f for %.2f s but the motor draws only %.2f A (a jam draws %.1f or more): NOT handled as a jam, the wheel is not reversed; if the encoder has stopped reading, the encoder-lost test takes over",
+                        v, flywheel.getTargetVelocity(), flywheel.getLastPower(), flyJamWindowClock.seconds(), flywheel.getCurrentAmps(), FLY_JAM_MIN_AMPS));
+            }
+            return;
+        }
+        flyJamLowAmpsLogged = false;
         flyJamWindow = false;
         flyJamTries = 1;
         RunLog.event(String.format(Locale.US, "FLYWHEEL JAM: the speed is %.0f of %.0f ticks/s at power %.2f for %.2f s just after it was at speed (an element is wedged in the wheel; arm %.0f deg past the HOLD, %s): %s", v, flywheel.getTargetVelocity(), flywheel.getLastPower(), FLY_JAM_DETECT_SEC,
@@ -1626,6 +1644,12 @@ public class Mechanisms {
         boolean nectarModeOn = NECTAR_MODE && useLaunchMap && !speedSetByOpMode;
         boolean mixedUsable = MIXED_SALVO_ENABLED && mixedAllowed && mixed != null && nectarModeOn && flywheelPosition != null && flywheelPosition.isConfigured();
         trackerOn = LoadTracker.ENABLED && keeperAllowed && mixedAllowed && counter != null && counter.isValid();
+        // 2026-12-07 (code review): the launch-ready move belongs to a queued launch and readyMoving was cleared only inside the queued-launch block below and by the next launch request. A reject that cancelled
+        // the queued launch during the move left it set: the tracker stayed frozen with the old load (FULL and the intake stop with it), and the pre-ready move and the LoadKeeper stayed off, until the next launch.
+        if (readyMoving && !launchQueued) {
+            readyMoving = false;
+            RunLog.event("LAUNCH READY move dropped: the launch is no longer queued");
+        }
         if (trackerOn) {
             boolean trackerFrozen = (launchQueued && !gatePending) || preReadyMoving || salvoActive || rejectActive || manualCalibration || counterOverride || firmHold || readyMoving || rehoming || manualOuttake || lockState != LockState.NONE
                     || (pusherCheck != null && pusherCheck.isActive()) || keeper.isArmBusy() || (pusher != null && !pusher.isStopped());

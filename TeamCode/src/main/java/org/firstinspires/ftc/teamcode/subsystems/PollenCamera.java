@@ -221,7 +221,7 @@ public final class PollenCamera {
                 // a valid result without a color list (another pipeline type, or an older camera software): the result's own best target
                 Blob b = new Blob();
                 b.txDeg = r.getTxNC();
-                b.tyDeg = r.getTyNC();
+                b.tyDeg = sign * r.getTyNC();   // the same sign rule as the color results below (no effect while TY_UP_POSITIVE is true)
                 b.txCrossDeg = r.getTx();
                 b.tyCrossDeg = r.getTy();
                 b.area = r.getTa();

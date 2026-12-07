@@ -81,6 +81,8 @@ The subsections below are the competition TeleOp's additions of 2026-12-05 for a
 
 A load that holds both pollen and nectar is launched by `MixedSalvo`: the arm stops where the kind changes, and the position servo and the speed follow each element ([flywheel.md](flywheel.md) section on the position servo; [pusher.md](pusher.md)). Any other load, and a mixed load the salvo refuses, goes out in one sweep. Switch: `MIXED_SALVO_ENABLED`; only an opmode that calls `setMixedSalvoAllowed` gets it.
 
+A mixed salvo ends as failed, with the arm where it is and its elements taken to be still held, in three cases: the pusher faults; the flywheel reads under half its target for 0.12 s during a move (an element wedged in the wheel; not tested while the flywheel is in open loop or its encoder is lost, because the speed is not read then); or a move of the arm ends short of the predicted exit of its group's last element (2026-12-07, code review; built, not run on the robot; in the 229 group moves logged up to 2026-12-06 the arm ended 9.6 deg or more past that exit).
+
 ### 3.2 The launch gate
 
 A launch request does not fix the load at once. It waits until the load tracker's count has settled and every element is firm, and only then decides the load type, the servo position, the speed and whether it is a mixed salvo.
@@ -112,7 +114,7 @@ The operator's left bumper + A ([teleop.md](teleop.md)) empties the track as one
 
 ### 3.6 Flywheel jam recovery
 
-A flywheel driven at full power that reads under `FLY_JAM_SPEED` 150 ticks/s for `FLY_JAM_DETECT_SEC` 0.30 s, just after it was at speed, has an element wedged in it. The salvo stops with the arm where it is, the wheel coasts and then reverses (`FLY_JAM_REVERSE_POWER` -0.35 for 0.5 s). If the speed is not back after 0.9 s there is one stronger try, then a notice (the operator rejects). After a jam is freed, the elements the salvo did not launch go out by an automatic eject (`FLY_JAM_AUTO_EJECT`). The reverse direction and strength are untested guesses.
+A flywheel driven at full power that reads under `FLY_JAM_SPEED` 150 ticks/s for `FLY_JAM_DETECT_SEC` 0.30 s, just after it was at speed, and whose motor draws `FLY_JAM_MIN_AMPS` 6.0 A or more, has an element wedged in it. The current condition (2026-12-07, code review; built, not run on the robot) keeps a wheel that still spins with an encoder that has stopped reading from being reversed: that wheel draws little and is left to the flywheel's encoder-lost test. The four jams in the logs of 2026-12-05 drew 9.0 to 10.3 A once stopped. The salvo stops with the arm where it is, the wheel coasts and then reverses (`FLY_JAM_REVERSE_POWER` -0.35 for 0.5 s). If the speed is not back after 0.9 s there is one stronger try, then a notice (the operator rejects). After a jam is freed, the elements the salvo did not launch go out by an automatic eject (`FLY_JAM_AUTO_EJECT`). The reverse direction and strength are untested guesses.
 
 ## 4. Reject
 

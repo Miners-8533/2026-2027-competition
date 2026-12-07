@@ -63,6 +63,7 @@ public class LoadTracker {
         pendingCount = 0;
         lastT = Double.NaN;
         steady = true;
+        lastLogged = "";   // the next load is logged even when it reads the same as this one (an empty tracker logs nothing, so a count that came back in one step to the same letters left no line; 2026-12-07, code review)
     }
 
     /** One call per loop. t is the opmode's clock in seconds; frozen holds everything where it is. */

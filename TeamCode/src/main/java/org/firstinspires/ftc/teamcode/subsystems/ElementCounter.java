@@ -481,11 +481,15 @@ public class ElementCounter {
         return n >= 2 ? "NNN" : raw;
     }
 
-    /** One letter per sensor that holds something, first out first, as the sensors read it; an OTHER that the nectar edge rule or the lone CS3 rule says is not an element is left out (slotsCompact still shows it as O). */
+    /**
+     * One letter per sensor that holds something, first out first, as the sensors read it; an OTHER that the nectar edge rule or the lone CS3 rule says is not an element is left out, and so is an OTHER at CS4
+     * with the arm near (the arm's edge: the count leaves it out too, isElement; 2026-12-07, code review: it was a "?" here, one element more than the count). slotsCompact still shows each as O.
+     */
     public String rawLetters() {
         StringBuilder s = new StringBuilder();
         for (int i = N - 1; i >= 0; i--) {
             if (otherIsNotElement(i)) continue;
+            if (i == ARM_SENSOR && armNear && slot[i] == Slot.OTHER) continue;   // the edge of the arm in CS4's view, not an element
             switch (slot[i]) {
                 case POLLEN: s.append('P'); break;
                 case RED_NECTAR: case BLUE_NECTAR: s.append('N'); break;

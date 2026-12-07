@@ -119,6 +119,7 @@ public class Flywheel {
     private final ElapsedTime currentTimer = new ElapsedTime();
     private double velocity = 0.0;
     private double currentA = 0.0;
+    private boolean currentWanted = false;   // requestCurrentRead(): read the current with the next update
     // private double followerCurrentA = 0.0;   // fly_follow
     private double lastPower = 0.0;
 
@@ -451,7 +452,8 @@ public class Flywheel {
         }
         if (jamPhase == 0 && LOST_DETECT_ENABLED && !encoderLost && !openLoop && manualPower < 0.0) detectEncoderLost();
         else if (LOST_RECOVER_ENABLED && encoderLost && recoveries < LOST_MAX_RECOVERIES) detectRecovery();
-        if (currentTimer.milliseconds() > CURRENT_REFRESH_MS) {
+        if (currentWanted || currentTimer.milliseconds() > CURRENT_REFRESH_MS) {
+            currentWanted = false;
             currentA = motor.getCurrent(CurrentUnit.AMPS);
             // followerCurrentA = follower != null ? follower.getCurrent(CurrentUnit.AMPS) : 0.0;   // fly_follow
             currentTimer.reset();
@@ -493,9 +495,17 @@ public class Flywheel {
         return lastPower;
     }
 
-    /** Motor current as of the last refresh (a few times a second; for the display, not for control). */
+    /** Motor current as of the last refresh (a few times a second for the display; with the next update after {@link #requestCurrentRead}). */
     public double getCurrentAmps() {
         return currentA;
+    }
+
+    /**
+     * The next update() reads the motor current whatever the display's refresh time says (one more hub read in that loop). For the coordinator's flywheel jam test, which tells a stopped wheel (stall
+     * current) from a spinning wheel whose encoder has stopped reading (2026-12-07); asked only while the speed reads near 0 at full power.
+     */
+    public void requestCurrentRead() {
+        currentWanted = true;
     }
 
     public void log(Telemetry telemetry) {
