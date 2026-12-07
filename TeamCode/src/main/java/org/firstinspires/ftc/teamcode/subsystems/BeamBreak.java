@@ -28,6 +28,12 @@ public final class BeamBreak {
     public static String DEVICE_NAME = "beamBreak";
     /** True if a broken beam (an element in it) reads HIGH. NOT VERIFIED on the robot. */
     public static boolean BLOCKED_IS_HIGH = false;
+    /**
+     * The BEAM THREAD's count (BeamThread, 2026-12-06; built, NOT run in the TeleOp): a block that starts less than this many milliseconds after the last one ended is the SAME element (the beam flickers at an element's
+     * edge: 3 to 7 ms blocks right beside a real 30 to 45 ms pass). Measured on the 29 labelled loads of the Mixed Salvo Tests of 2026-12-05 (109 elements, hand fed, robot standing): every block counted gave 16 loads right,
+     * 11 high, 2 low; merged at 60 ms 21 right, 6 high, 2 low. 0 = every block counts.
+     */
+    public static double THREAD_MERGE_GAP_MS = 60.0;
 
     private final DigitalChannel channel;
     private boolean initialized = false;

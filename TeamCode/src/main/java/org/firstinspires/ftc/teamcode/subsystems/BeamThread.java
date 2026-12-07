@@ -18,6 +18,9 @@ import java.util.regex.Pattern;
  * (LynxGetSingleDIOInputCommand to the module and pin named in the channel's connection info), so it never touches the bulk cache the main loop's reads share and every read is a fresh one; if that cannot be set up it falls back to channel.getState(), which
  * the bulk cache answers, and says so. The once-per-loop {@link BeamBreak} keeps counting beside it, so the two can be compared. The study's own copy (IntakeCountStudy.BeamThread) is unchanged.
  * Each read is one hub command (1 to 3 ms): {@link #setPaused} stops the reads (the arm moves and the flywheel is held with no element entering, so nothing needs counting then).
+ *
+ * 2026-12-06 (the competition TeleOp reads it through Mechanisms, logged only): {@link #mergedCount} counts blocks less than BeamBreak.THREAD_MERGE_GAP_MS apart as one element, and {@link #touch} is the way a coordinator
+ * runs it: the first touch starts the thread and it ends by itself when the touches stop (the opmode ended), so no opmode has to remember to stop it. The opmodes that call {@link #start} and {@link #stop} themselves are unchanged.
  */
 public final class BeamThread implements Runnable {
     private static final int RING = 4096;
@@ -35,7 +38,10 @@ public final class BeamThread implements Runnable {
     private long evDropped = 0L;
     private volatile boolean running = true;
     private volatile boolean paused = false;
-    private volatile int count = 0;
+    private volatile int count = 0, merged = 0;
+    private long lastClearNs = 0L;                   // when the beam last went clear (the thread), for the merged count
+    private volatile long lastTouchNs = 0L;          // 0: not run by touch(), the thread ends only on stop()
+    private static final long TOUCH_EXIT_NS = 1_500_000_000L;
     private volatile boolean blockedNow = false;
     private volatile long samples = 0L, errors = 0L, late = 0L;
     private volatile double sumGapMs = 0.0, maxGapMs = 0.0, sumReadMs = 0.0, maxReadMs = 0.0;
@@ -95,6 +101,23 @@ public final class BeamThread implements Runnable {
         thread.start();
     }
 
+    /**
+     * Keeps the thread alive, and starts it on the first call or after it ended by itself: call it every loop. When the calls stop for 1.5 s (the opmode is over) the thread ends, so nothing talks to the hub after the opmode.
+     * The clock of the log lines starts at the first call.
+     */
+    public void touch() {
+        boolean first = lastTouchNs == 0L;
+        lastTouchNs = System.nanoTime();
+        if (thread == null || !thread.isAlive()) {
+            if (first) originNs = lastTouchNs;
+            running = true;
+            lastStart = 0L;
+            thread = new Thread(this, "beam break reader");
+            thread.setDaemon(true);
+            thread.start();
+        }
+    }
+
     /** True stops the reads (no hub traffic) until false again. */
     public void setPaused(boolean on) {
         paused = on;
@@ -107,6 +130,15 @@ public final class BeamThread implements Runnable {
     /** Clear-to-blocked changes seen since the start. */
     public int count() {
         return count;
+    }
+
+    /** The same with blocks less than BeamBreak.THREAD_MERGE_GAP_MS apart counted as one element. */
+    public int mergedCount() {
+        return merged;
+    }
+
+    public double pollMs() {
+        return pollMs;
     }
 
     private boolean readHigh() throws Exception {
@@ -138,7 +170,12 @@ public final class BeamThread implements Runnable {
             } else if (blk != prev) {
                 prev = blk;
                 blockedNow = blk;
-                if (blk) count = count + 1;
+                if (blk) {
+                    count = count + 1;
+                    if (lastClearNs == 0L || (t0 - lastClearNs) / 1e6 >= BeamBreak.THREAD_MERGE_GAP_MS) merged = merged + 1;   // else the same element again (a flicker at its edge)
+                } else {
+                    lastClearNs = t0;
+                }
                 int i = (int) (evHead % RING);
                 evT[i] = t0;
                 evBlocked[i] = blk;
@@ -154,6 +191,8 @@ public final class BeamThread implements Runnable {
     public void run() {
         long next = System.nanoTime();
         while (running) {
+            long touched = lastTouchNs;
+            if (touched != 0L && System.nanoTime() - touched > TOUCH_EXIT_NS) break;   // run by touch() and the touches stopped: the opmode is over
             if (paused) {
                 lastStart = 0L;   // a gap across a pause is not a late read
                 LockSupport.parkNanos(2_000_000L);
@@ -199,7 +238,7 @@ public final class BeamThread implements Runnable {
 
     public String stats() {
         long n = samples;
-        return String.format(Locale.US, "%s: %d reads, interval %.1f ms mean %.1f ms max (%d over twice the period), read %.2f ms mean %.1f ms max, errors %d, blocks %d%s, block lengths %s ms (shortest) to %s ms (longest), own thread, period asked %.1f ms%s",
+        return String.format(Locale.US, "%s: %d reads, interval %.1f ms mean %.1f ms max (%d over twice the period), read %.2f ms mean %.1f ms max, errors %d, blocks %d (" + merged + " elements with blocks under " + BeamBreak.THREAD_MERGE_GAP_MS + " ms apart as one)%s, block lengths %s ms (shortest) to %s ms (longest), own thread, period asked %.1f ms%s",
                 how, n, n > 1 ? sumGapMs / (n - 1) : 0.0, maxGapMs, late, n > 0 ? sumReadMs / n : 0.0, maxReadMs, errors, count, evDropped > 0 ? " (events dropped " + evDropped + ")" : "",
                 Double.isNaN(shortestMs) ? "-" : String.format(Locale.US, "%.1f", shortestMs), Double.isNaN(longestMs) ? "-" : String.format(Locale.US, "%.1f", longestMs), pollMs, paused ? ", paused now" : "");
     }

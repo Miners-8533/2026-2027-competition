@@ -15,8 +15,9 @@ import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.locks.LockSupport;
 
 /**
- * Counts the elements as they ENTER the intake, from CS5 (a REV Color Sensor V3 named "CS5", nearer the intake than the counter's CS1 to CS4). From 2026-11-17 this is the count the robot relies on
- * (Mechanisms.COUNT_BY_ENTRIES): FULL, the driver screen, the autos' jostle end and the launched total come from it. (It began on 2026-11-14 in shadow mode, counting and logging only.)
+ * Counts the elements as they ENTER the intake, from CS5 (a REV Color Sensor V3 named "CS5", nearer the intake than the counter's CS1 to CS4). From 2026-11-17 to 2026-12-06 this was the count the robot relied on
+ * (Mechanisms.COUNT_BY_ENTRIES): FULL, the driver screen, the autos' jostle end and the launched total came from it. From 2026-12-06 that switch is false (the user: CS5 misses elements since the intake
+ * rework of 2026-12-03) and this count is read and logged only; the count in use is the ElementCounter's. (It began on 2026-11-14 in shadow mode, counting and logging only.)
  *
  * A thread reads CS5's raw proximity (rawOptical: one 2-byte I2C read, about 3 ms) every PERIOD_MS (25) and runs the counting rule on each sample: EDGE counting (USE_EDGE, from 2026-11-15: an entry
  * is the signal's rise to EDGE_HI above the empty level for EDGE_CONFIRM samples, re-armed when it is back at EDGE_LO), or, with that switch off, the earlier PEAK counting ({@link PeakCounter}).
@@ -90,7 +91,8 @@ public final class EntryCounter {
      * FULL, a jostle that cannot end on "full", no held count handed from the auto to the TeleOp. Set it false BEFORE unplugging or removing the sensor; true again when it is back. Built-in: it is read once, at the
      * start of an opmode (Dashboard or code).
      */
-    public static boolean CS5_PRESENT = true;   // OFF from 2026-11-20 (user); ON again 2026-12-03 (user: color counting, in the competition TeleOp)
+    public static boolean CS5_PRESENT = false;   // OFF from 2026-11-20 (user); ON again 2026-12-03 (user: color counting, in the competition TeleOp); OFF again 2026-12-06 (user: CS5 is dropped as a count, Mechanisms.COUNT_BY_ENTRIES, and
+    // its thread's reads cost loop time for nothing: a CS5 thread at 20 ms took the TeleOp loop from 26 to 40 ms in the study of 2026-11). The count in use is the ElementCounter's and does not need CS5. Built, NOT run on the robot.
     /**
      * COUNT BY COLOR (2026-12-03, the user, from the Intake Count Study of 2026-12-03): the edge rule runs on the SUM of CS5's green, blue and red counts (raw, from the 15-byte burst read, now on EVERY read)
      * instead of the proximity. In its new place (the reworked intake's singulated stage) CS5's proximity rose only +4 to +9 over its empty level of 95 when elements passed at the intake's speed, and

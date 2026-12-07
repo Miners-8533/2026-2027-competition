@@ -8,7 +8,7 @@ Building blocks: [drive.md](drive.md), [mechanisms.md](mechanisms.md), [aiming.m
 
 Everything is built during INIT. **Nothing is driven**: no motor, no servo. Only the Pinpoint and the slot count are read.
 
-The CS5 held count starts from the count the last opmode saved, when that is no more than 300 s old, and from 0 otherwise ([element-counting.md](element-counting.md) section 2.5). The TeleOp saves its count on every loop.
+With CS5 switched on (it is OFF from 2026-12-06, the user; [element-counting.md](element-counting.md)), the CS5 held count starts from the count the last opmode saved, when that is no more than 300 s old, and from 0 otherwise ([element-counting.md](element-counting.md) section 2.5). The TeleOp saves its count on every loop.
 
 ### 1.1 Start pose
 
@@ -197,14 +197,15 @@ The match screen uses the Driver Station's HTML display mode, which is the only 
 |---|---|
 | Alerts | at most three, red first. Blank when all is well |
 | Alliance | `BLUE` or `RED`, the largest text, in the alliance color |
-| Flywheel and count | `READY` (green), `SPIN UP` or `SLOWING` (yellow), `NO FLY` (red); then `N HELD`, green when full, or `? HELD` in yellow when CS5 is not answering |
+| Flywheel and count | `READY` (green), `SPIN UP` or `SLOWING` (yellow), `NO FLY` (red); then `N HELD`, green when full, or `? HELD` in yellow when the count is not reading |
 | Activity | only when there is one (below) |
 | Target | `REAR 36 in` or `AUDIENCE 34 in`; `FIXED 42 in` in backup mode |
 | Pose | x, y, heading |
 | Small lines | `N SHOT`; `PUSHER LOCKED`; `COUNT ONLY`; the speed trim when not zero; `aim REAR +3  AUD -6 deg`, the remembered aim of each of the alliance's cells, while either is not zero (built 2026-11-17, not run on the robot) |
 
 - `READY` means the flywheel is in the launch band.
-- `N HELD` is the CS5 entry count, never the slot count.
+- `N HELD` is the count in use: the slot count (CS1 to CS4) from 2026-12-06 (the user dropped CS5 as a count; [element-counting.md](element-counting.md)); it was the CS5 entry count from 2026-11-15. Built, not run.
+- `DRIVE HELD` during a mixed salvo ends when the last element has left, about a third of a second before the arm ends its travel (2026-12-06, the user; `Mechanisms.DRIVE_HOLD_ENDS_AT_LAST_ELEMENT`; built, not run). A one-sweep salvo is unchanged.
 
 **Activity**, first match wins: `DASH: REAR` / `DASH: AUDIENCE`, `DASH: AIMING`, `DASH: LAUNCHING`; `PARK DASH`, `PARKED`; `LAUNCHING`; `WAITING FOR AIM`; `REJECTING`; `LOCKING`, `LOCK ALIGNED` (green).
 

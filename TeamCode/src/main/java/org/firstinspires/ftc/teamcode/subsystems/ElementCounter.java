@@ -17,7 +17,7 @@ import java.util.Arrays;
  * track: intake -> CS1 -> CS2 -> CS3 -> CS4 -> flywheel (CS4 is deepest, nearest the flywheel and the pusher arm). CS2 was on the feed ramp
  * from 2026-11-18 to 2026-12-05 (read by a LaunchSensor, since deleted, and not here); it is back between CS1 and CS3 and counts again, so the
  * count is 4 at most and {@link #isFull()} can be true. Its stored empty baseline is the one from before the move and needs a re-measure with
- * Color Sensors Test (the sensor was a V2 for a while and is a V3 again). The robot's own count is the CS5 entry count (Mechanisms.COUNT_BY_ENTRIES). The count
+ * Color Sensors Test (the sensor was a V2 for a while and is a V3 again). From 2026-12-06 this is the robot's own count again (Mechanisms.COUNT_BY_ENTRIES false: the user dropped CS5 as a count); from 2026-11-17 until then it was the CS5 entry count. The count
  * is the number of sensors that see an element. The stack fills from the CS4 end, so the run of elements in a row from
  * CS4 is a check: an element seen without a neighbor toward the flywheel is still moving (or a misread) and sets
  * {@link #hasGap()}, but it still counts as held.

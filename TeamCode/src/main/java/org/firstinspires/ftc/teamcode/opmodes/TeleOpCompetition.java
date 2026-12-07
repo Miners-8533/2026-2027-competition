@@ -145,6 +145,7 @@ public class TeleOpCompetition extends LinearOpMode {
      * 45 to 60 in is 2 to 4 deg of aim). The turn is not locked (the target lock and the nudge keep working). Not while the launch is only queued (waiting for the flywheel or the lock), not in
      * backup mode. A fail-safe releases it after DRIVE_LOCK_MAX_SEC (a jammed pusher must not hold the driver), and a reject, a fault or a jam back-off ends the window by itself (the pusher
      * leaves the forward salvo). The competition screen shows DRIVE HELD and the log a DRIVE HELD line with the time, the angle range and how far the robot moved and how hard the driver pushed.
+     * A MIXED salvo's lock ends when its last element has left (2026-12-06, user; Mechanisms.DRIVE_HOLD_ENDS_AT_LAST_ELEMENT), about a third of a second before the arm ends its travel.
      */
     public static final boolean LOCK_DRIVE_DURING_SALVO = true;
     /**
@@ -462,6 +463,8 @@ public class TeleOpCompetition extends LinearOpMode {
         mechanisms.setAutoTarget(true);            // the target is the closer of the alliance's own two cells: nothing to pick
         mechanisms.setEntryFullActionsAllowed(FULL_AUTO);   // ... except STOPPED when FULL (4 entered by the CS5 count since the last salvo), OUT to clear a 5th element under CS5, the pusher locked, the auto-launch armed: Mechanisms.ENTRY_FULL_ACTIONS, 2026-11-14
         mechanisms.setIntakeAlwaysOn(true);        // the intake is always IN, whatever the count and the pusher lock say; only the operator's left trigger and a reject run it OUT
+        mechanisms.setBeamThreadAllowed(true);    // the beam break on its own thread, its count logged only (Mechanisms.BEAM_THREAD_ENABLED), 2026-12-06
+        mechanisms.setFullFlagLogAllowed(true);   // the CS1 full flag, logged only (Mechanisms.CS1_FLAG_IGNORE_AFTER_SEC), 2026-12-06
         mechanisms.setLoadKeeperAllowed(true);   // the nectar wait position, the intake stop by width and the clear of a fourth element that does not fit (LoadKeeper), 2026-12-05
         mechanisms.setMixedSalvoAllowed(true);   // a load the track sensors read as mixed pollen and nectar is launched element by element (Mechanisms.MIXED_SALVO_ENABLED), 2026-12-05
         mechanisms.setSeededBandAllowed(true);   // the flywheel runs the seeded band law with the element boost and the per-element speed log (Mechanisms.SEEDED_BAND_IN_TELEOP), 2026-12-06

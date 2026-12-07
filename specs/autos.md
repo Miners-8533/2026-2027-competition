@@ -38,14 +38,14 @@ Every path is written for blue. Red is the same path rotated 180 degrees about t
 - The flywheel runs from Start and stays up between launches. Its speed follows the distance to the current target cell, so it is at speed on arrival at each launch spot.
 - Pusher jam retries are set to 1.
 - The remembered aims an earlier TeleOp saved are dropped: the auto has reseeded the Pinpoint and they belonged to the old pose.
-- The CS5 held count starts at 4, the preload ([element-counting.md](element-counting.md) section 2.5). The preload's kinds are not known to the load order (`????`, section 2.8 there).
+- With CS5 switched on (it is OFF from 2026-12-06, [element-counting.md](element-counting.md)): the CS5 held count starts at 4, the preload ([element-counting.md](element-counting.md) section 2.5). The preload's kinds are not known to the load order (`????`, section 2.8 there).
 - The pusher is moved to the lock angle while the flywheel spins up, so the preload salvo is shorter.
 - The program is one sequential action; the mechanisms update is the every-loop work.
 
 ### 1.4 At the end
 
 - Whether it finished or was stopped, the final pose and alliance are saved for the TeleOp.
-- The CS5 held count is saved on every loop of the program and after it, with its load order, so the TeleOp starts with what the last gather left aboard.
+- With CS5 switched on (OFF from 2026-12-06), the CS5 held count is saved on every loop of the program and after it, with its load order, so the TeleOp starts with what the last gather left aboard.
 - Until the opmode is stopped, the pose keeps being read and saved and the mechanisms keep updating.
 - The flywheel is stopped as the last step of the sequence.
 - When the opmode is stopped: the drive is stopped, then all mechanisms at once, with no update after it (built 2026-11-17; in every auto at the Novi Qualifier).
@@ -103,7 +103,7 @@ Aim at the cell (with the launch's aim trim), then launch one salvo and wait for
 2. Drive to the **pre-position**, facing the flower, and wait for the ramp to settle.
 3. Force the intake in.
 4. **Ram:** drive at a target 12 in beyond the flower at power 0.6 for 0.6 s.
-5. **Jostle** ([motion.md](motion.md)) until the robot is full by the CS5 entry count (built 2026-11-17; before, by the slot count; with CS5 switched off, as it was from 2026-11-20 to 2026-12-03, the robot is never full), or the jostle's deadline in seconds since Start passes, or its one cycle is done.
+5. **Jostle** ([motion.md](motion.md)) until the robot is full: from 2026-12-06 by the slot count on CS1 to CS4 again (the user dropped CS5 as a count; `Mechanisms.COUNT_BY_ENTRIES` false; built, not run; [element-counting.md](element-counting.md)). Before that by the CS5 entry count (built 2026-11-17; before, by the slot count; with CS5 switched off, as it was from 2026-11-20 to 2026-12-03, the robot is never full), or the jostle's deadline in seconds since Start passes, or its one cycle is done.
 6. **Back out** straight, 9 in, before any turn. Turning at the flower catches the ramp on the stand.
 7. Stow the ramp: either at once after the back-out, or during the following turn as soon as the robot has turned 45 deg from the flower heading.
 

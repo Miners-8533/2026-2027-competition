@@ -148,7 +148,14 @@ public final class Cs1FullFlag {
      * whose flag never went up was MISSED. The flags are judged for the whole stretch since the last launch, not at the moment of each press, because the labels come late.
      */
     public void judgeLoad(double t, int labels) {
-        boolean full = labels >= ElementCounter.CAPACITY;
+        judge(t, labels >= ElementCounter.CAPACITY, String.format(Locale.US, "labels %d of %d", labels, ElementCounter.CAPACITY));
+    }
+
+    /**
+     * The same with "full" decided by the caller (2026-12-06, the competition TeleOp: there are no labels in a match, so the launched load's WIDTH says whether the track was full: three nectar, or two nectar and a pollen,
+     * fill it with fewer than four elements, which a count of labels calls not full). what: the words for the log (the load and how full was decided).
+     */
+    public void judge(double t, boolean full, String what) {
         loads++;
         if (full) fullLoads++;
         else notFullLoads++;
@@ -162,8 +169,8 @@ public final class Cs1FullFlag {
             if (loadRaw) rawFalse++;
             if (loadConf) confFalse++;
         }
-        RunLog.event(String.format(Locale.US, "CS1 FULL CHECK at clock %.3f s: labels %d of %d (%s); flags since the last launch: gated %s%s, raw %s%s, conf %s%s; %d CS1 stretches, %d rejected by the gate -> %s",
-                t, labels, ElementCounter.CAPACITY, full ? "FULL" : "not full", loadGated ? "UP" : "never up", at(loadGatedT), loadRaw ? "UP" : "never up", at(loadRawT), loadConf ? "UP" : "never up", at(loadConfT),
+        RunLog.event(String.format(Locale.US, "CS1 FULL CHECK at clock %.3f s: %s (%s); flags since the last launch: gated %s%s, raw %s%s, conf %s%s; %d CS1 stretches, %d rejected by the gate -> %s",
+                t, what, full ? "FULL" : "not full", loadGated ? "UP" : "never up", at(loadGatedT), loadRaw ? "UP" : "never up", at(loadRawT), loadConf ? "UP" : "never up", at(loadConfT),
                 loadStretches, loadRejected, full ? (loadGated ? "FULL SEEN" : "FULL MISSED") : (loadGated ? "FALSE FULL" : "correctly not full")));
         loadRaw = loadGated = loadConf = false;
         loadRawT = loadGatedT = loadConfT = Double.NaN;

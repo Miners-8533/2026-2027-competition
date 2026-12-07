@@ -362,6 +362,11 @@ public class MixedSalvo {
         return groups.size();
     }
 
+    /** True once the arm has passed the last element's predicted exit plus MARGIN_DEG in the running salvo: every element has left, the arm only finishes its travel (the TeleOp's drive hold ends here). */
+    public boolean isLastElementOut() {
+        return lastStopPassed;
+    }
+
     /** Seconds from the first move to the arm passing the last element's stop (NaN when not reached). */
     public double getSeconds() {
         return seconds;

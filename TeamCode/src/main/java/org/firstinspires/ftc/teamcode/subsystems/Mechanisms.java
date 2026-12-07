@@ -208,7 +208,10 @@ public class Mechanisms {
      * false: those four use the counter on CS1 to CS4 as before (the switch back if the entry count misbehaves on the robot). The counter still tells the kinds, the opponent's nectar and
      * whether the track reads empty for a pusher check, either way.
      */
-    public static boolean COUNT_BY_ENTRIES = true;
+    public static boolean COUNT_BY_ENTRIES = false;   // FALSE from 2026-12-06 (user: "drop using CS5 as a way to count since it is so poor"; built, NOT run on the robot). Since the intake rework CS5 misses elements at its new place:
+    // in the Launch Grid Tuner runs of 2026-12-05 the color rule reached 4 in 13 of the 115 pollen loads that lit all four track sensors, read 0 in 65 of 74 nectar loads, and in the TeleOps its load order was 1 to 3 short of
+    // the launched load in 24 of 24 launches. CS5 is not read at all from the same day (EntryCounter.CS5_PRESENT false, the user: its cs5 columns are empty and there are no CS5 ENTRY or CS5 KIND lines). Full, the driver screen's count, the autos' jostle end and the launched total come from the counter on CS1 to CS4; only the "is anything aboard"
+    // gate of the dashes and the auto-launch takes the higher of the two counts (getHeldEstimate), which is the slot count while CS5 is off.
     /** The CS5 held count an AUTO starts with (2026-11-17): the 4 preloaded pollen of rule G304, which CS5 never saw come in. 0 = start empty (practice without a preload). */
     public static int AUTO_PRELOAD_HELD = 4;
     /** CS5 can only say FULL when the counter on CS1 to CS4 also holds at least this many (a check against false peaks while the robot is nearly empty); 0 turns it off; ignored while the counter is not reading. */
@@ -265,6 +268,39 @@ public class Mechanisms {
      */
     public FeedWheel feedWheel;
     private boolean feedWheelEnabled = true;
+    /**
+     * The BEAM BREAK THREAD in a match opmode (2026-12-06, user; built, NOT run on the robot; LOGGED ONLY, nothing acts on it): the beam break read on its own thread every BEAM_THREAD_POLL_MS, each block logged
+     * (BEAM THREAD blocked / clear lines) and counted with blocks under BeamBreak.THREAD_MERGE_GAP_MS apart as one element (columns beam_thr and beam_thr_raw, the SALVO started line). The once-per-loop read above
+     * was right in 4 of 32 labelled loads (a pass blocks the beam for 30 to 45 ms and the loop is 35 to 45 ms). Only an opmode that asks runs it ({@link #setBeamThreadAllowed}: TeleOp - Competition). 15 ms (user, 2026-12-06), not the tests'
+     * 3 ms: in the Mixed Salvo Tests the loop went from 24 ms to 56 ms while the 3 ms thread ran (about 2 ms of loop time per beam read), so by that figure 15 ms costs the loop about 16 % and 8 ms about 36 %. Replayed on the
+     * labelled loads (a real pass blocks 18 ms at the shortest, 30 to 45 ms mostly), 4 to 15 ms count alike (72 to 73 % of loads right with the merge, no real pass unseen); 25 ms misses 1.2 % of the passes, 35 ms 6.6 %.
+     * BEAM_THREAD_PAUSE_IN_SALVO stops the reads while a salvo runs (the hub is the pusher's and the flywheel's then), so an element that enters during a salvo is not counted.
+     */
+    public static boolean BEAM_THREAD_ENABLED = true;
+    public static double BEAM_THREAD_POLL_MS = 15.0;
+    public static boolean BEAM_THREAD_PAUSE_IN_SALVO = true;
+    public static double BEAM_THREAD_STATS_SEC = 30.0;
+    public BeamThread beamThread;
+    private boolean beamThreadAllowed = false, beamThreadAnnounced = false;
+    private int beamThrAtLastSalvo = 0, beamThrRawAtLastSalvo = 0;
+    private final ElapsedTime beamThreadStatsClock = new ElapsedTime();
+    /**
+     * The CS1 FULL FLAG in a match opmode (2026-12-06, user; built, NOT run on the robot; LOGGED ONLY): {@link Cs1FullFlag} as the Mixed Salvo Test runs it (CS1 reading an element for Cs1FullFlag.DWELL_SEC, with the
+     * feed wheel, means the track is full), so a driving run shows whether it holds while the robot moves. CS1 is not judged while a launch is queued or runs, during a reject, a clear or an outtake, while the arm moves or
+     * is forward of CS1_FLAG_MAX_ARM_DEG (the pre-ready position), nor for CS1_FLAG_IGNORE_AFTER_SEC after any of those. At each salvo the flags since the last one are judged against the launched load's WIDTH (the track
+     * sensors' reading, not a truth: full = one more pollen does not fit, LoadKeeper.TRACK_CAPACITY_DEG) in a CS1 FULL CHECK line. Columns cs1_occ, cs1_raw, cs1_full, cs1_conf. Only an opmode that asks gets it
+     * ({@link #setFullFlagLogAllowed}: TeleOp - Competition).
+     */
+    public static double CS1_FLAG_IGNORE_AFTER_SEC = 1.5, CS1_FLAG_MAX_ARM_DEG = 45.0;
+    private final Cs1FullFlag cs1Flag = new Cs1FullFlag();
+    private boolean cs1FlagAllowed = false, cs1FlagAnnounced = false;
+    private final ElapsedTime cs1BusyClock = new ElapsedTime();
+    /**
+     * The DRIVE HOLD of a mixed salvo ends when the LAST ELEMENT HAS LEFT (2026-12-06, user; built, NOT run on the robot): {@link #isLaunchSweep} goes false when the arm has passed the last element's predicted exit plus
+     * MixedSalvo.MARGIN_DEG, not when the arm's last move has ended (it finishes its travel 0.33 to 0.37 s later, the 00:38 Mixed Salvo Test of 2026-12-06). A one-sweep salvo is unchanged: its hold already ends at 360 deg
+     * of the 400 deg sweep, and its load is often not known. False: the hold lasts the whole mixed salvo, as before.
+     */
+    public static boolean DRIVE_HOLD_ENDS_AT_LAST_ELEMENT = true;
     private int beamAtLastSalvo = 0;
     /** Checks the pusher's zero against CS4 after a salvo; null without the pusher or the counter. */
     private final PusherCheck pusherCheck;
@@ -461,6 +497,16 @@ public class Mechanisms {
         keeperAllowed = allowed;
     }
 
+    /** True runs the beam break thread and logs its count (BEAM_THREAD_ENABLED is the master switch; the competition TeleOp asks). Nothing acts on it. */
+    public void setBeamThreadAllowed(boolean allowed) {
+        beamThreadAllowed = allowed;
+    }
+
+    /** True logs the CS1 full flag (see CS1_FLAG_IGNORE_AFTER_SEC; the competition TeleOp asks). Nothing acts on it. */
+    public void setFullFlagLogAllowed(boolean allowed) {
+        cs1FlagAllowed = allowed;
+    }
+
     /** True while a mixed salvo runs (its arm moves stop at the type changes, so the pusher is not moving all the time). */
     public boolean isMixedSalvoActive() {
         return mixedActive;
@@ -505,6 +551,7 @@ public class Mechanisms {
         Mechanisms m = new Mechanisms(intake, flywheel, pusher, ramp, counter, entries, flywheelPosition);
         m.beamBreak = BeamBreak.tryCreate(hardwareMap);   // the beam break in the intake's second stage: counted and recorded only
         m.feedWheel = FeedWheel.tryCreate(hardwareMap);   // the feed wheel under CS1: runs with the intake in every opmode that uses the mechanisms
+        m.beamThread = BEAM_THREAD_ENABLED && m.beamBreak != null ? BeamThread.tryCreate(hardwareMap, BEAM_THREAD_POLL_MS) : null;   // built, not started: update() starts it for an opmode that asked (setBeamThreadAllowed)
         return m;
     }
 
@@ -1384,7 +1431,8 @@ public class Mechanisms {
 
     /** True while the pusher turns through a salvo, from its start to the next hold position (Pusher.isInLaunchSweep). */
     public boolean isLaunchSweep() {
-        return mixedActive || (pusher != null && pusher.isInLaunchSweep());
+        if (mixedActive) return !(DRIVE_HOLD_ENDS_AT_LAST_ELEMENT && mixed != null && mixed.isLastElementOut());   // the last element has left: the driver has the robot back while the arm finishes its travel
+        return pusher != null && pusher.isInLaunchSweep();
     }
 
     public boolean isLaunchBusy() {
@@ -1392,7 +1440,7 @@ public class Mechanisms {
     }
 
     /**
-     * True while the robot is full: by the CS5 entry count (COUNT_BY_ENTRIES, from 2026-11-17: ENTRY_CAPACITY entered since the track was last emptied; false while CS5 is missing or not answering),
+     * True while the robot is full. As set from 2026-12-06 (COUNT_BY_ENTRIES false) that is the second case below, the counter on CS1 to CS4. By the CS5 entry count (COUNT_BY_ENTRIES true, 2026-11-17 to 2026-12-06: ENTRY_CAPACITY entered since the track was last emptied; false while CS5 is missing or not answering),
      * or, with that switch off, by the counter on CS1 to CS4 (CAPACITY elements, confirmed; false when it is overridden or not reading). Unlike {@link #isEntryFull()} it does not depend on the
      * opmode acting on FULL: the autos end a jostle on it.
      */
@@ -1456,6 +1504,37 @@ public class Mechanisms {
             updateEntries();
         }
         if (beamBreak != null) beamBreak.update();   // one digital read per loop (it comes with the bulk read)
+        if (beamThread != null && beamThreadAllowed) {   // logged only
+            beamThread.setPaused(BEAM_THREAD_PAUSE_IN_SALVO && salvoActive);
+            beamThread.touch();   // starts the thread on the first call (nothing is read in INIT); it ends by itself when the opmode does
+            beamThread.drainToLog();
+            if (!beamThreadAnnounced) {
+                beamThreadAnnounced = true;
+                beamThreadStatsClock.reset();
+                RunLog.event(String.format(Locale.US, "BEAM THREAD on (logged only, nothing acts on it): %s, a read every %.1f ms, blocks under %.0f ms apart are one element, %s", beamThread.how(), beamThread.pollMs(),
+                        BeamBreak.THREAD_MERGE_GAP_MS, BEAM_THREAD_PAUSE_IN_SALVO ? "no reads while a salvo runs" : "read through the salvos too"));
+            } else if (BEAM_THREAD_STATS_SEC > 0.0 && beamThreadStatsClock.seconds() >= BEAM_THREAD_STATS_SEC) {
+                beamThreadStatsClock.reset();
+                RunLog.event("BEAM THREAD " + beamThread.stats());
+            }
+        }
+        if (cs1FlagAllowed && counter != null && counter.isValid() && !counterOverride) {   // logged only
+            if (!cs1FlagAnnounced) {
+                cs1FlagAnnounced = true;
+                RunLog.event(String.format(Locale.US, "CS1 FULL FLAG on (logged only, nothing acts on it): dwell %.1f s, gate mask %d, not judged in a launch, a reject, a clear, an outtake, an arm move, with the arm more than %.0f deg past the HOLD, nor %.1f s after; the feed wheel %s",
+                        Cs1FullFlag.DWELL_SEC, Cs1FullFlag.GATE_MASK, CS1_FLAG_MAX_ARM_DEG, CS1_FLAG_IGNORE_AFTER_SEC, feedWheel != null ? "runs with the intake" : "is NOT there"));
+            }
+            boolean busy = salvoActive || launchQueued || rejectActive || preReadyActive || preReadyMoving || (keeperAllowed && keeper.isClearing()) || (intake != null && intake.getMode() == Intake.Mode.OUT)
+                    || pusher == null || !pusher.isCalibrated() || pusher.getState() != Pusher.State.HOLD || pusher.getAnglePastHoldDeg() > CS1_FLAG_MAX_ARM_DEG;
+            if (busy) cs1BusyClock.reset();
+            boolean gate = true;
+            for (int g = 0; g < ElementCounter.N; g++) {
+                if ((Cs1FullFlag.GATE_MASK & (1 << g)) == 0) continue;
+                ElementCounter.Slot gs = counter.slot(g);
+                if (gs == ElementCounter.Slot.EMPTY || gs == ElementCounter.Slot.PUSHER_ARM) gate = false;
+            }
+            cs1Flag.update(RunLog.seconds(), counter.readCount(0), counter.slot(0), gate, busy || cs1BusyClock.seconds() < CS1_FLAG_IGNORE_AFTER_SEC);
+        }
         if (COUNT_BY_ENTRIES) {   // full by the CS5 entry count alone (after updateEntries, so this loop's entries are in)
             full = entries != null && entries.isStarted() && entries.isHealthy() && heldByEntries >= ENTRY_CAPACITY;
             if (full) warn(WarningCode.FULL, "FULL: " + heldByEntries + " elements held (CS5 entry count)");
@@ -1890,7 +1969,7 @@ public class Mechanisms {
                     salvoMinSpeed = flywheel.getVelocity();
                     long entriesNow = entries == null ? 0L : entries.entries();
                     int counterHeldNow = counter != null && counter.isValid() ? counter.count() : 0;
-                    int launchedNow = Math.min(ENTRY_CAPACITY, COUNT_BY_ENTRIES ? heldByEntries : Math.max(heldByEntries, counterHeldNow));   // 2026-11-17: the entry count alone (COUNT_BY_ENTRIES); before, as the note says:   // the entry count and the counter, whichever is higher, at most the capacity: both undercount, neither is trusted alone (2026-11-15)   // the counter's count when it reads (the entry count ran 3, 10, 6, 11 at salvos the counter saw 4, 4, 4, 3), else the entry count at most the capacity
+                    int launchedNow = Math.min(ENTRY_CAPACITY, COUNT_BY_ENTRIES ? heldByEntries : counterHeldNow);   // 2026-12-06: with the switch off the counter alone (it was the higher of the two; CS5 is dropped as a count)   // 2026-11-17: the entry count alone (COUNT_BY_ENTRIES); before, as the note says:   // the entry count and the counter, whichever is higher, at most the capacity: both undercount, neither is trusted alone (2026-11-15)   // the counter's count when it reads (the entry count ran 3, 10, 6, 11 at salvos the counter saw 4, 4, 4, 3), else the entry count at most the capacity
                     launchedTotal += launchedNow;
                     if (seededAllowed && SEEDED_BAND_IN_TELEOP && !startedMixed && !forcedNectar && sweepElements != null && flywheelPosition != null) {
                         boolean mixedLoad = sumLoad != null && sumLoad.indexOf('P') >= 0 && (sumLoad.indexOf('N') >= 0 || sumLoad.indexOf('?') >= 0);
@@ -1908,7 +1987,23 @@ public class Mechanisms {
                             + (entries == null ? "" : " | load order " + loadOrderText() + " (the first letter leaves first)")
                             + (beamBreak == null ? "" : String.format(Locale.US, " | BEAM BREAK count: %d since the last salvo started (%d in all, shortest block %s ms)", beamBreak.count() - beamAtLastSalvo, beamBreak.count(),
                             Double.isNaN(beamBreak.shortestBlockedMs()) ? "none yet" : String.format(Locale.US, "%.0f", beamBreak.shortestBlockedMs()))));
+                    if (beamThread != null && beamThreadAllowed) {
+                        beamThread.drainToLog();
+                        RunLog.event(String.format(Locale.US, "BEAM THREAD COUNT since the last salvo started: %d element(s) (%d blocks; blocks under %.0f ms apart are one), %d in all | the once-per-loop beam break saw %s | launched load %s, the counter %d",
+                                beamThread.mergedCount() - beamThrAtLastSalvo, beamThread.count() - beamThrRawAtLastSalvo, BeamBreak.THREAD_MERGE_GAP_MS, beamThread.mergedCount(), beamBreak == null ? "-" : String.valueOf(beamBreak.count() - beamAtLastSalvo), sumLoad.isEmpty() ? "-" : sumLoad, counterHeldNow));
+                        beamThrAtLastSalvo = beamThread.mergedCount();
+                        beamThrRawAtLastSalvo = beamThread.count();
+                    }
                     beamAtLastSalvo = beamBreak == null ? 0 : beamBreak.count();
+                    if (cs1FlagAnnounced) {
+                        if (sumLoad.isEmpty()) {
+                            cs1Flag.newLoad();   // the load was not read: nothing to judge the flags against
+                        } else {
+                            double widthDeg = LoadKeeper.widthOfLetters(sumLoad);
+                            cs1Flag.judge(RunLog.seconds(), widthDeg + MixedSalvo.W_POLLEN_DEG > LoadKeeper.TRACK_CAPACITY_DEG, String.format(Locale.US,
+                                    "launched load %s by the track sensors, %.0f deg of %.0f (full = one more pollen does not fit; the sensors' reading, not a truth)", sumLoad, widthDeg, LoadKeeper.TRACK_CAPACITY_DEG));
+                        }
+                    }
                     entriesAtLastSalvo = entriesNow;
                     heldBeforeSalvo = heldByEntries;   // put back by salvoNotCompleted if the pusher gives up on this salvo
                     loadBeforeSalvo.clear();
@@ -2365,12 +2460,12 @@ public class Mechanisms {
     }
 
     /** The column names of {@link #sampleRow()}, for {@link RunLog#setSampler}. */
-    public static final String SAMPLE_COLUMNS = "setpoint,fly_target,fly_vel,fly_ready,pusher_state,pusher_deg,pusher_vel,pusher_amps,intake_mode,ramp,count,slots,launch,warnings,overrides,check,fly_power,fly_amps,pusher_lock,pusher_hold,intake_amps,cs5_entries,cs5_held,cs5_full,cs5_prox,cs5f,launched_total,cs5_load,beam_blocked,beam_count,cs5s,fly_pos,load_type,trk,trk_kinds,trk_state,gate,fly_jam,eject,mixed,pre_ready,keeper,aim_lock";
+    public static final String SAMPLE_COLUMNS = "setpoint,fly_target,fly_vel,fly_ready,pusher_state,pusher_deg,pusher_vel,pusher_amps,intake_mode,ramp,count,slots,launch,warnings,overrides,check,fly_power,fly_amps,pusher_lock,pusher_hold,intake_amps,cs5_entries,cs5_held,cs5_full,cs5_prox,cs5f,launched_total,cs5_load,beam_blocked,beam_count,cs5s,fly_pos,load_type,trk,trk_kinds,trk_state,gate,fly_jam,eject,mixed,pre_ready,keeper,aim_lock,beam_thr,beam_thr_raw,cs1_occ,cs1_raw,cs1_full,cs1_conf";
 
     /** One log row of the mechanisms' state, from values already read this loop (no hub reads). */
     public String sampleRow() {
         String launch = launchQueued ? "queued" : salvoActive ? "salvo" : rejectActive ? "reject" : "idle";
-        return String.format(Locale.US, "%.0f,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%d,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%d,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s",
+        return String.format(Locale.US, "%.0f,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%d,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%d,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s",
                 lastSetpoint,
                 flywheel == null ? "" : String.format(Locale.US, "%.0f", flywheel.getTargetVelocity()),
                 flywheel == null ? "" : String.format(Locale.US, "%.0f", flywheel.getVelocity()),
@@ -2410,7 +2505,10 @@ public class Mechanisms {
                 !mixedActive ? "-" : (mixed.currentType() == null ? "-" : mixed.currentType().toString().charAt(0) + "" + (mixed.getGroup() + 1)),
                 preReadyMoving ? "move" : preReadyActive ? "at" : "-",
                 keeperAllowed ? keeper.getStatus().replace(',', ';') : "",
-                aimLockHeld ? "1" : "0");
+                aimLockHeld ? "1" : "0",
+                beamThread == null || !beamThreadAnnounced ? "" : String.valueOf(beamThread.mergedCount()),
+                beamThread == null || !beamThreadAnnounced ? "" : String.valueOf(beamThread.count()),
+                cs1FlagAnnounced ? cs1Flag.columns() : ",,,");
     }
 
     public void log(Telemetry telemetry) {

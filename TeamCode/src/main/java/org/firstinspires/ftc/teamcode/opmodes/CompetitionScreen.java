@@ -102,10 +102,10 @@ public final class CompetitionScreen {
 
     /** The robot's own facts: the flywheel, the count, the target cell and the warnings that matter. */
     static void fromMechanisms(State s, Mechanisms m, boolean backupMode, double backupFixedDistanceIn) {
-        // the count is CS5's entry count (2026-11-15, user), not the counter on CS1 to CS4; green when FULL
-        s.count = m.getShownCount();
-        s.full = s.count >= Mechanisms.ENTRY_CAPACITY || m.isEntryFull();
-        if (m.isEntryCounterDown()) s.alert(YELLOW, "CS5 NOT ANSWERING");
+        // the count in use (Mechanisms.COUNT_BY_ENTRIES): from 2026-12-06 the counter on CS1 to CS4 (user: CS5 is dropped as a count); it was CS5's entry count from 2026-11-15. Green when FULL. -1 shows ? HELD.
+        s.count = m.getHeldCount();
+        s.full = m.isFull() || m.isEntryFull();
+        if (Mechanisms.COUNT_BY_ENTRIES && m.isEntryCounterDown()) s.alert(YELLOW, "CS5 NOT ANSWERING");   // only while CS5 is the count
 
         if (m.flywheel == null) {
             s.flywheel = "NO FLY";
