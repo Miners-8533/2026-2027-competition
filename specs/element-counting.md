@@ -26,7 +26,7 @@ There is no count truth in those runs: the slot sensors are a lower bound. The s
 
 **The entry count was the count the robot relied on** (team decision, 2026-11-17; built 2026-11-17; first run on the robot in ten practice TeleOps of 2026-11-17, where it undercounted: section 2.7). The slot count undercounts in a crowded track, which is the worse error on this robot, so it no longer says how many are held. One switch ("count by entries", on) returns the jostle end, the "Full" warning, the non-always-on intake stop and the launched tally to the slot count, in case the entry count misbehaves on the robot. With CS5 missing or not answering the robot is never full by it and there is no fall-back: a jostle ends on its deadline and the screen shows a question mark. How the coordinator uses the counts is in [mechanisms.md](mechanisms.md).
 
-**CS5 was switched off in the code from 2026-11-20 to 2026-12-03, ON from 2026-12-03 to 2026-12-06** (the user; counting by color: section 2.10) **and is OFF again since 2026-12-06** (the user; `EntryCounter.CS5_PRESENT` false; see the top of this page). **CS2 as the launch sensor stays switched off** (`LaunchSensor.CS2_PRESENT` false). **CS2 itself is back on the track since 2026-12-03** (the user), as a REV Color Sensor V2; the code still treats it as OFF the track (`ElementCounter.IN_TRACK`, section 1.8), so the slot count has three places (CS1, CS3, CS4) until the user says to put it back. With a switch off the robot runs as if the sensor were not there, with no change to the hub configuration: its object is not built, no thread is started, nothing is written to or read from the sensor, and one log line at INIT says that it is deliberate (`CS5 SWITCHED OFF ...`, `CS2 SWITCHED OFF ...`). While CS5 is off (as at the Novi Qualifier, and again if its switch is turned off):
+**CS5 was switched off in the code from 2026-11-20 to 2026-12-03, ON from 2026-12-03 to 2026-12-06** (the user; counting by color: section 2.10) **and is OFF again since 2026-12-06** (the user; `EntryCounter.CS5_PRESENT` false; see the top of this page). **CS2 is a place in the slot count again since 2026-12-05** (the user; section 1.8): it is back between CS1 and CS3 as a REV Color Sensor V3, the counter reads four sensors (CS1 to CS4), and the launch sensor class (`LaunchSensor`, with its switch `CS2_PRESENT`) is deleted, so CS2 has no switch any more (built 2026-12-05; in every run since that day's 12:10 Intake Count Study). From 2026-11-18 to 2026-12-05 CS2 was off the track and the slot count had three places (CS1, CS3, CS4). With the CS5 switch off the robot runs as if the sensor were not there, with no change to the hub configuration: its object is not built, no thread is started, nothing is written to or read from the sensor, and one log line at INIT says that it is deliberate (`CS5 SWITCHED OFF ...`). While CS5 is off (as at the Novi Qualifier, and again if its switch is turned off):
 
 - **There is no held count in use.** "Count by entries" is still on, so nothing falls back to the slot count: the match screen shows `? HELD`, the robot is never FULL (no FULL sequence, no "Full" warning), a flower jostle in an auto ends on its cycle limit or its deadline, no count is handed from the auto to the TeleOp, and the launched tally stays 0.
 - **The slot count still runs** on CS1, CS3 and CS4 for its own jobs: the pusher check's "the track reads empty", seeing the pusher arm, the opponent-nectar warning, and the `N held (slots)` text of the log lines with the `count` and `slots` columns. That number is the slot count's, with its known undercount, and nothing acts on it.
@@ -120,7 +120,7 @@ The empty readings are constants in the code (values in [robot_design/sensors.md
 
 To catch a stale baseline, while the track reads empty the coordinator logs the four live color shifts once a second, and logs the stored baselines once at the start of every run.
 
-**What a stale baseline does (the Novi Qualifier, 2026-11-21).** CS3's stored empty reading (alpha 0.353, 3.92 cm) no longer matched the sensor: empty, it read alpha 0.575, which is 1.63 to 1.66 times the stored value and above the 1.6 release ratio of section 1.2. So once the first pollen of a run had passed, CS3 never went back to "empty". All day the track read `.-OO` after a salvo (CS3 held "occupied"; CS4 reads "other" while the arm is away from HOLD), the slot count read up to one too high, and the pusher check after a salvo was skipped every time because the track did not read empty in its 2.0 s ([mechanisms.md](mechanisms.md) section 6). The baseline was re-measured that evening (values in [robot_design/sensors.md](../robot_design/sensors.md); not run on the robot since).
+**What a stale baseline does (the Novi Qualifier, 2026-11-21).** CS3's stored empty reading (alpha 0.353, 3.92 cm) no longer matched the sensor: empty, it read alpha 0.575, which is 1.63 to 1.66 times the stored value and above the 1.6 release ratio of section 1.2. So once the first pollen of a run had passed, CS3 never went back to "empty". All day the track read `.-OO` after a salvo (CS3 held "occupied"; CS4 reads "other" while the arm is away from HOLD), the slot count read up to one too high, and the pusher check after a salvo was skipped every time because the track did not read empty in its 2.0 s ([mechanisms.md](mechanisms.md) section 6). The baseline was re-measured that evening (values in [robot_design/sensors.md](../robot_design/sensors.md); run since, from 2026-12-01).
 
 **After any change to a sensor, its mount or the track, measure the empty reading of every slot sensor and compare each with its stored baseline, not only the sensor that was changed.** CS4 had been replaced and re-measured that morning with the Pusher Calibration Test; the same log held CS3's reading and it was not looked at. Pit Check's color sensor step makes the same comparison ([support-opmodes.md](support-opmodes.md) section 1).
 
@@ -142,11 +142,11 @@ To catch a stale baseline, while the track reads empty the coordinator logs the 
 
 ### 1.8 CS2 is no longer in the track (2026-11-18)
 
-**REVERTED 2026-12-05 (user): CS2 is back in its original place between CS1 and CS3, as a REV Color Sensor V3 again (it was a V2 for a while), and the launch sensor (`LaunchSensor`) is deleted. The counter reads it again and the slot count is four sensors, built 2026-12-05, not run on the robot; its stored empty baseline is the one from before the move and NEEDS A RE-MEASURE with Color Sensors Test. What follows in this section describes 2026-11-18 to 2026-12-05.**
+**REVERTED 2026-12-05 (user): CS2 is back in its original place between CS1 and CS3, as a REV Color Sensor V3 again (it was a V2 for a while), and the launch sensor (`LaunchSensor`) is deleted. The counter reads it again and the slot count is four sensors, built 2026-12-05 and run since that day; its stored empty baseline is PROVISIONAL (2026-12-05, from the empty-track rows of the 12:10 Intake Count Study run: alpha 0.126, 5.80 cm; the values from before the move read as "other" with the track empty) and NEEDS A PROPER RE-MEASURE with Color Sensors Test ([robot_design/sensors.md](../robot_design/sensors.md)). What follows in this section describes 2026-11-18 to 2026-12-05.**
 
 **CS2 was moved to the top of the feed ramp, past the HOLD position** (team, 2026-11-18), to count launches. Its hub, bus and name are unchanged. The runs of 2026-11-17 still had it in its old place.
 
-**Built 2026-11-18, not run on the robot:** the slot count works with the three sensors left in the track.
+**Built 2026-11-18 and run until 2026-12-05, the Novi Qualifier included:** the slot count works with the three sensors left in the track.
 
 - CS2 is not read by the slot count, is never an element, has no empty reading, and is not needed for the counter to exist or to be valid. Its numbers in the log's `COUNTER EMPTY` lines are 0.
 - The read rotation is CS1, CS3, CS4.
@@ -187,7 +187,7 @@ The period is a trade against the main loop: at 25 ms the thread costs nothing m
 An entry is the **rise** of the signal:
 
 1. The signal reaches 7 counts above the empty level on one sample: **one entry**, counted at that moment (6 counts held for 2 samples until 2026-11-19).
-2. No further entry is possible until the signal has come back to 5 counts above the empty level or lower (2 counts until 2026-11-18, 4 until 2026-11-19; the present levels have not run on the robot).
+2. No further entry is possible until the signal has come back to 5 counts above the empty level or lower (2 counts until 2026-11-18, 4 until 2026-11-19; the present levels ran on the evening of 2026-11-19, until CS5 was switched off).
 
 Consequences, both accepted:
 
@@ -394,11 +394,11 @@ Two further guards exist and are switched off: requiring the slot count to agree
 
 ## 3. Status
 
-- Slot count: used at Hartland with four sensors. With three (CS2 moved to the feed ramp after the runs of 2026-11-17, section 1.8): built 2026-11-18, used since then and at the Novi Qualifier of 2026-11-21, where a stale CS3 baseline held one sensor "occupied" all day (section 1.6). Four sensors again since 2026-12-05 (CS2 back in the track), built, not run.
+- Slot count: used at Hartland with four sensors. With three (CS2 moved to the feed ramp after the runs of 2026-11-17, section 1.8): built 2026-11-18, used since then and at the Novi Qualifier of 2026-11-21, where a stale CS3 baseline held one sensor "occupied" all day (section 1.6). Four sensors again since 2026-12-05 (CS2 back in the track), run since that day.
 - CS2 at the top of the feed ramp: recorded through every salvo in the runs of 2026-11-18 and 19 (section 6.1). Switched off since 2026-11-20 (the top of this page). Nothing counts launches yet. **Ended 2026-12-05: CS2 went back into the track and `LaunchSensor` was deleted.**
 - Entry count: added after Hartland. Peak counting and a first version of the FULL actions ran in practice on 2026-11-14. Edge counting, the count as the robot's only count, the count carried between opmodes and the FULL sequence ran in ten practice TeleOps on 2026-11-17 (six in count-only mode, four acting on FULL), with the re-arm at 2. The re-arm at 4 ran in thirteen logs on 2026-11-18. Rise 7 on one sample with the re-arm at 5 (2026-11-19) ran in four Solo autos that night and has not been examined. **Switched off since 2026-11-20** (the top of this page): not used at the Novi Qualifier. What the FULL sequence did in those runs has not been examined beyond the count.
 - Counting by color: built 2026-12-03 (section 2.10); CS5 switched on again; not run in a match.
-- Beam break: built 2026-12-03 with the reworked intake (section 2.9); read, counted and logged only; not run on the robot.
+- Beam break: built 2026-12-03 with the reworked intake (section 2.9); read, counted and logged only; ran in the Intake Count Study from 2026-12-03.
 - Kinds and the load order: built 2026-11-17 from the one recorded run that holds CS5's color (31 pollen). Not run on the robot, and never tried on nectar.
 
 ## 4. Verification by replay
@@ -463,12 +463,12 @@ The launch count does not declare FULL. It arrives after the elements have gone.
 
 | Stage | What | Changes behavior | State |
 |---|---|---|---|
-| 1 | **CS2 leaves the slot count** (section 1.8) | yes: the slot count reads at most 3 | built 2026-11-18, not run |
-| 2 | **Record.** CS2 is read fast through every salvo and every sample is logged (section 6.1). The team wanted the data from the competition TeleOp, so this is in the match opmodes and not in a study opmode | only the loop time during a salvo | built 2026-11-18, not run; 2026-11-19: read every 25 ms (was 12.5, 75 % of the hub) and 0.1 s past the salvo (was 0.6), from replaying 324 salvos: the launch peaks are 25 to 50 ms wide, the count holds at 25 ms with peak rule rise 5 / prominence 3, not at 37.5 ms; the last peak is 0.27 s or more before SALVO done |
+| 1 | **CS2 leaves the slot count** (section 1.8) | yes: the slot count reads at most 3 | built 2026-11-18; ran until 2026-12-05 |
+| 2 | **Record.** CS2 is read fast through every salvo and every sample is logged (section 6.1). The team wanted the data from the competition TeleOp, so this is in the match opmodes and not in a study opmode | only the loop time during a salvo | built 2026-11-18; ran in 33 logs of 2026-11-18 and 19; 2026-11-19: read every 25 ms (was 12.5, 75 % of the hub) and 0.1 s past the salvo (was 0.6), from replaying 324 salvos: the launch peaks are 25 to 50 ms wide, the count holds at 25 ms with peak rule rise 5 / prominence 3, not at 37.5 ms; the last peak is 0.27 s or more before SALVO done |
 | 3 | **Count in shadow.** A rule made from the recordings counts in the match opmodes and is logged beside the held count at every salvo. Nothing acts on it | no more than stage 2 | not built: needs recordings |
 | 4 | **Use it:** the launched tally, what is still held after a salvo, and a warning for a salvo that launched fewer than were held | yes | not built |
 
-### 6.1 The recording (built 2026-11-18, not run on the robot)
+### 6.1 The recording (built 2026-11-18; ran on 2026-11-18 and 19)
 
 A reader of its own, on its own thread, reads CS2's raw proximity (one small read, as for CS5). It counts nothing and nothing acts on it.
 

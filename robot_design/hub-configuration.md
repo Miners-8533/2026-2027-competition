@@ -50,7 +50,7 @@ Every motor is run as a plain duty cycle (the hubs' closed-loop encoder modes ar
 |---|---|---|---|---|
 | `pinpoint` | goBILDA Pinpoint odometry computer | Control | 1 | 0x31 |
 | `CS1` | REV Color Sensor V3, nearest the intake of the four | Expansion | 1 | 0x52 |
-| `CS2` | **REV Color Sensor V3 again since 2026-12-05** (user; a V2 from 2026-12-03), **back in its original place on the track** (it was at the top of the feed ramp from 2026-11-18 to 2026-12-05); the same hub, bus and name. The code reads it as a track sensor again (since 2026-12-05, not run); its stored baseline is the old one and needs a re-measure | Expansion | 2 | 0x52 |
+| `CS2` | **REV Color Sensor V3 again since 2026-12-05** (user; a V2 from 2026-12-03), **back in its original place on the track** (it was at the top of the feed ramp from 2026-11-18 to 2026-12-05); the same hub, bus and name. The code reads it as a track sensor again (since 2026-12-05, and run since that day); its stored baseline is provisional (2026-12-05) and needs a proper re-measure with Color Sensors Test | Expansion | 2 | 0x52 |
 | `CS3` | REV Color Sensor V3 | Expansion | 3 | 0x52 |
 | `CS4` | REV Color Sensor V3, nearest the flywheel | Control | 3 | 0x52 |
 | `CS5` | REV Color Sensor V3, a NEW sensor in the reworked intake's singulated second stage (2026-12-03, user; it was at the intake entrance before) | Control | 2 (read from the Pit Check of 2026-12-03: module 173, bus 2) | 0x52 |
@@ -68,7 +68,7 @@ All five color sensors have the same address, so each must be alone on its bus. 
 | Name | What | Note |
 |---|---|---|
 | `imu` | the Control Hub's built-in IMU, bus 0 | the Pinpoint supplies the heading |
-| `limelight` | a Limelight 3A, the pollen camera (a prototype, 2026-12-03). It plugs into the Control Hub's USB 3.0 port and appears as an "Ethernet Device" on a scan | **on the robot since 2026-12-03 (user)**, with its mount numbers still to be measured (lens forward, left, height, pitch: NOT RECORDED); the code reads it only with `PollenCamera.LIMELIGHT_PRESENT` true (false now: waiting for the mount numbers). Where it is mounted: NOT RECORDED ([specs/vision.md](../specs/vision.md)) |
+| `limelight` | a Limelight 3A, the pollen camera (a prototype, 2026-12-03). It plugs into the Control Hub's USB 3.0 port and appears as an "Ethernet Device" on a scan | **on the robot since 2026-12-03 (user)** and switched on in the code since 2026-12-06 (`PollenCamera.LIMELIGHT_PRESENT` true; false makes the robot run as if it were absent). Its mount values (lens forward, left, height; pitch, yaw, roll) are fitted from a calibration run of 2026-12-06, not measured: [specs/vision.md](../specs/vision.md) section 2. A tape or CAD measurement of the lens, and which part of the robot it is mounted on: NOT RECORDED |
 
 `fly_follow` (a second flywheel motor) must **not** be configured. The motor was removed from the robot and Pit Check reports the name as stale.
 

@@ -197,11 +197,17 @@ Up is the corner on the driver's left, down the corner on the driver's right.
 | Goal tolerance / pass tolerance | 2.0 in / 3.0 in |
 | Other follower values | as the Hive Dash |
 
-## 5. Grid routes (built, switched on 2026-11-18, never run on the robot)
+## 5. Grid routes (built, switched on 2026-11-18; first robot runs 2026-11-18 and 2026-12-05)
 
 **Purpose.** Replace the hand-placed route points with precomputed, time-optimal routes that know about momentum, so the robot does not swing wide at corners or slide past its goal.
 
 **Switched on for both dashes on 2026-11-18 (the team's decision), together with the smooth paths of section 5.6, before any robot run.** The competition TeleOp therefore drives both dashes this way: `HiveDash.GRID_ROUTES`, `ParkDash.GRID_ROUTES` and `GridDash.SMOOTH` are true in the code. Each can be set false on the Dashboard to go back: a `GRID_ROUTES` switch to the planner of section 1 for that dash, `SMOOTH` to leg by leg for both. The simulator keeps its own switches (`--grid`, `--smooth`), so its earlier figures can be reproduced; `--smooth` is what the robot does.
+
+**Robot runs so far (from the TeleOp logs; none was a planned test of the dashes).**
+
+- **2026-11-18 21:44, red:** two Hive Dashes as smooth paths. One of 122 in reached 61 in/s and was cancelled by a Pinpoint fault 21 in from the launch spot. One of 12 in arrived 0.7 in from the spot in 0.64 s, followed its path within 0.5 in and launched.
+- **2026-12-05 20:13, blue:** three Hive Dashes to the rear cell reached the launch spot and launched. Two were smooth paths: 48 in in 1.74 s (1.41 s predicted), 0.3 in from the spot, followed within 3.2 in against a tracking allowance of 3.0 in; and 95 in in 3.16 s (2.95 s predicted), 0.6 in from the spot, followed within 1.1 in. The third, from (-62.5, 59.7), moved clear 3 in first (section 5.2) and then drove leg by leg: 47 in in 1.97 s (1.81 s predicted), 1.7 in from the spot. A fourth Hive Dash (leg by leg: the plan table had no smooth path from its start) and two Park Dashes were let go within 0.2 s.
+- **Not yet seen:** a Park Dash driven to its corner, a dash to the audience cell on the blue side, and the off-route guard. The logs do not say whether anything was touched.
 
 Each dash has its own switch. With a switch off, everything in sections 1 to 4 applies. With it on, only the route and how it is driven change; arrival, aiming, launching, parking, refusals and the overlay stay the dash's own.
 
@@ -211,7 +217,7 @@ Each dash has its own switch. With a switch off, everything in sections 1 to 4 a
 - For each of four blue goals (two launch spots, two park corners) a **tree**: for every state, the next state, the time to the goal, and the speed to carry at its end. Red uses the same tables with the pose rotated 180 degrees.
 - A **corner speed table**: the fastest speed at which a turn of a given angle can be taken.
 - The tables are generated offline by a PC tool that simulates the robot, and are stored as generated source. They record the lattice shape and the motion values they were built with.
-- **The drift margin** (built 2026-11-17, not run on the robot). The pose the robot believes may be out ([aiming.md](aiming.md) section 5), so the trees are built with every support and flower stand grown by 3.0 in and the walls moved in by 3.0 in. This is on top of the 1.5 in margin and the tracking allowance the routes already keep. The footprint at the goal itself is checked against the obstacles and walls as they are: the goal is where the team put it, and a park corner is against the wall. The margin is part of the model text, so tables built with another margin are reported.
+- **The drift margin** (built 2026-11-17; in the tables of the robot runs listed above). The pose the robot believes may be out ([aiming.md](aiming.md) section 5), so the trees are built with every support and flower stand grown by 3.0 in and the walls moved in by 3.0 in. This is on top of the 1.5 in margin and the tracking allowance the routes already keep. The footprint at the goal itself is checked against the obstacles and walls as they are: the goal is where the team put it, and a park corner is against the wall. The margin is part of the model text, so tables built with another margin are reported.
 - **Layout of the generated file.** It is a class named `GridTables` with the fields `GEOMETRY`, `MODEL`, `CORNER_SPEED`, `NAMES`, `GOAL_X`, `GOAL_Y`, `AIM`, `NEXT`, `COST` and `SPEED`. It holds:
   - a *geometry* text, `pitch 6.0 in, half span 66.0 in, 16 directions`, and a *model* text listing the motion values the tables were built with, `V_MAX 66.0, A_DEC 120.0, A_GRIP 150.0, E_MAX 3.00, E_GOAL 0.50, E_TAPER 24.0, CORNER_CLUSTER_IN 30.0, CORNER_SAFETY 0.75, DRIFT_IN 3.00` (top speed, planning deceleration, grip, the tracking allowance on the route and at the goal and the distance over which it tapers, the corner cluster length, the corner safety factor, the drift margin);
   - the corner speed table: `CORNER_SPEED` holds the eleven speed limits alone, in the order of the angles listed under the table below. The angles are in the code that reads the file, not in the file;
@@ -232,7 +238,7 @@ The table has an entry for 0, 10, 20, 30, 45, 60, 75, 90, 120, 150 and 180 deg, 
 
 The cheapest start state among the lattice nodes within 9 in of the robot (18 in if none serves), counting the hop to the node, the body turn and the time from there to the goal. The hop and the turn onto the first leg are checked against the supports and flowers, and both keep the drift margin: the hop stays 3.0 in clear, and the turn 1.5 in more than that. A robot that already stands nearer than the margin to something (it has just gathered at a flower stand) keeps the clearance it has, to the half inch: it may leave, it may not come nearer.
 
-**Move clear first** (built 2026-11-17, not run on the robot). A grid dash is no longer refused because the robot stands too close to something, or because its pose reads as overlapping a hive support (which only a pose that is out can do). When no start serves from where the robot stands, or the pose overlaps a support, the route begins with a **move-clear leg**:
+**Move clear first** (built 2026-11-17; ran once on the robot, 2026-12-05). A grid dash is no longer refused because the robot stands too close to something, or because its pose reads as overlapping a hive support (which only a pose that is out can do). When no start serves from where the robot stands, or the pose overlaps a support, the route begins with a **move-clear leg**:
 
 - It is a straight slide with the heading held. The robot does not turn, because a turn swings its corners.
 - The slide is searched in 16 directions, in steps of 3 in, up to 30 in. In each direction the shortest slide that ends where a normal start serves is a candidate, and the cheapest in time (the slide at 20 in/s plus the route from its end) is taken.
@@ -277,7 +283,7 @@ If the robot is more than 6 in from the leg it is driving, it brakes. Once it is
 | Last leg: top speed / deceleration / arrival below | 40 in/s / 100 in/s² / 10 in/s |
 | Off route / re-pick below / re-picks | 6 in / 6 in/s / 2 |
 
-### 5.6 Smooth paths (switched on 2026-11-18, simulation only, never run on the robot)
+### 5.6 Smooth paths (switched on 2026-11-18; first robot runs 2026-11-18 and 2026-12-05)
 
 Built 2026-11-17 behind `GridDash.SMOOTH`, which is on since 2026-11-18. With it on, a grid route is driven as one smooth path when a clear one exists, and leg by leg (sections 5.3 and 5.4) when none does. The class comment of `SmoothFollower` describes the path, the heading plans and the clearance check; this section says only what is looked up and what is worked out.
 
@@ -361,7 +367,7 @@ Not in the code. See "As built and target" in the [README](README.md).
 
 ### 6.2 The gates, run in simulation on 2026-11-17
 
-Built in the tools ([tools.md](tools.md) section 3), not on the robot. Everything here is simulated on the wheel model fitted on 2026-11-07; nothing ran on the robot. When these figures were taken the grid routes were switched on in the simulator only. On the robot they are on since 2026-11-18 (section 5), still without a robot run.
+Built in the tools ([tools.md](tools.md) section 3), not on the robot. Everything here is simulated on the wheel model fitted on 2026-11-07; nothing ran on the robot. When these figures were taken the grid routes were switched on in the simulator only. On the robot they are on since 2026-11-18; the first robot runs are listed in section 5.
 
 **The baseline.** The Hartland logs hold 83 trips to a launch, none with a dash, and 71 of them of 12 in or more. The drivers took a median 2.43 s (mean 2.73 s, 90th percentile 4.92 s) over a median 60 in in a straight line, about 28 in/s. A trip runs from the last pickup that mattered to within 6 in of where the next salvo was fired.
 

@@ -6,7 +6,7 @@ Everything the software can measure. The wiring is in [hub-configuration.md](hub
 |---|---|---|
 | goBILDA Pinpoint with two pods | field position, heading, velocity | all driving, aiming and distance to the hive |
 | `CS1`, `CS3`, `CS4` (REV Color Sensor V3) | color and distance at three places along the track | which elements are held; where the pusher arm is |
-| `CS2` (a REV Color Sensor V3 again since 2026-12-05, user; it was a V2 from 2026-12-03) | color and distance; **back in its original place on the track, the second place along it, since 2026-12-05 (user)**; it was at the top of the feed ramp from 2026-11-18 to 2026-12-05; the code reads it as a slot again (built 2026-12-05, not run); its stored baseline is the old one and needs a re-measure | with the others, counts the elements in the track (four sensors again); the idea of counting launches with it (T11) is withdrawn and the launch sensor deleted |
+| `CS2` (a REV Color Sensor V3 again since 2026-12-05, user; it was a V2 from 2026-12-03) | color and distance; **back in its original place on the track, the second place along it, since 2026-12-05 (user)**; it was at the top of the feed ramp from 2026-11-18 to 2026-12-05; the code reads it as a slot again (built 2026-12-05, run since that day); its stored baseline is provisional (2026-12-05, the table below) and needs a proper re-measure with Color Sensors Test | with the others, counts the elements in the track (four sensors again); the idea of counting launches with it (T11) is withdrawn and the launch sensor deleted |
 | `CS5` (REV Color Sensor V3) | proximity in the intake's singulated second stage (a NEW sensor, 2026-12-03; it was at the intake entrance) | counting elements as they enter (switched off in the code 2026-11-20 to 2026-12-03, on again since; counts on the summed color since 2026-12-03; its empty levels at the new place: proximity 95, color sum about 7700, from the Intake Count Study) |
 | `beamBreak` (digital beam break) | whether an element is in the beam of the intake's second stage | counting the elements that go through that stage: read, counted and logged next to CS5's entry count; nothing in the match code acts on it yet (added 2026-12-03) |
 | `limelight` (Limelight 3A) | pollen position in a picture | a prototype, on the robot since 2026-12-03 and switched on in the code since 2026-12-06 (mount values fitted, not measured); from 2026-12-06 every auto reads it for a floor map that is only logged (built, not run); nothing the robot does depends on it |
@@ -45,7 +45,7 @@ The rest of this section was measured with `CS2` in this place, between `CS1` an
 | Sensor | Alpha | Distance (cm) | Red / green / blue share |
 |---|---|---|---|
 | CS1 (re-measured 2026-12-05 from the Feed Wheel Assessment, the track empty, 901 stopped readings; the old values, 0.209, 3.60, 0.238 / 0.410 / 0.352, left the empty CS1 at a shift of 0.033, over the OFF threshold, so it stayed "occupied". The feed wheel is not seen by CS1) | 0.035 | 8.26 | 0.211 / 0.422 / 0.367 |
-| CS2 (its old place; **not valid since the move**) | 0.109 | 5.20 | 0.220 / 0.448 / 0.332 |
+| CS2 (**PROVISIONAL**, re-measured 2026-12-05 after it went back into the track as a V3, from the Intake Count Study run of 12:10: 108 rows of an empty track, alpha 0.125 to 0.130, 5.7 to 6.1 cm. The shares were not in that log: they are worked out from the shift the old values showed and that morning's four Pit Check readings. The old values, 0.109, 5.20, 0.220 / 0.448 / 0.332, read as "other" with the track empty. To be measured properly with Color Sensors Test) | 0.126 | 5.80 | 0.220 / 0.409 / 0.371 |
 | CS3 (alpha and distance PROVISIONALLY re-measured 2026-12-05 from the 12:58 Intake Count Study run, 2451 clear readings: 0.153, 4.1 cm; the colour shares stay; was 0.575, 3.51. Re-measured 2026-11-21 with the robot empty; the old values, 0.353, 3.92, 0.226 / 0.414 / 0.360, left the empty sensor reading "occupied" all day at the Novi Qualifier) | 0.153 | 4.10 | 0.230 / 0.428 / 0.343 |
 | CS4 (a NEW sensor, replaced and re-measured 2026-11-21, the arm at HOLD; the arm at its center reads alpha 0.28 to 0.38 at 3.5 to 3.9 cm; the old sensor's last values were 0.067, 2.94, 0.250 / 0.430 / 0.320) | 0.128 | 4.53 | 0.248 / 0.415 / 0.337 |
 
@@ -99,7 +99,7 @@ A dim blue nectar at CS4 is close to the arm's color; the arm is told apart by i
 
 ## The entrance sensor: CS5
 
-A fifth REV Color Sensor V3 at the intake entrance, ahead of `CS1`. Its **proximity** counts the elements. Its **color** names each one (from 2026-11-17, not run on the robot; the color table is below). **The code does not read CS5 since 2026-11-20** (`EntryCounter.CS5_PRESENT` false; [specs/element-counting.md](../specs/element-counting.md)).
+A fifth REV Color Sensor V3 at the intake entrance, ahead of `CS1`. Its **proximity** counts the elements. Its **color** names each one (from 2026-11-17; ran from 2026-11-18 while CS5 was on; the color table is below). **The code does not read CS5 since 2026-11-20** (`EntryCounter.CS5_PRESENT` false; [specs/element-counting.md](../specs/element-counting.md)).
 
 | Quantity | Value |
 |---|---|

@@ -156,7 +156,7 @@ Five things are kept in memory for as long as the robot app runs, so that the Te
 | State | Written by | Used by |
 |---|---|---|
 | Saved pose, alliance and its time | autos at their end; the TeleOp every loop | the TeleOp's INIT, if fresh |
-| The operator's remembered aims (built 2026-11-17, not run) | the TeleOp, every loop; an auto drops them | a TeleOp that adopts the device's pose |
+| The operator's remembered aims (built 2026-11-17; run: 20 restarted TeleOps continued with them) | the TeleOp, every loop; an auto drops them | a TeleOp that adopts the device's pose |
 | CS5 held count and its time (built 2026-11-17, not run) | the autos and the TeleOp, every loop | the TeleOp's INIT, if fresh |
 | Pusher zero, and whether it has been verified | every opmode that builds the pusher; the pusher check | a TeleOp that continues from an auto |
 | Tunable values as edited in the Dashboard | the Dashboard | every opmode |
@@ -181,7 +181,7 @@ The opmode thread never waits on these. Results cross over through small thread-
 | INIT | Build everything. An auto resets and seeds the Pinpoint and commands the ramp stowed and the flywheel position. **The TeleOp moves nothing in INIT** (rule G403) and adopts the Pinpoint when it can. INIT screens verify the pose, the mechanisms found and the counts |
 | Start | The TeleOp makes its first servo commands here |
 | Run | The loop of section 3 |
-| End | The TeleOp and the autos stop the drive, then stop all mechanisms at once, without a final update (the autos from 2026-11-17, not run). An auto saves its pose and keeps reading the pose and updating the mechanisms until it is stopped. Both close the log on every way out |
+| End | The TeleOp and the autos stop the drive, then stop all mechanisms at once, without a final update (the autos from 2026-11-17; run in every auto since 2026-11-19). An auto saves its pose and keeps reading the pose and updating the mechanisms until it is stopped. Both close the log on every way out |
 
 ### 7.1 Target T10: one way out
 
@@ -204,14 +204,14 @@ No behavior the drivers can see changes.
 | Boomerang (2026-11-21) | ran in five playoff matches at the Novi Qualifier and finished every time; its launch spot moved 2 in afterwards, not run |
 | Daryl's new finish; Blaser's Gambit (2026-11-21) | each run three times on 2026-11-21 outside a match; Daryl finished once, Blaser's Gambit has not finished its actions |
 | Triple Tip (2026-11-20); Garden Side and Flower Side as rebuilt 2026-11-21 | built; not run |
-| CS5 entry count, FULL sequence, COUNT ONLY choice | added later; ran in practice to 2026-11-19; CS5 was switched off from 2026-11-20 to 2026-12-03 (no held count, nothing ever FULL, as at the Novi Qualifier) and is ON again since 2026-12-03, counting by color (not run in a match). CS2's recording is switched off |
+| CS5 entry count, FULL sequence, COUNT ONLY choice | added later; ran in practice to 2026-11-19; CS5 was switched off from 2026-11-20 to 2026-12-03 (no held count, nothing ever FULL, as at the Novi Qualifier) was ON again from 2026-12-03 to 2026-12-06, counting by color (run on the robot, not in a match), and is OFF since 2026-12-06 ([element-counting.md](element-counting.md)). CS2's recording is deleted (2026-12-05) |
 | Drive hold during a salvo | added later; ran in every match at the Novi Qualifier |
 | Flywheel position hold; flywheel encoder recovery | added later; not run |
 | Launch grid | on from Start in the TeleOp (2026-11-18) and in the shown autos (2026-11-19 to 21); used in every match at the Novi Qualifier |
 | No launch from a no-shot zone of the grid (TeleOp) | built 2026-11-19; ran at the Novi Qualifier |
-| Grid routes, driven as smooth paths | built; on since 2026-11-18 for both dashes; not run on the robot |
+| Grid routes, driven as smooth paths | built; on since 2026-11-18 for both dashes; first robot runs 2026-11-18 and 2026-12-05 (six Hive Dashes started, four reached the launch spot and launched; no Park Dash driven to its corner; [dashes.md](dashes.md) section 5) |
 | Launch-ready pusher position | the autos' request ran in every auto at the Novi Qualifier; the TeleOp's (for a target lock or a dash) ran in two matches there and is off since 2026-11-21 |
-| Pusher re-home after a skipped check | built 2026-11-19; ran after every salvo at the Novi Qualifier, where a stale CS3 baseline kept the check itself from running (re-measured 2026-11-21, not run since) |
+| Pusher re-home after a skipped check | built 2026-11-19; ran after every salvo at the Novi Qualifier, where a stale CS3 baseline kept the check itself from running (re-measured 2026-11-21; the check has run since, 68 passes in the TeleOps of 2026-12-01 to 2026-12-06) |
 | Pollen vision: the camera's geometry, the calibration fit and plan, the Pollen Camera Calibration opmode | a prototype, built 2026-12-03; the PC checks pass; the camera is on the robot since 2026-12-03 but switched off until its mount numbers are given; not run |
 | Jostle strokes by time; a time limit for the whole wall squaring | built 2026-11-19, 20; ran at the Novi Qualifier |
 | Drive-to-pose static friction term | added later; opt-in; not run |
@@ -231,8 +231,8 @@ Each weakness of the code as built has a target: what the software should do ins
 
 | # | Weakness as built | Target | Specified in | Changes behavior | Waits on |
 |---|---|---|---|---|---|
-| T1 | **Odometry drift** was allowed for in four unrelated places, two of which worked against each other | Drift is accepted (team decision); the operator's trims are the answer; fixed allowances exist once | [aiming.md](aiming.md) section 5 | barely | **mostly built 2026-11-17, not run:** one trim per auto launch, the aims saved for a restart, the trims on the match screen. Left: the far launch spot worked out from the allowance (needs the route tables regenerated) |
-| T2 | **The autos rest on untuned drive gains**, loose tolerances and time caps; the tuning opmodes leave no record | Drive to pose is tuned and passes an acceptance test whose numbers the opmode itself reports; a timed-out leg is a counted fault | [motion.md](motion.md) section 2.1, [support-opmodes.md](support-opmodes.md) section 4.2 | yes, after tuning | a tuning session on the robot. The acceptance opmode and the logging are built (2026-11-17), not run |
+| T1 | **Odometry drift** was allowed for in four unrelated places, two of which worked against each other | Drift is accepted (team decision); the operator's trims are the answer; fixed allowances exist once | [aiming.md](aiming.md) section 5 | barely | **mostly built 2026-11-17; the aims kept over a TeleOp restart ran from that day, the rest is not confirmed from the logs:** one trim per auto launch, the aims saved for a restart, the trims on the match screen. Left: the far launch spot worked out from the allowance (needs the route tables regenerated) |
+| T2 | **The autos rest on untuned drive gains**, loose tolerances and time caps; the tuning opmodes leave no record | Drive to pose is tuned and passes an acceptance test whose numbers the opmode itself reports; a timed-out leg is a counted fault | [motion.md](motion.md) section 2.1, [support-opmodes.md](support-opmodes.md) section 4.2 | yes, after tuning | a tuning session on the robot. The acceptance opmode is built (2026-11-17) and ran on 2026-11-19 ([motion.md](motion.md)); the tuners and their logging have not run |
 | T3 | **Two element counts** with different rules for "full"; the count started at 0 in every opmode | The CS5 entry count is the count (team decision); the slot sensors keep kinds, "reads empty" and the arm; the count is remembered between opmodes | [element-counting.md](element-counting.md) section 5 | yes | **built 2026-11-17, run; REVERSED 2026-12-06:** the switch back to the slot count is taken (CS5 misses elements since the intake rework; [element-counting.md](element-counting.md)); built, not run |
 | T4 | **The coordinator is large**, mixes live and dormant features, and can only be exercised on the robot | The same single object for opmodes, made of pure-logic parts; nothing unreachable (the pusher lock for a target lock or dash is kept, switched off) | [mechanisms.md](mechanisms.md) section 16 | no | target T3 |
 | T5 | **Package dependencies are circular** | Packages in layers | section 2.1 | no | nothing |
@@ -241,7 +241,7 @@ Each weakness of the code as built has a target: what the software should do ins
 | T8 | **The settings dump's class list is kept by hand** and is missing classes | The dump finds every tunable class itself | [logging.md](logging.md) section 2.1 | more lines in the log | nothing. The three missing match classes were added by hand on 2026-11-17 |
 | T9 | **The dashes are too slow to use** (team judgement) and still cut clearances fine; their speed values were set by hand | A dash must beat hand driving and touch nothing, both proven before the drivers get it; the grid routes are the route source | [dashes.md](dashes.md) sections 6.1 and 6.2 | yes | **gates built and run in simulation 2026-11-17; route tables regenerated with a 3 in drift margin, a stop that does not slide, a move-clear leg in place of a refusal:** the safety gate passes at 4 in of drift and no dash is refused; the speed gate fails, the median trip being 0.26 s slower than the drivers. Next: the time (a nearer goal, a faster last approach), then the first robot run |
 | T10 | **Opmodes end in different ways** | One shutdown for every opmode | section 7.1 | no | nothing. The autos end as the TeleOp does from 2026-11-17; the support opmodes are left |
-| T11 | **Nothing sees an element leave**; CS2, moved to the top of the feed ramp on 2026-11-18, is still read as a place along the track | CS2 counts the elements each salvo launches (team decision): the true number of each load, the launched tally, what is still held after a salvo | [element-counting.md](element-counting.md) section 6 | yes | **stages 1 and 2 built 2026-11-18, not run:** CS2 has left the slot count and is recorded through every salvo. The rule waits on the recordings **WITHDRAWN 2026-12-05:** CS2 went back into the track and `LaunchSensor` was deleted |
+| T11 | **Nothing sees an element leave**; CS2, moved to the top of the feed ramp on 2026-11-18, is still read as a place along the track | CS2 counts the elements each salvo launches (team decision): the true number of each load, the launched tally, what is still held after a salvo | [element-counting.md](element-counting.md) section 6 | yes | **stages 1 and 2 built 2026-11-18; the recording ran in 33 logs of 2026-11-18 and 19:** CS2 has left the slot count and is recorded through every salvo. The rule waits on the recordings **WITHDRAWN 2026-12-05:** CS2 went back into the track and `LaunchSensor` was deleted |
 
 **Order.** T5, T7, T8, T10 and T6 are safe at any time and make the others easier. T2 comes before any rework of the autos. T3 comes before T4, which builds on it. T9 uses the accepted drift that T1 states. T11 stands apart from the others.
 

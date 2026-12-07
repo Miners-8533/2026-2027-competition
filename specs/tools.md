@@ -6,16 +6,19 @@ All are run from the repository root.
 
 ## 1. Tools that generate robot source
 
-Two files in the robot code are **generated**. They must never be edited by hand; change the inputs and regenerate.
+Three files in the robot code are **generated**. They must never be edited by hand; change the inputs and regenerate.
 
 | Generated file | Generator | Inputs | Regenerate when |
 |---|---|---|---|
-| Grid route tables (the four route trees and the corner speed table) | the dash simulator's table command | the drive model, the field obstacles, the four goals, the lattice shape | the drive model changes, a launch spot or park corner moves, or an obstacle changes |
+| Grid route tables, `GridTables.java` (the four route trees and the corner speed table) | the dash simulator's table command (`gentables`) | the drive model, the field obstacles grown by the drift margin, the four goals, the lattice shape | the drive model changes, a launch spot or park corner moves, an obstacle or the drift margin changes |
+| Smooth plan tables, `SmoothTables.java` (one plan code per start for each goal, and the clearance map; [dashes.md](dashes.md) section 5.6) | the same command, after the route trees because the plans are made for them (`gensmooth` writes this file alone, for the trees as they are) | the route trees, the robot's size, the field obstacles, the drift margin, and the path settings (speeds, accelerations, margins) | the route trees are regenerated, or one of its own inputs changes |
 | Launch grid data | the launch grid table maker | the tuning runs converted to CSV, and the list of spots the tuner visits | a new tuning run is recorded |
 
-Both files record what they were built with, and the robot code checks the route tables against its own lattice shape and goals before using them.
+All three record what they were built with. The robot code checks the route tables against its own lattice shape and goals before using them, and the smooth plan tables and the clearance map against the values in force: stale plan tables are not used, and every dash is then driven leg by leg ([dashes.md](dashes.md) section 5.7).
 
-A third generated file, the **build stamp**, is produced by the build itself ([logging.md](logging.md)).
+**The table check** (`tools\dash\run-sim.cmd checktables`, about a second; `full` builds the plan tables again and compares, about 2.5 minutes) builds the route trees again in memory and compares them with `GridTables.java`, and compares the plan tables and the clearance map by the inputs they record. It prints what is stale and ends with exit code 1 when anything is. It is to be run before committing any change to `drive/`, `tools/dash/` or the field and robot dimensions.
+
+A fourth generated file, the **build stamp**, is produced by the build itself ([logging.md](logging.md)).
 
 ## 2. Tools that check robot logic on a PC
 
@@ -37,13 +40,14 @@ The route planner, the dashes, the leg and grid followers, the target lock math,
 - **The plant** is a per-wheel model fitted from the Drive Characterization log: a speed curve per power, separate limits for speeding up and slowing down, braking at zero power, coasting on part power, per-axis dead zones, a strafe ratio, and battery sag. An earlier, simpler plant fitted from TeleOp logs is kept for comparison.
 - **The collision model** tests the robot's real footprint against the supports, flower stands and walls every 10 ms.
 - **Replay** runs every dash recorded in the TeleOp logs from its logged start, with that run's own settings, and compares the simulated track with the logged one. About 70 percent of logged dashes are reproduced within the acceptance limits; the stated target is all of them, so the simulator ranks routes and speeds but does not prove small clearances.
-- **Surveys** drive the dashes from a grid of starts to every goal and report times and contacts. **Calibration** finds the corner speeds. **Table generation** writes the route tables.
+- **Surveys** drive the dashes from a grid of starts to every goal and report times and contacts. **Calibration** finds the corner speeds. **Table generation** writes the route tables and then the smooth plan tables (section 1).
+- **Which routes the simulator drives is its own choice, whatever the robot's defaults are**, so that earlier figures can be reproduced: with no option the planner of [dashes.md](dashes.md) section 1; `--grid` the grid routes leg by leg; `--smooth` the grid routes as smooth paths from the plan tables, **which is what the robot does since 2026-11-18**; `--smooth-search` the same with each path found by the full search on the spot, as the tables are generated.
 - **The two gates of target T9** ([dashes.md](dashes.md) section 6.1), built 2026-11-17:
   - **Hand trips** reads an event's labeled TeleOp logs and lists every trip the drivers made to a launch: where it started (pose and velocity), which cell was launched at, where the salvo was fired from, and how long the drive took. A trip in which a Hive Dash ran is marked and left out of the baseline.
   - **The speed gate** drives the real Hive Dash from the start of each hand-driven trip of 12 in or more to the launch spot of the same cell, from rest or with the logged velocity, and sets its time beside the drivers', trip by trip. It passes when the dash is at least as fast on the median trip and touches nothing on the way. Something the logged start pose already overlaps (the robot was against a flower stand) is listed apart and does not count as a contact of the dash.
   - **The safety gate** repeats the survey nine times: once as is, and eight times with the pose the robot believes shifted from the truth by the accepted drift, one direction each. The dash plans and drives on the believed pose; contacts are judged where the robot really is. It passes when nothing is touched in any of the nine.
   - A trial option builds the four trees in memory with another drift margin and runs either gate on them, without writing the robot's tables.
-  - Both gates run on today's planner or on the grid routes. The Park Dash is in the safety gate only: the logs hold no baseline for a drive to a park corner.
+  - Both gates run on any of the route sources above (the earlier planner, the grid routes leg by leg, the smooth paths). The Park Dash is in the safety gate only: the logs hold no baseline for a drive to a park corner.
 
 Other tools in the same folder fit the drive model from logs and report a Drive Characterization run segment by segment.
 

@@ -62,7 +62,7 @@ Neither controller uses Start or Back. The driver's stick buttons are unused. An
 | Left trigger (hold) | intake OUT |
 | Right trigger (hold) | unlock a locked pusher and keep the intake IN through a FULL sequence |
 | Left bumper + B | reject. Also cancels a queued launch or a running salvo |
-| Left bumper + A | EJECT (first called the clear sweep): one full sweep at the nectar servo position and the nectar speed from the launch map, whatever the sensors read (the track is emptied without driving backwards). Same path as a launch, but never held back by the flywheel: lost, open loop or given up on a jam it goes at once, otherwise it waits for the band at most 1.5 s and then goes at whatever speed there is; not blocked in a no-shot zone; refused without nectar mode, the launch map or the position servo (2026-12-05, built, not run) |
+| Left bumper + A | EJECT (first called the clear sweep): one full sweep at the nectar servo position and the nectar speed from the launch map, whatever the sensors read (the track is emptied without driving backwards). Same path as a launch, but never held back by the flywheel: lost, open loop or given up on a jam it goes at once, otherwise it waits for the band at most 1.5 s and then goes at whatever speed there is; not blocked in a no-shot zone; refused without nectar mode, the launch map or the position servo (2026-12-05; used three times in the 21:29 TeleOp of that day) |
 | X | deploy the ramp |
 | Y | stow the ramp, at once |
 | Left bumper + Y | pusher calibration sweep; again to stop it. (Refused from 2026-11-19 to 2026-11-21 while `Mechanisms.PUSHER_CHECK_ENABLED` was false; on again with the new CS4.) |
@@ -126,7 +126,7 @@ After a salvo the operator can report where it landed, as seen from behind the r
 | Landed HIGH | speed trim -10 ticks/s |
 
 - The remembered aim is kept per cell, limited to 10 deg either way, used by every later lock on that cell, and cleared for all cells by a driver reseed (it was correcting the drift of the old pose). This is the team's chosen answer to drift, which cannot be predicted in a match.
-- **The remembered aims are saved on every loop beside the pose** (built 2026-11-17, not run on the robot). A TeleOp that is restarted in a match and adopts the device's pose starts with them, because they correct that pose. They are not continued when the pose is reseeded or discarded, or after an auto, which drops them. They stop being saved in backup mode.
+- **The remembered aims are saved on every loop beside the pose** (built 2026-11-17; restarted TeleOps continued with them 20 times from 2026-11-17 to 2026-12-01). A TeleOp that is restarted in a match and adopts the device's pose starts with them, because they correct that pose. They are not continued when the pose is reseeded or discarded, or after an auto, which drops them. They stop being saved in backup mode.
 - The speed trim is one value shared by all cells.
 - Every report is logged together with the aim line of the launch it refers to.
 
@@ -164,7 +164,7 @@ COUNT ONLY reproduces how the robot behaved at Hartland.
 - the driver's translation is ignored;
 - hold position brakes the robot and then holds its pose, and the sticks do not cancel it;
 - the turn is not affected, so the lock and the nudge keep working;
-- a fail-safe releases it after 2 s, so a jammed pusher cannot hold the driver;
+- a fail-safe releases it after 6 s, so a sweep that never ends cannot hold the driver. It is a backstop only: the hold ends by itself when the sweep ends, and the pusher bounds the sweep (a salvo gives up after about 3 s, a jam after about 2.4 s). It was 2 s until 2026-12-05; a mixed salvo takes 2.0 to 3.4 s, and at 2 s the hold was released in the middle of 10 of the 16 mixed salvos of that day's 20:48 run;
 - it does not apply while a launch is only queued, nor in backup mode.
 
 Reason: salvos fired while moving shifted the robot several inches during the launch, which is several degrees of aim. This is a build-time switch, currently on. A log line records how long it lasted, how far the robot moved and how hard the driver pushed.
@@ -203,7 +203,7 @@ The match screen uses the Driver Station's HTML display mode, which is the only 
 | Activity | only when there is one (below) |
 | Target | `REAR 36 in` or `AUDIENCE 34 in`; `FIXED 42 in` in backup mode |
 | Pose | x, y, heading |
-| Small lines | `N SHOT`; `PUSHER LOCKED`; `COUNT ONLY`; the speed trim when not zero; `aim REAR +3  AUD -6 deg`, the remembered aim of each of the alliance's cells, while either is not zero (built 2026-11-17, not run on the robot) |
+| Small lines | `N SHOT`; `PUSHER LOCKED`; `COUNT ONLY`; the speed trim when not zero; `aim REAR +3  AUD -6 deg`, the remembered aim of each of the alliance's cells, while either is not zero (built 2026-11-17; in every TeleOp build since, the logs do not show the screen) |
 
 - `READY` means the flywheel is in the launch band.
 - `N HELD` is the count in use: the slot count (CS1 to CS4) from 2026-12-06 (the user dropped CS5 as a count; [element-counting.md](element-counting.md)); it was the CS5 entry count from 2026-11-15. Built, not run.
@@ -258,7 +258,7 @@ Kind TELEOP ([logging.md](logging.md)). Sample columns: pose; the driver's stick
 | Report: aim step / aim limit / speed step | 3 deg / 10 deg / 10 ticks/s |
 | Reseed hold / backup hold | 1.0 s / 1.0 s |
 | Backup: Pinpoint fault for / fixed distance | 0.5 s / 42 in |
-| Drive hold during the sweep / fail-safe | on / 2.0 s |
+| Drive hold during the sweep / fail-safe | on / 6.0 s (2.0 s until 2026-12-05) |
 | Auto-launch armed by FULL | on |
 | Automatic lock when full (slot count) | off |
 | Sample period | 100 ms |

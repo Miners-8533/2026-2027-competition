@@ -42,7 +42,7 @@ The building blocks the autos (and a few TeleOp features) use to move the chassi
 | Slow zone | within a given distance of the target the translation power magnitude is limited to a given value |
 | Stiction | adds the static friction term below |
 
-**Static friction term (opt-in, added after Hartland, not run on the robot).** Without it a small error commands a power below the drive's dead zone and the robot does not move. When on, per robot axis and only while that axis is still outside tolerance (position error on that axis at least 0.3 in), a constant is added in the direction of the command: a *start* value while the axis is nearly still, a smaller *running* value once it moves. A zero command stays zero.
+**Static friction term (opt-in, added after Hartland; ran in the Drive Acceptance of 2026-11-19).** Without it a small error commands a power below the drive's dead zone and the robot does not move. When on, per robot axis and only while that axis is still outside tolerance (position error on that axis at least 0.3 in), a constant is added in the direction of the command: a *start* value while the axis is nearly still, a smaller *running* value once it moves. A zero command stays zero.
 
 **Parameters.**
 

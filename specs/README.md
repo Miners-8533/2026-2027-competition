@@ -93,7 +93,7 @@ Collected from the pages; each is explained where it arises.
 | Open point | Answer |
 |---|---|
 | The drive-to-pose gains have never been tuned on this robot | Target T2 ([motion.md](motion.md), [support-opmodes.md](support-opmodes.md)); needs a tuning session |
-| Odometry drift across the field was allowed for in four separate places | Target T1 ([aiming.md](aiming.md)): drift is accepted and trimmed by the operator. Mostly built 2026-11-17, not run |
+| Odometry drift across the field was allowed for in four separate places | Target T1 ([aiming.md](aiming.md)): drift is accepted and trimmed by the operator. Mostly built 2026-11-17; the aims kept over a TeleOp restart have run |
 | Two element counts with different rules for "full" | Target T3 ([element-counting.md](element-counting.md)): the CS5 entry count is the count. Built and first run 2026-11-17; it undercounted, its levels changed 2026-11-18 and 2026-11-19. **CS5 is switched off in the code since 2026-11-20** (the user), so the robot had no held count and was never FULL; the Novi Qualifier was played that way. **2026-12-06: CS5 is dropped as a count** (it misses elements since the intake rework) and switched off (`EntryCounter.CS5_PRESENT` false); the slot count is the count again (`Mechanisms.COUNT_BY_ENTRIES` false; built, not run) |
 | The present dashes are too slow to use and cut clearances fine | Target T9 ([dashes.md](dashes.md)); the grid routes as smooth paths are switched on since 2026-11-18 and need their first robot run |
 | Several live settings are missing from the settings dump | Target T8 ([logging.md](logging.md)) |

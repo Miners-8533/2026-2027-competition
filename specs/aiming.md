@@ -160,8 +160,8 @@ Decided the same day:
 | Point | Decision |
 |---|---|
 | The autos' two opposing allowances | the far-cell extra is not applied in the autos; each trim is set to the net value (built 2026-11-17, not run on the robot) |
-| The remembered aims in a TeleOp restart | saved, so a restart in a match keeps them (built 2026-11-17, not run on the robot) |
-| The match screen | shows the aim trim of each of the alliance's cells (built 2026-11-17, not run on the robot) |
+| The remembered aims in a TeleOp restart | saved, so a restart in a match keeps them (built 2026-11-17; run: 20 restarted TeleOps continued with them) |
+| The match screen | shows the aim trim of each of the alliance's cells (built 2026-11-17; in every TeleOp build since) |
 
 ### 5.3 Requirement
 

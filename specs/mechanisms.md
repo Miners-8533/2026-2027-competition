@@ -57,7 +57,7 @@ The first time a queued launch waits on the band, a log line says whether the sp
 
 - The pusher lock is released (the salvo sweeps from the lock position).
 - The pusher starts its salvo.
-- The **launched tally** grows by the number taken to be in the robot: the CS5 entry held count, at most 4 (built 2026-11-17, not run on the robot). With the "count by entries" switch off it is the higher of the entry count and the slot count, as before.
+- The **launched tally** grows by the number taken to be in the robot: the CS5 entry held count, at most 4 (built 2026-11-17; ran in the practice TeleOps of that day). With the "count by entries" switch off it is the higher of the entry count and the slot count, as before.
 - The CS5 entry count is reset to 0, which ends FULL.
 
 **The band is checked once.** A salvo that has started is never interrupted by the flywheel speed.
@@ -309,7 +309,7 @@ Every sample row of the run log carries the coordinator's state: setpoint, flywh
 
 ## 15. Status
 
-In the Hartland build: the queued launch with the launch band, reject, always-on intake, the pusher check, jam handling, the preload pre-position, backup mode. Added 2026-11-17 and run in practice TeleOps that day: the entry count as the only count for full and the tally, and the held count carried between opmodes. Added 2026-11-17 and not run: stop all at the end of the autos, and the kind of each entry with the load order (logged only; [element-counting.md](element-counting.md) section 2.8). Added after Hartland: the CS5 entry count and FULL (the edge counter and the present sequence ran in practice on 2026-11-17, where the count ran low; the re-arm level raised for it on 2026-11-18 has not run), the lock retry limit, the put-back after an incomplete salvo, stop all, the flywheel position hold, and the launch grid. **At the Novi Qualifier (2026-11-21):** the launch grid for the speed, the launch-ready request of the autos, the re-home after a skipped check, the flywheel position held at POLLEN, and stop all at the end of the autos ran in every match; CS5 and CS2 were switched off (since 2026-11-20), so there was no held count, no FULL and a launched tally of 0.
+In the Hartland build: the queued launch with the launch band, reject, always-on intake, the pusher check, jam handling, the preload pre-position, backup mode. Added 2026-11-17 and run in practice TeleOps that day: the entry count as the only count for full and the tally, and the held count carried between opmodes. Added 2026-11-17: stop all at the end of the autos (run in every auto since 2026-11-19), and the kind of each entry with the load order (run from 2026-11-18 while CS5 was on; logged only; [element-counting.md](element-counting.md) section 2.8). Added after Hartland: the CS5 entry count and FULL (the edge counter and the present sequence ran in practice on 2026-11-17, where the count ran low; the re-arm level raised for it on 2026-11-18 ran from that evening until CS5 was switched off on 2026-11-20), the lock retry limit, the put-back after an incomplete salvo, stop all, the flywheel position hold, and the launch grid. **At the Novi Qualifier (2026-11-21):** the launch grid for the speed, the launch-ready request of the autos, the re-home after a skipped check, the flywheel position held at POLLEN, and stop all at the end of the autos ran in every match; CS5 and CS2 were switched off (since 2026-11-20), so there was no held count, no FULL and a launched tally of 0.
 
 ## 16. Target T4: a coordinator made of parts
 
