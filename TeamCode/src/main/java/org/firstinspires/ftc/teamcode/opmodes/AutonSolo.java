@@ -685,7 +685,7 @@ public class AutonSolo extends LinearOpMode {
         Pose2d wallRam = forAlliance(wallNudge(rotate90(pose(FLOWER_AT_X + FLOWER_RAM_OVERSHOOT_IN, FLOWER_AT_Y, FLOWER_HEADING_DEG))), isBlue);
         Pose2d wallBack = forAlliance(wallNudge(rotate90(pose(FLOWER_AT_X - FLOWER_BACKOFF_IN, FLOWER_AT_Y, FLOWER_HEADING_DEG))), isBlue);
         Pose2d finalHelper = forAlliance(pose(HELPER_X, HELPER_Y, FINAL_HELPER_HEADING_DEG), isBlue);
-        // the third salvo's spot: the grid's measured BLUE_AUDIENCE spot 2, the aim the bearing to the cell plus the spot's residual (the formula aim where the grid has no data)
+        // the third salvo's spot (THIRD_LAUNCH_X / Y, the same spot as the garden and flower salvos since 2026-11-19; it was the grid's measured BLUE_AUDIENCE spot 2): the aim the bearing to the cell plus the spot's residual (the formula aim where the grid has no data)
         HiveTarget thirdCell = secondCell;   // the same cell as the garden and flower salvos (user, 2026-11-19)
         Pose2d thirdXY = forAlliance(pose(THIRD_LAUNCH_X, THIRD_LAUNCH_Y, 0.0), isBlue);
         LaunchGridMap.Result gridThird = LaunchGridMap.lookup(thirdCell, thirdXY.position.x, thirdXY.position.y);
@@ -725,7 +725,7 @@ public class AutonSolo extends LinearOpMode {
         mechanisms.setOpenCell(firstCell);
         mechanisms.setJamRetries(Pusher.JAM_RETRIES_AUTO);   // one jam back-off per pusher move: the autos are tight on time
         PoseStorage.saveAims(null);   // this auto reset and seeded the Pinpoint: the remembered aims an earlier TeleOp saved corrected the old pose's drift
-        mechanisms.setHeldByEntries(Mechanisms.AUTO_PRELOAD_HELD, "the auto's preload");   // CS5 never saw the preload come in: the count starts at 4, not 0 (2026-11-17)
+        mechanisms.setHeldByEntries(Mechanisms.AUTO_PRELOAD_HELD, "the auto's preload");   // CS5 never saw the preload come in: the CS5 count starts at 4, not 0 (2026-11-17); does nothing while CS5 is switched off (EntryCounter.CS5_PRESENT false since 2026-12-06: no entry counter)
         mechanisms.setAutoStopAfterSalvo(false);   // the flywheel stays up between launches ...
         mechanisms.setSpinRequested(true);         // ... and spins from Start, so it is at speed on arrival at each launch spot
 
@@ -857,7 +857,7 @@ public class AutonSolo extends LinearOpMode {
         Actions.runBlocking(this, auto, () -> {
             mechanisms.update(drive.getPose());
             if (floorMapper != null) floorMapper.update(drive.getPose());   // the camera's newest picture into the floor map and the log; it waits for nothing
-            PoseStorage.saveHeld(mechanisms.getHeldForHandOver(), mechanisms.getLoadOrder());   // every loop, so a stopped or crashed auto still hands its count to the TeleOp
+            PoseStorage.saveHeld(mechanisms.getHeldForHandOver(), mechanisms.getLoadOrder());   // every loop, so a stopped or crashed auto still hands its CS5 count to the TeleOp (no count to hand over, -1, while CS5 is switched off since 2026-12-06)
         });
         RunLog.event(isStopRequested() ? "AUTO stopped before it finished" : "AUTO actions finished");
         if (floorMapper != null) floorMapper.report("actions finished");

@@ -30,7 +30,7 @@ final class DuoKit {
     final List<String> timings = new ArrayList<>();
     private final Telemetry telemetry;
 
-    // The Primary asks for the solo auto's faster legs (fastLegs); NaN keeps the old behavior of the other two duo autos.
+    // The duo autos ask for the solo auto's faster legs (fastLegs; all six call it now); NaN keeps the old behavior (the drive's default speed) of an auto that does not.
     private double legPower = Double.NaN, crossPower = Double.NaN, passSettleSec = Double.NaN;
 
     DuoKit(Telemetry telemetry) {

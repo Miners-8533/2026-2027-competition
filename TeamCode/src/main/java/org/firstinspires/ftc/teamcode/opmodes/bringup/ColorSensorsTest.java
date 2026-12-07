@@ -29,7 +29,7 @@ import java.util.Locale;
  *   POLLEN       green clearly above blue (green/blue ratio), modest red   (measured about 0.28-0.31 / 0.44-0.51 / 0.18-0.27)
  *   RED NECTAR   red share high and not below green, little blue            (measured about 0.36-0.47 / 0.32-0.36 / 0.21-0.27)
  *   BLUE NECTAR  blue share high and well above green, little red           (measured about 0.11-0.17 / 0.24-0.37 / 0.45-0.64)
- *   PUSHER ARM     CS4 only: far (5.5 cm or more), bluish with green close to blue (measured about 0.23 / 0.38 / 0.39, 6.5 cm)
+ *   PUSHER ARM     CS4 only (any sensor in this test): bluish with green close to blue, the distance is not asked for since 2026-11-19 (measured about 0.21-0.22 / 0.41-0.42 / 0.36-0.37, 2.5 to 3.0 cm)
  *   OTHER        anything else (partial views at an edge, shadows)
  * The nectar identities (red and blue alliance nectar) were confirmed by the team. Presence uses the shift in the
  * color shares from the empty baseline first (brightness and distance contrast against a near wall is small), then the

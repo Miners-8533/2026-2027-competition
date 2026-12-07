@@ -76,7 +76,7 @@ public class Flywheel {
     /** Encoder-lost mode: seconds after the switch until the flywheel counts as ready (it must slow from full power to the base power first). */
     public static double LOST_READY_SEC = 2.0;
     /**
-     * RECOVERY from the encoder-lost mode (2026-11-16, not yet run on the robot): full power with no speed is also what a hub that stopped answering for a moment looks like (the 7.4 V sag of
+     * RECOVERY from the encoder-lost mode (2026-11-16; ran in the TeleOp of 2026-12-05 20:48, hub clock: "FLYWHEEL ENCODER BACK ... closed loop again (recovery 1 of at most 2)"): full power with no speed is also what a hub that stopped answering for a moment looks like (the 7.4 V sag of
      * 2026-11-06 lost the expansion hub and gave a false ENCODER LOST), and then the encoder is fine once the hub is back. The speed is still read in the encoder-lost mode; when it has stayed at
      * LOST_RECOVER_FRACTION of the target or more for LOST_RECOVER_SEC, the closed loop is used again. At most LOST_MAX_RECOVERIES times a run, so an encoder that comes and goes (a loose cable)
      * ends in the fixed-power mode instead of switching back and forth (each time the speed goes again it costs LOST_DETECT_SEC at full power). False: latched for the rest of the run, as before.

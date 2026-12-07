@@ -50,9 +50,9 @@ public class Pusher {
      */
     public static double ENCODER_SIGN = -1.0;
 
-    // placeholders: calibrate on the rig
+    // set from robot runs (the date is at each value)
     /**
-     * Forward power for a salvo or a return to HOLD, until APPROACH_DEG from the target. 0.37 since 2026-11-12 (the Launch Salvo Speed Study of that day: the salvo turns at about
+     * Forward power for a salvo or a return to HOLD, until APPROACH_DEG from the target. 0.30 (back from 0.37 on 2026-11-14, user); it was 0.37 from 2026-11-12 (the Launch Salvo Speed Study of that day: the salvo turns at about
      * 433 deg/s and takes 1.01 s to the stop threshold, against 354 deg/s and 1.21 s at 0.30; the flywheel dip during a salvo did not change with the power). It was 0.6, halved to 0.3 on 2026-10-31.
      */
     public static double SWEEP_POWER = 0.30;   // back to 0.30 on 2026-11-14 (user), from 0.37
@@ -109,8 +109,8 @@ public class Pusher {
     public static double LOCK_DEG = 90.0;
     /**
      * The LAUNCH-READY position (2026-11-19, user): where the pusher lock of a target lock or a Hive Dash (Mechanisms.PUSHER_LOCK_ENABLED; asked for by the autos only since 2026-11-21, TeleOpCompetition.LAUNCH_READY_IN_TELEOP false) parks the arm: right behind the stack, with the first pollen pushed up
-     * to the bottom of the feed ramp, so a salvo from here has less to turn (SALVO_DEG less this) and the first element is in the flywheel at once. A FIRST GUESS, to be confirmed on the robot: in 192 four-pollen salvos of
-     * 2026-11-18 the first pollen was in front of CS2 (the top of the feed ramp) after 171 deg of arm travel from the salvo start (the pollen after it at 226, 288 and 328 deg, a pitch of about 55 deg); this is 171 less 15. The
+     * to the bottom of the feed ramp, so a salvo from here has less to turn (SALVO_DEG less this) and the first element is in the flywheel at once. A first guess from data, then set from robot runs (the comment below): in 192 four-pollen salvos of
+     * 2026-11-18 the first pollen was in front of CS2 (the top of the feed ramp) after 171 deg of arm travel from the salvo start (the pollen after it at 226, 288 and 328 deg, a pitch of about 55 deg); this is 171 less 30 (156 first, 141 since the night of 2026-11-19). The
      * autos' preload position (startLock(), LOCK_DEG) is not changed. Keep it under 180: past that the nearest HOLD is the next one and a salvo would turn a full revolution more.
      */
     // 141 from 2026-11-19 night (user: 15 deg further back, "so we are not quite so close to the flywheel"; it was 156, which landed at 151.8 to 159.6 deg in the 22:48 and 23:15 Solo runs and at 154 in the TeleOp).
@@ -269,7 +269,7 @@ public class Pusher {
     private double batteryVolts = 12.0;
     private double pidLastFinalErrDeg = Double.NaN, pidLastOvershootDeg = Double.NaN, pidLastSeconds = Double.NaN;
     private boolean pidLastTimedOut = false, pidLastEndedClose = false;
-    private boolean lockSeek = false;   // the SEEK in progress is the lock (startLock): the only seek the jam resolution backs off
+    private boolean lockSeek = false;   // the SEEK in progress is the lock (startLock or startLockNearest): the only seek the jam resolution backs off
     private boolean gaveUp = false;   // the last move timed out (MOVE_TIMEOUT_S): the arm stays where it is until the next move is commanded
     private double moveTimeoutFloorS = 0.0;   // setMoveTimeoutFloor: a move may take at least this long before it is given up (0 = MOVE_TIMEOUT_S alone)
     private String faultReason = "";
@@ -534,7 +534,7 @@ public class Pusher {
             stopHere();
             return;
         }
-        lockSeek = false;   // startLock sets it after this returns
+        lockSeek = false;   // startLock and startLockNearest set it after this returns
         pidMode = false;
         seekDir = diff > 0 ? 1.0 : -1.0;
         seekPower = power;
@@ -653,7 +653,7 @@ public class Pusher {
         startLock(LOCK_DEG);
     }
 
-    /** The same to a given angle forward of the nearest HOLD (the TeleOp's lock goes to LAUNCH_READY_DEG). */
+    /** The same to a given angle forward of the nearest HOLD (the launch-ready lock goes to LAUNCH_READY_DEG; the autos only, since 2026-11-21). */
     public void startLock(double deg) {
         if (!isCalibrated() || state == State.STALLED) {
             lastCommand = "lock IGNORED: " + (isCalibrated() ? "the pusher is faulted" : "TICKS_PER_REV is not set");
@@ -667,7 +667,7 @@ public class Pusher {
     }
 
     /**
-     * The TeleOp's launch-ready lock from WHEREVER the arm is (2026-11-19, user: the arm position and a move in progress must not keep it from happening, and the seek ONLY MOVES FORWARD): a seek to the next
+     * The launch-ready lock from WHEREVER the arm is (the autos only since 2026-11-21; the TeleOp does not ask for it) (2026-11-19, user: the arm position and a move in progress must not keep it from happening, and the seek ONLY MOVES FORWARD): a seek to the next
      * position {@code deg} past a HOLD that is ahead of the arm (an arm already within LOCK_TOLERANCE_DEG past it stays where it is). From the arm's rest after a salvo, 40 to 60 deg past HOLD, that is forward about 100 deg.
      * From beyond the launch-ready angle (171 to 336 deg past a HOLD, for example the pusher check's park at 326) the next one is 150 to 330 deg forward, through the launch zone: an element in the way would be
      * pushed out. It replaces any move in progress; the caller has already decided that nothing (a salvo, a jam) forbids it. Ignored until calibrated, or while faulted.

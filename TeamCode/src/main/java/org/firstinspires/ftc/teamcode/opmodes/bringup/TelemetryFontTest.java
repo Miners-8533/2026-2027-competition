@@ -17,7 +17,7 @@ import org.firstinspires.ftc.robotcore.external.Telemetry;
  * Gamepad 1 (press Start + A on it first, as always): D-pad right / left = next / previous page, A = change the display format (HTML, MONOSPACE, CLASSIC).
  *
  * Pages: 1 sizes with big and small, 2 headings h1 to h6, 3 sizes with font size (attribute and style), 4 text styles and fonts, 5 colors, 6 a mock-up of a
- * status display, 7 how many characters fit across at each size, 8 how many lines fit (normal size), 9 how many lines fit (large).
+ * status display, 7 how many characters fit across at each size, 8 how many lines fit (normal size), 9 how many lines fit (large), 10 to 13 the competition TeleOp's screen (CompetitionScreen) with sample facts.
  *
  * Reading the result: the tags that change the size of the text on the Driver Station are the ones to use in the real TeleOp's key lines (for example the
  * pusher lock state, backup mode, the Hive Dash result) so they can be read at a glance.

@@ -59,9 +59,9 @@ import java.util.Locale;
 @TeleOp(name = "Launch Tuner", group = "Bring-up")
 public class LaunchTuner extends LinearOpMode {
 
-    /** The usual blue start: against the rear wall facing the audience wall (the Launch Grid Tuner's, the TeleOp's blue start). */
+    /** The usual blue start, the autos' start spot: against the rear wall facing the audience wall, y 16 (the Launch Grid Tuner's and the TeleOp's blue start too). */
     public static double START_X_IN = -63.4;
-    public static double START_Y_IN = 16.5;
+    public static double START_Y_IN = 16.0;   // 2026-12-07 (user): the same start as the autos, the TeleOp and the Launch Grid Tuner (it was 16.5)
     public static double START_HEADING_DEG = 0.0;
     /** Speed trim step, ticks/s (20 since 2026-11-14: the hub reads the flywheel in steps of 20 and the speed varies 20 to 60 from one salvo to the next). */
     public static double SPEED_STEP = 20.0;
@@ -392,7 +392,7 @@ public class LaunchTuner extends LinearOpMode {
             logCell = cell.name();
             logSource = fromSession ? "session" : "saved";
 
-            mechanisms.setPusherLockWanted(lockOn);   // as in the TeleOp: the pusher parks during a target lock
+            mechanisms.setPusherLockWanted(lockOn);   // the pusher parks at the launch-ready position during a target lock (the TeleOp has not asked for this since 2026-11-21: LAUNCH_READY_IN_TELEOP is false)
             mechanisms.update(pose);
             RunLog.tick();
 

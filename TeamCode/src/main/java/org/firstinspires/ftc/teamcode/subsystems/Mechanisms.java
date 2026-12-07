@@ -159,7 +159,7 @@ public class Mechanisms {
      * is frozen and the intake is OFF while locked (it used to run OUT). A launch goes from the lock (400 less the ready angle), a reject unlocks first, and the operator forcing the intake IN (right trigger) unlocks it.
      * When the request has ended for LOCK_RELEASE_DELAY_SEC the arm goes back to HOLD. The autos never request it. False turns the whole lock off.
      */
-    /** FALSE since 2026-11-06 (user): the intake is always IN now, so the arm must not lock across the entrance; the lock stays off until the element sensors are more reliable. True brings it back. */
+    /** The pusher lock master switch. It was off from 2026-11-06 (user: the intake is always IN, so the arm must not lock across the entrance) and is ON again since 2026-11-19 (see the comment on the value). False: no lock. */
     public static boolean PUSHER_LOCK_ENABLED = true;   // TRUE again 2026-11-19 (user): the lock now parks the arm at the LAUNCH-READY position (Pusher.LAUNCH_READY_DEG, 141), right behind the stack at the feed ramp; it ran in the autos at the Novi Qualifier, and the TeleOp does not ask for it since 2026-11-21 (TeleOpCompetition.LAUNCH_READY_IN_TELEOP false)
     /**
      * AUTOS (2026-11-05, user): the flower gather keeps the intake running IN, whatever the count says, from the ram until the flower salvo is done ({@link #forceIntakeIn}), so pollen still
@@ -235,7 +235,7 @@ public class Mechanisms {
     /** The entry count goes back to 0 when the counter has read 0 for this long, so false peaks never pile up into a phantom FULL. */
     public static double ENTRY_ZERO_RESET_SEC = 0.0;
     /**
-     * MASTER SWITCH, TEMPORARILY OFF (2026-11-19, user): CS4 no longer sees the pusher arm the way the check expects (its empty view reads about 3 cm and the arm barely changes it; the pusher check lost the arm in 5 of
+     * MASTER SWITCH (OFF 2026-11-19 to 2026-11-21, user, ON again since: CS4 was replaced; the next sentences describe the OFF state): CS4 no longer saw the pusher arm the way the check expects (its empty view reads about 3 cm and the arm barely changes it; the pusher check lost the arm in 5 of
      * 6 starts), so there is NO pusher check and NO calibration sweep, and the robot relies on the pusher's zero set at INIT (the arm at HOLD, the robot placed right). False: no check after a salvo, none at Start, the
      * operator's calibration sweep (left bumper + Y) refuses with a notice, and the two zero warnings (PUSHER ZERO NOT VERIFIED / UNCERTAIN) are not raised. With the check off, a salvo that leaves the arm past HOLD
      * is followed by the re-home to HOLD by the encoder (REHOME_AFTER_SKIPPED_CHECK), as after a skipped check, so the intake keeps its room. True: the checks below work as before.
@@ -280,7 +280,7 @@ public class Mechanisms {
     public BeamBreak beamBreak;
     /**
      * The FEED WHEEL (2026-12-05, user: it must run in every opmode that has the mechanisms): null when it is switched off or not in the configuration. update() runs it with the intake, IN while the intake runs
-     * IN, backwards while it runs OUT, stopped when the intake is off or the pusher is locked, and {@link #setFeedWheelEnabled} (the Intake Count Study's D-pad) can stop it.
+     * IN, backwards while it runs OUT, toward the hold also while it is stopped (FeedWheel.RUN_WHEN_INTAKE_STOPPED true), through a locked pusher too (FeedWheel.STOP_WHEN_PUSHER_LOCKED false), and {@link #setFeedWheelEnabled} (the Intake Count Study's D-pad) can stop it.
      */
     public FeedWheel feedWheel;
     private boolean feedWheelEnabled = true;
@@ -483,7 +483,7 @@ public class Mechanisms {
     private String wantedRefusalLogged = "";   // the last refusal logged for a target-lock / Hive Dash request, so a refusal is logged once per reason
     private int lockFailures = 0;   // pusher locks that failed since the last salvo, reject, lock or change of the lock request (LOCK_MAX_TRIES)
     /**
-     * The flywheel position servo (2026-11-16, user): the competition TeleOp and the autos HOLD THE POLLEN POSITION, nothing else for now (no toggle: a nectar jams at the pollen position and a pollen misses from the nectar position, but the launch map was tuned for the pollen position). Null when the servo is
+     * The flywheel position servo (2026-11-16, user): the autos HOLD THE POLLEN POSITION; since 2026-12-05 the competition TeleOp also moves it, to the NECTAR position for a nectar and by the mixed salvo (a nectar jams at the pollen position and a pollen misses from the nectar position). Null when the servo is
      * not in the configuration. Without a command the servo has no signal and sags after an opmode ends, so every opmode that launches commands POLLEN: the autos and the tuners when built (INIT), the TeleOp at Start ({@link #holdFlywheelPollenAtStart}, nothing moves in its INIT: G403), and any opmode on its first update.
      */
     public final FlywheelPosition flywheelPosition;
@@ -605,7 +605,7 @@ public class Mechanisms {
         Ramp ramp = hardwareMap.tryGet(Servo.class, "depolLeft") != null
                 && hardwareMap.tryGet(Servo.class, "depolRight") != null ? new Ramp(hardwareMap, commandRampAtInit) : null;
         ElementCounter counter = ElementCounter.tryCreate(hardwareMap);
-        EntryCounter entries = EntryCounter.tryCreate(hardwareMap);   // CS5 at the intake: shadow mode (counts and logs only)
+        EntryCounter entries = EntryCounter.tryCreate(hardwareMap);   // CS5 at the intake: null while EntryCounter.CS5_PRESENT is false (off since 2026-12-06); when on, it counts and logs
         FlywheelPosition flywheelPosition = FlywheelPosition.tryCreate(hardwareMap);   // null without the servo
         if (flywheelPosition != null && commandRampAtInit) flywheelPosition.set(FlywheelPosition.Element.POLLEN);   // the autos and the tuners: held from INIT, like the ramp (the TeleOp commands it at Start)
         Mechanisms m = new Mechanisms(intake, flywheel, pusher, ramp, counter, entries, flywheelPosition);
@@ -840,7 +840,7 @@ public class Mechanisms {
         RunLog.event("PUSHER UNLOCK (" + why + "): " + pusher.getLastCommand());
     }
 
-    /** A salvo starts from the lock (310 deg): the count follows the sensors again as the arm sweeps. */
+    /** A salvo starts from the lock (400 deg less the lock angle: 259 from the launch-ready 141, 310 from the autos' 90 deg preload lock): the count follows the sensors again as the arm sweeps. */
     private void releaseLockForSalvo() {
         if (lockState == LockState.NONE) return;
         RunLog.event("PUSHER LOCK released by the salvo (the arm is " + String.format(Locale.US, "%.1f", pusher.getAnglePastHoldDeg()) + " deg past HOLD)");
@@ -1485,7 +1485,7 @@ public class Mechanisms {
     /**
      * AUTOS (2026-11-19, user): ask for the LAUNCH-READY position (Pusher.LAUNCH_READY_DEG, the same forward-only lock as the TeleOp's target lock) for the NEXT salvo only. The request is dropped when that salvo
      * starts (so the arm is not locked again, and the encoder re-home brings it back to HOLD with the intake open for the next pickup). Call it on the last stretch of the drive to a launch spot: the lock takes
-     * 0.6 to 0.8 s and a locked arm blocks the intake. The queued launch waits for the arm to stop, then the salvo runs from the lock (about 246 deg, 0.9 s, against 388 to 410 deg, 1.3 s, from HOLD).
+     * 0.6 to 0.8 s and a locked arm blocks the intake. The queued launch waits for the arm to stop, then the salvo runs from the lock (about 259 deg from the launch-ready 141, 0.9 s, against 388 to 410 deg, 1.3 s, from HOLD).
      */
     public void requestLaunchReady() {
         lockOnceForLaunch = true;
@@ -1589,7 +1589,7 @@ public class Mechanisms {
         if (entries != null) {
             entries.touch();   // starts the thread on the first call (nothing is read in INIT) and keeps it alive
             if (entries.isPaused() != salvoActive) RunLog.event(salvoActive ? "CS5 ENTRY COUNTER paused for the salvo (no reads; counting resumes when the signal is back at the empty level)" : "CS5 ENTRY COUNTER reads again after the salvo");
-            entries.setPaused(salvoActive);   // no CS5 reads through a salvo: the hub goes to the CS2 launch reads and the main loop (2026-11-19)
+            entries.setPaused(salvoActive);   // no CS5 reads through a salvo: the hub is the pusher's and the flywheel's then (2026-11-19, first made for the CS2 launch reads, which are gone)
             updateEntries();
         }
         if (beamBreak != null) beamBreak.update();   // one digital read per loop (it comes with the bulk read)
@@ -1766,9 +1766,10 @@ public class Mechanisms {
             lastSetpoint = Math.max(0.0, gridNow.speed + speedTrim + nectarDelta);
             mapAvailable = true;
         }
-        // a dead flywheel encoder: no closed loop, so every launch is the same base power (Flywheel.LOST_BASE_SETPOINT) moved only by the speed trim
+        // the speeds of the two types for a mixed salvo
         mixedPollenSp = Math.max(0.0, lastSetpoint - nectarDelta);
         mixedNectarSp = mixedPollenSp + (nectarModeOn ? NECTAR_SPEED_DELTA : 0.0);
+        // a dead flywheel encoder: no closed loop, so every launch is the same base power (Flywheel.LOST_BASE_SETPOINT) moved only by the speed trim
         if (flywheel != null && flywheel.isEncoderLost()) {
             lastSetpoint = Math.max(0.0, Flywheel.LOST_BASE_SETPOINT + speedTrim);
             mixedPollenSp = lastSetpoint;
@@ -2116,7 +2117,7 @@ public class Mechanisms {
                     salvoMinSpeed = flywheel.getVelocity();
                     long entriesNow = entries == null ? 0L : entries.entries();
                     int counterHeldNow = counter != null && counter.isValid() ? counter.count() : 0;
-                    int launchedNow = Math.min(ENTRY_CAPACITY, COUNT_BY_ENTRIES ? heldByEntries : counterHeldNow);   // 2026-12-06: with the switch off the counter alone (it was the higher of the two; CS5 is dropped as a count)   // 2026-11-17: the entry count alone (COUNT_BY_ENTRIES); before, as the note says:   // the entry count and the counter, whichever is higher, at most the capacity: both undercount, neither is trusted alone (2026-11-15)   // the counter's count when it reads (the entry count ran 3, 10, 6, 11 at salvos the counter saw 4, 4, 4, 3), else the entry count at most the capacity
+                    int launchedNow = Math.min(ENTRY_CAPACITY, COUNT_BY_ENTRIES ? heldByEntries : counterHeldNow);   // COUNT_BY_ENTRIES false (2026-12-06): the counter alone (CS5 is dropped as a count); true: the entry count alone (2026-11-17); at most ENTRY_CAPACITY
                     launchedTotal += launchedNow;
                     if (seededAllowed && SEEDED_BAND_IN_TELEOP && !startedMixed && !forcedNectar && sweepElements != null && flywheelPosition != null) {
                         boolean mixedLoad = sumLoad != null && sumLoad.indexOf('P') >= 0 && (sumLoad.indexOf('N') >= 0 || sumLoad.indexOf('?') >= 0);

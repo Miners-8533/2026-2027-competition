@@ -64,7 +64,7 @@ public class AutonDuoDaryl extends AutonDuoBase {
         HiveTarget audCell = DuoKit.cellForAlliance(HiveTarget.BLUE_AUDIENCE, blue);     // blue: audience, red: rear
         m.setOpenCell(rearCell);
 
-        // the audience launch spot: the heading is the computed aim at the audience cell with the far-cell extra (the solo auto's spot, on the audience flower's line)
+        // the audience launch spot: the heading is the aim at the audience cell, from the grid below (the solo auto's spot; the far-cell extra is not used in the autos)
         // 2026-11-20 (user): the Solo auto's launch spot, blue (56, 36) / red (-56, -36), one spot for both audience-cell salvos, with the 2-D grid's aim (the bearing plus the grid's residual there) and speed
         Pose2d audXY = DuoKit.forAlliance(DuoKit.pose(DuoAutos.D_LAUNCH_X, DuoAutos.D_LAUNCH_Y, 0.0), blue);
         LaunchGridMap.Result audGrid = LaunchGridMap.lookup(audCell, audXY.position.x, audXY.position.y);

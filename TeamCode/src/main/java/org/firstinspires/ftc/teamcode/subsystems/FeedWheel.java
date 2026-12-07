@@ -31,7 +31,7 @@ public final class FeedWheel {
     public static double POWER = 0.5;
     /** The fraction of {@link #POWER} used while the intake runs OUT (the intake itself runs OUT at half power). */
     public static double OUT_FRACTION = 0.5;
-    /** True (since 2026-12-05, user): the wheel runs toward the hold even while the intake is stopped, and backwards only while the intake runs OUT. False: it runs only while the intake runs IN. A locked pusher stops it either way. */
+    /** True (since 2026-12-05, user): the wheel runs toward the hold even while the intake is stopped, and backwards only while the intake runs OUT. False: it runs only while the intake runs IN. A locked pusher stops it only when STOP_WHEN_PUSHER_LOCKED is true. */
     public static boolean RUN_WHEN_INTAKE_STOPPED = true;
 
     /** false (2026-12-05, user: the feed wheel needs to run all the time): the wheel keeps running while the pusher is locked. true: it stops while the lock holds the arm (the behaviour before). */

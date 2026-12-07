@@ -194,7 +194,7 @@ public final class EntryCounter {
     private volatile long rejected = 0L;
     private Thread thread;
     private long originNs;
-    private EntryPipeline pipe;           // used only by the counter thread (one at a time: restart() waits for the old one to end)
+    private EntryPipeline pipe;           // used only by the counter thread (one at a time: restart() starts a new thread only when the old one has ended)
     private volatile int restarts = 0;
     // thread-side interval statistics, copied out by windowStats() and runStats()
     private final Object statLock = new Object();

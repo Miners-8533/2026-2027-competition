@@ -50,7 +50,7 @@ public final class Jostle implements Action {
      */
     public static boolean BACK_BY_TIME = true, PUSH_BY_TIME = true;
     public static double BACK_SEC = 0.1, PUSH_TIMED_SEC = 0.2;   // 0.1 and 0.2 from 2026-11-20 (user; they were 0.2 and 0.4: at 0.2 s the robot braked on to a deepest back-off of 2.03 in, 1.01 in behind the contact point at the end of the command)
-    public static double BACK_MAX_SEC = 0.4;   // halved from 0.5
+    public static double BACK_MAX_SEC = 0.4;   // 0.5 at first, 0.3 from 2026-11-03, 0.4 from 2026-11-20 (see BACK_POWER above)
     public static double HEADING_KP = 1.5;
     public static double HEADING_MAX_TURN = 0.15;
 

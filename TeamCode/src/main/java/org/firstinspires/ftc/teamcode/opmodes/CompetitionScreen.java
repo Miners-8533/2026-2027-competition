@@ -39,7 +39,7 @@ public final class CompetitionScreen {
         boolean countOnly = false;    // the CS5 FULL actions are off (COUNT ONLY): the count is shown, nothing acts on the CS5 FULL (the load keeper's intake stop on a full track is not part of this)
         double speedTrim = 0.0;
         double aimRearDeg = 0.0, aimAudienceDeg = 0.0;   // the operator's remembered aim of the alliance's two cells, degrees (+ = counterclockwise); shown while either is not zero
-        int shot = 0;                 // elements launched since Start (the entry count / the counter at each salvo)
+        int shot = 0;                 // elements launched since Start (the counter at each salvo; the CS5 entry count only while Mechanisms.COUNT_BY_ENTRIES is true, false since 2026-12-06)
         final List<int[]> alertColors = new ArrayList<>();   // one {color} per alert, in the same order as alertTexts
         final List<String> alertTexts = new ArrayList<>();
 

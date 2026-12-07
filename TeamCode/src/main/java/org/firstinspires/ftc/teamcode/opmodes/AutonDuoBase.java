@@ -130,7 +130,7 @@ abstract class AutonDuoBase extends LinearOpMode {
         mechanisms.setIntakeAlwaysOn(true);   // the intake runs IN for the whole auto (user, 2026-11-07), whatever the count says; only a reject or an outtake runs it OUT
         mechanisms.setJamRetries(Pusher.JAM_RETRIES_AUTO);   // one jam back-off per pusher move: the autos are tight on time
         PoseStorage.saveAims(null);   // this auto reset and seeded the Pinpoint: the remembered aims an earlier TeleOp saved corrected the old pose's drift
-        mechanisms.setHeldByEntries(Mechanisms.AUTO_PRELOAD_HELD, "the auto's preload");   // CS5 never saw the preload come in: the count starts at 4, not 0 (2026-11-17)
+        mechanisms.setHeldByEntries(Mechanisms.AUTO_PRELOAD_HELD, "the auto's preload");   // CS5 never saw the preload come in: the CS5 count starts at 4, not 0 (2026-11-17); does nothing while CS5 is switched off (EntryCounter.CS5_PRESENT false since 2026-12-06: no entry counter)
         mechanisms.setAutoStopAfterSalvo(false);   // the flywheel stays up between launches ...
         mechanisms.setSpinRequested(true);         // ... and spins from Start, so it is at speed on arrival at each launch spot
 
@@ -139,7 +139,7 @@ abstract class AutonDuoBase extends LinearOpMode {
         Actions.runBlocking(this, auto, () -> {
             mechanisms.update(drive.getPose());
             if (floorMapper != null) floorMapper.update(drive.getPose());   // the camera's newest picture into the floor map and the log; it waits for nothing
-            PoseStorage.saveHeld(mechanisms.getHeldForHandOver(), mechanisms.getLoadOrder());   // every loop, so a stopped or crashed auto still hands its count to the TeleOp
+            PoseStorage.saveHeld(mechanisms.getHeldForHandOver(), mechanisms.getLoadOrder());   // every loop, so a stopped or crashed auto still hands its CS5 count to the TeleOp (no count to hand over, -1, while CS5 is switched off since 2026-12-06)
         });
         RunLog.event(isStopRequested() ? "AUTO stopped before it finished" : "AUTO actions finished");
         if (floorMapper != null) floorMapper.report("actions finished");

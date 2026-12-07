@@ -75,7 +75,7 @@ public class Intake {
         apply();
     }
 
-    /** Call once per loop, like the other subsystems. Currently just reapplies the power. */
+    /** Call once per loop, like the other subsystems. Reapplies the power and refreshes the current watch. */
     public void update() {
         apply();
         refreshCurrentAndWatch();

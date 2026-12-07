@@ -104,10 +104,10 @@ public class LaunchGridTuner extends LinearOpMode {
     public static boolean START_WITH_FAR = true;
     /**
      * RETEST (2026-11-13), an INIT setting: visit only these spots of the FULL grid, by their number in the full visiting order (the numbers in the GRID POINT log lines and on the
-     * screen), as a comma list with ranges, for example "8-10,22-30" (the spots that need a second look). Empty: every spot. The spots keep their numbers and their sweep order.
+     * screen), as a comma list with ranges, for example "8-10,22-30" (the spots that need a second look). Empty: the cell's default sweep (NEAR_SPOTS / FAR_SPOTS). The spots keep their numbers and their sweep order.
      * Set it in the Dashboard before Start; the INIT screen shows what will be visited.
      */
-    public static String RETEST_SPOTS = "";   // empty: every spot (2026-11-18: the blue rear cell is finished, its spots 1 to 30 are in the grid; the far cell starts with a full run)
+    public static String RETEST_SPOTS = "";   // empty: the cell's default sweep (NEAR_SPOTS / FAR_SPOTS and its own extra spots)
     /**
      * EXTRA spots (an INIT setting) visited after the others: field positions "x,y;x,y" in inches, for example "-30,0;-33,-27". Each must pass the grid's rules (the cell's open side, at
      * least 12 in out, within the angle limit, clear of the supports, the flower stands and the walls less WALL_MARGIN_IN) or the INIT screen says why it is left out. They are numbered 101, 102, ...

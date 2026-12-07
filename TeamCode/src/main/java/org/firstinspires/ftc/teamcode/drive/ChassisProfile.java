@@ -125,7 +125,7 @@ public final class ChassisProfile {
      * does not matter); then corrected by the first Pinpoint Offset Check (2026-11-01, 3 turns: wobble 2.58 in, forward-axis error -31.4 mm,
      * strafe-axis error 9.5 mm) to x -133.7 mm, y +9.5 mm. The pods' own ticks over those turns give the same: the X pod 5.28 in (134 mm) right of the
      * rotation center and the Y pod 8.5 mm ahead of it. (The tape said 6.5 in and 0: the robot's rotation center is not its geometric center.) The Y pod direction is REVERSED (the Push Test of 2026-11-01 read a left
-     * push as -Y, with the pod ticks falling about 5,600 for 11.5 in); the X pod and the heading passed. The ramp pair is mirrored: stowed left 0.75 / right 0.25 (moved 10 % toward deployed on 2026-11-05 at the user's request, from 1.0 / 0.0, another 10 % on 2026-11-14, from 0.9 / 0.1, and another 5 % the same day, from 0.8 / 0.2), deployed left 0.0 / right 1.0 (set
+     * push as -Y, with the pod ticks falling about 5,600 for 11.5 in); the X pod and the heading passed. The ramp pair is mirrored: stowed left 1.0 / right 0.0 again since 2026-11-21 (the trailing comment on the values below has the history; it was left 0.75 / right 0.25, moved 10 % toward deployed on 2026-11-05 at the user's request, from 1.0 / 0.0, another 10 % on 2026-11-14, from 0.9 / 0.1, and another 5 % the same day, from 0.8 / 0.2), deployed left 0.0 / right 1.0 (set
      * 2026-10-31 from the Ramp Test, ramp seen stowed up at left 1.0 / right 0.0; the servos have no feedback, so
      * these are commanded values; TRAVEL_SEC = 0.8 s was measured by the team). The intake direction was flipped to FORWARD on
      * 2026-10-31 (it ran backwards with REVERSE; not yet re-checked after the flip). The footprint

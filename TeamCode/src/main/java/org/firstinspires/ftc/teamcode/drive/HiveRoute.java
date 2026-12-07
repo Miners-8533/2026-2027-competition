@@ -290,7 +290,7 @@ public final class HiveRoute {
             if (shortFromStart && !r.lane && r.distanceTo(ax, ay) <= p.radiusIn()) return false;
             if (toGoal && r.flower) {
                 // the leg ends at the launch spot, where the robot stops and turns onto the cell: its body there is the circle of the far corner (no margin, no box past the end), because the spot itself
-                // is only 6.8 in from the audience flower's footprint and a box ending 13.5 in past it would make the spot unreachable once the flower is grown by its clearance
+                // is only 16.8 in from the audience flower's footprint and a box ending 13.5 in past it would make the spot unreachable once the flower is grown by its clearance
                 if (overlap(swept(ax, ay, bx, by, shortFromStart ? 0.0 : ext, 0.0, halfWidth), r) || r.distanceTo(bx, by) <= p.radiusIn()) return false;
                 continue;
             }

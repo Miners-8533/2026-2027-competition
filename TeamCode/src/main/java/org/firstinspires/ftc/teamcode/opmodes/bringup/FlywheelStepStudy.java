@@ -69,7 +69,7 @@ public class FlywheelStepStudy extends LinearOpMode {
     public static double MAX_STEP_SEC = 8.0;
     /** The rest before the first spin-up of a run (the wheel must be still for the spin-up to start from 0). */
     public static double REST_SEC = 1.0;
-    /** Pad each loop to this many ms (the TeleOp's loop is about 25 to 28 ms); 0 runs as fast as the hub allows. */
+    /** Pad each loop to this many ms (the TeleOp's loop was 25 to 28 ms until 2026-12-01 and is 44 to 50 ms in the TeleOps of 2026-12-05 and 06, LOOP PROFILE lines); 0 runs as fast as the hub allows. */
     public static double LOOP_TARGET_MS = 28.0;
     /** The setpoint the D-pad starts from when the flywheel is off. */
     public static double MANUAL_START = 1350.0;

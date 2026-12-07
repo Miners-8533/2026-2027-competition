@@ -181,7 +181,7 @@ public final class EntryPipeline {
         for (int i = 0; i < n; i++) dev[i] = Math.abs(s[i] - med);
         Arrays.sort(dev);
         double mad = n % 2 == 1 ? dev[n / 2] : 0.5 * (dev[n / 2 - 1] + dev[n / 2]);
-        // the empty level is the UPPER end of the empty readings (the 90th percentile of the first second), not the median: the empty proximity flickers between two neighbouring counts (65 and 66 in the study, 66 and 67 on
+        // the empty level (on the proximity; counting by color uses the median, useMedian) is the UPPER end of the empty readings (the 90th percentile of the first second), not the median: the empty proximity flickers between two neighbouring counts (65 and 66 in the study, 66 and 67 on
         // other days), the thresholds are counts above it, and with the median a 1-count difference in which of the two it landed on moved the study from 31 entries to 28 (edge mode, hi 6, lo 2)
         empty = useMedian ? med : s[Math.min(n - 1, (int) Math.ceil(0.9 * n) - 1)];
         noise = Math.max(1.4826 * mad, 0.5);

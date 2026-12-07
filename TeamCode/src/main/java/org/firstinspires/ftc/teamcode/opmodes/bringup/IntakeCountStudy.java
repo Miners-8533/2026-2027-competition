@@ -54,7 +54,7 @@ import java.util.regex.Pattern;
  *
  * The robot runs like a match: the real mechanisms (intake IN the whole time, the flywheel spinning at a slow SETPOINT, the pusher, the element counter on CS1 to CS4 for fullness and
  * the pusher check, read EXACTLY as in the TeleOp: one sensor every ElementCounter.READ_PERIOD_MS, cycling, standard SDK reads, no fast rate), the Pinpoint, the drive, the Dashboard and DS
- * telemetry and the run log, padded to LOOP_TARGET_MS per loop (the TeleOp's 28 to 30 ms when this was written, 33 to 45 ms on 2026-12-05 and 06; 0 runs flat out). The main loop does NOT read CS5 at all, and does not read CS4 on its own either:
+ * telemetry and the run log, padded to LOOP_TARGET_MS per loop (the TeleOp's 28 to 30 ms when this was written, 44 to 50 ms in the TeleOps of 2026-12-05 and 06, LOOP PROFILE lines; 0 runs flat out). The main loop does NOT read CS5 at all, and does not read CS4 on its own either:
  * CS4's data is the counter's (the cs4_ columns repeat the counter's last read of each of CS1 to CS4).
  *
  * CS5 has its own THREAD (2026-11-14), paced at CS5_PERIOD_MS (20 ms as set, 10 ms at first; a Dashboard value read live; 0 or less runs flat out): each cycle is ONE I2C transaction, a 15-byte burst read from
@@ -110,7 +110,7 @@ public class IntakeCountStudy extends LinearOpMode {
      * the wheel decays below the setpoint and the full-power kick brings it back: it hovers around the setpoint. The Flywheel's own value is put back when the opmode ends.
      */
     public static double STUDY_FEED_FORWARD_FRACTION = 0.90;
-    /** Loop time to emulate, ms: the loop is padded up to this (the TeleOp runs 27 to 30 ms). 0 = no padding, as fast as it goes. */
+    /** Loop time to emulate, ms: the loop is padded up to this (the TeleOp ran 27 to 30 ms then, 44 to 50 ms since 2026-12-05). 0 = no padding, as fast as it goes. */
     public static double LOOP_TARGET_MS = 28.0;
     /** CS5's fast preset: color 25 ms 16-bit, proximity 6.25 ms (set by reflection; the SDK default is 100 ms for both). Applied at INIT. */
     public static boolean FAST_RATE = true;

@@ -44,7 +44,7 @@ import java.util.Locale;
  * RT turns the intake off / on, LT (hold) outtake; D-pad left = the last salvo scored every element, D-pad right = one missed (once per missed element), only for the log; BACK + D-pad up / down choose a number, BACK + D-pad left / right change it
  * (FLYWHEEL pollen speed, NECTAR +, MARGIN, OFFSET, FINISH), between salvos.
  * Procedure: the arm at HOLD (or within a few degrees: the load's HOLD is the nearest one) and the track empty, Start, feed the elements in with the intake and label each. Hands out of the launcher: the elements really fly.
- * The numbers start slow (750, +0) so the elements are not yeeted; the real ones are 1410 and +100 at the near-cell spots 4 to 6.
+ * The numbers start at the real speeds since 2026-12-06 (pollen 1450, nectar +100, seeded band and element boost on; they were a slow 750 and +0 so the elements were not yeeted).
  */
 @Config
 @TeleOp(name = "Mixed Salvo Test", group = "Bring-up")
@@ -397,7 +397,7 @@ public class MixedSalvoTest extends LinearOpMode {
             if (counter != null) {
                 double angle = pusher.getAngleDeg();
                 counter.setArmNear(angle <= ARM_NEAR_DEG || angle >= 360.0 - ARM_NEAR_DEG);
-                counter.setSweep(salvo.isActive());   // 2026-12-07: the sweep reading and a TR line per read, as in the match opmodes (ElementCounter.SWEEP_READING), here with the typed labels as the truth
+                counter.setSweep(salvo.isActive());   // 2026-12-07: the sweep reading and a TR line per read, as in the match opmodes (ElementCounter.SWEEP_READING), here with the typed labels as the truth when SENSED_ONLY is off (else the robot's own sensed load)
                 counter.update();
                 if (Mechanisms.TRACK_READ_LOG && counter.readSeq() != trackReadSeq) {
                     trackReadSeq = counter.readSeq();
@@ -862,7 +862,7 @@ public class MixedSalvoTest extends LinearOpMode {
                 RunLog.event(String.format(Locale.US, "TRACK FULL BY WIDTH: the held elements take %.0f deg (labels %s, track sensors %s) and one more pollen (%.1f) would pass the capacity %.0f: the intake stops", heldWidth, order.isEmpty() ? "-" : MixedSalvo.letters(order),
                         counter != null && counter.isValid() ? sensedOrder(counter) : "-", MixedSalvo.W_POLLEN_DEG, TRACK_CAPACITY_DEG));
             }
-            // the intake: on only while labelling, never during a salvo
+            // the intake: on only while the load is taken in (INTAKE, and labelling when SENSED_ONLY is off), never during a salvo
             if (intake != null) intake.setMode(gamepad1.left_trigger > TRIGGER_THRESHOLD ? Intake.Mode.OUT : (flow == Flow.INTAKE && intakeOn && !widthFull && !rbAuto) ? Intake.Mode.IN : (flow == Flow.CLEAR && ((CLEAR_RETAIN && clearStep == 1) || (!CLEAR_RETAIN && clearStep == 0))) ? Intake.Mode.OUT : Intake.Mode.OFF);
             if (feedWheel != null) {
                 if (flow == Flow.CLEAR && ((CLEAR_RETAIN && clearStep == 0) || (!CLEAR_RETAIN && clearStep == 0))) feedWheel.runSigned(-FeedWheel.POWER * CLEAR_WHEEL_FRACTION);   // backward, away from the hold

@@ -60,7 +60,7 @@ public final class DriveTestRoutine {
 
     // ---- driving to a test's start ----
     public static double MOVE_MAX_POWER = 0.6, MOVE_KP = 0.05, MOVE_KD = 0.004, MOVE_KS = 0.08;
-    public static double TURN_KP = 1.5, TURN_KD = 0.08, TURN_MAX = 0.5, TURN_KS = 0.09;   // KS above the turn dead zone (about 0.07) so the last 2 deg do not stall
+    public static double TURN_KP = 1.5, TURN_KD = 0.08, TURN_MAX = 0.5, TURN_KS = 0.09;   // KS just under the turn dead zone (0.098, the 2026-11-07 drive test) so the last 2 deg do not stall
     public static double MOVE_TOL_IN = 2.0, MOVE_TOL_DEG = 2.0, MOVE_TIMEOUT_SEC = 6.0;   // 2 deg: an open-loop run 2 deg off drifts about 3.5 in over the lane
     /** Before a run the robot must be slower than REST_SPEED (in/s, and 10 deg/s) for REST_SEC (at most REST_MAX_SEC of waiting). */
     public static double REST_SPEED = 2.0, REST_SEC = 0.25, REST_MAX_SEC = 1.5;

@@ -337,6 +337,7 @@ public class TeleOpCompetition extends LinearOpMode {
         // The CS5 held count continues from the last opmode (2026-11-17, user: remember the count from the auto to the TeleOp and through an unexpected TeleOp restart). CS5 only sees elements
         // come in, so a count that started at 0 read low until the first salvo. The autos and this TeleOp save it every loop (PoseStorage.saveHeld); it is used while it is as fresh as a saved pose
         // must be. D-pad up in INIT discards it together with the saved pose. Nothing can be counted while no opmode runs: an element that rolled in or out since the save is missed.
+        // With CS5 switched off (EntryCounter.CS5_PRESENT false since 2026-12-06) there is no entry count: nothing is saved or continued, and hasCs5 below is false.
         // The operator's remembered aims continue too (2026-11-17, user), but only with the pose they corrected: when this TeleOp ADOPTED the device's pose (a restart in a match). After an auto
         // there are none (the auto drops them when it reseeds), and a reseed or a discarded pose starts them at 0 as before.
         boolean aimsRestored = false;
@@ -465,7 +466,7 @@ public class TeleOpCompetition extends LinearOpMode {
         mechanisms.setBlueAlliance(blue);
         mechanisms.setAutoTarget(true);            // the target is the closer of the alliance's own two cells: nothing to pick
         mechanisms.setEntryFullActionsAllowed(FULL_AUTO);   // ... except STOPPED when FULL (4 entered by the CS5 count since the last salvo), OUT to clear a 5th element under CS5, the pusher locked, the auto-launch armed: Mechanisms.ENTRY_FULL_ACTIONS, 2026-11-14
-        mechanisms.setIntakeAlwaysOn(true);        // the intake is always IN, whatever the count and the pusher lock say; only the operator's left trigger and a reject run it OUT
+        mechanisms.setIntakeAlwaysOn(true);        // the intake is always IN, whatever the count and the pusher lock say; only the operator's left trigger and a reject run it OUT (and, since 2026-12-05, the load keeper below: it stops it on a full track and runs it OUT for a moment to clear a fourth element that does not fit)
         mechanisms.setBeamThreadAllowed(true);    // the beam break on its own thread, its count logged only (Mechanisms.BEAM_THREAD_ENABLED), 2026-12-06
         mechanisms.setFullFlagLogAllowed(true);   // the CS1 full flag, logged only (Mechanisms.CS1_FLAG_IGNORE_AFTER_SEC), 2026-12-06
         mechanisms.setLoadKeeperAllowed(true);   // the nectar wait position, the intake stop by width and the clear of a fourth element that does not fit (LoadKeeper), 2026-12-05
@@ -548,7 +549,7 @@ public class TeleOpCompetition extends LinearOpMode {
                 PoseStorage.save(pose, blue);
                 PoseStorage.saveAims(cellNudgeDeg);   // the remembered aims go with the pose they correct
             }
-            PoseStorage.saveHeld(mechanisms.getHeldForHandOver(), mechanisms.getLoadOrder());   // the CS5 held count, for a TeleOp that has to be restarted (also in backup mode: the count does not need the pose)
+            PoseStorage.saveHeld(mechanisms.getHeldForHandOver(), mechanisms.getLoadOrder());   // the CS5 held count, for a TeleOp that has to be restarted (also in backup mode: the count does not need the pose); -1, nothing to hand over, while CS5 is switched off (EntryCounter.CS5_PRESENT false since 2026-12-06)
             double heading = pose.heading.toDouble();
 
             // driver: stick up = away from the driver, stick right = the driver's right, both in field terms
@@ -571,7 +572,7 @@ public class TeleOpCompetition extends LinearOpMode {
             cmdLeft = robotLeft;
             double manualTurn = -gamepad1.right_stick_x * TURN_SCALE * scale;
             // Hive Dash (driver D-pad, held): drive to the launch spot of a cell, lock on it, launch when aligned. It uses this loop's pose and flags; nothing is read again.
-            int heldEstimate = mechanisms.getHeldEstimate();   // the higher of the CS5 entry count and the counter's (CS1 to CS4), -1 when neither reads: 0 means nothing to launch
+            int heldEstimate = mechanisms.getHeldEstimate();   // the higher of the CS5 entry count and the counter's (CS1 to CS4; the counter alone while CS5 is switched off, since 2026-12-06), -1 when neither reads: 0 means nothing to launch
             dashIn.pose = pose;
             dashIn.measured = measured;
             // Park Dash (driver D-pad up / down, held) shares the loop's pose and flags; the two dashes never run together
@@ -676,7 +677,7 @@ public class TeleOpCompetition extends LinearOpMode {
                 lockWasAligned = aligned;
 
                 // auto-launch (prototype, the operator's right bumper): inside the launch zone of the locked cell the chassis stops, then one salvo goes
-                // when the lock is ALIGNED and the robot has stopped. Not with an empty robot (the CS5 entry count and the counter both read 0: Mechanisms.getHeldEstimate), and at most FREEZE_MAX_SEC of holding.
+                // when the lock is ALIGNED and the robot has stopped. Not with an empty robot (the CS5 entry count and the counter both read 0, the counter alone while CS5 is off since 2026-12-06: Mechanisms.getHeldEstimate), and at most FREEZE_MAX_SEC of holding.
                 boolean hasElements = heldEstimate != 0;
                 boolean inZone = AutoLaunch.inZone(lockTarget, pose.position.x, pose.position.y);
                 if (!autoLaunchArmed) {

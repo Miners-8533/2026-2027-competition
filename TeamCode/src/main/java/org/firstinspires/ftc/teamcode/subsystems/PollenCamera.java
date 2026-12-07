@@ -28,7 +28,7 @@ import java.util.Locale;
 @Config
 public final class PollenCamera {
 
-    /** The master switch: false = the robot runs as if there were no camera. ON since 2026-12-06 (the camera is on the robot and in the hub configuration; the mount numbers are still placeholders). */
+    /** The master switch: false = the robot runs as if there were no camera. ON since 2026-12-06 (the camera is on the robot and in the hub configuration; the mount numbers are the calibration's fit since 2026-12-06). */
     public static boolean LIMELIGHT_PRESENT = true;
     /** The name in the hub configuration (the Limelight shows up as an "Ethernet Device" on a scan; rename it to this). */
     public static final String DEVICE_NAME = "limelight";
@@ -44,7 +44,7 @@ public final class PollenCamera {
      */
     public static boolean TY_UP_POSITIVE = true;
 
-    // ---- the mount: PLACEHOLDERS (2026-12-03, the camera is not mounted yet). The lens position comes from CAD or a tape; the three angles come from the Pollen Camera Calibration opmode. ----
+    // ---- the mount: FITTED, not measured (2026-12-06, the camera is on the robot; they were placeholders from 2026-12-03). The lens position and the three angles are the Pollen Camera Calibration opmode's fit; a tape on the lens would settle height and pitch. ----
     /** Where the lens is in the robot frame: ahead of the robot's origin, to its left, above the tiles (inches). */
     public static double LENS_FWD_IN = 2.15, LENS_LEFT_IN = 4.19, LENS_HEIGHT_IN = 11.51;   // 2026-12-06: FITTED (not measured) from the calibration run of 01:36 with three known pollen: (0, 48), the loading zone corner (23.9, 59.1) and the middle of the tile at (36, 36) (the last placed by eye); residual 0.52 deg rms; the calibration pollen alone gave 1.82 / 4.14 / 11.92 (0.9 in rms near, 4 in short at 60 in); height and pitch are 0.9 alike
     /** How the camera is turned: down, to the left, and rolled (its left side higher), degrees. */
