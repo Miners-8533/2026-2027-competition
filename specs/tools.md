@@ -32,6 +32,27 @@ The route planner, the dashes, the leg and grid followers, the target lock math,
 | Grid map check | every measured spot returns itself, the zones, the red rotation, the seed flag, continuity |
 | Entry counter check | recorded proximity runs replayed through the counting rule the robot uses, against known answers and a reference implementation; then the recorded pollen run with its color, and made-up nectar, through the rule that names each entry's kind |
 
+### 2.1 The mechanisms test (`tools/mechsim`, 2026-12-07, the user)
+
+**What it is.** The robot's own `Mechanisms`, `Pusher`, `Flywheel`, `Intake`, `Ramp`, `ElementCounter` and the rest of their source, compiled on the PC against the REAL FTC SDK classes (unpacked from the Gradle cache by `setup_sdk.py`; nothing of the SDK is in the repository), running on FAKE hardware and SIMULATED time. It is a regression test for refactoring: it records what the code did in a scripted run (the **trace**), keeps one trace as the **golden** one, and after a change says where a new trace differs.
+
+**How to run it** (repo root; a JDK and Python on the PATH; the robot build must have run once so that the Gradle cache has the SDK):
+
+| Command | Does |
+|---|---|
+| `tools\mechsim\run-mechsim.cmd list` | the scenarios |
+| `tools\mechsim\run-mechsim.cmd run load4-fire` | prints a scenario's trace |
+| `tools\mechsim\run-mechsim.cmd check` | runs every scenario and compares it with its golden trace in `tools/mechsim/golden`: SAME, or DIFFERS with the first differing lines; exit code 1 on a difference |
+| `tools\mechsim\run-mechsim.cmd record [scenario]` | writes the golden trace: only when a change of behavior is MEANT, and the diff of the golden file is then the record of what changed |
+
+**The trace** holds every log event of the run with its simulated time (`E` lines, the robot's own text, including the `TR` read lines), every fifth loop (0.2 s) one row of the coordinator's sample columns (`R`) and one of what the code sent to the hardware (`H`: the powers, the servo positions, the arm angle, the beam break, the elements on the track). The same script gives the same trace every time (checked: two runs are byte for byte equal).
+
+**How the fakes work.** The hardware map is a name table (`stubs/com/qualcomm/robotcore/hardware/HardwareMap.java`); the motors, servos, colour sensors and the beam break are `java.lang.reflect.Proxy` objects. The plant is deliberately simple: the pusher turns 320 deg/s at 0.30 power above a 0.04 dead band, the flywheel follows the power map of the 2026-12-05 run (235.2 ticks/s per volt above 1.56 V) with a 0.5 s lag, elements ride the track at four sensors a second and rest at their place, the four sensors read the empty baseline or a pollen colour, and CS4 reads the arm's colour when the arm is within 16.5 deg of 326.7. It has to be good enough for the code to go through its states without a fault; it is not the robot, so a trace pins what the code does, not whether that is right. The set-up calls are a copy of the competition TeleOp's (`TeleOpCompetition`, 2026-12-07): when the TeleOp's set-up changes, `Rig.buildLikeTeleOp` changes with it.
+
+**Time.** Timers on the SDK's `ElapsedTime` run on the PC stub's simulated clock; the direct `System.nanoTime()` calls of the mechanisms go through `util/Clock` (the robot's is `System.nanoTime()`; the PC stub returns the simulated time). `EntryCounter` and `BeamThread` still read the wall clock: the test leaves them out (CS5 is off, the beam thread is not started).
+
+**What it does not cover.** The hardware itself (I2C timing, a servo that behaves differently), the drive code, the Limelight, and any path no scenario takes. It has one scenario so far: **`load4-fire`**, four pollen enter one by one, the track fills (FULL by fit, the pre-ready move), the driver asks for a launch from the Solo spot, the one-sweep salvo runs, the track empties and the pusher check runs again. More scenarios are added as paths are refactored: a mixed load, a jam, a reject, the pusher check finding the arm elsewhere, the CS5 paths, encoder lost, low battery, the autos' calls. **Checked that it catches a change:** the pusher's `SWEEP_POWER` changed from 0.30 to 0.33 turns the check to DIFFERS (198 lines) and back to 0.30 gives SAME. The `SWEEP READING` line in the trace says CS4's colour rate "could not be set": the fake sensor is not a REV Color Sensor V3, and that stays in the golden trace.
+
 ## 3. Dash simulator
 
 **Purpose.** Run the real dash code against a model of the robot, to judge routes and speeds without risking the robot.
