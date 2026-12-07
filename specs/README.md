@@ -24,7 +24,8 @@ Start with [architecture.md](architecture.md). It explains the layers, the contr
 | [aiming.md](aiming.md) | aim heading, target lock, auto-launch zones, launch grid |
 | [dashes.md](dashes.md) | route planner, Hive Dash, Park Dash, grid routes |
 | [teleop.md](teleop.md) | the competition TeleOp: INIT, controls, automatic behavior, backup mode, the screen |
-| [autos.md](autos.md) | the six autonomous programs and their shared pieces |
+| [autos.md](autos.md) | the autonomous programs, each as a sequence of pieces, with its status |
+| [auto-pieces.md](auto-pieces.md) | the catalog the autos are built from: places, pieces, what each costs, lessons, parameters, and what the retired programs (Cybugs, Primary) knew |
 | [support-opmodes.md](support-opmodes.md) | Pit Check, tuners, studies, build aids |
 | [logging.md](logging.md) | run log, settings dump, loop profiler, build stamp |
 | [tools.md](tools.md) | PC tools the robot code depends on |
@@ -126,7 +127,7 @@ On 2026-11-17 the team's code was rebuilt from these pages and `robot_design/` a
 | The controls of the support opmodes | [support-opmodes.md](support-opmodes.md) | filled. Six of them use the Back button, which the page's own rule forbade |
 | The 34 tests of Drive Characterization | [support-opmodes.md](support-opmodes.md) section 7 (Drive Characterization was deleted 2026-12-07) | filled |
 | When the pusher counts as not calibrated | [pusher.md](pusher.md) section 1 | filled |
-| The heading asked for at a pass-through point of an auto | [autos.md](autos.md) section 2.7 | filled |
+| The heading asked for at a pass-through point of an auto | [auto-pieces.md](auto-pieces.md) section 2.7 | filled |
 | Where a flower stand stands: centered on its opening, not flush against the wall | [field.md](field.md) section 3 | filled |
 | The names in the grid route file, its model text, and how near a goal must be to have a table | [dashes.md](dashes.md) section 5.1 | filled |
 | Details of the support opmodes a second pass still had to choose: the tuners' log lines and settings, the drive tests' seeding and random draws, the offset check's method, automatic clear | [support-opmodes.md](support-opmodes.md) | filled |

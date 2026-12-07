@@ -1,6 +1,6 @@
 # Autonomous opmodes
 
-Six 30-second programs. All are built from the same pieces: drive legs, aim, launch, ramp moves, the garden pickup, the flower gather, and a park. This page specifies the pieces once, then each program as a sequence of them.
+Six 30-second programs. All are built from the same pieces: drive legs, aim, launch, ramp moves, the garden pickup, the flower gather, and a park. The pieces, the places and the parameters are specified once in [auto-pieces.md](auto-pieces.md) (since 2026-12-07); this page lists the programs and gives each as a sequence of them, with its status.
 
 Building blocks: [motion.md](motion.md), [mechanisms.md](mechanisms.md), [aiming.md](aiming.md). Positions and rules: [field.md](field.md).
 
@@ -56,102 +56,7 @@ Kind AUTO. From Start to the end of the opmode the floor mapper logs every camer
 
 ## 2. Pieces
 
-### 2.1 Drive legs
-
-All are *drive to pose* with different options.
-
-| Leg | Power limit | Ends within | Time cap |
-|---|---|---|---|
-| Ordinary | the leg power | 1 in, 2 deg, after 0.2 s | from distance |
-| Pass-through | the leg power | 3 in, 10 deg, at once | from distance |
-| Launch spot | the leg power | 3 in, 12 deg (Solo from 2026-11-19, the duo programs from 2026-11-20; 2.5 in, 6 deg before) | from distance |
-| Cross-field | the cross power | as pass-through or launch spot | from distance |
-| Slow (garden pickup) | 0.35 | 3 in, 10 deg | from distance at a slow speed |
-| Back-out | the leg power | 1.5 in (2.5 in at a wall flower), 10 deg | from distance |
-| Wall flower pre-position | the leg power | 2.5 in, 4 deg | from distance |
-| Ram | 0.6 | never reached | 0.6 s fixed |
-| Park | 1.0 | 2.5 in, 5 deg | 3.0 s fixed |
-
-**Time cap from distance:** max(1.5 s, 1.0 s + distance / speed), plus 0.5 s for a turn over 120 deg, at most 8 s. The speed is 22 in/s at 0.6 power and scales with the leg's power limit.
-
-**Leg and cross power.**
-
-| Program | Leg power | Cross power | Pass-through settle |
-|---|---|---|---|
-| Solo, Daryl, Cybugs, Primary, Flower Side and Garden Side (both from 2026-11-21) | 0.85 | 1.0 | 0 s |
-
-The launch spot tolerance is deliberately loose: the aim step that follows turns the robot onto the cell. The tight tolerance ran legs to their time caps because the drive stalls short of its target.
-
-### 2.2 Launch
-
-Aim at the cell (with the launch's aim trim), then launch one salvo and wait for it to complete or be dropped.
-
-- **A salvo is always launched**, whatever any count says. A count that under-reads must never throw a salvo away.
-- The leg before a launch ends at a heading that already includes the aim and the trim, so the aim step only fine-tunes.
-- **Each launch has one aim trim, which holds all of its allowance.** The far-cell extra of [aiming.md](aiming.md) is not applied in any auto (built 2026-11-17; so in every auto at the Novi Qualifier; before that the far-cell launches got the extra and a -8.0 deg trim, which worked against each other).
-
-### 2.3 Garden pickup
-
-1. **Pre-position** at (-59.8, 46.0), heading 105 deg: the intake mouth angled toward the rear wall so the pollen lying along the wall are caught, not plowed ahead.
-2. **Slow pickup** along the wall to (-59.8, 58.5) at the same heading, power limit 0.35.
-3. **Square approach:** turn to heading 90 deg, 3 in off the rear wall.
-4. **Square on the wall:** the side wall, then the front wall ([motion.md](motion.md)).
-
-**In one leg.** Solo, with Boomerang and Triple Tip which are built on it (since 2026-11-19, `GARDEN_ONE_LEG`), and Garden Side and Blaser's Gambit (since 2026-11-21) run steps 1 and 2 as a single leg to the end of the pickup, (-59.8, 58.5) at 105 deg, the last 12.5 in at power 0.5, and limit the squaring to 0.8 s for the two walls together. Daryl, and the hidden Cybugs and Primary, run the four steps as listed, without the 0.8 s limit.
-
-### 2.4 Flower gather
-
-1. Deploy the ramp on the way.
-2. Drive to the **pre-position**, facing the flower, and wait for the ramp to settle.
-3. Force the intake in.
-4. **Ram:** drive at a target 12 in beyond the flower at power 0.6 for 0.6 s.
-5. **Jostle** ([motion.md](motion.md)) until the robot is full: from 2026-12-07 by the one rule for full, confirmed for 1.0 s ([load.md](load.md) section 5.4; with pollen that is all four track sensors lit for 1.0 s, as on 2026-12-06 when the user dropped CS5 as a count; built, not run). Before that by the CS5 entry count (built 2026-11-17; before, by the slot count; with CS5 switched off, as it was from 2026-11-20 to 2026-12-03, the robot is never full), or the jostle's deadline in seconds since Start passes, or its one cycle is done.
-6. **Back out** straight, 9 in, before any turn. Turning at the flower catches the ramp on the stand.
-7. Stow the ramp: either at once after the back-out, or during the following turn as soon as the robot has turned 45 deg from the flower heading.
-
-| Flower | Pre-position | Flower pose | Facing |
-|---|---|---|---|
-| Audience wall | (38.0, 26.3) | (55.3, 26.3) | 0 deg |
-| Blue Wall | the audience-wall poses rotated 90 deg counterclockwise: (-26.3, 38.0) | (-26.3, 55.3) | 90 deg |
-
-The Blue Wall flower poses are a rotation of the tuned audience-wall numbers, not measured, and have a Dashboard nudge.
-
-### 2.5 Waits and skips
-
-- **Wait until** an absolute time since Start. A robot cannot see its partner, so coordination is by the clock. If the time has passed, the wait does nothing.
-- **Unless late:** a block of steps runs only if it starts no later than a given time; otherwise it is skipped so that the park keeps its time.
-
-### 2.6 Park
-
-Full power to the park pose, facing the Blue Wall, then make sure the ramp is stowed.
-
-| Corner | Pose |
-|---|---|
-| Hive side | (22, 55.1) in every shown program that parks there, since 2026-11-20 (4 in nearer the center in x, 2 in farther in y, the user). Solo arrives from the audience side and parks at 90 deg. Daryl, Boomerang, Triple Tip, Garden Side and Blaser's Gambit (2026-11-21) arrive from the rear side through the via point (-20, 44) and park at heading 30 deg. The hidden Cybugs and Primary keep (26, 53.1, 90 deg) |
-| Audience side | (40, 55.1, 90 deg) since 2026-11-21 (Flower Side; y was 53.1) |
-
-At y 55.1 the robot's front edge ends 6 in from the wall and about 6 in inside the loading zone (8 in and about 4 in at the older y 53.1).
-
-### 2.7 Route points
-
-| Point | Use |
-|---|---|
-| East helper (36, 40) | around the outside of the hive on the audience side |
-| West helper (-36, 40) | the same on the rear side |
-| Audience launch spot (50, 26.3) | launches at the audience cell; on the line of the audience flower, 31.6 in from the cell. Only the hidden Cybugs and Primary still use it: the shown programs launch at the audience cell from the grid spot (56, 36) (Solo from 2026-11-19, Daryl from 2026-11-20) |
-| Rear launch spot (-50, 26.3) | its mirror, for the rear cell. Only the hidden Primary still uses it: the shown programs launch at the rear cell from (-55.6, 26.2), Boomerang from (-57.6, 26.2) |
-| Rear spot at the start wall (-61.5, 15.25) | launches at the rear cell from beside the start |
-| Audience spot at the wall (61.5, 7.5) | launches at the audience cell from the audience-wall start |
-
-**The heading asked for at a pass-through point** (blue frame).
-
-| Point | Program | Heading |
-|---|---|---|
-| East helper | Solo, on the way to the audience launch spot | the heading of the launch spot that follows |
-| East helper | Solo, on the way to the final gather | 180 deg |
-| East helper | Daryl, Cybugs, Primary | 180 deg |
-| West helper | Primary | 180 deg |
-| West helper | Cybugs, Garden Side, on the way to the park | 90 deg, the park's |
+Moved on 2026-12-07 to [auto-pieces.md](auto-pieces.md) section 2 (drive legs, launch, garden pickup, flower gather, waits and skips, park, route points), with the places table (section 1), what each piece costs (section 3) and the lessons (section 4).
 
 ## 3. Auton - Solo
 
@@ -194,6 +99,8 @@ Start: rear wall. Garden first. The finish changed 2026-11-21 (the user; run thr
 The 23.8 s is 30 s less a 2.0 s buffer, 3.2 s for the park (the via point about 1.5 s, the park leg about 1.7 s) and 1.0 s for the salvo; the 3.2 s and the 1.0 s are estimates until these legs have run, and the value is then set to 28.0 s less their measured sum. Estimated times: the Blue Wall flower's back-out at about 15.7 s, at the rear launch spot and aimed at about 17.8 s, a wait of about 6 s, the salvo 23.8 to 24.8 s, parked at about 28.0 s. A robot that arrives after 23.8 s launches at once. Before 2026-11-21: not leaving the flower before 15.6 s, a second salvo at the audience cell not before 18 s (the partner's window), the audience-wall flower (skipped if it would start after 22.5 s) and the park at heading 90 deg, about 25 s.
 
 ## 5. Auton - Cybugs
+
+Hidden, retired: its sequence, timings and lessons are kept in [auto-pieces.md](auto-pieces.md) section 6.1.
 
 Start: rear wall. Daryl's first four steps, then a finish that stops collecting.
 
@@ -250,40 +157,15 @@ Estimated times, from the Solo run of 2026-11-20 00:23 where the legs match: pre
 
 ## 7. Auton - Duo Primary
 
+Hidden, retired: its sequence, timings and lessons are kept in [auto-pieces.md](auto-pieces.md) section 6.2.
+
 Start: rear wall. Preload at the rear cell; Blue Wall flower gather (deadline 12 s); east helper to the audience launch spot, launch at the audience cell (trim -2.5 deg); audience-wall flower gather (deadline 21 s); east and west helpers to the rear launch spot, launch at the rear cell; garden pickup and a second launch from the rear spot, **skipped if it would start after 18 s**; west helper, park in the hive-side corner.
 
 With the garden it ran past 30 s and lost its park, hence the skip.
 
 ## 8. Parameters
 
-| Name | Value |
-|---|---|
-| Rear-wall start y / audience-wall start y | 16.0 / 7.5 in |
-| Garden: pre-position / end / heading | (-59.8, 46.0) / (-59.8, 58.5) / 105 deg |
-| Garden pickup power limit (the two-leg form) | 0.35 |
-| Garden in one leg: slow zone / power / squaring limit | 12.5 in / 0.5 / 0.8 s |
-| Square gap from the wall | 3.0 in |
-| Flower ram: power / beyond the flower / time | 0.6 / 12 in / 0.6 s |
-| Flower back-out | 9 in |
-| Ramp stows after turning | 45 deg |
-| Jostle time limit: Solo / duo programs | 9 s / 12 s |
-| Park: power / tolerance / time cap | 1.0 / 2.5 in, 5 deg / 3.0 s |
-| Solo: jostle deadline / final jostle deadline with the third salvo / without it | 23.0 s / 24.0 s / 26.5 s |
-| Solo: garden, flower and third-salvo aim trims | 0 / 0 / 0 deg (with the grid's aim since 2026-11-19; -2.5 deg with the formula aim before) |
-| Daryl: wall jostle deadline | 19.0 s |
-| Blaser's Gambit: first launch not before / audience jostle deadline / wall jostle deadline | 7.0 s / 16.0 s / 24.0 s |
-| Blaser's Gambit: long-leg power / squaring limit | 1.0 / 0.8 s |
-| Daryl: last salvo not before (from 2026-11-21) | 23.8 s |
-| Daryl: rear launch spot / park via point / park heading (from 2026-11-21) | (-55.6, 26.2) / (-20, 44) / 30 deg |
-| Daryl: every aim trim | 0 deg (the grid's aim since 2026-11-20) |
-| Cybugs and Primary (both hidden): audience-cell trims | -2.5 deg |
-| Cybugs: wait before the last salvo / rear trim | 1.0 s / 0 deg |
-| Garden Side: second launch not before / last launch not before / jostle deadline | 19.3 s / 24.8 s / 20.0 s |
-| Flower Side: first launch not before / jostle deadline | 9.0 s / 18.0 s |
-| Primary: wall jostle / audience jostle deadlines | 12.0 s / 21.0 s |
-| Primary: garden latest start / audience flower latest start | 18.0 s / never skipped |
-
-The -2.5 deg trims, left only in the hidden Cybugs and Primary, are the net of two older allowances at the far cell from (50, 26.3): a -8.0 deg trim, added because launches kept landing left, and the far-cell extra, which turned the robot about 5.5 deg the other way at that spot. Both are symptoms of the odometry drift described in [robot_design/chassis.md](../robot_design/chassis.md). The aim is the same as before at the spot itself (checked with the robot's own aiming code: 0.01 deg), and up to about half a degree different when a leg ends 2.5 in nearer to or further from the cell, because the extra's angle depended on the distance. Built 2026-11-17. The -2.5 deg trims have not run: the Cybugs and the Primary last ran on 2026-11-07, and the other autos aim their far-cell launches on the grid with trim 0 since 2026-11-19 (all 113 aims in the auto logs from then to 2026-12-01 have trim 0).
+Moved on 2026-12-07 to [auto-pieces.md](auto-pieces.md) section 5.
 
 ## 9. Status
 

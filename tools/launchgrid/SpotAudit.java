@@ -8,7 +8,7 @@ import java.util.Locale;
  * The launch spot audit (2026-12-07, user: new launch map parameters and good launch locations for the autos): for each launch spot the autos use (blue frame), what the 2-D launch grid knows there.
  * Run from the repo root with spot-audit.cmd:
  *
- *   spot-audit.cmd                       every auto launch spot (the list below, from specs/autos.md section 2.7)
+ *   spot-audit.cmd                       every auto launch spot (the list below, from specs/auto-pieces.md section 1)
  *   spot-audit.cmd spot CELL x y         one place, CELL = BLUE_REAR or BLUE_AUDIENCE
  *   spot-audit.cmd around CELL x y r     every table spot within r inches of a place, with its status
  *
@@ -34,7 +34,7 @@ public class SpotAudit {
         }
     }
 
-    // Blue frame; the numbers are the ones of specs/autos.md (sections 2.7, 3 to 7). Red is the same turned 180 deg, with the cells swapped.
+    // Blue frame; the numbers are the ones of specs/auto-pieces.md section 1 and specs/autos.md (sections 3 to 7). Red is the same turned 180 deg, with the cells swapped.
     static final Prog[] PROGRAMS = {
             new Prog("Start pose at the rear wall: the preload (Solo, Boomerang, Triple Tip)", HiveTarget.BLUE_REAR, -63.4, 16.0),
             new Prog("Audience launch spot (Solo's three salvos, Daryl, Blaser's Gambit)", HiveTarget.BLUE_AUDIENCE, 56.0, 36.0),
