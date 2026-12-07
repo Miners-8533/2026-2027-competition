@@ -96,7 +96,7 @@ public final class ChassisProfile {
         this.rampDeployedRight = rampDeployedRight;
     }
 
-    /** The earlier prototype chassis. Offsets were tuned with Pinpoint Offset Check. */
+    /** The earlier prototype chassis. Offsets were tuned with the Pinpoint Offset Check (deleted 2026-12-07, git history). */
     public static final ChassisProfile PROTOTYPE = new ChassisProfile("PROTOTYPE",
             Arrays.asList(/* hub ids: add from the "Unrecognized Control Hub" error */),
             DcMotorSimple.Direction.FORWARD, DcMotorSimple.Direction.REVERSE,
@@ -107,7 +107,7 @@ public final class ChassisProfile {
 
     /**
      * First draft of the new chassis. Motor and pod directions come from the Motor Map Test and Pinpoint
-     * Push Test. The offsets are the prototype's, NOT yet tuned here (the Pinpoint Offset Check that tunes them was deleted 2026-12-07, git history),
+     * Push Test (both deleted 2026-12-07, git history). The offsets are the prototype's, NOT yet tuned here (the Pinpoint Offset Check that tunes them was deleted 2026-12-07, git history),
      * and the 18 x 14 in footprint is assumed.
      */
     public static final ChassisProfile DRAFT_1 = new ChassisProfile("DRAFT_1",
@@ -122,9 +122,9 @@ public final class ChassisProfile {
      * The assembled robot with all four mechanisms (intake, flywheel, pusher, ramp). Starts as a copy of
      * DRAFT_1: drive and pod directions are verified on that chassis. The pod offsets were measured with a tape on 2026-11-01 (the X pod 6.5 in
      * RIGHT of the tracking center, so xOffset -165.1 mm; the Y pod level with the center front to back, so yOffset 0, its sideways position
-     * does not matter); then corrected by the first Pinpoint Offset Check (2026-11-01, 3 turns: wobble 2.58 in, forward-axis error -31.4 mm,
+     * does not matter); then corrected by the first Pinpoint Offset Check (deleted 2026-12-07; 2026-11-01, 3 turns: wobble 2.58 in, forward-axis error -31.4 mm,
      * strafe-axis error 9.5 mm) to x -133.7 mm, y +9.5 mm. The pods' own ticks over those turns give the same: the X pod 5.28 in (134 mm) right of the
-     * rotation center and the Y pod 8.5 mm ahead of it. (The tape said 6.5 in and 0: the robot's rotation center is not its geometric center.) The Y pod direction is REVERSED (the Push Test of 2026-11-01 read a left
+     * rotation center and the Y pod 8.5 mm ahead of it. (The tape said 6.5 in and 0: the robot's rotation center is not its geometric center.) The Y pod direction is REVERSED (the Push Test of 2026-11-01, deleted 2026-12-07, read a left
      * push as -Y, with the pod ticks falling about 5,600 for 11.5 in); the X pod and the heading passed. The ramp pair is mirrored: stowed left 1.0 / right 0.0 again since 2026-11-21 (the trailing comment on the values below has the history; it was left 0.75 / right 0.25, moved 10 % toward deployed on 2026-11-05 at the user's request, from 1.0 / 0.0, another 10 % on 2026-11-14, from 0.9 / 0.1, and another 5 % the same day, from 0.8 / 0.2), deployed left 0.0 / right 1.0 (set
      * 2026-10-31 from the Ramp Test, ramp seen stowed up at left 1.0 / right 0.0; the servos have no feedback, so
      * these are commanded values; TRAVEL_SEC = 0.8 s was measured by the team). The intake direction was flipped to FORWARD on

@@ -16,7 +16,7 @@ import java.util.Locale;
  *   score back and builds the new one; an OTHER read changes nothing. The element is POLLEN once the score is at least DECIDE_SEC, NECTAR at minus DECIDE_SEC or less, and UNDECIDED between (counted as nectar: a
  *   nectar launched at the pollen position jams the flywheel, a pollen launched at the nectar position only misses).
  * - The number of elements is the number of occupied sensors (the pusher arm does not count; four letters that are all nectar are three nectars, {@link ElementCounter#normalizeLetters}), changed only after it has read the
- *   same for COUNT_STEADY_SEC. Elements are added at the back (CS1 side); a smaller count takes them from the back (the clear of a fourth element), no elements at all clears the list. When the sensors show more
+ *   same for COUNT_STEADY_SEC. Elements are added at the back (CS1 side); a smaller count takes one from the back (the clear of a fourth element) or from the FRONT when that leaves the better match with the letters read (the arm moved it out of the sensors' sight), no elements at all clears the list. When the sensors show more
  *   letters than elements (a wide nectar over two sensors), adjacent letters of one kind are merged; when they show fewer (an element out of sight in the mouth), the front elements take them.
  * - The owner freezes it ({@code frozen}) while the arm moves, a launch is queued or a salvo runs: the arm itself reads as an element near CS4 (the launch-ready move turned a PNN load into NNN at 449 s of the 20:13 run).
  *

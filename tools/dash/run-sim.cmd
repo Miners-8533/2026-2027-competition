@@ -5,7 +5,7 @@ rem   tools\dash\run-sim.cmd                      replay with the tuned plant
 rem   tools\dash\run-sim.cmd replay --plant fitted
 rem   tools\dash\run-sim.cmd plant dash           the drive model alone on the logged commands (must match identify_drive.py)
 rem   tools\dash\run-sim.cmd run -65 50 0 BLUE_AUDIENCE
-rem   tools\dash\run-sim.cmd drivetest           the Drive Characterization routine against the plant: its time, geofence stops and clearances
+rem   tools\dash\run-sim.cmd drivetest           the Drive Characterization routine against the plant: its time, geofence stops and clearances (the opmode that ran it was deleted 2026-12-07; the routine, drive\DriveTestRoutine, and this plant model remain)
 rem   tools\dash\run-sim.cmd survey 12           today's planner from a start every 12 in at 4 headings to each blue goal
 rem   tools\dash\run-sim.cmd gridsurvey 12       the grid planner from the same starts (calibrates the corner speeds and builds the trees first)
 rem   tools\dash\run-sim.cmd gridrun 42 -18 90 BLUE_REAR   one grid dash: its route and a trace

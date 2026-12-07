@@ -4,8 +4,8 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * THE CAMERA CALIBRATION FIT (2026-12-03, a prototype; specs/vision.md): from samples of ONE pollen at a known field position, each the robot's pose and where the Limelight saw the pollen (tx, ty), it finds
- * the camera's mount on the robot. Pure maths: no hardware and no SDK classes, so tools/vision runs it on a PC, and the calibration opmode runs the same code on the robot at the end of a run.
+ * THE CAMERA CALIBRATION FIT (2026-12-03, a prototype; specs/vision.md): from samples of ONE pollen at a known field position (one call, one pollen; the mount in use was fitted on 2026-12-06 from the 01:36 run with THREE
+ * known pollen by a script that is not in the repository), each sample the robot's pose and where the Limelight saw the pollen (tx, ty), it finds the camera's mount on the robot. Pure maths: no hardware and no SDK classes, so tools/vision runs it on a PC, and the calibration opmode runs the same code on the robot at the end of a run.
  *
  * What is fitted is chosen by the caller. The usual choice is the three ANGLES (pitch down, yaw, roll), which nobody can measure by hand, and the POLLEN'S field position, held near where it was placed by a
  * prior (a placement error to the side changes the bearing more when the robot is near, a camera yaw error is the same at every distance, so views from several distances tell them apart). The lens POSITION

@@ -72,7 +72,7 @@ import java.util.Locale;
 @Autonomous(name = "Auton - Solo", group = "Auto")
 public class AutonSolo extends LinearOpMode {
 
-    /** The Driver Station name, for the log and the INIT screen (a subclass that changes the finish has its own). */
+    /** The Driver Station name, for the log and the INIT screen (a subclass could give its own; none exists since the Boomerang and the Triple Tip were deleted on 2026-12-07). */
     protected String autoName() {
         return "Auton - Solo";
     }
@@ -144,7 +144,7 @@ public class AutonSolo extends LinearOpMode {
      * ONE launch spot for all three audience-cell salvos (the garden, the flower and the wall flower's: 2026-11-19, user): blue (56, 36), red (-56, -36), the field point 8 in nearer the wall with the flower on it (the
      * audience wall for blue, the rear wall for red) than the grid's measured far-cell spot 18 at (48, 36). HISTORY: the user asked for 4 in nearer 'the rear wall in the -x direction'; that was applied in the BLUE frame
      * (48 -> 44), which for the red robot of the logs is the OTHER way (red -48 -> -44, toward the center, away from the rear wall and its flower), so the user's 'closer to the wall, 4 more inches' became (56, 36) = 8 in
-     * the right way from (48, 36). From the grid: a shot works here with 2 to 4 in of margin on every side (speed 1371, aim residual +3.9 deg; the grid is extrapolated from x 58 on, and the old NO SHOT edge, x 41 and below,
+     * the right way from (48, 36). From the grid: a shot works here with 2 to 4 in of margin on every side (speed 1371 on the table of 2026-11-19, 1415 on the table of 2026-12-07 which flags this corner seeded or estimated (tools/launchgrid/spot-audit.cmd), aim residual +3.9 deg; the grid is extrapolated from x 58 on, and the old NO SHOT edge, x 41 and below,
      * is 15 in west); 41.6 in from the cell, 34 deg off its axis (41 deg at x 48), 9.7 in from the robot's pose at the flower pickup (55.3, 26.3). The legs end within LAUNCH_POS_TOL_IN of it.
      */
     public static double LAUNCH_X = 56.0, LAUNCH_Y = 36.0;
@@ -159,8 +159,8 @@ public class AutonSolo extends LinearOpMode {
     // against the -8.0 deg these trims then held. -2.5 is the net of the two, so the launches aim where they did (identical at the spot itself; up to about half a degree different when
     // the leg ends 2.5 in off it, because the extra's angle depended on the distance). The history after the values is of the -8.0.
     /**
-     * THE PRELOAD'S FLYWHEEL SPEED FROM THE 2-D LAUNCH GRID (2026-11-19, user: only the speed; the preload's position and angle are not changed). At the start pose the grid says 1394 ticks/s against the 1-D launch map's
-     * 1350 (the start wall is only EXTRAPOLATED in the grid: the measured spots are 4 in off the wall, and the nearby ones run 1390 to 1410). The aim is still the formula's and the robot does not move. False: the map's speed.
+     * THE PRELOAD'S FLYWHEEL SPEED FROM THE 2-D LAUNCH GRID (2026-11-19, user: only the speed; the preload's position and angle are not changed). At the start pose the grid said 1394 ticks/s on 2026-11-19 (1422 on the table of 2026-12-07) against the 1-D launch map's
+     * 1350 then (the start wall is only EXTRAPOLATED in the grid: the measured spots are 4 in off the wall, and the nearby ones run 1390 to 1410). The aim is still the formula's and the robot does not move. False: the map's speed.
      */
     public static boolean PRELOAD_GRID_SPEED = true;
     public static double GARDEN_AIM_TRIM_DEG = 0.0, FLOWER_AIM_TRIM_DEG = 0.0;   // 0 with the grid aim (the old -2.5 belonged to the formula aim at the old spot); a standing correction on top of the grid's residual, degrees, + = counterclockwise   // 2 deg clockwise from 2026-11-03, 1 more on 2026-11-04 (the launch was still a little left), 1.5 more on 2026-11-07 (the red run's rear-cell salvos landed left), and 1.5 more later that day, then 2 more (-8.0) together with the aim breakaway, which removes the stall that left the robot about 1 deg short of the trimmed aim (the blue runs still landed left; the aim step stops about 1 deg short of the trimmed aim, so the real shift is about 1 deg less than the trim)
@@ -679,7 +679,7 @@ public class AutonSolo extends LinearOpMode {
         mechanisms.setSpinRequested(true);         // ... and spins from Start, so it is at speed on arrival at each launch spot
 
         Action auto = new SequentialAction(
-                new InstantAction(mechanisms::requestLaunchReady),   // the pusher moves to the LAUNCH-READY position (Pusher.LAUNCH_READY_DEG, 141 deg; 156 on its first day) while the flywheel spins up (2026-11-19, user; it was the 90 deg lock): the preload salvo turns about 246 deg instead of 400
+                new InstantAction(mechanisms::requestLaunchReady),   // the pusher moves to the LAUNCH-READY position (Pusher.LAUNCH_READY_DEG, 141 deg; 156 on its first day) while the flywheel spins up (2026-11-19, user; it was the 90 deg lock): the preload salvo turns about 259 deg instead of 400
                 new InstantAction(() -> { if (PRELOAD_GRID_SPEED) mechanisms.setLaunchGrid(true, autoName() + ", from Start (the preload: the grid's flywheel speed only; the position and the aim are the formula's)"); }),
                 launch(drive, mechanisms, firstCell, isBlue, "preload"),   // the formula aim, no grid residual: the position and the angle of the preload are not changed (user, 2026-11-19)
                 new InstantAction(() -> mechanisms.setLaunchGrid(true, autoName() + ", after the preload")),   // from here the flywheel speed follows the 2-D launch grid (the preload kept the launch map)

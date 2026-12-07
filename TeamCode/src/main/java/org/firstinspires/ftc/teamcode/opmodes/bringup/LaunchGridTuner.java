@@ -100,7 +100,7 @@ public class LaunchGridTuner extends LinearOpMode {
     public static double WALL_MARGIN_IN = 3.0;
     /** Start the sweep at this spot (0 = the first). */
     public static int START_INDEX = 0;
-    /** The cell INIT starts with (2026-11-18: the far cell, the blue audience cell, is the one to measure next); the D-pad at INIT still chooses (left = NEAR, right = FAR). */
+    /** The cell INIT starts on (true = FAR, the blue audience cell, as set 2026-11-18 when it was the one to measure next); the D-pad at INIT still chooses (left = NEAR, right = FAR), and the session checklist says D-pad left. Since 2026-12-07 the default sweep is mostly the NEAR cell (NEAR_SPOTS has six spots, FAR_SPOTS one: 23). */
     public static boolean START_WITH_FAR = true;
     /**
      * RETEST (2026-11-13), an INIT setting: visit only these spots of the FULL grid, by their number in the full visiting order (the numbers in the GRID POINT log lines and on the
@@ -397,7 +397,9 @@ public class LaunchGridTuner extends LinearOpMode {
             telemetry.addData("Will visit (NEAR_SPOTS / FAR_SPOTS, or RETEST_SPOTS; and the extras, in the Dashboard)", "%d spots, of the full grid's %d: %s", pts.size(), fullPts.size(), visit);
             if (!planNote.isEmpty()) telemetry.addData("Plan notes", planNote);
             telemetry.addData("Starts at", "number %d (START_INDEX %d in the list above)", no(Math.min(START_INDEX, Math.max(0, pts.size() - 1))), START_INDEX);
-            telemetry.addLine("Data: the CS5 entry count and the CS2 launch sensor are logged for every salvo; they start at Start (keep the intake EMPTY for the first second: CS5 takes its empty level then).");
+            telemetry.addLine(EntryCounter.CS5_PRESENT
+                    ? "Data: each FIRE line logs the slot counter's count and the CS5 entry count; CS5 starts at Start (keep the intake EMPTY for the first second: CS5 takes its empty level then)."
+                    : "Data: each FIRE line logs the slot counter's count (CS5 is switched off, so there is no entry count).");
             telemetry.addLine("Place the robot at the start pose and keep still while the Pinpoint calibrates. Then Start.");
             telemetry.update();
         }

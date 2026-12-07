@@ -75,7 +75,7 @@ Only `ROBOT_1` has ids registered, so rule 4 is in force for every other hub.
 
 Setting the sampling period to 0 turns the check off.
 
-**Status:** in the Hartland build; the flagging has not been exercised with a real broken belt.
+**Status:** in the Hartland build; the flagging has not been exercised with a real broken belt. What the logs hold (counted 2026-12-07): 164 distinct `LOW CURRENT` and `current back to normal` lines in 49 log files on 11 days (2026-11-07 to 2026-12-05), 85 flags and 79 recoveries, 6 flags never cleared by the end of their run, with no known broken belt in that time. Most are almost certainly false alarms during acceleration, direction changes and pushing: the flagged wheel's command had jumped by a median of 0.88 just before (the audit's figure, not recomputed here); the median flag lasted 2.8 s; by wheel the flags are RF 40, LF 20, LB 13, RB 12. The thresholds (45 and 70 percent, 4 samples) are untuned. In steady driving the amps per unit of power are a median 2.69 (middle half 2.04 to 3.79), which matches the 2.4 to 2.9 of [robot_design/chassis.md](../robot_design/chassis.md). The logs have no per-wheel speed, so a momentary real slip cannot be excluded.
 
 ## 4. Localization
 
@@ -110,7 +110,7 @@ The device's pose is adopted unless one of these holds, in which case the device
 
 The result is one of three modes, each with a one-line note for the INIT screen and the log: `RESET_AND_SEED`, `ADOPTED`, `RESEEDED_AFTER_FAILED_ADOPT`. The note carries the device status, how long READY took, the device pose, its loop rate and firmware, both encoder counts, and how far the saved pose differs.
 
-**Status:** used at Hartland.
+**Status:** used at Hartland; in use since 2026-11-05 (`PINPOINT START mode ADOPTED` is in 64 logs, 2026-11-05 to 2026-12-01). The Pinpoint's status and sample columns (`pp_status` and the others, 2026-12-07) are in [logging.md](logging.md) section 1.5.
 
 ## 5. Pose hand-over between opmodes
 

@@ -9,7 +9,7 @@
 | **The beam break** (section 2.9) | a beam across the second stage | **logged only**, read on its own thread in the competition TeleOp |
 | **The CS1 full flag** (section 2.9a) | CS1 with the feed wheel | **logged only** in the competition TeleOp |
 
-**From 2026-12-06 the SLOT count is the count again, and CS5 is dropped as a count** (the user, after the log review below; `Mechanisms.COUNT_BY_ENTRIES` false; built, not run on the robot). Full (`isFull`: the autos' jostle end, the "Full" warning, the non-always-on intake stop), the driver screen's `N HELD` and the launched tally come from the counter on CS1 to CS4. **CS5 is also switched OFF from the same day** (the user; `EntryCounter.CS5_PRESENT` false): nothing reads it, its thread is not started, its columns are empty and there are no `CS5 ENTRY` or `CS5 KIND` lines, no held count or load order is saved or handed from an auto to the TeleOp, and no FULL by entries exists (so the TeleOp's auto-launch when FULL and the lock when FULL have no source). Why: its reads cost loop time for a count nothing uses (a CS5 thread at 20 ms took the TeleOp loop from 26 to 40 ms in the study of 2026-11, section 2). The Intake Count Study still turns it on for itself (the Pusher Calibration Test did too; the opmode was deleted 2026-12-07; it is in git history). The paragraphs below this one describe the entry count as it was built and are kept for the record.
+**From 2026-12-06 the SLOT count is the count again, and CS5 is dropped as a count** (the user, after the log review below; `Mechanisms.COUNT_BY_ENTRIES` false; built, not run on the robot). Full (`isFull`: the autos' jostle end, the "Full" warning, the non-always-on intake stop), the driver screen's `N HELD` and the launched tally come from the counter on CS1 to CS4. **Since 2026-12-07 full is one rule, `Mechanisms.FULL_BY_FIT`** (the robot is full when one more pollen would not fit, so NPN and NNN are full with three; [load.md](load.md) section 5.4; built, not run on the robot), worked out from the track sensors' letters or the load tracker; `ElementCounter.isFull` (all four sensors lit, section 1.3) is only the fall-back with `FULL_BY_FIT` false. **CS5 is also switched OFF from the same day** (the user; `EntryCounter.CS5_PRESENT` false): nothing reads it, its thread is not started, its columns are empty and there are no `CS5 ENTRY` or `CS5 KIND` lines, no held count or load order is saved or handed from an auto to the TeleOp, and no FULL by entries exists (so the TeleOp's auto-launch when FULL and the lock when FULL have no source). Why: its reads cost loop time for a count nothing uses (a CS5 thread at 20 ms took the TeleOp loop from 26 to 40 ms in the study of 2026-11, section 2). The Intake Count Study still turns it on for itself (the Pusher Calibration Test did too; the opmode was deleted 2026-12-07; it is in git history). The paragraphs below this one describe the entry count as it was built and are kept for the record.
 
 **Why (the logs of 2026-12-05 and 12-06, after the intake rework of 2026-12-03).** CS5 misses elements at its new place:
 
@@ -24,20 +24,21 @@
 
 There is no count truth in those runs: the slot sensors are a lower bound. The slot count's own weak points (section 1) are unchanged, and a stale empty reading still makes a false element (section 1.6).
 
-**The entry count was the count the robot relied on** (team decision, 2026-11-17; built 2026-11-17; first run on the robot in ten practice TeleOps of 2026-11-17, where it undercounted: section 2.7). The slot count undercounts in a crowded track, which is the worse error on this robot, so it no longer says how many are held. One switch ("count by entries", on) returns the jostle end, the "Full" warning, the non-always-on intake stop and the launched tally to the slot count, in case the entry count misbehaves on the robot. With CS5 missing or not answering the robot is never full by it and there is no fall-back: a jostle ends on its deadline and the screen shows a question mark. How the coordinator uses the counts is in [mechanisms.md](mechanisms.md).
+**The entry count was the count the robot relied on from 2026-11-17 to 2026-12-06 and no longer is (REVERSED 2026-12-06: see the top of this page and section 5).** The rest of this paragraph is how it was (team decision, 2026-11-17; built 2026-11-17; first run on the robot in ten practice TeleOps of 2026-11-17, where it undercounted: section 2.7). The slot count undercounts in a crowded track, which is the worse error on this robot, so it no longer says how many are held. One switch ("count by entries", `Mechanisms.COUNT_BY_ENTRIES`) returned the jostle end, the "Full" warning, the non-always-on intake stop and the launched tally to the slot count, in case the entry count misbehaved on the robot; it was switched to false on 2026-12-06. With the switch on and CS5 missing or not answering the robot was never full by it and there was no fall-back: a jostle ended on its deadline and the screen showed a question mark. How the coordinator uses the counts is in [mechanisms.md](mechanisms.md).
 
-**CS5 was switched off in the code from 2026-11-20 to 2026-12-03, ON from 2026-12-03 to 2026-12-06** (the user; counting by color: section 2.10) **and is OFF again since 2026-12-06** (the user; `EntryCounter.CS5_PRESENT` false; see the top of this page). **CS2 is a place in the slot count again since 2026-12-05** (the user; section 1.8): it is back between CS1 and CS3 as a REV Color Sensor V3, the counter reads four sensors (CS1 to CS4), and the launch sensor class (`LaunchSensor`, with its switch `CS2_PRESENT`) is deleted, so CS2 has no switch any more (built 2026-12-05; in every run since that day's 12:10 Intake Count Study). From 2026-11-18 to 2026-12-05 CS2 was off the track and the slot count had three places (CS1, CS3, CS4). With the CS5 switch off the robot runs as if the sensor were not there, with no change to the hub configuration: its object is not built, no thread is started, nothing is written to or read from the sensor, and one log line at INIT says that it is deliberate (`CS5 SWITCHED OFF ...`). While CS5 is off (as at the Novi Qualifier, and again if its switch is turned off):
+**CS5 was switched off in the code from 2026-11-20 to 2026-12-03, ON from 2026-12-03 to 2026-12-06** (the user; counting by color: section 2.10) **and is OFF again since 2026-12-06** (the user; `EntryCounter.CS5_PRESENT` false; see the top of this page). **CS2 is a place in the slot count again since 2026-12-05** (the user; section 1.8): it is back between CS1 and CS3 as a REV Color Sensor V3, the counter reads four sensors (CS1 to CS4), and the launch sensor class (`LaunchSensor`, with its switch `CS2_PRESENT`) is deleted, so CS2 has no switch any more (built 2026-12-05; in every run since that day's 12:10 Intake Count Study). From 2026-11-18 to 2026-12-05 CS2 was off the track and the slot count had three places (CS1, CS3, CS4). With the CS5 switch off the robot runs as if the sensor were not there, with no change to the hub configuration: its object is not built, no thread is started, nothing is written to or read from the sensor, and one log line at INIT says that it is deliberate (`CS5 SWITCHED OFF ...`). **While CS5 is off and `COUNT_BY_ENTRIES` is false (the state since 2026-12-06; built, not run on the robot):**
 
-- **There is no held count in use.** "Count by entries" is still on, so nothing falls back to the slot count: the match screen shows `? HELD`, the robot is never FULL (no FULL sequence, no "Full" warning), a flower jostle in an auto ends on its cycle limit or its deadline, no count is handed from the auto to the TeleOp, and the launched tally stays 0.
-- **The slot count still runs** on CS1, CS3 and CS4 for its own jobs: the pusher check's "the track reads empty", seeing the pusher arm, the opponent-nectar warning, and the `N held (slots)` text of the log lines with the `count` and `slots` columns. That number is the slot count's, with its known undercount, and nothing acts on it.
-- **CS2 is not recorded:** its log columns and the launch summary are empty.
+- **The slot count is the count in use.** The match screen's `N HELD`, FULL (the one rule of `FULL_BY_FIT`), the "Full" warning, the end of a flower jostle in an auto, the intake stop without "intake always on" and the launched tally all come from CS1 to CS4. No held count or load order is handed from the auto to the TeleOp (there is no entry count to save), and the FULL sequence and the TeleOp's auto-launch when FULL, which start from the CS5 entry FULL, have no source.
+- **The slot count's other jobs** are unchanged: the pusher check's "the track reads empty", seeing the pusher arm, the opponent-nectar warning, and the `N held (slots)` text of the log lines with the `count` and `slots` columns.
+- **CS2 is a place in the slot count** (since 2026-12-05, section 1.8), so its log columns are filled.
+- **How it was from 2026-11-20 to 2026-12-03, the Novi Qualifier included (CS5 off with `COUNT_BY_ENTRIES` true, so no count anywhere):** the match screen showed `? HELD`, the robot was never FULL (no FULL sequence, no "Full" warning), a flower jostle ended on its cycle limit or its deadline, no count was handed from the auto to the TeleOp and the launched tally stayed 0. The slot count ran on CS1, CS3 and CS4 (CS2 was on the feed ramp and not recorded: its log columns and the launch summary were empty) for its own jobs only, and nothing acted on its number.
 - The Pusher Calibration Test switched both on while it ran and restored them when it ended (the opmode was deleted 2026-12-07; it is in git history). Pit Check reports each switch and whether its sensor is configured.
 
-The Novi Qualifier of 2026-11-21 was played this way. Sections 2, 5 and 6 describe the code as it runs with the switches on; none of it was removed.
+The Novi Qualifier of 2026-11-21 was played with CS5 off and the entry count in use, that is with no count (the last bullet above). Sections 2, 5 and 6 describe the code as it runs with the switches on; none of it was removed.
 
 Sensor physics and measured signatures: [robot_design/sensors.md](../robot_design/sensors.md).
 
-**The reworked intake and the beam break (2026-12-03, the user).** The intake was reworked into a singulated second stage with CS5 in it and a digital beam break. The beam break counts the elements that go through that stage. It is **read, counted and logged only** (`subsystems/BeamBreak`): `beam_blocked` and `beam_count` in every sample row, `BEAM BREAK` event lines, and a per-salvo line next to CS5's entry count. Nothing in the match code acts on it, and CS5's entry count stays the count the robot uses; the logs are what will say whether the beam break should count, or check the count. Its configuration name is `beamBreak`, on the Control Hub's digital input 3, and which level means blocked is NOT VERIFIED (`BeamBreak.BLOCKED_IS_HIGH`). It is read once per loop, so a block shorter than a loop (about 25 to 30 ms) can be missed; the log keeps the shortest block seen. CS5's new position is NOT RECORDED in its geometry, its empty level there has not been measured, and CS5 stays switched off until the Pit Check has been run on it. See section 2.9.
+**The reworked intake and the beam break (2026-12-03, the user).** The intake was reworked into a singulated second stage with CS5 in it and a digital beam break. The beam break counts the elements that go through that stage. It is **read, counted and logged only** (`subsystems/BeamBreak`): `beam_blocked` and `beam_count` in every sample row, `BEAM BREAK` event lines, and a per-salvo line next to CS5's entry count. Nothing in the match code acts on it (CS5's entry count stayed the count until 2026-12-06, then the slot count took over; the beam break is still logged only). Its configuration name is `beamBreak`, on the Control Hub's digital input 3. Which level means blocked: `BeamBreak.BLOCKED_IS_HIGH` is false (a broken beam reads LOW), still marked not verified in the code; the logs agree with it (the first reading was `clear`, pin HIGH, in 54 of the 56 logs of 2026-12-03 to 12-06 that read it; the other two, Shot Consistency Test logs of 2026-12-05 23:49 and 2026-12-06 00:00, started `BLOCKED` with the pin LOW; why was not looked into), and a pass blocks it for 30 to 45 ms (section 2.9). It is read once per loop, so a block shorter than a loop (about 25 to 30 ms) can be missed; the log keeps the shortest block seen. CS5's new position is NOT RECORDED in its geometry. See section 2.9.
 
 ## 1. Slot count (CS1 to CS4)
 
@@ -71,7 +72,7 @@ A new presence state must persist 150 ms before it is reported.
 
 **Kind** (what a present object is), tested in this order on the color shares:
 
-1. **Pusher arm** (CS4 only): blue from 0.34 to 0.42, red at most 0.28, green within 0.10 of blue, and no distance condition (changed 2026-11-19, user: CS4's empty view now reads about 3 cm and the arm 2.5 to 3.0 cm, as near as pollen; before: blue at least 0.36, green within 0.06 of blue, at least 4.0 cm away. Pollen's blue is 0.18 to 0.27 and nectar's 0.44 and up, so the color alone separates them). Not yet checked on the robot.
+1. **Pusher arm** (CS4 only): blue from 0.34 to 0.42, red at most 0.28, green within 0.10 of blue, and no distance condition (changed 2026-11-19, user: CS4's empty view now reads about 3 cm and the arm 2.5 to 3.0 cm, as near as pollen; before: blue at least 0.36, green within 0.06 of blue, at least 4.0 cm away. Pollen's blue is 0.18 to 0.27 and nectar's 0.44 and up, so the color alone separates them). Checked on the robot since: the pusher check, which needs CS4 to read the arm, passed (`PUSHER CHECK OK`) 68 times in the TeleOps of 2026-12-01 to 12-06 ([pusher.md](pusher.md) section 7).
 2. **Red nectar:** red at least 0.28, red not below blue (less 0.01), green at most 0.42, blue under 0.34 (relaxed 2026-12-05, user, from the 13:29 study run where nectar sat far from CS2 and CS3 and read red 0.30; was: red at least 0.35, red not below green, blue under 0.30).
 3. **Blue nectar:** blue at least 0.40, blue at least 0.04 above green, red at most 0.25 (relaxed 2026-12-05 the same way; was 0.44 and 0.08). Replayed on that run: red nectar right 41 % to 79 %, blue 67 % to 84 %, pollen 99 % unchanged, no read of one kind named another. Nectar of either colour can be asked for with `isNectar(slot)`, `nectarSensors()` and `hasNectar()`; OTHER is not counted as nectar (it is also the edge of a pollen).
 4. **Pollen:** green at least 1.5 times blue, red at most 0.35.
@@ -92,7 +93,7 @@ A new presence state must persist 150 ms before it is reported.
 The end sensor flickers for about a second while an element moves, hence the windows. A fourth element is reported about 1.3 s after it is first seen.
 
 - **Gap flag:** an element seen without a neighbor on its flywheel side is still moving or a misread. It still counts.
-- **Full:** the count is 4. It can happen again since 2026-12-05 (CS2 back in the track); with three sensors (2026-11-18 to 2026-12-05) it could not (section 1.8).
+- **Full by the count:** the count is 4 (`ElementCounter.isFull`, with the longer steady window above). It can happen again since 2026-12-05 (CS2 back in the track); with three sensors (2026-11-18 to 2026-12-05) it could not (section 1.8). **This is no longer the rule the robot uses (2026-12-07, the user; `Mechanisms.FULL_BY_FIT` true; built, not run on the robot):** the robot is full when one more pollen would not fit, so NPN and NNN are full with three, and the confirmation (1.0 s steady, with the arm still) comes from that rule, not from this count. `isFull` is only the fall-back with `FULL_BY_FIT` false. The rule, its two answers (`isFullNow` and `isFull`) and its users are in [load.md](load.md) section 5.4 and [mechanisms.md](mechanisms.md) section 7.1.
 
 ### 1.4 Things that are kept out of the count
 
@@ -115,7 +116,7 @@ The end sensor flickers for about a second while an element moves, hence the win
 - Whether CS4 sees the pusher arm now, and how many times CS4 has been read (the pusher check waits for fresh reads).
 - The first sensor, from the intake end, that holds the **opponent's** nectar (red for a blue robot, blue for a red one), or none.
 - The kind of the element at CS4 (it launches first).
-- A compact text of the slots for the log, for example `.-RB`: CS1 to CS4 in the order of their numbers (P pollen, R red nectar, B blue nectar, O other, A arm, a dot for empty). The second place is always a dash: CS2 is not a place along the track. The text keeps four places so that older logs and the tools read alike.
+- A compact text of the slots for the log, for example `.-RB`: CS1 to CS4 in the order of their numbers (P pollen, R red nectar, B blue nectar, O other, A arm, a dot for empty). Since 2026-12-05 CS2 shows its own symbol; from 2026-11-18 to 2026-12-05 the second place was always a dash, because CS2 was not a place along the track (the text kept four places so that the tools read alike).
 - For each sensor: the latest brightness, distance, shares, and color shift from its empty reading.
 
 ### 1.6 The stored empty readings
@@ -146,6 +147,7 @@ To catch a stale baseline, while the track reads empty the coordinator logs the 
 | Pollen from green / blue at CS1 to CS3, for a reading that would be OTHER (`POLLEN_RELAXED_GREEN_OVER_BLUE`) | 1.40 (switch `POLLEN_RELAXED_CS1_TO_CS3` on) |
 | Nectar edge rule (`NECTAR_EDGE_RULE`) | on |
 | Lone OTHER at CS3 rule (`LONE_CS3_OTHER_RULE`) | on |
+| Full rule (`Mechanisms.FULL_BY_FIT`) / confirm / release | on / 1.0 s / 0.3 s (`FULL_CONFIRM_SEC`, `FULL_RELEASE_SEC`: the confirmed answer lets go only after the rule has not held for 0.3 s) |
 
 ### 1.8 CS2 is no longer in the track (2026-11-18)
 
@@ -248,7 +250,8 @@ Two further guards exist and are switched off: requiring the slot count to agree
 |---|---|
 | Sample period | 25 ms |
 | Empty level measured over | first 1.0 s |
-| Edge: rise threshold / re-arm threshold / samples to confirm | +7 / +5 counts / 1 |
+| Edge: rise threshold / re-arm threshold / samples to confirm | +7 / +5 counts / 1 (on the proximity; used only with `COUNT_BY_COLOR` false) |
+| Color edge (`COUNT_BY_COLOR` true since 2026-12-03): rise / re-arm | +60 / +30 counts of the summed green, blue and red (`COLOR_EDGE_HI`, `COLOR_EDGE_LO`); the empty level is the median of the first second (the proximity's is the 90th percentile) |
 | Edge counting in use | yes |
 | Peak rule: prominence / minimum separation | 6 counts / 0.06 s |
 | Peak rule: merge height / merge gap | 45 counts / 0.4 s |
@@ -276,13 +279,13 @@ Two further guards exist and are switched off: requiring the slot count to agree
 - Elements that touch closely enough that the signal stays above the re-arm level still count once.
 - The signal level depends on how the sensor is mounted.
 - Whether the entry count alone is good enough to act on has not been proven in matches.
-- **No nectar has been recorded passing CS5 with its color.** The two nectar limits are guesses and the load order cannot be trusted for nectar until a run with nectar has set them.
+- **The two nectar limits are still the first guesses of 2026-11-17** (red share 0.55, blue share 0.40; unchanged in the code). Nectar was passed by CS5 in its new place on 2026-12-03 and 12-05 (section 2.10), and the limits were not refitted from it, so the load order cannot be trusted for nectar.
 - Touching elements that count once get one kind, from the colors of both.
 - An element the robot did not see come in (a preload, or one carried from an opmode that had no kind for it) has no kind.
 
 ### 2.8 The kind of each entry, and the load order
 
-**Built 2026-11-17, not run on the robot. Nothing acts on it: it is logged and shown on the verbose screen.**
+**Built 2026-11-17; logged on the robot from 2026-11-18 (`CS5 KIND` lines in 54 logs: 2026-11-18 to 11-20, 2026-12-05 and 12-06; how often the kinds were right has not been worked out). Nothing acts on it: it is logged and shown on the verbose screen. It does not run while CS5 is off (since 2026-12-06).**
 
 **Purpose.** The slot sensors name what sits at four places, and miss elements between them. To launch a mixed load of pollen and nectar the robot has to know what it holds **in order**. CS5 sees every element once, as it comes in, so the kinds it gives, in the order of the entries, are the load order.
 
@@ -367,7 +370,7 @@ Two further guards exist and are switched off: requiring the slot count to agree
 - **Not used for anything yet.** It does not change the held count, FULL, the jostles or any launch. It is the second opinion that the logs will compare with CS5's entry count.
 - **Switch:** `BeamBreak.BEAM_BREAK_PRESENT`, true. A name that is not in the hub configuration also means "not there" (one log line), so the robot runs without it.
 - **In the log:** sample columns `beam_blocked` (0 or 1) and `beam_count` (blocks since the opmode started); event lines `BEAM BREAK first reading`, `BEAM BREAK blocked #n`, `BEAM BREAK clear after X ms (shortest so far Y ms)`; and the `SALVO started` line ends with `BEAM BREAK count: n since the last salvo started (m in all, shortest block s ms)`.
-- **Limits:** read once per loop, so a very short block can be missed (the shortest block logged shows whether that happens); two elements that touch count as one block; the polarity is NOT VERIFIED; the placement in the stage is NOT RECORDED.
+- **Limits:** read once per loop, so a very short block can be missed (the shortest block logged shows whether that happens); two elements that touch count as one block; the polarity (`BLOCKED_IS_HIGH` false, a broken beam reads LOW) is marked not verified in the code, though the logs agree with it (see the top of this page); the placement in the stage is NOT RECORDED.
 - **Checked by:** the Pit Check ([support-opmodes.md](support-opmodes.md) section 1): configured, reads clear with the intake empty, and a hand-break count.
 - **Status:** built 2026-12-03; first read on the robot 2026-12-05 (the once-per-loop count was right in 4 of 32 labelled loads of the Mixed Salvo Tests: a pass blocks the beam for 30 to 45 ms and a loop is 35 to 45 ms).
 
@@ -397,14 +400,14 @@ Two further guards exist and are switched off: requiring the slot count to agree
 
 **Limits.** The numbers are first ones: four elements at intake speed (all pollen as far as is known), the weakest real passes only just over 60 (63, 72, 80), and nectar only held by hand. Not run in a match. Two elements close together can read as two entries or one (a pair 0.14 s apart counted twice, probably correctly). The color sensor's daylight and ambient sensitivity at an event is not measured. CS5 sits where the elements are weak in proximity, so a closer mounting would help more than any threshold.
 
-**Status:** built 2026-12-03; replay of the Intake Count Study runs through the same code (`EntryPipeline.edgeColor`) gives 9 entries for the 22:06 run, as the study counted; not run in the TeleOp.
+**Status:** built 2026-12-03; replay of the Intake Count Study runs through the same code (`EntryPipeline.edgeColor`) gives 9 entries for the 22:06 run, as the study counted. It ran in the TeleOps of 2026-12-05 and 12-06 (six logs, `color edge counting` in the `CS5 ENTRY COUNTER started` line) and in the studies, where it missed elements (the table at the top of this page); not run in a match. CS5 is switched off since 2026-12-06.
 
 ## 3. Status
 
-- Slot count: used at Hartland with four sensors. With three (CS2 moved to the feed ramp after the runs of 2026-11-17, section 1.8): built 2026-11-18, used since then and at the Novi Qualifier of 2026-11-21, where a stale CS3 baseline held one sensor "occupied" all day (section 1.6). Four sensors again since 2026-12-05 (CS2 back in the track), run since that day.
+- Slot count: used at Hartland with four sensors. With three (CS2 moved to the feed ramp after the runs of 2026-11-17, section 1.8): built 2026-11-18, used since then and at the Novi Qualifier of 2026-11-21, where a stale CS3 baseline held one sensor "occupied" all day (section 1.6). Four sensors again since 2026-12-05 (CS2 back in the track), run since that day. It is the count again since 2026-12-06 (`COUNT_BY_ENTRIES` false, built, not run on the robot), with full by `FULL_BY_FIT` since 2026-12-07 (built, not run).
 - CS2 at the top of the feed ramp: recorded through every salvo in the runs of 2026-11-18 and 19 (section 6.1). Switched off since 2026-11-20 (the top of this page). Nothing counts launches yet. **Ended 2026-12-05: CS2 went back into the track and `LaunchSensor` was deleted.**
-- Entry count: added after Hartland. Peak counting and a first version of the FULL actions ran in practice on 2026-11-14. Edge counting, the count as the robot's only count, the count carried between opmodes and the FULL sequence ran in ten practice TeleOps on 2026-11-17 (six in count-only mode, four acting on FULL), with the re-arm at 2. The re-arm at 4 ran in thirteen logs on 2026-11-18. Rise 7 on one sample with the re-arm at 5 (2026-11-19) ran in four Solo autos that night and has not been examined. **Switched off since 2026-11-20** (the top of this page): not used at the Novi Qualifier. What the FULL sequence did in those runs has not been examined beyond the count.
-- Counting by color: built 2026-12-03 (section 2.10); CS5 switched on again; not run in a match.
+- Entry count: added after Hartland. Peak counting and a first version of the FULL actions ran in practice on 2026-11-14. Edge counting, the count as the robot's only count, the count carried between opmodes and the FULL sequence ran in ten practice TeleOps on 2026-11-17 (six in count-only mode, four acting on FULL), with the re-arm at 2. The re-arm at 4 ran in thirteen logs on 2026-11-18. Rise 7 on one sample with the re-arm at 5 (2026-11-19) ran in four Solo autos that night and has not been examined. **Switched off from 2026-11-20 to 2026-12-03** (not used at the Novi Qualifier), on again from 2026-12-03 to 2026-12-06 (color counting, section 2.10; `ENTRY FULL` lines in 12 logs of 2026-12-05 and 12-06), and **dropped as a count and switched off since 2026-12-06** (the top of this page). What the FULL sequence did in those runs has not been examined beyond the count.
+- Counting by color: built 2026-12-03 (section 2.10); ran in the TeleOps of 2026-12-05 and 12-06 and in the studies; not run in a match; CS5 off since 2026-12-06.
 - Beam break: built 2026-12-03 with the reworked intake (section 2.9); read, counted and logged only; ran in the Intake Count Study from 2026-12-03.
 - Kinds and the load order: built 2026-11-17 from the one recorded run that holds CS5's color (31 pollen). The kinds were logged on the robot from 2026-11-18 while CS5 was on (`CS5 KIND` lines in 54 logs, the last 2026-12-06 01:00); how often they were right has not been worked out, and CS5 is off since 2026-12-06.
 
@@ -414,15 +417,17 @@ The counting rule is one pure piece of logic with no robot dependencies, so reco
 
 The kind rule and the pass logic are a second pure piece, checked the same way: the recorded pollen run is replayed with the color taken only on the reads where the robot would take it, at 20 ms and thinned to 25 ms (30 of its 31 entries are named pollen, the other is unknown, none is named nectar), and made-up signals cover the nectar kinds, a parked element, touching elements and a pass with no entry. The nectar cases are made up, so they check the logic and not the limits.
 
-## 5. Target T3: the entry count is the count
+## 5. Target T3: the entry count is the count (REVERSED 2026-12-06)
 
-**Built 2026-11-17, first run on the robot the same day.** This section records what the target was and what is left of it.
+**REVERSED 2026-12-06 (the user): the entry count is no longer the count.** CS5 misses elements since the intake rework (the table at the top of this page), so `Mechanisms.COUNT_BY_ENTRIES` is false and the slot count on CS1 to CS4 is the count again; CS5 is switched off (`EntryCounter.CS5_PRESENT` false). Full is the one rule of `FULL_BY_FIT` since 2026-12-07 ([load.md](load.md) section 5.4). Both are built, not run on the robot. The rest of this section is the record of the target as it stood from 2026-11-17 to 2026-12-06; its "What is left" items are closed or moot.
+
+**Built 2026-11-17, first run on the robot the same day.** This section records what the target was and what was left of it.
 
 **The weakness was** two counts with each consumer choosing its own: FULL and the screen used the entry count; the end of a flower jostle in the autos, the "Full" warning and the non-always-on intake stop used the slot count; the launched tally took the higher of the two. The robot could be full for one purpose and not for another in the same loop. And the entry count started at 0 in every opmode.
 
-**Decision (team, 2026-11-17).** The CS5 entry count is the count the robot relies on. The count is remembered from the auto to the TeleOp and through an unexpected TeleOp restart. With CS5 missing or not answering there is no fall-back to the slot count: the Hartland Qualifier was played with practically no count.
+**Decision (team, 2026-11-17; reversed 2026-12-06).** The CS5 entry count is the count the robot relies on. The count is remembered from the auto to the TeleOp and through an unexpected TeleOp restart. With CS5 missing or not answering there is no fall-back to the slot count: the Hartland Qualifier was played with practically no count. **From 2026-12-06 the decision is the opposite: the slot count is the count, nothing is remembered from the auto to the TeleOp (there is no entry count to save), and a robot without CS5 has a count.**
 
-**What was built.**
+**What was built (the pieces that depended on the entry count do not run while it is off).**
 
 | Item | Where |
 |---|---|
@@ -431,14 +436,14 @@ The kind rule and the pass logic are a second pure piece, checked the same way: 
 | The count starts from the known load and is saved every loop | section 2.5 |
 | One switch back to the slot count for the four consumers that used it | the top of this page |
 
-**What is left.**
+**What was left on 2026-12-06** (kept as the record):
 
 - The two guards that sit switched off beside the count (slot agreement before FULL; a reset when the slots read 0) are still in the code. They go when the entry count has run in a match.
 - The slot count's own windows for "full" (section 1.3) are still computed. They are only used with the switch off.
 - **The count ran low in its first runs** (section 2.7), so a load could reach five. The re-arm level was raised for that on 2026-11-18 and again on 2026-11-19; elements that touch closely still count once. The answer to that is in the counting rule and in how the sensor is mounted, not in a second count.
 - The counter was characterized with pollen only; it needs a check with nectar. The kinds (section 2.8) need the same run.
 
-**Waits on** CS5 being switched on again (off since 2026-11-20, the top of this page) and a run with the present levels. The true number of each load now comes from CS2 in every log (section 6), so no one has to count. The switch back to the slot count no longer gives a working "full" (section 1.8).
+**Waits on:** nothing, for the entry count: the decision was reversed. What waits on a robot run is the slot count as the count and `FULL_BY_FIT` as the rule for full (both built 2026-12-06 and 12-07, not run). Two older remarks no longer hold: the true number of each load no longer comes from CS2 in every log (CS2 went back into the track on 2026-12-05, section 6), and the switch back to the slot count gives a working "full" again (four sensors, section 1.8).
 
 ## 6. Target T11: CS2 counts what a salvo launches (WITHDRAWN 2026-12-05)
 

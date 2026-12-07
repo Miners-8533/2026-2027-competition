@@ -61,7 +61,7 @@ import java.util.regex.Pattern;
  */
 public final class DashSim {
 
-    // ROBOT_1's footprint (RobotProfile): depth, width, origin from the back edge
+    // ROBOT_1's footprint (ChassisProfile): depth, width, origin from the back edge
     static final double DEPTH = 17.48, WIDTH = 13.70, FROM_BACK = 7.598;
     static final double WALL = 71.0;
 

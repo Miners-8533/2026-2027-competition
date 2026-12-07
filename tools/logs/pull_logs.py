@@ -165,13 +165,17 @@ def summarize(lines):
                 s["end"] = "ended normally"
             elif text.startswith("CRASH:"):
                 s["end"] = "CRASHED"
-            elif text.startswith("SETUP profile"):
+            elif text.startswith("SETUP") and "alliance " in text:
+                # The TeleOp writes "SETUP profile ..., start pose default|from the AUTO (x, y, h deg)"; Solo writes
+                # "SETUP profile ..., start pose (x, y, h deg)"; the duo autos write "SETUP <auto name>, profile ..., start pose (...)".
+                # (2026-12-07: the old test only took "SETUP profile" and the two-word pose, so the duo autos had no alliance and no auto had a pose.
+                # CALSETUP lines do not start with SETUP.)
                 m = re.search(r"alliance (BLUE|RED)", text)
                 if m:
                     s["alliance"] = m.group(1)
-                m = re.search(r"start pose (default|from the AUTO) \(([^)]*)\)", text)
+                m = re.search(r"start pose (?:(default|from the AUTO) )?\(([^)]*)\)", text)
                 if m:
-                    s["start"] = "%s (%s)" % (m.group(1), m.group(2))
+                    s["start"] = "%s (%s)" % (m.group(1) or "auto", m.group(2))
             elif text.startswith("SALVO started"):
                 s["salvos"] += 1
             elif text.startswith("MARK ") or text.startswith("CHECK "):

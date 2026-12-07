@@ -5,10 +5,10 @@ Everything the software can measure. The wiring is in [hub-configuration.md](hub
 | Sensor | Measures | Used for |
 |---|---|---|
 | goBILDA Pinpoint with two pods | field position, heading, velocity | all driving, aiming and distance to the hive |
-| `CS1`, `CS3`, `CS4` (REV Color Sensor V3) | color and distance at three places along the track | which elements are held; where the pusher arm is |
+| `CS1`, `CS3`, `CS4` (REV Color Sensor V3) | color and distance at three of the four places along the track (`CS2` is the second one, next row) | which elements are held; where the pusher arm is |
 | `CS2` (a REV Color Sensor V3 again since 2026-12-05, user; it was a V2 from 2026-12-03) | color and distance; **back in its original place on the track, the second place along it, since 2026-12-05 (user)**; it was at the top of the feed ramp from 2026-11-18 to 2026-12-05; the code reads it as a slot again (built 2026-12-05, run since that day); its stored baseline is provisional (2026-12-05, the table below) and needs a proper re-measure (Color Sensors Test was deleted 2026-12-07 and is in git history; Pit Check reads and compares the track sensors' baselines) | with the others, counts the elements in the track (four sensors again); the idea of counting launches with it (T11) is withdrawn and the launch sensor deleted |
-| `CS5` (REV Color Sensor V3) | proximity in the intake's singulated second stage (a NEW sensor, 2026-12-03; it was at the intake entrance) | counting elements as they enter (switched off in the code 2026-11-20 to 2026-12-03, on again since; counts on the summed color since 2026-12-03; its empty levels at the new place: proximity 95, color sum about 7700, from the Intake Count Study) |
-| `beamBreak` (digital beam break) | whether an element is in the beam of the intake's second stage | counting the elements that go through that stage: read, counted and logged next to CS5's entry count; nothing in the match code acts on it yet (added 2026-12-03) |
+| `CS5` (REV Color Sensor V3) | proximity in the intake's singulated second stage (a NEW sensor, 2026-12-03; it was at the intake entrance) | counting elements as they enter (switched off in the code 2026-11-20 to 2026-12-03, on 2026-12-03 to 2026-12-06 (counting on the summed color), and **switched off again since 2026-12-06**: it misses elements at its new place, so it is not used as a count and the slot count of CS1 to CS4 is the count; its empty levels at the new place: proximity 95, color sum about 7700, from the Intake Count Study) |
+| `beamBreak` (digital beam break) | whether an element is in the beam of the intake's second stage | counting the elements that go through that stage: read, counted and logged (next to CS5's entry count while CS5 was on, until 2026-12-06); nothing in the match code acts on it (added 2026-12-03) |
 | `limelight` (Limelight 3A) | pollen position in a picture | a prototype, on the robot since 2026-12-03 and switched on in the code since 2026-12-06 (mount values fitted, not measured); from 2026-12-06 every auto reads it for a floor map that is only logged (built, not run); nothing the robot does depends on it |
 | Pusher motor encoder | arm angle and speed | every pusher move |
 | Flywheel motor encoder | wheel speed | launch readiness |
@@ -19,7 +19,7 @@ No camera changes what any match code does (the Limelight is read by the autos f
 
 ## The reworked intake (2026-12-03, user)
 
-The intake was rebuilt with a **singulated second stage**: the elements pass through it one at a time. It carries two sensors that are new on the robot: the new `CS5` and a digital beam break (`beamBreak`). Where each sits in the stage, how the stage singulates, and what CS5 reads there when empty: **NOT RECORDED**. The robot's code reads the beam break and counts each time it goes from clear to blocked ([element-counting.md](../specs/element-counting.md)); CS5 is still switched off in the code (`EntryCounter.CS5_PRESENT` false) until its reading at the new place is checked in the Pit Check.
+The intake was rebuilt with a **singulated second stage**: the elements pass through it one at a time. It carries two sensors that are new on the robot: the new `CS5` and a digital beam break (`beamBreak`). Where each sits in the stage, how the stage singulates, and what CS5 reads there when empty: **NOT RECORDED**. The robot's code reads the beam break and counts each time it goes from clear to blocked ([element-counting.md](../specs/element-counting.md)); CS5 was switched on in the code again on 2026-12-03 and off again on 2026-12-06 (`EntryCounter.CS5_PRESENT` false), because it missed elements at its new place ([element-counting.md](../specs/element-counting.md)).
 
 ## The color sensors along the track: CS1 to CS4
 
@@ -100,7 +100,7 @@ A dim blue nectar at CS4 is close to the arm's color; the arm is told apart by i
 
 ## The entrance sensor: CS5
 
-A fifth REV Color Sensor V3 at the intake entrance, ahead of `CS1`. Its **proximity** counts the elements. Its **color** names each one (from 2026-11-17; ran from 2026-11-18 while CS5 was on; the color table is below). **The code does not read CS5 since 2026-11-20** (`EntryCounter.CS5_PRESENT` false; [specs/element-counting.md](../specs/element-counting.md)).
+A fifth REV Color Sensor V3, at the intake entrance ahead of `CS1` until 2026-12-03 and in the intake's singulated second stage since (the tables below are from the entrance, 2026-11-14; for the new place see [specs/element-counting.md](../specs/element-counting.md) section 2.10: empty proximity 95, summed color about 7700, a pass +63 to +300). Its **proximity** counted the elements, and from 2026-12-03 its summed **color**. Its **color** names each one (from 2026-11-17; ran from 2026-11-18 while CS5 was on; the color table is below). **The code did not read CS5 from 2026-11-20 to 2026-12-03, read it from 2026-12-03 to 2026-12-06, and does not read it since 2026-12-06** (`EntryCounter.CS5_PRESENT` false; [specs/element-counting.md](../specs/element-counting.md)).
 
 | Quantity | Value |
 |---|---|
@@ -121,12 +121,12 @@ A fifth REV Color Sensor V3 at the intake entrance, ahead of `CS1`. Its **proxim
 | One pollen passing | green rises 60 to 140 counts, red 40 to 90, blue under 20 |
 | Pollen: shares of the rise | green 0.52 to 0.65, blue 0.00 to 0.13, red 0.31 to 0.46 |
 | Timing against the proximity | the color starts to rise one or two samples before the proximity reaches the count's threshold, and takes two or three samples longer to fall back |
-| Red nectar, blue nectar | **not measured** |
+| Red nectar, blue nectar | **not measured at the entrance**; at the new place a hand test of 2026-12-03 gave shares (green / blue / red) of about 0.38 / 0.09 / 0.52 for red nectar and 0.29 / 0.67 / 0.04 for blue nectar ([specs/element-counting.md](../specs/element-counting.md) section 2.10) |
 
 - The empty color level in a moving robot (other light, the field wall or a flower stand in view) has not been measured.
 - `CS5` does **not** see the pusher arm: its reading stays at the empty level through salvos and rejects.
 - An element parked under the sensor holds the reading up for as long as it stays.
-- Only pollen has been characterized. Nectar may reflect differently.
+- Only pollen has been characterized at the entrance (nectar at the new place: the row above).
 - The signal depends on how the sensor is mounted.
 
 ## Encoders

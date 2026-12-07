@@ -8,7 +8,7 @@ import java.util.Locale;
  * The launch spot audit (2026-12-07, user: new launch map parameters and good launch locations for the autos): for each launch spot the autos use (blue frame), what the 2-D launch grid knows there.
  * Run from the repo root with spot-audit.cmd:
  *
- *   spot-audit.cmd                       every auto launch spot (the list below, from specs/auto-pieces.md section 1)
+ *   spot-audit.cmd                       every auto launch spot (the list below, from specs/auto-pieces.md section 1: 3 spots of the remaining autos, 4 of deleted programs kept as warnings)
  *   spot-audit.cmd spot CELL x y         one place, CELL = BLUE_REAR or BLUE_AUDIENCE
  *   spot-audit.cmd around CELL x y r     every table spot within r inches of a place, with its status
  *
@@ -35,14 +35,16 @@ public class SpotAudit {
     }
 
     // Blue frame; the numbers are the ones of specs/auto-pieces.md section 1 and specs/autos.md (sections 3 to 7). Red is the same turned 180 deg, with the cells swapped.
+    // The first three are used by the autos that remain (Solo, Daryl, Blaser's Gambit). The last four belong to programs deleted on 2026-12-07 (tag autos-before-delete-2026-12-07); they are kept as warnings:
+    // no auto uses them now, and the audit still says what the grid knows there (the flower-line audience spot (50, 26.3) is NO SHOT on the table in the code on 2026-12-07, which holds the 2026-11-18 audience data: do not reuse it; with the mirrored table it reads MIRRORED).
     static final Prog[] PROGRAMS = {
             new Prog("Start pose at the rear wall: the preload (Solo)", HiveTarget.BLUE_REAR, -63.4, 16.0),
             new Prog("Audience launch spot (Solo's three salvos, Daryl, Blaser's Gambit)", HiveTarget.BLUE_AUDIENCE, 56.0, 36.0),
             new Prog("Rear launch spot (Daryl, Blaser's Gambit)", HiveTarget.BLUE_REAR, -55.6, 26.2),
-            new Prog("Rear spot at the start wall (route point)", HiveTarget.BLUE_REAR, -61.5, 15.25),
-            new Prog("Audience spot at the wall (route point, the audience-wall start)", HiveTarget.BLUE_AUDIENCE, 61.5, 7.5),
-            new Prog("Audience launch spot on the flower line (hidden Cybugs, Primary)", HiveTarget.BLUE_AUDIENCE, 50.0, 26.3),
-            new Prog("Rear launch spot on the flower line (hidden Primary)", HiveTarget.BLUE_REAR, -50.0, 26.3),
+            new Prog("Rear spot at the start wall (deleted Cybugs, Garden Side; kept as a warning)", HiveTarget.BLUE_REAR, -61.5, 15.25),
+            new Prog("Audience spot at the wall (deleted Flower Side; kept as a warning)", HiveTarget.BLUE_AUDIENCE, 61.5, 7.5),
+            new Prog("Audience launch spot on the flower line (deleted Cybugs, Primary; kept as a warning)", HiveTarget.BLUE_AUDIENCE, 50.0, 26.3),
+            new Prog("Rear launch spot on the flower line (deleted Primary; kept as a warning)", HiveTarget.BLUE_REAR, -50.0, 26.3),
     };
 
     static double[][] table(HiveTarget c) {

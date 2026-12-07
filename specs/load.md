@@ -39,7 +39,7 @@ Counting elements as they arrive was a means to this, not the goal (the user, 20
 | NPN, NNP, PNN | 228 deg | 285, does not fit as built | **yes** as built, with three elements (by intent a fourth pollen would be taken, see below) |
 | NNN | 255 deg | 313, does not fit | **yes**, with three elements |
 
-**Two nectar and two pollen is the borderline (the user, 2026-12-06).** **The intent is that the robot works with ANY order of two nectar and two pollen.** It is 285 deg by these widths and it just fits. As built, what happens to it depends on the LAST element. **This is an artifact of how the pusher happens to be built, not something that was wanted or designed for:**
+**Two nectar and two pollen is the borderline (the user, 2026-12-06).** **The intent is that the robot works with ANY order of two nectar and two pollen.** It is 285 deg by these widths: over the 270 deg the code uses for the track, but it does fit in practice for the orders with a nectar last (below). As built, what happens to it depends on the LAST element. **This is an artifact of how the pusher happens to be built, not something that was wanted or designed for:**
 
 - **a nectar last** is pushed round the track correctly (NPPN and PNPN loads were held and launched in the Mixed Salvo Tests of 2026-12-05);
 - **a pollen last** (NNPP, NPNP, PNNP) is pushed out into the intake instead of round the track. These three orders do not work, against the intent.
@@ -184,7 +184,7 @@ The user, 2026-12-06: the actions that do not act yet "do not need to be actione
 | Lock the pusher when full | full | **off** (`FULL_LOCKS_PUSHER` false) |
 | Outtake when over the limit | over the limit | **not built** ([idea-queue.md](idea-queue.md) item 1); not to be actioned yet |
 
-Everything marked on in the TeleOp ran in the practice TeleOps of 2026-12-05 20:13 to 2026-12-06 01:00. None has run in a match.
+What is marked on in the TeleOp ran in the practice TeleOps of 2026-12-05 20:13 to 2026-12-06 01:00 in the form it had then (the load keeper, the nectar wait, the width stop, the automatic clear, the load type hold, the launch gate, pre-ready and the mixed salvo all have lines in four to six of those logs). What was changed on 2026-12-06 and 2026-12-07 is built, not run: full by the one rule (`FULL_BY_FIT`; no `FULL by fit` line is in any log), the confirmation restart on an arm move, the exclusion of an aim lock from pre-ready, and the slot count as the count (CS5 off). The end of a gather in an auto by the confirmed full has not run in any auto (the newest auto log is 2026-12-01). None of it has run in a match.
 
 ## 7. Evidence being gathered
 

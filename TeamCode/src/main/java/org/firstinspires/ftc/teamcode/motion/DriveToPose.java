@@ -26,9 +26,13 @@ import org.firstinspires.ftc.teamcode.util.RunLog;
  * needs more to start than to keep going: AimAtCell's logs needed 0.14 to start a turn against a 0.098 dead zone), dropping to the running value once it moves. Off unless asked for
  * (or STICTION_ALL_LEGS), so the autos' legs, tuned without it, are unchanged.
  *
- * All gains and tolerances are {@code @Config} statics so they can be tuned live in
- * FTC Dashboard while a tuning OpMode runs. Every {@link #run} copies the statics
- * into the controllers, so edits take effect immediately.
+ * All gains and tolerances are {@code @Config} statics, so they can be edited live in
+ * FTC Dashboard. Every {@link #run} copies the statics into the controllers, so edits
+ * take effect immediately. (The tuning opmodes that this was written for were deleted on
+ * 2026-12-07, see git history; so were the Drive Acceptance and Drive Characterization.
+ * The getters {@link #isSettled}, {@link #getOvershootIn} and the like, {@link #getFinalErrorIn}
+ * and {@link #gainsText} have no callers outside this class and {@code Actions.cycle} since then;
+ * the same figures are in the run log's {@code DRIVE} line.)
  */
 @Config
 public final class DriveToPose implements Action {
@@ -111,7 +115,6 @@ public final class DriveToPose implements Action {
         return this;
     }
 
-    /** Use this position (inches) and heading (degrees) tolerance for this drive instead of the statics: a coarse one for a pass-through point. */
     /**
      * A slow zone (2026-11-06, for the garden pickup): within zoneIn inches of the target the translation power is limited to power (its magnitude, field frame), whatever the leg's own cap is; before it
      * the leg runs at its normal power. The proportional term already eases the power below about power / AXIAL_kP inches, so the zone only matters beyond that.
@@ -134,6 +137,7 @@ public final class DriveToPose implements Action {
         return this;
     }
 
+    /** Use this position (inches) and heading (degrees) tolerance for this drive instead of the statics: a coarse one for a pass-through point. */
     public DriveToPose withTolerance(double posIn, double headingDeg) {
         posTolIn = posIn;
         headTolDeg = headingDeg;
@@ -142,7 +146,8 @@ public final class DriveToPose implements Action {
 
     /**
      * Caps the power on every axis for this drive (the statics' MAX_OUTPUT is 0.6): a slow leg, for example while the intake picks up. Speed is roughly 60 in/s per unit
-     * of power on a long straight run (0.6 reached about 36 in/s per axis on 2026-11-03), so 0.25 is about 15 in/s.
+     * of power on a long straight run (0.6 reached about 36 in/s per axis on 2026-11-03), so 0.25 is about 15 in/s. (2026-11-03, before the drive characterization of 2026-11-07, which
+     * measured 25 / 55 / 84 in/s at power 0.3 / 0.6 / 1.0: robot_design/chassis.md.)
      */
     public DriveToPose withMaxOutput(double maxOutput) {
         maxOutputOverride = maxOutput;
@@ -152,7 +157,8 @@ public final class DriveToPose implements Action {
     /**
      * The hard cap is worked out when the drive starts, from how far it has to go and how far it has to turn: max(minSec, baseSec + distance / inPerSec),
      * plus turnExtraSec for a turn of more than 120 degrees, and never more than maxSec. The measured speed of ROBOT_1 on 2026-11-03 was about 22 to 26 in/s
-     * averaged over a long leg (51 in/s at the peak) and a short leg of 20 in arrived in about 1 s.
+     * averaged over a long leg (51 in/s at the peak) and a short leg of 20 in arrived in about 1 s (2026-11-03, before the drive characterization of 2026-11-07;
+     * the speeds measured then are in robot_design/chassis.md).
      */
     public DriveToPose withDistanceTimeout(double baseSec, double inPerSec, double minSec, double turnExtraSec, double maxSec) {
         distanceTimeout = true;

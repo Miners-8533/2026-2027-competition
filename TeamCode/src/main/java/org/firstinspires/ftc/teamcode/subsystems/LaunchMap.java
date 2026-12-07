@@ -8,13 +8,16 @@ import java.util.List;
  * map, minus the hood angle.
  *
  * {@link #TABLE} was measured on the robot on 2026-11-01 with the Launch Map Tuner (a charged battery, real pollen, a 4-element salvo
- * at each point, launching at the red audience CELL from the audience wall and the corners; the speed depends on the distance only,
- * so it serves any cell). The first and last speeds are held beyond the table. While the table is empty the coordinator uses the
+ * at each point, launching at the red audience CELL from the audience wall and the corners; to a first approximation the speed depends on the distance only,
+ * so it serves any cell: the 2-D launch grid shows that it also depends on where the robot stands). THE TABLE IS AT THE OLD LAUNCH ANGLE: it was measured before the angle change of
+ * 2026-12-04, and it is low against the grid at the present angle (the grid is 40 to 100 ticks/s higher between 26 and 52 in: 1385 to 1410 at 26 to 40 in, 1435 to 1474 at 43 to 51 in).
+ * It is a fallback only. The first and last speeds are held beyond the table. While the table is empty the coordinator uses the
  * operator's manual setpoint (Mechanisms.manualSetpoint, 1350 ticks/s). With points in the table the D-pad speed keys add a TRIM
  * to the table's speed instead (Mechanisms.speedTrim), so the speed can still be nudged live.
  *
  * (The Launch Map Tuner was the opmode of that day; its successor was the Launch Tuner, deleted 2026-12-07 (git history). Since 2026-11-18 the competition TeleOp takes its speed from the 2-D launch grid, drive/LaunchGridMap;
- * this table is the speed the Launch Grid Tuner starts from, and the fallback where the grid has no data.)
+ * this table is the speed the Launch Grid Tuner starts from (its first guess of a spot's speed), and the fallback where the grid is off (backup mode and the bring-ups that switch it off) or has no data.
+ * No auto uses it since the Cybugs and Primary autos, which kept it, were deleted on 2026-12-07.)
  */
 public final class LaunchMap {
 

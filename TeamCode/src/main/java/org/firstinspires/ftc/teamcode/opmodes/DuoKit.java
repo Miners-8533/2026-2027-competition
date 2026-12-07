@@ -30,7 +30,7 @@ final class DuoKit {
     final List<String> timings = new ArrayList<>();
     private final Telemetry telemetry;
 
-    // The duo autos ask for the solo auto's faster legs (fastLegs; all six call it now); NaN keeps the old behavior (the drive's default speed) of an auto that does not.
+    // The duo autos ask for the solo auto's faster legs (fastLegs; both duo autos, Daryl and Blaser's Gambit, call it); NaN keeps the old behavior (the drive's default speed) of an auto that does not.
     private double legPower = Double.NaN, crossPower = Double.NaN, passSettleSec = Double.NaN;
 
     DuoKit(Telemetry telemetry) {
@@ -109,7 +109,10 @@ final class DuoKit {
         };
     }
 
-    /** Waits until this many seconds into the auto (a partner's tip, with the flywheel running), and logs how long it waited. Does nothing if the time has passed. */
+    /**
+     * Waits until this many seconds into the auto (a partner's tip, with the flywheel running), and logs how long it waited. Does nothing if the time has passed. The AUTO WAIT line is the ONLY log line a wait
+     * writes (no AUTO TIMING line); tools/logs/auto_piece_times.py and cycle_times.py read it since 2026-12-07.
+     */
     Action waitUntil(String label, double sec) {
         return new Action() {
             private boolean started = false;
@@ -256,7 +259,7 @@ final class DuoKit {
 
     /**
      * Aim at the cell with the lock, launch one salvo, and finish when it is done. The salvo is ALWAYS launched, whatever the element counter says (the user, 2026-11-06: a counter that under-reads
-     * must never throw a salvo away). extraLeftIn 0: no far-cell correction (the duo autos launch at the cell on their own start side).
+     * must never throw a salvo away). extraLeftIn 0: no far-cell correction (no auto applies the far-cell extra since 2026-11-17: each launch's trim holds its whole allowance, and every auto's trims are 0 on the grid's aim).
      */
     Action launch(MecanumDrive drive, Mechanisms mechanisms, HiveTarget cell, boolean blue, String label, double trimDeg) {
         return launch(drive, mechanisms, cell, blue, label, trimDeg, 0.0);
@@ -271,7 +274,7 @@ final class DuoKit {
     }
 
     /**
-     * Aim at the cell NOW (the formula aim), rest aimed until notBeforeSec into the auto, then launch at once: the Flower Side's preload from 2026-11-21 (user), so the robot is aimed, at speed and at the
+     * Aim at the cell NOW (the formula aim), rest aimed until notBeforeSec into the auto, then launch at once: first the Flower Side's preload from 2026-11-21 (user; the Flower Side was deleted 2026-12-07), now Blaser's Gambit's preload and Daryl's last salvo, so the robot is aimed, at speed and at the
      * launch-ready position during the wait for the partner's tip and the salvo starts when the time passes. The aim is not repeated after the wait (the drive rests, motors braking): a robot pushed during the
      * wait launches from where it was pushed to. grid: aim with the 2-D launch grid (the bearing plus the grid's residual at the real pose, AimAtCell.withGrid) instead of the formula aim; the Daryl auto's last salvo
      * from 2026-11-21.

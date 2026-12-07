@@ -106,18 +106,20 @@ public class Pusher {
      * The LOCK position (2026-11-04): with the robot full the arm moves this far forward of a HOLD and rests there, across the intake entrance, so the pollen cannot roll back
      * out (and a fifth cannot get in). It moves the pollen forward a little but does not launch one. A salvo from here targets the nearest HOLD behind plus SALVO_DEG, so it
      * turns SALVO_DEG - LOCK_DEG (310). Unlocking reverses to that HOLD. The lock and unlock are seeks at LOCK_POWER.
+     * Since 2026-12-07 nothing calls startLock() (the plain 90 deg lock): its only callers were the preload pre-position of the deleted Cybugs and Primary autos (Mechanisms.preparePusherForLaunch, no callers either). Kept in the code;
+     * every lock now goes to LAUNCH_READY_DEG, from where a salvo turns 259 deg.
      */
     public static double LOCK_DEG = 90.0;
     /**
      * The LAUNCH-READY position (2026-11-19, user): where the pusher lock of a target lock or a Hive Dash (Mechanisms.PUSHER_LOCK_ENABLED; asked for by the autos only since 2026-11-21, TeleOpCompetition.LAUNCH_READY_IN_TELEOP false) parks the arm: right behind the stack, with the first pollen pushed up
      * to the bottom of the feed ramp, so a salvo from here has less to turn (SALVO_DEG less this) and the first element is in the flywheel at once. A first guess from data, then set from robot runs (the comment below): in 192 four-pollen salvos of
      * 2026-11-18 the first pollen was in front of CS2 (the top of the feed ramp) after 171 deg of arm travel from the salvo start (the pollen after it at 226, 288 and 328 deg, a pitch of about 55 deg); this is 171 less 30 (156 first, 141 since the night of 2026-11-19). The
-     * autos' preload position (startLock(), LOCK_DEG) is not changed. Keep it under 180: past that the nearest HOLD is the next one and a salvo would turn a full revolution more.
+     * 90 deg lock (startLock(), LOCK_DEG) is not changed and has had no caller since 2026-12-07. Keep it under 180: past that the nearest HOLD is the next one and a salvo would turn a full revolution more.
      */
     // 141 from 2026-11-19 night (user: 15 deg further back, "so we are not quite so close to the flywheel"; it was 156, which landed at 151.8 to 159.6 deg in the 22:48 and 23:15 Solo runs and at 154 in the TeleOp).
     public static double LAUNCH_READY_DEG = 141.0;
     public static double LOCK_POWER = 0.25;
-    /** The arm counts as locked when it is stopped within this many degrees of LOCK_DEG past a HOLD. */
+    /** The arm counts as locked when it is stopped within this many degrees of the lock angle it was sent to (12 short of it, and 12 past it; up to LOCK_STAY_AHEAD_DEG past it for the launch-ready lock, startLockNearest). */
     public static double LOCK_TOLERANCE_DEG = 12.0;
     /**
      * The launch-ready lock (startLockNearest) stops about LOCK_OVERSHOOT_DEG PAST its target (2026-11-19 logs: it landed 159 to 168.5 deg for a 156 target, cut off 4 to 6 deg early and then coasting on), so the seek
@@ -131,7 +133,7 @@ public class Pusher {
      * and, each loop, power = (kS sign + kV profile speed + kA profile acceleration) x (12 V / battery volts) + kP error + kI integral + kD (profile speed - speed). The error is the profile's position less the arm's, in degrees.
      * The move ends when the profile has arrived and the arm is within PID_TOL_DEG, slower than PID_DONE_SPEED_DEG_S, for PID_SETTLE_SEC (or PID_SETTLE_TIMEOUT_S after the profile arrived), and the active hold latches there.
      * The values are measured by the Pusher Auto Tune opmode (it leaves the best ones in these statics until the app restarts; copy them here). Units: power per degree, per degree/s, per degree/s2.
-     * PID_ENABLED is the switch for the callers that have both ways (the salvo and the other moves still use the threshold cut, the old way, until they are moved over).
+     * PID_ENABLED is the switch for the callers that have both ways (the salvo and the other moves still use the threshold cut, the old way, until they are moved over). NOTHING READS IT (2026-12-07): the callers (LoadKeeper, Mechanisms, MixedSalvo and the bring-up opmodes) use startPositionMove directly.
      */
     public static boolean PID_ENABLED = false;
     // the values of the Pusher Auto Tune search of 2026-11-15 21:24 (34 candidates, 40 ms loop; final check on 8 other moves: worst rest error 1.46 deg, worst overshoot 3.2 deg, no timeouts); kS is about the mean of the four runs (0.044 to 0.065)
@@ -166,16 +168,16 @@ public class Pusher {
     /** The feedback (P, I and D) is multiplied by this while the arm is AHEAD of the profile (past it in the direction of the move): the plant brakes hard only at or below zero power, so a firmer pull-back when it runs ahead keeps the coast short. 1 = no difference. */
     public static double PID_AHEAD_BOOST = 1.0;
     /**
-     * UNSTICK (2026-11-15, the Pusher Index Test with a pollen load: 6 of 27 steps stopped 1.6 to 15 deg short, one of them at 0 deg moved, all at the same places on the track): while the arm wants to move (more than PID_STUCK_MIN_ERR_DEG to go)
-     * and is slower than PID_STUCK_SPEED_DEG_S, an extra power in the direction of the error builds up at PID_BOOST_PER_S per second up to PID_BOOST_MAX, and falls away at twice that rate once it moves. The plain P term gave 0.15 at 15 deg to go, not enough there.
-     */
-    /**
      * HOLD THE TARGET AFTER A POSITION MOVE (2026-11-15, the 5 deg steps of the 21:53 Pusher Index Test with elements loaded: the move ended with the arm on target, then the threshold-free brake let the stack push it BACK 1 to 5 deg
      * within 0.5 s, and the weak active hold, which latches where the arm happens to rest after 0.3 s with a 2 deg deadband, did not bring it back). With PID_HOLD_AFTER the active hold latches at once at the TARGET (not
      * where the arm rests) and pushes back when it drifts more than PID_HOLD_DEADBAND_DEG, at PID_HOLD_KP power per degree (at least HOLD_MIN_POWER, at most HOLD_MAX_POWER), until the next move.
      */
     public static boolean PID_HOLD_AFTER = true;
     public static double PID_HOLD_DEADBAND_DEG = 0.5, PID_HOLD_KP = 0.03;
+    /**
+     * UNSTICK (2026-11-15, the Pusher Index Test with a pollen load: 6 of 27 steps stopped 1.6 to 15 deg short, one of them at 0 deg moved, all at the same places on the track): while the arm wants to move (more than PID_STUCK_MIN_ERR_DEG to go)
+     * and is slower than PID_STUCK_SPEED_DEG_S, an extra power in the direction of the error builds up at PID_BOOST_PER_S per second up to PID_BOOST_MAX, and falls away at twice that rate once it moves. The plain P term gave 0.15 at 15 deg to go, not enough there.
+     */
     public static double PID_STUCK_SPEED_DEG_S = 15.0, PID_STUCK_MIN_ERR_DEG = 1.0, PID_BOOST_PER_S = 0.9, PID_BOOST_MAX = 0.35;   // 0.6 per s and 0.25 until 2026-11-15 21:41 (7 percent of 173 loaded steps still stalled at the flywheel nip)
     public static double PID_VELOCITY_FILTER = 0.4;
 
@@ -649,12 +651,12 @@ public class Pusher {
         return lastPower;
     }
 
-    /** Moves the arm from HOLD to the LOCK position (LOCK_DEG forward of the nearest HOLD). Ignored until calibrated, or while faulted. */
+    /** Moves the arm from HOLD to the 90 deg LOCK position (LOCK_DEG forward of the nearest HOLD). NO CALLERS since 2026-12-07 (kept in the code). Ignored until calibrated, or while faulted. */
     public void startLock() {
         startLock(LOCK_DEG);
     }
 
-    /** The same to a given angle forward of the nearest HOLD (the launch-ready lock goes to LAUNCH_READY_DEG; the autos only, since 2026-11-21). */
+    /** The same to a given angle forward of the nearest HOLD (the launch-ready lock goes to LAUNCH_READY_DEG, 141: asked for by the autos only since 2026-11-21, from where a salvo turns 259 deg). */
     public void startLock(double deg) {
         if (!isCalibrated() || state == State.STALLED) {
             lastCommand = "lock IGNORED: " + (isCalibrated() ? "the pusher is faulted" : "TICKS_PER_REV is not set");

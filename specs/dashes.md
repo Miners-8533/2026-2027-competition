@@ -38,7 +38,7 @@ The virtual lane walls are rectangles too: each fills the space from the lane ha
 - **A robot that starts inside the box between the two bars** may always leave: its first leg ignores the virtual walls, for the whole leg.
 - **Any other leg from the robot** checks the virtual walls only from 10 in along the leg onward; a leg of 10 in or less ignores them. So a robot at the lane's mouth can leave or turn away, while one heading into the lane must be centered.
 - **A flower just gathered from** is ignored on a leg from the robot, when the stand is within the far-corner radius plus the margin of the start and the leg ends farther from it than it starts.
-- **A leg that ends at the goal** is judged against the flower stands differently: the rectangle ends at the goal and does not reach past it, and the robot at the goal is the far-corner circle with no margin. (The audience launch spot is only 16.8 in from a flower stand's footprint, 4.8 in more than the far-corner radius; a rectangle reaching past the spot would make it unreachable once the stand is grown by its clearance. The code's own note says 6.8 in, which the dimensions do not give.) Against the supports and the lane walls the ordinary rectangle applies.
+- **A leg that ends at the goal** is judged against the flower stands differently: the rectangle ends at the goal and does not reach past it, and the robot at the goal is the far-corner circle with no margin. (The audience launch spot is only 16.8 in from a flower stand's footprint, 4.8 in more than the far-corner radius; a rectangle reaching past the spot would make it unreachable once the stand is grown by its clearance. The code's own note, `HiveRoute.legClear`, now says 16.8 in as well; an earlier text of it said 6.8 in, which the dimensions did not give.) Against the supports and the lane walls the ordinary rectangle applies.
 
 ### 1.3 Choosing a route
 
@@ -59,7 +59,7 @@ A route point that lies within the far-corner radius plus the margin of an obsta
 
 A leg can be driven front or rear first, so every turn is folded to between 0 and 90 deg.
 
-**Known limit (found 2026-11-17 by comparing this planner with the one rebuilt from these pages).** The last row makes the turn onto a long leg free when a short leg comes before it, although the robot still has to make that turn. So a short hop to a nearby route point can cost less than turning onto the straight line, and the planner then takes the route point although the straight line is acceptable. On a 6 in grid of starts and the eight goals of the dashes this happens on 1.5 to 3.8 % of the routed trips, depending on the start heading. Those routes are about 1 in longer (4.4 in at most) and have one more point to pass. Not changed: the grid routes of section 6 are to replace this planner.
+**Known limit (found 2026-11-17 by comparing this planner with the one rebuilt from these pages).** The last row makes the turn onto a long leg free when a short leg comes before it, although the robot still has to make that turn. So a short hop to a nearby route point can cost less than turning onto the straight line, and the planner then takes the route point although the straight line is acceptable. On a 6 in grid of starts and the eight goals of the dashes this happens on 1.5 to 3.8 % of the routed trips, depending on the start heading. Those routes are about 1 in longer (4.4 in at most) and have one more point to pass. Not changed: the grid routes of section 5 replaced this planner on the robot on 2026-11-18; it stays as the fallback (section 5.1).
 
 The route is planned once, when the D-pad is pressed, and kept for that dash.
 
@@ -122,9 +122,9 @@ Holding both, or neither, means no dash. The goal is the cell's launch spot.
 
 ### 3.3 Rules
 
-**Refused, with no movement,** when: the TeleOp says a dash is not available (backup mode, a Pinpoint fault, the pose not seeded); the robot reads empty; the robot's footprint touches a support; or the planner finds no route. A refusal is logged and shown on the screen for 3 s.
+**Refused, with no movement,** when: the TeleOp says a dash is not available (backup mode, a Pinpoint fault, the pose not seeded); the robot reads empty; the robot's footprint touches a support (with grid routes off; with them on, which is the default since 2026-11-18, the route moves clear first, section 5.2); or the planner finds no route. A refusal is logged and shown on the screen for 3 s.
 
-**"Reads empty"** means a count is being read and neither the entry count nor the slot count holds anything. If no count is reading, the robot is taken to hold something.
+**"Reads empty"** means a count is being read and neither the entry count nor the slot count holds anything (the slot count alone while CS5 is switched off, since 2026-12-06). If no count is reading, the robot is taken to hold something.
 
 **While it runs:**
 
@@ -184,9 +184,9 @@ Up is the corner on the driver's left, down the corner on the driver's right.
 
 - Plans with the same planner and the same values as the Hive Dash.
 - **Stows the ramp** once, when it starts, and does not wait for it.
-- No cell, no lock, no launch. The robot ends with the heading of its last leg; any heading counts.
+- No cell, no lock, no launch. With the planner of section 1 the robot ends with the heading of its last leg; any heading counts. A grid or smooth Park Dash keeps the corner's heading when it fits there (the 2026-12-05 log: `PARK DASH start ... SMOOTH path ... then -2 deg to 180 deg`).
 - **No corner slow-down and no approach limit**, unlike the Hive Dash.
-- **Refused** when a dash is not available (backup mode, a Pinpoint fault, the pose not seeded), while the Hive Dash is running, when the robot touches a support, or when no route is found.
+- **Refused** when a dash is not available (backup mode, a Pinpoint fault, the pose not seeded), while the Hive Dash is running, when the robot touches a support (with grid routes off; with them on the route moves clear first, section 5.2), or when no route is found.
 - The Hive Dash does not start while the Park Dash is running.
 - Releasing the D-pad, or pressing the other direction, cancels at once.
 - A dry-run switch plans and logs without driving.
@@ -207,9 +207,9 @@ Up is the corner on the driver's left, down the corner on the driver's right.
 
 - **2026-11-18 21:44, red:** two Hive Dashes as smooth paths. One of 122 in reached 61 in/s and was cancelled by a Pinpoint fault 21 in from the launch spot. One of 12 in arrived 0.7 in from the spot in 0.64 s, followed its path within 0.5 in and launched.
 - **2026-12-05 20:13, blue:** three Hive Dashes to the rear cell reached the launch spot and launched. Two were smooth paths: 48 in in 1.74 s (1.41 s predicted), 0.3 in from the spot, followed within 3.2 in against a tracking allowance of 3.0 in; and 95 in in 3.16 s (2.95 s predicted), 0.6 in from the spot, followed within 1.1 in. The third, from (-62.5, 59.7), moved clear 3 in first (section 5.2) and then drove leg by leg: 47 in in 1.97 s (1.81 s predicted), 1.7 in from the spot. A fourth Hive Dash (leg by leg: the plan table had no smooth path from its start) and two Park Dashes were let go within 0.2 s.
-- **Not yet seen:** a Park Dash driven to its corner, a dash to the audience cell on the blue side, and the off-route guard. The logs do not say whether anything was touched.
+- **Not yet seen:** a Park Dash on a grid route driven to its corner (with the planner of section 1 it parked on 2026-11-05 and 2026-11-06), a dash to the audience cell on the blue side, and the off-route guard. The logs do not say whether anything was touched.
 
-Each dash has its own switch. With a switch off, everything in sections 1 to 4 applies. With it on, only the route and how it is driven change; arrival, aiming, launching, parking, refusals and the overlay stay the dash's own.
+Each dash has its own switch. With a switch off, everything in sections 1 to 4 applies. With it on, only the route and how it is driven change; arrival, aiming, launching, parking, the refusals other than the one for touching a support (section 5.2), and the overlay stay the dash's own.
 
 ### 5.1 Tables
 
@@ -253,7 +253,7 @@ The cheapest start state among the lattice nodes within 9 in of the robot (18 in
 - Each leg is driven aligned, front or rear first, at a target speed limited by the top speed and by what lets the robot brake in time for every corner limit ahead.
 - A feedforward from speed to power, plus static friction terms; zero power (the motors brake) whenever the robot is more than 3 in/s too fast.
 - A sideways correction with damping.
-- **A cell's last leg is driven already turned to the aim**, sideways if need be; the target lock takes over only within 20 in.
+- **A cell's last leg is driven already turned to the aim**, sideways if need be; the target lock takes over only within 20 in (leg by leg; a smooth path hands over at 10 in, section 5.6).
 - **The last leg stops on a speed profile** and arrival counts only below 10 in/s.
 - **Inside the lock's 20 in, the drive power is scaled by the cosine of the heading error to the aim**, not below 0.2 (built 2026-11-17). A robot still turned away from its aim goes slowly until the lock has turned it, so it does not spin at the launch spot.
 - **After arrival a grid Hive Dash brakes against the speed it still has** (built 2026-11-17): drive power of 0.04 per in/s against the velocity, at most 0.35, until the robot is slower than 1.5 in/s. With no drive power and the lock turning it, the robot slid on about 2 in.
@@ -290,6 +290,8 @@ Built 2026-11-17 behind `GridDash.SMOOTH`, which is on since 2026-11-18. With it
 - **Worked out offline, by the generator** (`tools/dash/SmoothGen.java`): for each goal and each start (every 3 in of the field at 16 headings) the quickest clear plan, found by a search that tries a few hundred plans. The result is one **plan code** per start: the kind of heading plan, which goal heading, which cruise heading, and where the turns start and end. A start with no smooth path holds 0. Also the **clearance map**: per inch of the field, the distance to the nearest support or flower stand.
 - **Looked up on the robot** (`SmoothFollower.build`): the plan code of the start nearest the robot. That one plan is built and checked at the robot's exact pose, with the values in force. When it is not clear from there, a few near variants of it and the plans of the neighbouring starts are tried, 10 in all at most. When none is clear, the dash drives leg by leg.
 - **Never trusted blind.** A plan from the table is always checked at the real pose before it is driven, so a table cannot make a dash unsafe; it can only fail to offer a smooth path.
+- **When a smooth path is not taken** (`GridDash.start`): when the route moves clear first (section 5.2), the dash drives leg by leg (the log says `no smooth path (the route moves clear first; ...)`; the 2026-12-05 start from (-62.5, 59.7) was such a dash). When a smooth path exists but its predicted time is more than `GridDash.SMOOTH_MAX_EXTRA_SEC` (0.3 s) over the leg-by-leg route's, the leg-by-leg route is driven and the log says `smooth path not taken (X s predicted against Y s leg by leg)`; no log holds that line yet.
+- **Follower values** (`SmoothFollower`, read from the code 2026-12-07; the class is in use on the robot, not a prototype): maximum power 0.85, feedforward gain 95 in/s per unit of power (strafe 0.80 of it), stop deceleration 120 in/s^2, straight-at-the-goal pursuit within 10 in, tracking allowance 3.0 in. **The target lock takes the heading within `SmoothFollower.LOCK_RADIUS_IN`, 10 in** (the 20 in of the leg-by-leg follower and of `HiveDash.LOCK_RADIUS_IN` is the other mode's value), so a smooth path arrives already turned to the aim.
 - The generated file is `SmoothTables.java` (about 440 KB). The dash's start line in the log says how long the planning took (`planned in N ms`).
 
 Measured on a PC (2026-11-17): the search took a mean 13 ms and at most 46 ms per dash; the lookup takes a mean 0.12 ms and at most 1.1 ms, less than picking the grid route. Not measured on the Control Hub. In the simulation the lookup gives the same speed gate figures as the search and passes the safety gate.
@@ -331,7 +333,7 @@ tools\dash\run-sim.cmd checktables      about a second; add "full" to build the 
 
 - Hive Dash and Park Dash with the planner of section 1 were in the build at Hartland, and the drivers did not press either in a match: no dash is recorded in any of the event's TeleOp logs (83 trips to a launch, all driven by hand). The dashes the logs do hold are from practice.
 - **The team's judgement (2026-11-17): both dashes are too slow to be worth using in a match as they are, and need refinement before the drivers rely on them.**
-- **Since 2026-11-18 the competition TeleOp drives both dashes on the grid routes as smooth paths** (sections 5 and 5.6; the three switches are true in the code). Not run on the robot. In simulation on the 71 Hartland hand trips, starting with the logged velocity: the planner of section 1 has a median of 1.91 s and touches something in 11 trips; the grid routes as smooth paths have a median of 2.29 s (0.09 s behind the drivers) and touch nothing, and they pass the safety gate. The first robot runs should be a dry run (`DRY_RUN`), then low power.
+- **Since 2026-11-18 the competition TeleOp drives both dashes on the grid routes as smooth paths** (sections 5 and 5.6; the three switches are true in the code). Run on the robot since: the TeleOp logs of 2026-11-18 21:44 (two Hive Dashes, one arrival) and 2026-12-05 20:13 (four Hive Dashes and two Park Dashes, three arrivals; a Park Dash was never driven to its corner), section 5. In simulation on the 71 Hartland hand trips, starting with the logged velocity: the planner of section 1 has a median of 1.91 s and touches something in 11 trips; the grid routes as smooth paths have a median of 2.29 s (0.09 s behind the drivers) and touch nothing, and they pass the safety gate. The first robot runs should be a dry run (`DRY_RUN`), then low power.
 - In simulation on a model of the robot as it now drives (faster than when the corner and approach values were set), the present dashes touch a flower stand or a support from a noticeable share of starting positions, and the Park Dash, having no corner slow-down, is the worse of the two. The grid routes touch nothing in the same simulation while the pose is true. This is the reason the grid routes exist, and they still need their first robot run.
 - **Both gates of target T9 were run in simulation on 2026-11-17** (section 6.2). Today's planner fails both. The grid routes as first built passed the speed gate by a small margin and failed the safety gate. With the drift margin, a gentler last approach and a brake on arrival, all added the same day, **the grid routes pass the safety gate**: nothing is touched with the pose out by 4 in, and with the move-clear leg no dash is refused. They are then 0.26 s slower than the drivers on the median trip to a launch spot, so the speed gate fails.
 
@@ -363,7 +365,7 @@ Not in the code. See "As built and target" in the [README](README.md).
 
 **What would behave differently.** Both dashes take momentum-aware routes at the speeds the robot can hold. The Park Dash brakes for corners. The dashes come back to the drivers only when they pass both gates.
 
-**Waits on** the time (section 6.2: the goal the dash drives to, and the speed of the last approach), then the grid routes' first run on the robot. The drivers' baseline, both gates, tables that keep the drift clear, a stop that does not slide and the move-clear leg exist (2026-11-17), in simulation only.
+**Waits on** the time (section 6.2: the goal the dash drives to, and the speed of the last approach). The grid routes have had their first robot runs (2026-11-18 and 2026-12-05, section 5; no dash in a match). The drivers' baseline, both gates, tables that keep the drift clear, a stop that does not slide and the move-clear leg exist (2026-11-17); the gates were run in simulation only.
 
 ### 6.2 The gates, run in simulation on 2026-11-17
 
@@ -425,6 +427,6 @@ So both gates still read "fail", for new and smaller reasons:
 - **Where the dash still wins and loses.** It is 0.33 s sooner on trips of 100 in and more. It is 0.41 s later where its launch spot is more than 10 in further than where the drivers fired (11 trips).
 - The survey starts no nearer than 1 in to anything with a true pose, so the move-clear leg was exercised only by poses shifted into a support, and by the one logged trip that began in a corner of the field. Starts hard against a flower stand or a wall were not surveyed.
 
-**What is next for this target.** The time. The dash averages 26 in/s over a trip on a robot the follower allows 66 in/s, and it drives to one fixed spot per cell while the drivers fire from nearer. The two levers are a goal chosen near where the drivers fire from, which needs the launch grid tuned on the robot, and a faster last approach that still stops, which the two quick trials above show is not a matter of raising two numbers. The plan was to keep the grid routes switched off until both gates pass and they have had their first robot runs. **The team switched them on, with the smooth paths, on 2026-11-18 before either:** the speed gate still fails by 0.09 s on the median trip and nothing has run on the robot.
+**What is next for this target.** The time. The dash averages 26 in/s over a trip on a robot the follower allows 66 in/s, and it drives to one fixed spot per cell while the drivers fire from nearer. The two levers are a goal chosen near where the drivers fire from, which needs the launch grid tuned on the robot, and a faster last approach that still stops, which the two quick trials above show is not a matter of raising two numbers. The plan was to keep the grid routes switched off until both gates pass and they have had their first robot runs. **The team switched them on, with the smooth paths, on 2026-11-18 before either:** the speed gate still fails by 0.09 s on the median trip. They have run on the robot since (section 5: Hive Dashes that arrived and launched on 2026-11-18 and 2026-12-05, none in a match, no Park Dash driven to its corner).
 
 - The red alliance was not surveyed. The simulator has that option; the field is symmetric, the logged trips are not.

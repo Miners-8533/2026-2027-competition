@@ -29,7 +29,8 @@ The parts, which add up to the cycle:
   full      of the gather time, how long the stack already held 4 (FULL) before the lock: the driver was ready and not yet locked
 The time before the first salvo (from RUN STARTED) and after the last salvo is reported on its own.
 
-Auto: the AUTO TIMING lines, summed by kind (drive, aim, launch, flower jostle, waits).
+Auto: the AUTO TIMING lines, summed by kind (drive, aim, launch, flower jostle, waits). A wait until a time (the partner's tip, Daryl's last
+salvo) writes only an AUTO WAIT line, which is read too (2026-12-07) and counted as a step "wait: <label>".
 """
 import argparse
 import csv
@@ -41,6 +42,7 @@ ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "rob
 ROW = re.compile(r"^E,([0-9.]+),(.*)$")
 HELD = re.compile(r"(\d) held")
 ELEM = re.compile(r"ELEMENTS (\d) -> (\d)")
+AUTO_WAIT = re.compile(r"AUTO WAIT (.+?)\s+until [\d.]+ s: waited ([\d.]+) s")
 FAST_IN_S = 15.0   # collect_split: travel at this speed or more (Hartland Q5 / Q10: travel 55-71 % of collect for 10 to 20 in/s)
 PICK_S = 0.4       # collect_split: the time before a count rise that is the ball going in
 
@@ -307,16 +309,23 @@ def auto_stats(path):
     total = None
     steps = []
     for t, m in events(path):
-        if not m.startswith("AUTO TIMING"):
+        if m.startswith("AUTO WAIT"):
+            # a wait until a time (DuoKit.waitUntil) writes no AUTO TIMING line, only this one (2026-12-07: the partner's tip, Daryl's last salvo)
+            mm = AUTO_WAIT.search(m)
+            if not mm:
+                continue
+            name, sec = "wait: " + mm.group(1).strip(), float(mm.group(2))
+        elif m.startswith("AUTO TIMING"):
+            mm = re.match(r"AUTO TIMING total ([0-9.]+) s", m)
+            if mm:
+                total = float(mm.group(1))
+                continue
+            mm = re.match(r"AUTO TIMING (.*?)\s{2,}([0-9.]+) s\s+\(", m)
+            if not mm:
+                continue
+            name, sec = mm.group(1), float(mm.group(2))
+        else:
             continue
-        mm = re.match(r"AUTO TIMING total ([0-9.]+) s", m)
-        if mm:
-            total = float(mm.group(1))
-            continue
-        mm = re.match(r"AUTO TIMING (.*?)\s{2,}([0-9.]+) s\s+\(", m)
-        if not mm:
-            continue
-        name, sec = mm.group(1), float(mm.group(2))
         steps.append((name, sec))
         if name.startswith("drive"):
             kinds["drive"] += sec
@@ -332,7 +341,13 @@ def auto_stats(path):
             kinds["wait"] += sec
         else:
             kinds["other"] += sec
-    return total, kinds, steps
+    # a step name that repeats in one run (the east helper, the flower back-outs) gets " #2", " #3" for its later turns, so the step table keeps every value
+    seen = {}
+    unique = []
+    for name, sec in steps:
+        seen[name] = seen.get(name, 0) + 1
+        unique.append((name if seen[name] == 1 else "%s #%d" % (name, seen[name]), sec))
+    return total, kinds, unique
 
 
 def mean(v):
@@ -449,9 +464,10 @@ def main():
         total, k, steps = auto_stats(p)
         md.append("| %s | %s | %.1f | %.1f | %.1f | %.1f | %.1f | %.1f | %.1f | %d |" % (
             lab, "%.1f" % total if total is not None else "cut off", k["drive"], k["aim"], k["launch"], k["square"], k["jostle"], k["wait"], k["other"], len(steps)))
-    md.append("\nTotal is what the auto itself reported (a stopped auto has no total). Seconds per kind add up to less than the total when steps overlap.\n")
+    md.append("\nTotal is what the auto itself reported (a stopped auto has no total). The steps run one after the other, so the seconds per kind add up to less than the total only by the time between "
+              "steps that no line times (the notes and instant commands between them, and the loop) and by a step still running when the auto was stopped. Waits until a time are counted from their AUTO WAIT lines (since 2026-12-07).\n")
 
-    # auto step table for matches with the same step names (Cybugs)
+    # auto step table, one column per match (the step names of the programs differ: a step a program does not have is empty; a name that repeats in one run reads " #2", " #3")
     names = []
     for lab in order:
         p = matches[lab].get("auto")

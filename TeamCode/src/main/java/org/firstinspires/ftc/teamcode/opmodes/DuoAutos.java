@@ -26,10 +26,10 @@ public final class DuoAutos {
     public static double STOW_TURN_DEG = 45.0;
     public static double FLOWER_PAUSE_MAX_SEC = 12.0;
 
-    // ---- the Blue Wall flower (G): the audience-wall flower turned 90 degrees about the field center, plus a nudge to refine on the field ----
+    // ---- the Blue Wall flower (Daryl and Blaser's Gambit): the audience-wall flower turned 90 degrees about the field center, plus a nudge to refine on the field ----
     public static double WALL_FLOWER_DX_IN = 0.0, WALL_FLOWER_DY_IN = 0.0;
 
-    // ---- the garden (G), the solo auto's numbers ----
+    // ---- the garden (Daryl and Blaser's Gambit), the solo auto's numbers ----
     public static double GARDEN_PRE_X = -59.8, GARDEN_PRE_Y = 46.0, GARDEN_HEADING_DEG = 105.0;
     public static double GARDEN_END_X = -59.8, GARDEN_END_Y = 58.5;
     public static double SQUARE_GAP_IN = 3.0;
@@ -38,15 +38,15 @@ public final class DuoAutos {
     // ---- the parks: both in the blue loading zone (x 23.9 to 46.6, y 59.1 to 70.1), facing the Blue Wall ----
     /** The park run uses full power; a target PARK_OVERSHOOT_IN past the pose pushes through the stall (0 here: with the front toward the wall a target 1 in further would press the wall). */
     public static double PARK_MAX_POWER = 1.0, PARK_OVERSHOOT_IN = 0.0, PARK_POS_TOL_IN = 2.5, PARK_HEADING_TOL_DEG = 5.0, PARK_TIMEOUT_SEC = 3.0;
-    /** G's way to its park goes around the hive supports through this point (blue frame; the solo auto's helper, mirrored: G leaves from the rear side). */
+    /** UNUSED since 2026-12-07 (no reader since the Garden Side was deleted; the field stays): the west helper, outside the hive supports on the rear side (blue frame; the solo auto's helper, mirrored). */
     public static double HELPER_X = -36.0, HELPER_Y = 40.0;
 
     // ---- the P_ names (from the Duo Primary of 2026-11-06, deleted 2026-12-07, specs/auto-pieces.md section 6.2): still the shared leg powers and the east helper ----
     /** The helper point outside the hive's support rails on the audience side, for the trips between the Blue Wall side and the audience side (the west one is HELPER_X / HELPER_Y). */
     public static double P_EAST_HELPER_X = 36.0, P_EAST_HELPER_Y = 40.0, P_HELPER_HEADING_DEG = 180.0;
     /**
-     * The duo autos' path speeds, the solo auto's (2026-11-05): every ordinary leg at P_LEG_MAX_POWER (the drive's default is 0.6), the helper and cross-field legs at P_CROSS_MAX_POWER, and the
-     * pass-through legs end the moment they are near (P_PASS_SETTLE_SEC instead of the drive's 0.20 s). The other two duo autos keep their old speeds.
+     * The duo autos' path speeds (Daryl and Blaser's Gambit), the solo auto's (2026-11-05): every ordinary leg at P_LEG_MAX_POWER (the drive's default is 0.6), the helper and cross-field legs at P_CROSS_MAX_POWER, and the
+     * pass-through legs end the moment they are near (P_PASS_SETTLE_SEC instead of the drive's 0.20 s).
      */
     public static double P_LEG_MAX_POWER = 0.85, P_CROSS_MAX_POWER = 1.0, P_PASS_SETTLE_SEC = 0.0;
     /** The Blue Wall flower's pre-position and back-out stalled 1.7 to 1.9 in short of the solo auto's tolerances (2026-11-05 logs): the same near-enough tolerances here. */
@@ -66,24 +66,25 @@ public final class DuoAutos {
      * (50, 26.3), a NO SHOT zone). The speed and the aim come from the grid at the pose the robot is really at (AimAtCell.withGrid, Mechanisms.setLaunchGrid), so D_GRID_TRIM_DEG is 0.
      */
     public static double D_LAUNCH_X = 56.0, D_LAUNCH_Y = 36.0, D_GRID_TRIM_DEG = 0.0;
-    /** The DARYL auto's park from 2026-11-20 (user, as the Solo auto's): blue (22, 55.1), 4 in nearer the field center in x and 2 in farther from it in y than the hive-side park (26, 53.1) the other duo autos keep; red the same turned 180 deg. */
+    /** The DARYL auto's park from 2026-11-20 (user, as the Solo auto's): blue (22, 55.1), 4 in nearer the field center in x and 2 in farther from it in y than the hive-side park (26, 53.1) the deleted duo autos kept; red the same turned 180 deg. */
     public static double D_PARK_X = 22.0, D_PARK_Y = 55.1;
     /**
-     * The DARYL auto's finish from 2026-11-21 (user): the Blue Wall flower's pollen go into the ORIGINAL cell (the preload's: blue the rear cell, red the audience cell) from the Triple Tip auto's rear launch spot,
-     * blue (-55.6, 26.2) / red (55.6, -26.2) (the 2-D grid's good zone for that cell: speed 1386, aim residual +9.8 deg; 35 in from the flower back-out), then the park through the via point (-20, 44) (a straight
-     * run from the launch spot to the park passes within an inch of the hive's foot bar) at D_PARK_HEADING_DEG (30 deg, nearer the way the robot comes in than 90). The same numbers as AutonSolo's REAR_* values.
-     * D_SECOND_SHOT_NOT_BEFORE_SEC, D_RETURN_TRAVEL_SEC, D_AUD_JOSTLE_DEADLINE_SEC and D_AUD_FLOWER_LATEST_START_SEC are unused from then (the second audience-cell salvo, its wait and the audience flower are gone).
+     * The DARYL auto's finish from 2026-11-21 (user): the Blue Wall flower's pollen go into the ORIGINAL cell (the preload's: blue the rear cell, red the audience cell) from the deleted Triple Tip auto's rear launch spot,
+     * blue (-55.6, 26.2) / red (55.6, -26.2) (the 2-D grid's good zone for that cell: speed 1403, aim residual +5.4 deg on the table of 2026-12-07, it read 1386 and +9.8 deg when this was written; 35 in from the flower back-out), then the park through the via point (-20, 44) (a straight
+     * run from the launch spot to the park passes within an inch of the hive's foot bar) at D_PARK_HEADING_DEG (30 deg, nearer the way the robot comes in than 90). (AutonSolo had REAR_* values of the same numbers for the Boomerang and the Triple Tip; they went with those autos on 2026-12-07.)
+     * D_SECOND_SHOT_NOT_BEFORE_SEC, D_RETURN_TRAVEL_SEC, D_AUD_JOSTLE_DEADLINE_SEC and D_AUD_FLOWER_LATEST_START_SEC are UNUSED since 2026-11-21 (the second audience-cell salvo, its wait and the audience flower are gone); the fields stay.
      */
     public static double D_REAR_LAUNCH_X = -55.6, D_REAR_LAUNCH_Y = 26.2, D_REAR_TRIM_DEG = 0.0;
     /**
      * The DARYL auto's last salvo starts as LATE as the park allows (user, 2026-11-21: make the park with a 2 s buffer): the robot aims at the rear launch spot at once and rests aimed, and the salvo is not before
      * this many seconds into the auto. 23.8 = 30 s - 2.0 s buffer - 3.2 s of park (the via point about 1.5 s for 40 in, the park leg about 1.7 s for 43 in) - 1.0 s of salvo from launch-ready. The 3.2 s and the
      * 1.0 s are ESTIMATES (written before the legs had run; they ran three times on 2026-11-21 outside a match and the value has not been set from those runs): read the AUTO TIMING lines of the first run ("park via point", "park (full power)", "launch (wait + salvo)") and set this to 28.0 less their sum.
+     * MEASURED in the one run that finished (2026-11-21 17:05): park via point 1.07 s, park 1.22 s, salvo 0.87 s, which sum to 3.16 s, so the formula would give 24.8 s; the value stays 23.8 s.
      * A robot that reaches the spot later than this launches at once.
      */
     public static double D_LAST_SALVO_NOT_BEFORE_SEC = 23.8;
     public static double D_PARK_VIA_X = -20.0, D_PARK_VIA_Y = 44.0, D_PARK_HEADING_DEG = 30.0;
-    public static double D_PRELOAD_TRIM_DEG = 0.0, D_GARDEN_TRIM_DEG = -2.5, D_WALL_TRIM_DEG = -2.5;   // -2.5 from 2026-11-17 (user): the net of the old -8.0 and the far-cell extra (about +5.5 deg at this spot), which the autos no longer apply; the note that follows is of the -8.0. // the salvos into the audience cell from (50, 26.3) (blue; the far cell from the rear-wall start) use -8.0, the solo auto's total trim there (user, 2026-11-07: the solo's landed left; -4.5 still landed left)
+    public static double D_PRELOAD_TRIM_DEG = 0.0, D_GARDEN_TRIM_DEG = -2.5, D_WALL_TRIM_DEG = -2.5;   // D_PRELOAD_TRIM_DEG is read (0). D_GARDEN_TRIM_DEG and D_WALL_TRIM_DEG are UNUSED since 2026-12-07 (the Cybugs read them until it was deleted; Daryl aims on the grid with trim 0, D_GRID_TRIM_DEG and D_REAR_TRIM_DEG, since 2026-11-20); the fields stay. History of the -2.5: from 2026-11-17 (user) the net of the old -8.0 and the far-cell extra (about +5.5 deg at that spot), which the autos no longer apply; the -8.0 was the solo auto's total trim at (50, 26.3) (user, 2026-11-07: the solo's landed left; -4.5 still landed left)
     /** The Blue Wall flower's jostle ends by this many seconds into the auto at the latest; the audience flower's likewise, and the audience flower is skipped when it would start later than the latest start (so the park keeps its time). */
     public static double D_WALL_JOSTLE_DEADLINE_SEC = 19.0, D_AUD_JOSTLE_DEADLINE_SEC = 26.0, D_AUD_FLOWER_LATEST_START_SEC = 22.5;
 
@@ -92,7 +93,7 @@ public final class DuoAutos {
     public static double B_START_Y_IN = 7.5;
     /** The preload is not before this (the user, 2026-11-21: 7 s; the partner's preload salvo and the tip). The robot aims before the wait (DuoKit.aimWaitLaunch), so the salvo starts when it passes. Every second here comes off the end of the auto. */
     public static double B_FIRST_LAUNCH_NOT_BEFORE_SEC = 7.0;
-    /** The launch spots, blue frame, each with the 2-D grid's speed and aim: the Solo's for the audience cell (the audience flower's pollen) and the Triple Tip's for the rear cell (the Blue Wall flower's and the garden's). */
+    /** The launch spots, blue frame, each with the 2-D grid's speed and aim: the Solo's for the audience cell (the audience flower's pollen) and the deleted Triple Tip's (now also Daryl's) for the rear cell (the Blue Wall flower's and the garden's). */
     public static double B_AUD_LAUNCH_X = 56.0, B_AUD_LAUNCH_Y = 36.0;
     public static double B_REAR_LAUNCH_X = -55.6, B_REAR_LAUNCH_Y = 26.2;
     public static double B_PRELOAD_TRIM_DEG = 0.0, B_AUD_TRIM_DEG = 0.0, B_REAR_TRIM_DEG = 0.0;
@@ -106,7 +107,7 @@ public final class DuoAutos {
      * flower pre-position, lower this (0.85 is what the other autos use).
      */
     public static double B_LONG_LEG_POWER = 1.0;
-    /** The park is TRIED last (the salvos come first in this auto), through the via point clear of the hive's foot bar, as the Triple Tip's and the Daryl's. */
+    /** The park is TRIED last (the salvos come first in this auto), through the via point clear of the hive's foot bar, as the deleted Triple Tip's and the Daryl's. */
     public static double B_PARK_X = 22.0, B_PARK_Y = 55.1, B_PARK_VIA_X = -20.0, B_PARK_VIA_Y = 44.0, B_PARK_HEADING_DEG = 30.0;
 
     // ---- legs, as in the solo auto ----

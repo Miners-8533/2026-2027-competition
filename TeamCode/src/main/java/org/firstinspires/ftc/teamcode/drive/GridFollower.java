@@ -20,7 +20,7 @@ import org.firstinspires.ftc.teamcode.math.Rotation2d;
 public final class GridFollower {
 
     public static double MAX_POWER = 0.85;
-    /** Speed to power (the drive fit of 2026-11-06: about 99 in/s per unit above a 0.11 dead zone, forward), and power per in/s of speed error. */
+    /** Speed to power (the drive fit of 2026-11-06 gave about 99 in/s per unit above a 0.11 dead zone, forward; the value in force is FF_GAIN 92), and power per in/s of speed error. */
     public static double FF_GAIN = 92.0, FF_DEAD = 0.11, SPEED_KP = 0.006;
     /** More than this over the target speed (in/s), the power along the leg is zero so the motors BRAKE (feedback alone kept 0.18 power on at 70 in/s against 40). */
     public static double BRAKE_OVER_IN_PER_S = 3.0;
@@ -29,8 +29,7 @@ public final class GridFollower {
     public static double HEADING_KP = 1.5, HEADING_KD = 0.08, TURN_MAX = 0.5, ALIGN_FLOOR = 0.4;
     /** A waypoint counts as passed this close (the next leg starts). A hop shorter than HOP_KEEP_HEADING_IN keeps the robot's heading. */
     public static double PASS_TOL_IN = 3.0, HOP_KEEP_HEADING_IN = 12.0;
-    /** The last leg (the Hive Dash's values). */
-    /** The last leg: the most speed on it (in/s), the braking its profile plans to stop at the goal with (in/s^2; the robot brakes at about 185), and the most speed at which the arrival counts. */
+    /** The last leg (the Hive Dash's values): the most speed on it (in/s), the braking its profile plans to stop at the goal with (in/s^2; the robot brakes at about 185), and the most speed at which the arrival counts. */
     public static double FINAL_MAX_SPEED = 40.0, FINAL_DECEL = 100.0, ARRIVE_MAX_SPEED = 10.0;
     public static double LOCK_RADIUS_IN = 20.0;
     /**

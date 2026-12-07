@@ -4,11 +4,15 @@ surfaces and top-down maps, with the measured and estimated spots on them. Shows
     java -cp build/dumpmap DumpMap BLUE_REAR robot-logs/launch-grid/map_BLUE_REAR.csv 1.0     # first: evaluate the map on a fine grid (see DumpMap.java)
     python tools/launchgrid/plot_map.py BLUE_REAR                                             # writes robot-logs/launch-grid/map_BLUE_REAR.png
 
+NOTE (2026-12-07): this script is STALE. It reads the 2026-11-12 spots (DATA below) and the 2026-11-13 LaunchMap.TABLE speeds (MAP_TABLE), which are from the old launch angle, and the
+TargetLock far-cell extra. Update DATA and MAP_TABLE before trusting its pictures; only the SEEDED label follows the robot's table (LaunchGridData.BLUE_AUDIENCE_SEEDED).
+
 "Today's method" here is LaunchMap.TABLE (the speed for the distance to the cell) and TargetLock's formula (the aim with the launcher offset, plus the far-cell extra for the audience cell).
 """
 import csv
 import math
 import os
+import re
 import sys
 
 import numpy as np
@@ -24,6 +28,16 @@ DATA = os.path.join(ROOT, "tools", "launchgrid", "data", "2026-11-12_BLUE_REAR_1
 CELLS = {"BLUE_REAR": (-21.5, 12.75, 0.0), "BLUE_AUDIENCE": (21.5, 12.75, -3.0)}   # x, y, TargetLock's far-cell extra (in, + left)
 LAUNCHER_OFFSET_LEFT_IN = -2.5
 MAP_TABLE = [(28.6, 1325), (32.0, 1350), (35.8, 1350), (42.3, 1350), (46.7, 1375), (62.0, 1450), (82.2, 1650)]   # LaunchMap.TABLE at 2026-11-13
+
+
+def audience_seeded():
+    """BLUE_AUDIENCE_SEEDED of the robot's table (LaunchGridData.java): True while the audience cell is the rear cell's mirror (make_table.py AUDIENCE_MIRROR), False when it is measured."""
+    path = os.path.join(ROOT, "TeamCode", "src", "main", "java", "org", "firstinspires", "ftc", "teamcode", "drive", "LaunchGridData.java")
+    try:
+        m = re.search(r"BLUE_AUDIENCE_SEEDED\s*=\s*(true|false)", open(path, encoding="utf-8").read())
+        return bool(m) and m.group(1) == "true"
+    except OSError:
+        return False
 
 
 def old_speed(d):
@@ -150,7 +164,7 @@ def main():
            Line2D([], [], marker="s", color="w", mfc="#888", ms=10, label="no-shot zone (still gives a speed and an aim; the screen warns)")]
     fig.legend(handles=leg, loc="lower center", ncol=4, fontsize=9, frameon=False, bbox_to_anchor=(0.5, 0.0))
     fig.suptitle("2-D launch map, %s%s: the adjustment of speed and aim away from today's method. Steepest change over the usable area: %.1f ticks/s per inch, %.2f deg per inch (mean %.1f ticks/s, %.2f deg per inch)" % (
-        cell, " (SEEDED: mirrored from the measured cell)" if cell == "BLUE_AUDIENCE" else "", np.nanmax(grad_s[use]), np.nanmax(grad_a[use]), np.nanmean(grad_s[use]), np.nanmean(grad_a[use])), fontsize=11)
+        cell, " (SEEDED: mirror of the rear cell)" if cell == "BLUE_AUDIENCE" and audience_seeded() else "", np.nanmax(grad_s[use]), np.nanmax(grad_a[use]), np.nanmean(grad_s[use]), np.nanmean(grad_a[use])), fontsize=11)
     out = os.path.join(OUT_DIR, "map_%s.png" % cell)
     fig.savefig(out, dpi=95)
     print(out)

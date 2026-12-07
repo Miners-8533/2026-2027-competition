@@ -2,20 +2,45 @@ import org.firstinspires.ftc.teamcode.drive.HiveRoute;
 import org.firstinspires.ftc.teamcode.drive.HiveRoute.Params;
 import org.firstinspires.ftc.teamcode.drive.HiveRoute.Rect;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Checks on a PC that the legs of the two duo autos (blue frame, the DuoAutos defaults) and the Solo auto's final gather (the AutonSolo defaults) keep the robot's footprint (17.48 x 13.70 in, the heading turning evenly along each leg) off the hive's
- * support rails, and report the least clearance on each leg. Red is the same turned 180 deg, so blue is enough. Exit code 0 = no leg touches a support.
- * Run with tools/hive/run-check.cmd. The numbers below are copies of the DuoAutos defaults: change both together.
+ * Checks on a PC that the legs of the three autos that remain (Daryl, Blaser's Gambit and Solo; blue frame, the defaults of DuoAutos and AutonSolo as they stood on 2026-12-07) keep the robot's footprint
+ * (17.48 x 13.70 in, the heading turning evenly along each leg) off the hive's support rails, and report the least clearance on each leg. Red is the same turned 180 deg, so blue is enough.
+ * Exit code 0 = no leg touches a support (and no leg touches a flower stand it is not meant to touch).
+ * Run with tools/hive/run-check.cmd. The numbers below are COPIES of the poses in AutonSolo, AutonDuoDaryl, AutonBlasersGambit and DuoAutos: change both together. The legs are listed auto by auto in main(),
+ * 40 in all (Solo 14, Daryl 12, Blaser's Gambit 14). The six autos deleted 2026-12-07 (Garden Side, Flower Side, Primary, Cybugs, Boomerang, Triple Tip; tag autos-before-delete-2026-12-07) are no longer checked.
+ *
+ * Which clearance is checked against what: a leg is checked against the supports AND the four flower stands grown by 2 in (the stands are 5.8 x 4.8 in; the robot's planned path should keep 2 in off
+ * them), except the legs that end in, or start at, a flower on purpose (the rams and the back-outs, and the Gambit's start next to the audience flower), which are checked against the supports only.
+ * A leg passes when the least clearance is more than 0.5 in.
+ *
+ * KNOWN THIN MARGINS (2026-12-07): two legs fail that rule under the evenly turning heading and are listed with thinLeg() instead: Solo's and Daryl's first leg after the garden squaring, from the
+ * squared pose at the Blue Wall to the helper point. The robot starts flush against the Blue Wall and turns 90 deg (Daryl, to 180) or 128 deg (Solo, to the aim heading) while it drives past the Blue
+ * Wall flower's stand; with the heading turning evenly along the leg a front corner passes within 0.0 in of the stand grown by 2 in. A thinLeg() still fails when the robot's footprint comes within
+ * 0.5 in of the REAL stand or of a support, so the 2 in of growth is what is given up, not the stand. Both legs are far from the supports (7.2 and 10.2 in). The even turn is the pessimistic model here: the
+ * logged poses of the same legs (the Daryl runs of 2026-11-21 16:59 and 17:05, eight Solo runs of 2026-11-07 and 2026-11-21) show the robot turning within about the first 20 in of the leg and dropping
+ * toward the hive at once (Daryl 17:05: heading 92 deg at x -63, 133 deg at x -57, 175 deg at x -46, y 43.6 in at x -26.7, against 52.9 in on the straight line), and their least clearance to the real stand was 11.0 to 14.2 in
+ * (a throwaway script of 2026-12-07 over the 'S' rows, the Pinpoint's own pose at 0.1 s). This check does not read logs; the numbers above are why the two legs are accepted. Before 2026-12-07 this file
+ * avoided the Daryl leg by starting it from an assumed pose 24 in on with the turn already done ("turned 90 -> 180 in the first 25 in"); that assumption is gone and the real leg is checked instead.
  */
 public class DuoPathCheck {
 
     static final double DEPTH = 17.48, WIDTH = 13.70, FROM_BACK = 7.598;
-    static int fails = 0;
+    /** The field half-width the autos use (FieldGeometry.HALF_IN). */
+    static final double HALF = 71.0;
+    static int fails = 0, thin = 0, legs = 0;
 
-    /** Poses are {x, y, heading deg}. */
-    static void leg(String name, double[] a, double[] b, List<Rect> rects) {
+    /**
+     * The launch spots' aim headings, from the 2-D launch grid (LaunchGridMap.lookup: the bearing to the cell plus the grid's residual at the spot), as on 2026-12-07: the audience cell at (56, 36) is
+     * -146.02 + 3.94 = -142.09 deg, the rear cell at (-55.6, 26.2) is -21.53 + 5.45 = -16.08 deg. The audience-cell data are still the 2026-11-18 table: when LaunchGridData is regenerated with the audience
+     * cell mirrored from the rear cell (specs/aiming.md), look the two numbers up again (the legs are not sensitive to a few degrees: a check of 2026-12-07 with both aims moved by +-10 deg changed no least clearance by more than 0.5 in and every leg still passed).
+     */
+    static final double AUD_AIM = -142.09, REAR_AIM = -16.08;
+
+    /** Poses are {x, y, heading deg}. Returns the least clearance of the footprint to the rectangles along the leg (heading turning evenly), and prints nothing. */
+    static double least(double[] a, double[] b, List<Rect> rects) {
         double len = Math.hypot(b[0] - a[0], b[1] - a[1]);
         double turn = ((b[2] - a[2]) % 360.0 + 540.0) % 360.0 - 180.0;
         double least = 1e9;
@@ -31,9 +56,33 @@ public class DuoPathCheck {
                 for (double u : new double[]{-FROM_BACK, DEPTH - FROM_BACK}) least = Math.min(least, clearance(x + u * c - v * s, y + u * s + v * c, rects));
             }
         }
+        return least;
+    }
+
+    static void leg(String name, double[] a, double[] b, List<Rect> rects) {
+        double least = least(a, b, rects);
         boolean ok = least > 0.5;
+        legs++;
         if (!ok) fails++;
-        System.out.printf("%s %-46s least clearance to a support rail %5.1f in%n", ok ? "pass:" : "FAIL:", name, least);
+        System.out.printf("%s %-50s least clearance to a support rail %5.1f in%n", ok ? "pass:" : "FAIL:", name, least);
+    }
+
+    /**
+     * A leg with a KNOWN THIN MARGIN (see the class comment): it prints "thin:" and does not fail while it clears the rect lists in {@code floor} (the supports and the REAL flower stands) by more than 0.5 in.
+     * If it passes the full rule after all (a pose changed), it prints "pass:" like any leg.
+     */
+    static void thinLeg(String name, double[] a, double[] b, List<Rect> rule, List<Rect> floor, List<Rect> supportsOnly) {
+        double full = least(a, b, rule), real = least(a, b, floor), supports = least(a, b, supportsOnly);
+        legs++;
+        if (full > 0.5) {
+            System.out.printf("pass: %-50s least clearance to a support rail %5.1f in%n", name, full);
+        } else if (real > 0.5) {
+            thin++;
+            System.out.printf("thin: %-50s clearance to the stands grown 2 in %4.1f in (rule: more than 0.5), to the REAL stand %4.1f in, to the supports %4.1f in - KNOWN THIN MARGIN, not a failure%n", name, full, real, supports);
+        } else {
+            fails++;
+            System.out.printf("FAIL: %-50s touches the real stand or a support: %4.1f in (to the stands grown 2 in %4.1f in)%n", name, real, full);
+        }
     }
 
     static double clearance(double px, double py, List<Rect> rects) {
@@ -42,104 +91,83 @@ public class DuoPathCheck {
         return least;
     }
 
+    static double[] pose(double x, double y, double headingDeg) {
+        return new double[]{x, y, headingDeg};
+    }
+
     public static void main(String[] args) {
         Params p = new Params();
         p.marginIn = 0.0;
         p.underHive = false;
-        List<Rect> real = HiveRoute.keepOuts(p, false);
-
-        // Garden side (G)
-        double[] gStart = {-63.4, 16.0, 0.0}, gLaunch = {-61.5, 15.25, 0.0}, wallPre = {-26.3, 38.0, 90.0}, wallAt = {-26.3, 55.3, 90.0}, wallRam = {-26.3, 67.3, 90.0}, wallBack = {-26.3, 46.3, 90.0};
-        double[] gardenPre = {-59.8, 46.0, 105.0}, gardenEnd = {-59.8, 58.5, 105.0}, squarePre = {-62.0, 58.5, 90.0}, helper = {-36.0, 40.0, 90.0}, gPark = {26.0, 53.1, 90.0};
-        leg("G launch spot 1 -> wall flower pre", gLaunch, wallPre, real);
-        leg("G wall flower pre -> ram target", wallPre, wallRam, real);
-        leg("G wall flower back-out", wallAt, wallBack, real);
-        leg("G back-out -> launch spot (turning to aim)", wallBack, gLaunch, real);
-        leg("G launch spot -> garden pre", gLaunch, gardenPre, real);
-        leg("G garden pickup", gardenPre, gardenEnd, real);
-        leg("G garden end -> square approach", gardenEnd, squarePre, real);
-        leg("G square -> launch spot 2", squarePre, gLaunch, real);
-        leg("G launch spot -> park helper", gLaunch, helper, real);
-        leg("G park helper -> park", helper, gPark, real);
-
-        // Flower side (F)
-        // 2026-11-21: the flower salvo from the Solo launch spot (56, 36) with the grid's aim (-142.1 deg), the park (40, 55.1) straight from it (it was (61.5, 7.5, 172) and the via point (46, 32))
-        double[] fLaunch = {56.0, 36.0, -142.1}, flowerPre = {38.0, 26.3, 0.0}, flowerRam = {67.3, 26.3, 0.0}, flowerBack = {46.3, 26.3, 0.0}, fPark = {40.0, 55.1, 90.0};
-        leg("F start -> flower pre", new double[]{63.4, 7.5, 180.0}, flowerPre, real);
-        leg("F flower pre -> ram target", flowerPre, flowerRam, real);
-        leg("F back-out -> launch spot (turning to aim)", flowerBack, fLaunch, real);
-        leg("F launch spot -> park", fLaunch, fPark, real);
-
-        // Solo final gather (2026-11-05): launch spot 2, around the outside via the helper, the Blue Wall flower, back out, the hive-side corner (the AutonSolo defaults)
-        double[] sLaunch2 = {50.0, 26.3, -152.5}, sHelper = {36.0, 40.0, 180.0}, sWallPre = {-26.3, 38.0, 90.0}, sWallRam = {-26.3, 67.3, 90.0}, sWallAt = {-26.3, 55.3, 90.0}, sWallBack = {-26.3, 46.3, 90.0}, sPark = {26.0, 60.0, 90.0};
-        leg("S launch spot 2 -> final helper", sLaunch2, sHelper, real);
-        leg("S final helper -> wall flower pre", sHelper, sWallPre, real);
-        leg("S wall flower pre -> ram target", sWallPre, sWallRam, real);
-        leg("S wall flower back-out", sWallAt, sWallBack, real);
-        leg("S back-out -> hive-side corner park", sWallBack, sPark, real);
-
-        // Duo Primary (2026-11-06): the legs of AutonDuoPrimary with the DuoAutos defaults, against the supports AND the four flower stands (grown 2 in); the ram and back-out legs end at a flower on purpose, so they use the supports only
-        List<Rect> withFlowers = new java.util.ArrayList<>(real);
+        List<Rect> real = HiveRoute.keepOuts(p, false);                  // the supports only
+        List<Rect> withFlowers = new ArrayList<>(real);                  // the supports and the four flower stands grown 2 in
         for (Rect f : HiveRoute.flowerKeepOuts(2.0)) withFlowers.add(f);
-        double[] pStart = {-63.4, 16.0, 0.0}, pEastHelper = {36.0, 40.0, 180.0}, pAud = {50.0, 26.3, -170.0}, pRear = {-50.0, 26.3, -26.0}, pWestHelper = {-36.0, 40.0, 180.0};
-        leg("P start -> wall flower pre", pStart, wallPre, withFlowers);
-        leg("P wall flower pre -> ram target", wallPre, wallRam, real);
-        leg("P wall flower back-out -> east helper", wallBack, pEastHelper, withFlowers);
-        leg("P east helper -> audience launch spot", pEastHelper, pAud, withFlowers);
-        leg("P audience launch spot -> flower pre", pAud, flowerPre, withFlowers);
-        leg("P audience flower pre -> ram target", flowerPre, flowerRam, real);
-        leg("P audience flower back-out -> east helper", flowerBack, pEastHelper, withFlowers);
-        leg("P east helper -> west helper", pEastHelper, pWestHelper, withFlowers);
-        leg("P west helper -> rear launch spot", pWestHelper, pRear, withFlowers);
-        leg("P rear launch spot -> garden pre", pRear, gardenPre, withFlowers);
-        leg("P garden square -> rear launch spot", squarePre, pRear, withFlowers);
-        leg("P rear launch spot -> west helper", pRear, pWestHelper, withFlowers);
-        leg("P west helper -> park", pWestHelper, gPark, withFlowers);
+        List<Rect> withRealStands = new ArrayList<>(real);               // the supports and the four flower stands as they are
+        for (Rect f : HiveRoute.flowerKeepOuts(0.0)) withRealStands.add(f);
 
-        // Duo Daryl (2026-11-06): the garden (the solo auto's from 2026-11-07, the one-leg version before), then around to the audience spot, the Blue Wall flower, back, the audience flower and the park
-        double[] dSquare = {-61.15, 58.5, 90.0}, dEastHelper = {36.0, 40.0, 180.0};
-        double[] dGardenPre = {-59.8, 46.0, 105.0}, dGardenEnd = {-59.8, 58.5, 105.0}, dSquarePre = {-62.0, 58.5, 90.0};   // the solo auto garden (from 2026-11-07)
-        leg("D start -> garden pre-position", pStart, dGardenPre, withFlowers);
-        leg("D garden pickup", dGardenPre, dGardenEnd, withFlowers);
-        leg("D garden end -> square approach", dGardenEnd, dSquarePre, withFlowers);
-        leg("D squared on the wall -> east helper (turned 90 -> 180 in the first 25 in)", new double[]{-40.0, 56.0, 180.0}, dEastHelper, withFlowers);
-        leg("D squared on the wall -> turned, first 25 in (supports only)", new double[]{-64.0, 60.5, 90.0}, new double[]{-40.0, 56.0, 180.0}, real);
-        leg("D east helper -> audience launch spot", dEastHelper, pAud, withFlowers);
-        leg("D audience launch spot -> east helper", pAud, dEastHelper, withFlowers);
-        leg("D east helper -> wall flower pre", dEastHelper, wallPre, withFlowers);
-        // 2026-11-21: the finish is the Blue Wall flower's pollen into the original cell from the rear launch spot (-55.6, 26.2), then the park (22, 55.1, 30 deg) through (-20, 44); the second audience salvo and the audience flower are gone
-        double[] dRear = {-55.6, 26.2, -11.7}, dParkVia = {-20.0, 44.0, 30.0}, dPark = {22.0, 55.1, 30.0};
-        leg("D wall flower back-out -> rear launch spot", new double[]{-26.3, 46.3, 90.0}, dRear, withFlowers);
-        leg("D rear launch spot -> park via", dRear, dParkVia, withFlowers);
-        leg("D park via -> park", dParkVia, dPark, withFlowers);
-        // Cybugs (2026-11-07): the Blue Wall flower, the rear launch spot at the start wall, then the park through the helper
-        double[] cRear = {-61.5, 15.25, -4.0};
-        leg("C wall flower back-out -> rear launch spot", new double[]{-26.3, 46.3, 90.0}, cRear, withFlowers);
-        leg("C rear launch spot -> park helper", cRear, helper, withFlowers);
-        leg("C park helper -> park", helper, gPark, withFlowers);
+        // ---- the poses, blue frame (the same numbers as DuoAutos and AutonSolo) ----
+        double startX = HALF - FROM_BACK;                                // back flush to a wall: 63.402
+        double flushX = -(HALF - WIDTH / 2.0), flushY = HALF - (DEPTH - FROM_BACK);   // squared on the rear wall and the Blue Wall after the garden: (-64.15, 61.118), heading 90
+        double squareX = flushX + 3.0;                                   // SQUARE_GAP_IN 3.0: the squaring approach, (-61.15, 58.5)
+        double[] rearStart = pose(-startX, 16.0, 0.0);                   // Solo START_Y_IN and Daryl G_START_Y_IN
+        double[] audStart = pose(startX, 7.5, 180.0);                    // Blaser's Gambit B_START_Y_IN
+        double[] gardenPre = pose(-59.8, 46.0, 105.0), gardenEnd = pose(-59.8, 58.5, 105.0), squarePre = pose(squareX, 58.5, 90.0), flush = pose(flushX, flushY, 90.0);
+        double[] aud = pose(56.0, 36.0, AUD_AIM);                        // the audience-cell launch spot of all three autos (AutonSolo.LAUNCH_X/Y and THIRD_*, DuoAutos.D_LAUNCH_*, B_AUD_LAUNCH_*)
+        double[] soloHelper = pose(36.0, 40.0, AUD_AIM), eastHelper = pose(36.0, 40.0, 180.0);   // AutonSolo's helper is taken at the aim heading, the east helper (DuoAutos.P_EAST_HELPER_*) at 180
+        double[] flowerPre = pose(38.0, 26.3, 0.0), flowerRam = pose(67.3, 26.3, 0.0), flowerAt = pose(55.3, 26.3, 0.0), flowerBack = pose(46.3, 26.3, 0.0);   // the audience flower (FLOWER_AT 55.3, ram 12 in past, back-out 9 in)
+        double[] wallPre = pose(-26.3, 38.0, 90.0), wallRam = pose(-26.3, 67.3, 90.0), wallAt = pose(-26.3, 55.3, 90.0), wallBack = pose(-26.3, 46.3, 90.0);   // the same turned 90 deg: the Blue Wall flower
+        double[] rear = pose(-55.6, 26.2, REAR_AIM);                     // the rear-cell launch spot (DuoAutos.D_REAR_LAUNCH_*, B_REAR_LAUNCH_*)
+        double[] via = pose(-20.0, 44.0, 30.0), duoPark = pose(22.0, 55.1, 30.0), soloPark = pose(22.0, 55.1, 90.0);   // the park through the via point (Daryl, Gambit) and Solo's park (22, 55.1, 90)
 
-        // Duo Garden Side from 2026-11-21: the start straight to the Blue Wall flower, the Triple Tip's rear launch spot, the Solo's garden and back, the park through the via point (the "G" legs above are the old path)
-        double[] g2Rear = {-55.6, 26.2, -11.7}, g2GardenEnd = {-59.8, 58.5, 105.0}, g2Square = {-64.15, 61.1, 90.0}, g2Via = {-20.0, 44.0, 30.0}, g2Park = {22.0, 55.1, 30.0};
-        leg("G2 start -> wall flower pre", gStart, wallPre, withFlowers);
-        leg("G2 wall flower back-out -> rear launch spot", wallBack, g2Rear, withFlowers);
-        leg("G2 rear launch spot -> garden end", g2Rear, g2GardenEnd, withFlowers);
-        leg("G2 squared on the wall -> rear launch spot", g2Square, g2Rear, withFlowers);
-        leg("G2 rear launch spot -> park via", g2Rear, g2Via, withFlowers);
-        leg("G2 park via -> park", g2Via, g2Park, withFlowers);
+        // ---- Solo (AutonSolo defaults: GARDEN_ONE_LEG, GARDEN_SQUARING, THIRD_SALVO_ENABLED, FINAL_FLOWER_ENABLED, no park via point) ----
+        leg("S start -> garden end (one leg)", rearStart, gardenEnd, withFlowers);
+        leg("S garden end -> square approach", gardenEnd, squarePre, withFlowers);
+        thinLeg("S squared on the wall -> helper (aim heading)", flush, soloHelper, withFlowers, withRealStands, real);
+        leg("S helper -> launch spot 1", soloHelper, aud, withFlowers);
+        leg("S launch spot 1 -> flower pre", aud, flowerPre, withFlowers);
+        leg("S flower pre -> ram target (supports only)", flowerPre, flowerRam, real);
+        leg("S flower back-out (supports only)", flowerAt, flowerBack, real);
+        leg("S flower back-out -> launch spot 2", flowerBack, aud, withFlowers);
+        leg("S launch spot 2 -> final helper", aud, eastHelper, withFlowers);
+        leg("S final helper -> wall flower pre", eastHelper, wallPre, withFlowers);
+        leg("S wall flower pre -> ram target (supports only)", wallPre, wallRam, real);
+        leg("S wall flower back-out (supports only)", wallAt, wallBack, real);
+        leg("S wall flower back-out -> third launch spot", wallBack, aud, withFlowers);
+        leg("S third launch spot -> park (22, 55.1, 90)", aud, soloPark, withFlowers);
 
-        // Blaser's Gambit (2026-11-21): the audience-wall start, the audience flower, the Solo launch spot, the Blue Wall flower, the rear launch spot, the garden and back, the park through the via point
-        double[] bStart = {63.4, 7.5, 180.0}, bAud = {56.0, 36.0, -142.1}, bRear = {-55.6, 26.2, -11.7}, bGardenEnd = {-59.8, 58.5, 105.0}, bSquare = {-64.15, 61.1, 90.0}, bVia = {-20.0, 44.0, 30.0}, bPark = {22.0, 55.1, 30.0};
-        leg("B start -> flower pre", bStart, flowerPre, real);
-        leg("B flower back-out -> audience launch spot", flowerBack, bAud, real);
-        leg("B audience launch spot -> east helper", bAud, dEastHelper, withFlowers);
-        leg("B east helper -> wall flower pre", dEastHelper, wallPre, withFlowers);
-        leg("B wall flower back-out -> rear launch spot", wallBack, bRear, withFlowers);
-        leg("B rear launch spot -> garden end", bRear, bGardenEnd, withFlowers);
-        leg("B squared on the wall -> rear launch spot", bSquare, bRear, withFlowers);
-        leg("B rear launch spot -> park via", bRear, bVia, withFlowers);
-        leg("B park via -> park", bVia, bPark, withFlowers);
+        // ---- Duo Daryl (DuoAutos D_* defaults) ----
+        leg("D start -> garden pre-position", rearStart, gardenPre, withFlowers);
+        leg("D garden pickup", gardenPre, gardenEnd, withFlowers);
+        leg("D garden end -> square approach", gardenEnd, squarePre, withFlowers);
+        thinLeg("D squared on the wall -> east helper", flush, eastHelper, withFlowers, withRealStands, real);
+        leg("D east helper -> audience launch spot", eastHelper, aud, withFlowers);
+        leg("D audience launch spot -> east helper", aud, eastHelper, withFlowers);
+        leg("D east helper -> wall flower pre", eastHelper, wallPre, withFlowers);
+        leg("D wall flower pre -> ram target (supports only)", wallPre, wallRam, real);
+        leg("D wall flower back-out (supports only)", wallAt, wallBack, real);
+        leg("D wall flower back-out -> rear launch spot", wallBack, rear, withFlowers);
+        leg("D rear launch spot -> park via point", rear, via, withFlowers);
+        leg("D park via point -> park", via, duoPark, withFlowers);
 
-        System.out.println(fails == 0 ? "All duo and Solo legs clear of the supports." : fails + " leg(s) touch a support.");
+        // ---- Blaser's Gambit (DuoAutos B_* defaults; the garden in one leg from the rear launch spot, the squaring approach at x -61.15) ----
+        leg("B start -> flower pre (supports only)", audStart, flowerPre, real);   // starts at the audience flower: the stand is not checked
+        leg("B flower pre -> ram target (supports only)", flowerPre, flowerRam, real);
+        leg("B flower back-out (supports only)", flowerAt, flowerBack, real);
+        leg("B flower back-out -> audience launch spot", flowerBack, aud, withFlowers);
+        leg("B audience launch spot -> east helper", aud, eastHelper, withFlowers);
+        leg("B east helper -> wall flower pre", eastHelper, wallPre, withFlowers);
+        leg("B wall flower pre -> ram target (supports only)", wallPre, wallRam, real);
+        leg("B wall flower back-out (supports only)", wallAt, wallBack, real);
+        leg("B wall flower back-out -> rear launch spot", wallBack, rear, withFlowers);
+        leg("B rear launch spot -> garden end (one leg)", rear, gardenEnd, withFlowers);
+        leg("B garden end -> square approach", gardenEnd, squarePre, withFlowers);
+        leg("B squared on the wall -> rear launch spot", flush, rear, withFlowers);
+        leg("B rear launch spot -> park via point", rear, via, withFlowers);
+        leg("B park via point -> park", via, duoPark, withFlowers);
+
+        System.out.println(fails == 0
+                ? "All " + legs + " Solo, Daryl and Blaser's Gambit legs clear of the supports (" + thin + " with a known thin margin to a flower stand, see the class comment)."
+                : fails + " of " + legs + " leg(s) touch a support or a flower stand.");
         System.exit(fails == 0 ? 0 : 1);
     }
 }

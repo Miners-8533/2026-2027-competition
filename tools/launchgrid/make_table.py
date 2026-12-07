@@ -1,9 +1,11 @@
 """Builds TeamCode/.../drive/LaunchGridData.java (the 2-D launch grid: flywheel speed and aim residual per launching spot) from the Launch Grid Tuner CSVs.
 
     python tools/launchgrid/make_table.py            # writes the generated source and prints the leave-one-out check
+    python tools/launchgrid/make_table.py --out FILE  # writes the source to FILE instead (a trial: the robot's LaunchGridData.java is not touched)
 
 Input: the CSVs the Launch Grid Tuner runs were tabulated into (tools/launchgrid/data/*_BLUE_REAR_*.csv, made by log_to_csv.py from the runs' GRID POINT log lines; read in name order and a
-later file REPLACES an earlier one's row for the same spot number, so a retest corrects the first run; spot numbers 101 and up are extra spots and are added as they are). The
+later file REPLACES an earlier one's row for the same spot number, so a retest corrects the first run; spot numbers 101 and up are extra spots and are added as they are; a spot MARKED by hand in the tuner is numbered 201, 202, ... in its run and log_to_csv.py renumbers it
+from its position to 100000 + ..., also 101 or more, so a marked spot of one run never replaces another run's: see log_to_csv.py spot_number and LaunchGridTuner.MARK_NUMBER_BASE). The
 spot is where the robot ACTUALLY stood (pose_x, pose_y, pose_heading_deg at the moment the operator accepted it), not the lattice point it was sent to.
 
 For each spot the table holds: x, y, the flywheel speed (ticks/s), the aim RESIDUAL (deg: the heading flown minus the bearing from the robot to the cell's center; it
@@ -24,9 +26,13 @@ of the shift against the distance to the cell is fitted through the pairs (flat 
 still holds only an OLD speed (both cells: the angle is the robot's). Those spots are marked estimated in the data (a seed, replaced as the tuner re-measures them). Aim residuals are not shifted
 (the six re-measured aims did not move together). Nothing is deleted: the old CSVs stay in the data folder.
 
-SEED for the other blue hive cell (BLUE_AUDIENCE): the blue hive is symmetric about X = 0, so the spots are mirrored (x -> -x) and the same BALL PATH is kept: the flown launch
-line (the launcher sits TargetLock.LAUNCHER_OFFSET_LEFT_IN to the left of the pose point) crosses the opening face at some y; the mirrored robot aims its launcher line at that
-point of the mirrored face. The speed (a function of distance) is kept. A guess to seed the cell until it is measured; marked seeded in the data.
+THE OTHER BLUE HIVE CELL (BLUE_AUDIENCE), AUDIENCE_MIRROR (2026-12-07, the user, the chosen default): the cell is the MIRROR of the rear cell about X = 0 (x -> -x), made from the rear
+data at the present angle, and the same BALL PATH is kept: the flown launch line (the launcher sits TargetLock.LAUNCHER_OFFSET_LEFT_IN to the left of the pose point) crosses the
+opening face at some y; the mirrored robot aims its launcher line at that point of the mirrored face. The speed (a function of distance) is kept. The table is flagged seeded
+(BLUE_AUDIENCE_SEEDED true). The audience CSVs from before the angle change (ANGLE_CHANGE_DATE, 2026-12-04) are at the old angle and are NOT used; an audience CSV from after it (for example
+the one verification spot 23 at Solo's launch spot) replaces the mirrored spots within MIRROR_REPLACE_IN (8 in) of its spots and prints a MIRROR CHECK line with how far the mirror was from it.
+With AUDIENCE_MIRROR False the cell is made from its own CSVs again (the 2026-11-18 state, BLUE_AUDIENCE_SEEDED false). The mirror had not been written into the robot's table on 2026-12-07:
+regenerate after the next robot runs, then run tools/launchgrid/run-check.cmd and spot-audit.cmd.
 """
 import csv
 import math
@@ -60,6 +66,7 @@ ANGLE_CHANGE_DATE = "2026-12-04"   # data files named before this date were meas
 AUDIENCE_MIRROR = True
 MIRROR_REPLACE_IN = 8.0
 PAIRS = []                          # (distance to the cell, new speed - old speed) of each spot re-measured after the angle change
+FILE_DATES = {}                     # cell name -> the dates (from the file names) of the CSVs read for it, in name order
 
 
 def load(cell_name="BLUE_REAR"):
@@ -79,6 +86,7 @@ def load(cell_name="BLUE_REAR"):
                     old_speed[n] = int(r["speed_ticks_s"])
                 r["_new"] = new_file
                 by_spot[n] = r          # a later file replaces an earlier one's row
+    FILE_DATES[cell_name] = [os.path.basename(f)[:10] for f in files]
     print("%s data files: " % cell_name + (", ".join(os.path.basename(f) for f in files) or "none"))
     PAIRS.extend(pairs.values())
     spots = []
@@ -236,12 +244,22 @@ def loo(spots):
     return np.array(es), np.array(er), inside, len(good)
 
 
+def run_dates_text():
+    """The dates of the tuner runs the table was made from, for the generated header: the rear cell's CSVs, and the audience cell's (only those at the present angle when the audience is the mirror)."""
+    dates = list(FILE_DATES.get("BLUE_REAR", []))
+    dates += [d for d in FILE_DATES.get("BLUE_AUDIENCE", []) if not (AUDIENCE_MIRROR and d < ANGLE_CHANGE_DATE)]
+    dates = sorted(set(dates))
+    if not dates:
+        return "no tuner runs"
+    return ", ".join(dates[:-1]) + " and " + dates[-1] if len(dates) > 1 else dates[0]
+
+
 def java_table(name, spots, seeded):
     lines = ["    /** %s: x, y (in), flywheel speed (ticks/s), aim residual (deg), status (1 a shot works, 0 no shot), estimated (1 = estimated from the nearest measured spots, not measured). %s */" % (name, "MIRROR of BLUE_REAR (the cells are mirrors, 2026-12-07; a spot measured on this side replaces the mirrored ones nearby)" if seeded else "MEASURED with the Launch Grid Tuner (tools/launchgrid/data)"),
              "    public static final double[][] %s = {" % name]
     for s in spots:
         if s["good"]:
-            lines.append("            {%.1f, %.1f, %d, %.2f, 1, %d},  // %s" % (s["x"], s["y"], s["speed"], s["resid"], 1 if s.get("est") else 0, ("spot %d SEEDED (old-angle speed + shift)" % s["n"] if s["n"] else "ESTIMATED") if s.get("est") else ("mirror of rear spot %d" % s["n"] if s.get("mirror") else "spot %d" % s["n"])))
+            lines.append("            {%.1f, %.1f, %d, %.2f, 1, %d},  // %s" % (s["x"], s["y"], s["speed"], s["resid"], 1 if s.get("est") else 0, (("mirror of rear spot %d, old-angle speed + shift" if s.get("mirror") else "spot %d SEEDED (old-angle speed + shift)") % s["n"] if s["n"] else "ESTIMATED") if s.get("est") else ("mirror of rear spot %d" % s["n"] if s.get("mirror") else "spot %d" % s["n"])))
         else:
             lines.append("            {%.1f, %.1f, 0, 0.00, 0, 0},  // %s no shot" % (s["x"], s["y"], ("mirror of rear spot %d" % s["n"]) if s.get("mirror") else "spot %d" % s["n"]))
     lines.append("    };")
@@ -308,8 +326,9 @@ def main():
                         m["n"], m["x"], m["y"], m["speed"], m["resid"], near["speed"], near["resid"], math.hypot(near["x"] - m["x"], near["y"] - m["y"]), m["speed"] - near["speed"], m["resid"] - near["resid"]))
                 else:
                     print("MIRROR CHECK audience spot %d at (%.1f, %.1f): %s" % (m["n"], m["x"], m["y"], "NO SHOT measured" if not m["good"] else "no mirrored spot to compare"))
+            n_mirrored = len(aud)
             aud = [a for a in aud if all(math.hypot(a["x"] - m["x"], a["y"] - m["y"]) > MIRROR_REPLACE_IN for m in meas)] + meas
-            print("blue audience: the mirror of the rear cell with %d spots replaced by the %d measured ones" % (0, len(meas)))
+            print("blue audience: the mirror of the rear cell with %d mirrored spots replaced by the %d measured ones" % (n_mirrored - (len(aud) - len(meas)), len(meas)))
         est_aud = estimate_missing(aud, os.path.join(data_dir, "lattice_BLUE_AUDIENCE.csv"))
         print("blue audience (mirrored): %d missing lattice spots estimated" % len(est_aud))
         aud_seeded = True
@@ -333,7 +352,7 @@ def main():
 
     src = ["package org.firstinspires.ftc.teamcode.drive;", "",
            "/**",
-           " * GENERATED by tools/launchgrid/make_table.py from tools/launchgrid/data/*.csv (the Launch Grid Tuner runs of 2026-11-12, 2026-11-18 and 2026-12-05; speeds from before 2026-12-04 are seeded with a shift). Do not edit by hand: run the script again.",
+           " * GENERATED by tools/launchgrid/make_table.py from tools/launchgrid/data/*.csv (the Launch Grid Tuner runs of %s; speeds from before 2026-12-04 are seeded with a shift). Do not edit by hand: run the script again." % run_dates_text(),
            " * Read by {@link LaunchGridMap}.",
            " */",
            "public final class LaunchGridData {", "",

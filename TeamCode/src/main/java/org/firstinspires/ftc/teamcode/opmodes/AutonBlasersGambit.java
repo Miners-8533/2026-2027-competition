@@ -18,18 +18,18 @@ import org.firstinspires.ftc.teamcode.subsystems.Mechanisms;
 
 /**
  * AUTON - BLASER'S GAMBIT (2026-11-21, the user's design; run three times that day outside a match, none finished its actions): a triple tip from the AUDIENCE wall, the wall we do not normally start at. Every piece is one an enabled auto
- * already has (the Flower Side's start, the Solo's flower and garden, the Daryl's and the Triple Tip's rear launch spot and park); the values are in DuoAutos (B_* and the shared ones). Blue frame; red is
+ * already has: the Solo's flower and garden and the Daryl's rear launch spot and park path (the audience-wall start and the wait for the partner's tip were first the Flower Side's, deleted 2026-12-07); the values are in DuoAutos (B_* and the shared ones). Blue frame; red is
  * turned 180 deg about the center. The partner starts at the rear wall and tips the hive with its preload (tip 1).
  *
  *   1. Start with the back flush to the audience wall (heading 180). The flywheel spins at the 2-D launch grid's speed, the pusher goes to LAUNCH-READY, and the robot aims at the audience cell at once and
  *      rests aimed until B_FIRST_LAUNCH_NOT_BEFORE_SEC (7.0 s: the partner's preload salvo and the tip); the preload goes the moment it passes.
  *   2. The audience-wall flower (ram, one jostle cycle, back straight out), then the Solo launch spot, blue (56, 36), and its pollen into the audience cell with the grid's speed and aim: 8 pollen, tip 2.
- *   3. Around the east helper to the Blue Wall flower (this long leg at B_LONG_LEG_POWER), ram, jostle, back out; straight to the rear launch spot, blue (-55.6, 26.2) (the Triple Tip's), and its pollen into
+ *   3. Around the east helper to the Blue Wall flower (this long leg at B_LONG_LEG_POWER), ram, jostle, back out; straight to the rear launch spot, blue (-55.6, 26.2) (the deleted Triple Tip's, now Daryl's too), and its pollen into
  *      the OTHER cell, the rear one, which tip 2 turned up.
  *   4. The garden as the Solo auto gathers it (one leg to the end of the pickup, the last 12.5 in at 0.5 power, then the squaring for at most 0.8 s), back to the rear launch spot, and its pollen into the rear
  *      cell: 8 pollen, tip 3.
  *   5. The park is TRIED, through the via point (-20, 44): THE SALVOS COME BEFORE THE PARK in this auto (user, 2026-11-21), so nothing is skipped to save the park, and by the estimate the 30 s end before the
- *      robot gets there (the last salvo ends at about 28.9 s, the park would need about 31.9 s).
+ *      robot gets there (estimated: the last salvo ends at about 28.9 s, the park would need about 31.9 s; measured in the run of 2026-11-21 15:46: the last salvo ended at 27.7 s and the park was reached as the 30 s ended).
  */
 @Autonomous(name = "Auton - Blaser's Gambit", group = "Auto")
 public class AutonBlasersGambit extends AutonDuoBase {
@@ -62,7 +62,7 @@ public class AutonBlasersGambit extends AutonDuoBase {
         HiveTarget rearCell = DuoKit.cellForAlliance(HiveTarget.BLUE_REAR, blue);      // blue: rear, red: audience (the other cell: the second flower and the garden)
         m.setOpenCell(audCell);
 
-        // the two launch spots, each with the 2-D grid's aim (the bearing plus the grid's residual there): the Solo's for the audience cell, the Triple Tip's for the rear cell
+        // the two launch spots, each with the 2-D grid's aim (the bearing plus the grid's residual there): the Solo's for the audience cell, the deleted Triple Tip's (now Daryl's too) for the rear cell
         Pose2d audSpot = gridSpot(DuoAutos.B_AUD_LAUNCH_X, DuoAutos.B_AUD_LAUNCH_Y, audCell, DuoAutos.B_AUD_TRIM_DEG, blue);
         Pose2d rearSpot = gridSpot(DuoAutos.B_REAR_LAUNCH_X, DuoAutos.B_REAR_LAUNCH_Y, rearCell, DuoAutos.B_REAR_TRIM_DEG, blue);
 
@@ -112,7 +112,7 @@ public class AutonBlasersGambit extends AutonDuoBase {
                 k.timed("ramp stow (wait)", k.rampTo(m, false)),
                 k.launchOnGrid(drive, m, audCell, blue, "audience flower pollen", DuoAutos.B_AUD_TRIM_DEG),
 
-                // 3. the Blue Wall flower, then its pollen into the OTHER cell (the rear one, which tip 2 turned up) from the Triple Tip's rear launch spot
+                // 3. the Blue Wall flower, then its pollen into the OTHER cell (the rear one, which tip 2 turned up) from the deleted Triple Tip's rear launch spot (Daryl's too)
                 new InstantAction(() -> m.setOpenCell(rearCell)),   // the flywheel follows the rear cell's distance from here
                 new InstantAction(m::requestDeploy),   // deploys on the way
                 k.note("Around the outside of the hive to the Blue Wall flower pre-position, turning to it"),

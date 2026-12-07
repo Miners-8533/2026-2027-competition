@@ -16,7 +16,7 @@ The software hard-codes a model of the BIOBUZZ field. This page is that model: t
 
 **Red is blue rotated 180 degrees about the origin.** Every path, pose and zone is defined for blue and obtained for red by negating x and y and adding 180 deg to headings. Nothing is mirrored.
 
-**Walls** are at ±71 in on both axes. The team measured the field at about 142 in between inside wall faces (the nominal 144 would give 72). This is one constant, read when an opmode starts, and is an assumption to re-check at each venue.
+**Walls** are at ±71 in on both axes. The team measured the field at about 142 in between inside wall faces (the nominal 144 would give 72). The number is `FieldGeometry.HALF_IN` (71.0), but it is **not** one constant for the whole code: `PinpointLocalizer` (the adopt check), `AutoWaypointMarker`, the autos' start and squaring poses and `AutonBlasersGambit` read `HALF_IN`, while the route code keeps its own copies (`GridRoutes.WALL_IN` 71.0, `RouteGen.WALL` and `DashSim.WALL` on the PC), so a Dashboard edit of `HALF_IN` does not reach the dashes and the generated dash tables would have to be generated again (section 7). It is an assumption to re-check at each venue.
 
 **Sides.** Blue's half is y > 0, red's is y < 0. The dividing line runs through the hive.
 
@@ -68,8 +68,8 @@ All in the blue frame; red by the rotation.
 
 | Start | Pose (x, y, heading) | Used by |
 |---|---|---|
-| Rear wall | (-63.4, 16.0, 0 deg) | the TeleOp default, Solo, Daryl (Triple Tip, Boomerang, Garden Side, Cybugs and Primary until 2026-12-07) |
-| Audience wall | (63.4, 7.5, 180 deg) | Blaser's Gambit (Flower Side until 2026-12-07) |
+| Rear wall | (-63.4, 16.0, 0 deg) | the TeleOp default, Solo, Daryl (also Triple Tip, Boomerang, Garden Side, Cybugs and Primary, deleted 2026-12-07; history, tag `autos-before-delete-2026-12-07`) |
+| Audience wall | (63.4, 7.5, 180 deg) | Blaser's Gambit (also Flower Side, deleted 2026-12-07; history) |
 
 The default TeleOp start for red is (63.4, -16.0, 180 deg).
 
@@ -84,11 +84,11 @@ The default TeleOp start for red is (63.4, -16.0, 180 deg).
 
 Each is about 34 in from its cell, straight out along the cell's axis, and 8 in clear of the wall behind the robot. The y values differ from the cell's 12.75 because the launcher's line sits to the right of the robot's centerline.
 
-**Park corners** (TeleOp Park Dash): (40, 60) on the audience side and (26, 60) on the hive side. The shown autos park at (22, 55.1) on the hive side, and the deleted Flower Side parked at (40, 55.1) (2026-11-20 and 21; before, (26, 53.1) and (40, 53.1)). Each program's park pose and heading is in [autos.md](autos.md).
+**Park corners** (TeleOp Park Dash): (40, 60) on the audience side and (26, 60) on the hive side. The shown autos park at (22, 55.1) on the hive side, and the deleted Flower Side parked at (40, 55.1) (2026-11-20 and 21; before, (26, 53.1) and (40, 53.1)). Each program's park pose and heading is in [auto-pieces.md](auto-pieces.md) section 1.
 
 **Route points** used by the route planner: helper corners at (±36, ±40) and lane gates at (±34, 0).
 
-**Auto launch spots away from the walls:** (50, 26.3) for the audience cell and (-50, 26.3) for the rear cell, on the line of the flower pickups.
+**Auto launch spots away from the walls:** (56, 36) for the audience cell (Solo, Daryl and Blaser's Gambit) and (-55.6, 26.2) for the rear cell (Daryl and Blaser's Gambit). The earlier spots on the line of the flower pickups, (50, 26.3) and (-50, 26.3), were used by the programs deleted on 2026-12-07; (50, 26.3) is a no-shot spot in the launch grid ([auto-pieces.md](auto-pieces.md) section 1).
 
 ## 5. Driver orientation
 
@@ -128,13 +128,14 @@ Field data is also spread out, and some of it is repeated:
 
 | Data | Defined in |
 |---|---|
+| The wall at 71 in | `FieldGeometry.HALF_IN` (the localizer, the waypoint marker, the autos' start and squaring poses), and separate copies in `GridRoutes.WALL_IN`, `RouteGen.WALL` and `DashSim.WALL`: changing `HALF_IN` leaves the dashes on 71, and the dash tables would be generated again ([dashes.md](dashes.md) section 5.7) |
 | Hive cell points | with the mechanisms, though the aiming and dash code are their main users |
 | Flower stands | the route planner; the ramp reads them from there |
-| Helper point (36, 40) and its mirror | the Hive Dash, the Solo auto, and twice in the duo autos |
-| Hive-side park pose (22, 55.1); (26, 53.1) until 2026-11-20 | the Solo family and the duo autos, each with its own copy |
+| Helper point (36, 40) and its mirror | the Hive Dash (`HiveDash.HELPER_X/Y`), the Solo auto, and the duo autos: the east copy is `DuoAutos.P_EAST_HELPER` (Daryl and Blaser's Gambit); the west copy `DuoAutos.HELPER_X/Y` (-36, 40) has had no reader since 2026-12-07 |
+| Hive-side park pose (22, 55.1); (26, 53.1) until 2026-11-20 | Solo and the duo autos (Daryl, Blaser's Gambit), each with its own copy |
 | Launch spots | the auto-launch zones hold the TeleOp's; each auto holds its own |
-| Auto poses | the autos, and a hand-kept copy in the duo path check on the PC ([tools.md](tools.md)) |
-| Robot footprint | the chassis profile, and a hand-kept copy in the duo path check |
+| Auto poses | the autos, and a hand-kept copy in the path check on the PC (`tools/hive/DuoPathCheck.java`, being rebuilt on 2026-12-07; [tools.md](tools.md)) |
+| Robot footprint | the chassis profile, and a hand-kept copy in the path check (and in `RouteGen` and the defaults of `HiveRoute.Params`) |
 
 **Target T7** (not in the code; see "As built and target" in the [README](README.md)).
 

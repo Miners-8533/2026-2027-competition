@@ -84,6 +84,8 @@ From the Drive Characterization run of 2026-11-07 on a fresh battery (about 12.9
 | Coasting on a small power (0.2 from 53 in/s) | about 35 in/s², far gentler than braking |
 | Yaw while braking after a front-first run | 5 to 9 deg |
 
+The dead zones in the code (`DriveToPose` KS_FORWARD, KS_STRAFE and KS_TURN; `GridFollower`: 0.072 forward, about 0.12 sideways, 0.098 turning, from the 2026-11-07 drive test) are fitted intercepts of speed against power, not the smallest power that moves the robot: 0.08 forward does not move it and 0.16 sideways does not move it (table above).
+
 A wheel commanded to zero brakes hard; a wheel commanded to a small power below its speed coasts. Any controller that slows the robot has to account for that difference.
 
 The battery sags only while the robot accelerates (to about 11 V) and recovers at speed.

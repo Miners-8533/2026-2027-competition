@@ -7,7 +7,11 @@
 
 Each step of an auto writes `AUTO TIMING <step> <seconds> s ( <start> to <end> s into the auto)`. The step names carry the thing they did ("drive: east helper (outside the support rails)",
 "launch (wait + salvo): garden pollen"); this groups them by the part before the colon and the leg's own name, so the same piece in different programs lands in one row. For each row: how many
-times it was seen, the median, the shortest and the longest. The numbers are of the code and the leg power of their day (legs ran at 0.6 power, then 0.85, then 1.0 in places; see
+times it was seen, the median, the shortest and the longest.
+
+A wait until a time (DuoKit.waitUntil: the partner's tip, Daryl's last salvo) writes no AUTO TIMING line, only `AUTO WAIT <label> until <t> s: waited <s> s (...)` (2026-12-07: both tools read these too).
+Each is counted as a step named "wait: <label>" and gets its own row (a wait of 6 s for a partner and one that had already passed, 0 s, are different things); it has no start and end time of its own, so it does not move
+the "last ends" of --runs, which is the end of the last AUTO TIMING step. The numbers are of the code and the leg power of their day (legs ran at 0.6 power, then 0.85, then 1.0 in places; see
 specs/auto-pieces.md); use --since to look at only the newer ones. A drive that ends by its time cap shows the cap, not the travel time (the flower ram is 0.6 s by design).
 """
 import argparse
@@ -17,6 +21,7 @@ import re
 import statistics
 
 TIMING = re.compile(r"AUTO TIMING (.+?)\s+([\d.]+) s\s+\(\s*([\d.]+) to\s+([\d.]+) s into the auto\)")
+WAIT = re.compile(r"AUTO WAIT (.+?)\s+until [\d.]+ s: waited ([\d.]+) s")   # DuoKit.waitUntil: the only line a wait writes
 
 
 def runs(root, since, program):
@@ -43,13 +48,17 @@ def runs(root, since, program):
                         if m:
                             steps.append((m.group(1).strip(), float(m.group(2)), float(m.group(3)), float(m.group(4))))
                             ended = float(m.group(4))
+                    elif p[2].startswith("AUTO WAIT"):
+                        m = WAIT.search(p[2])
+                        if m:
+                            steps.append(("wait: " + m.group(1).strip(), float(m.group(2)), None, None))   # no start and end of its own: `ended` stays the last AUTO TIMING step's
         if name and steps and (program is None or program.lower() in name.lower()):
             yield path, day, name, steps, ended, timed_out
 
 
 def key(step):
-    # "launch (wait + salvo): garden pollen" -> "launch (wait + salvo)" ; "drive: east helper (outside the support rails)" stays whole ; "aim: preload" -> "aim"
-    if step.startswith("drive:"):
+    # "launch (wait + salvo): garden pollen" -> "launch (wait + salvo)" ; "drive: east helper (outside the support rails)" and "wait: last salvo (as late as the park allows)" stay whole ; "aim: preload" -> "aim"
+    if step.startswith("drive:") or step.startswith("wait:"):
         return step
     return step.split(":")[0].strip()
 

@@ -223,7 +223,7 @@ public class PitCheck extends LinearOpMode {
         }
         if (!EntryCounter.CS5_PRESENT) {
             record("CS5 (entry counter)", Verdict.PASS, "switched OFF (EntryCounter.CS5_PRESENT false): " + (cs5 == null ? "not configured either"
-                    : "configured, and " + (cs5Usable ? "it answers: " + cs5Reading : "it does NOT answer (proximity reads 0): check the cable and that it is on its own I2C bus") + "; the code does not read it, the TeleOp shows ? HELD and has no FULL"));
+                    : "configured, and " + (cs5Usable ? "it answers: " + cs5Reading : "it does NOT answer (proximity reads 0): check the cable and that it is on its own I2C bus") + "; the code does not read it (the TeleOp's count and FULL come from the slot count on CS1 to CS4 while Mechanisms.COUNT_BY_ENTRIES is false)"));
         } else if (cs5 == null) {
             record("CS5 (entry counter)", Verdict.FAIL, "the switch is ON but 'CS5' is not configured (a REV color sensor on its own I2C bus), or set EntryCounter.CS5_PRESENT false");
         } else if (!cs5Usable) {
@@ -378,7 +378,7 @@ public class PitCheck extends LinearOpMode {
         if (st != GoBildaPinpointDriver.DeviceStatus.READY) {
             record("Pinpoint", Verdict.FAIL, "status " + st + " (not READY): check the pod cables and the I2C cable, then restart the robot");
         } else if (loop < PINPOINT_MIN_LOOP_US || loop > PINPOINT_MAX_LOOP_US) {
-            record("Pinpoint", Verdict.FAIL, "READY but the loop time is " + loop + " us (expected about 500-1100): check the I2C cable");
+            record("Pinpoint", Verdict.FAIL, String.format(Locale.US, "READY but the loop time is %d us (expected %.0f to %.0f): check the I2C cable", loop, PINPOINT_MIN_LOOP_US, PINPOINT_MAX_LOOP_US));
         } else {
             record("Pinpoint", Verdict.PASS, "READY, loop " + loop + " us");
         }

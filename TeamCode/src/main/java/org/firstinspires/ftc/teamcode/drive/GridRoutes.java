@@ -45,7 +45,6 @@ public final class GridRoutes {
     public static double V_MAX = 66.0, A_DEC = 120.0, A_GRIP = 150.0;   // A_DEC below what the robot can do (the follower must start braking in time)
     /** The tracking allowance (in): the clearance a route keeps beyond the margin, E_MAX away from the goal, falling to E_GOAL at it over E_TAPER. */
     public static double E_MAX = 3.0, E_GOAL = 0.5, E_TAPER = 24.0;   // (1.5 at the goal did not remove the plain-fit plants' audience flower grazes and slowed the Park Dash 0.3 to 0.6 s)
-    /** Corners closer than this along the route (in) are one turn for the corner speed (three small turns in 22 in swung a robot 8.8 in wide; 18 in left two corners 27 in apart swinging 5.5 in). */
     /**
      * The DRIFT MARGIN (in): the pose the robot believes may be out (specs/aiming.md section 5: drift is accepted, not corrected), so every clearance is kept this
      * much wider: the trees are built with the supports and the flower stands grown by it and the walls moved in by it (RouteGen; regenerate the tables after a
@@ -54,6 +53,7 @@ public final class GridRoutes {
      * of eight directions touched nothing on a route in the simulation (2026-11-17, tools/dash: driftsurvey); 2.0 still grazed a foot bar.
      */
     public static double DRIFT_IN = 3.0;
+    /** Corners closer than this along the route (in) are one turn for the corner speed (three small turns in 22 in swung a robot 8.8 in wide; 18 in left two corners 27 in apart swinging 5.5 in). */
     public static double CORNER_CLUSTER_IN = 30.0;
     /** The corner speeds are calibrated to keep the swing within this share of E_MAX (a margin for corners that follow each other). */
     public static double CORNER_SAFETY = 0.75;

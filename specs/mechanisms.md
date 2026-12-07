@@ -16,11 +16,11 @@ The one object every opmode talks to for the intake, flywheel, pusher, ramp and 
 | Flywheel stops after a salvo | no (runs from Start) | no (runs from Start) | yes, 0.5 s after |
 | Target cell follows the pose | yes | no (each launch names its cell) | no |
 | FULL actions allowed | only if `FULL_AUTO` is set in the code (it is false) | no | no |
-| Launch grid allowed | yes | no | no |
+| Launch grid on | yes (`setLaunchGrid(true)` at Start) | yes (Solo, Daryl and Blaser's Gambit switch it on from Start; the preload's speed comes from it too) | no |
 | Jam retries | 2 | 1 | 2 |
 | Ramp commanded at INIT | no | yes | yes |
 | Flywheel position POLLEN commanded | at Start | at INIT | first update |
-| CS5 held count at the first loop | the last opmode's saved count, else 0 | 4, the preload | 0 |
+| CS5 held count at the first loop (only while CS5 is on; it is off since 2026-12-06 and nothing is saved or restored) | the last opmode's saved count, else 0 | 4, the preload | 0 |
 
 ## 2. Launch speed
 
@@ -43,7 +43,7 @@ Setting the dash distance at the start of a dash sends the flywheel straight to 
 - a running pusher check is aborted;
 - a running reject is **cancelled** (this is the operator's way out of a jam in that direction);
 - a reject waiting for an unlock is cancelled;
-- the launch is **queued** and a 3 s timer starts.
+- the launch is **queued** and a 3 s timer starts (an eject has 6 s, `EJECT_TIMEOUT_SEC`). In the competition TeleOp the timer **restarts when the launch gate ends** (section 3.2), so the 3 s is counted from the end of the gate's wait, which can be up to 2.5 s after the request.
 
 **Queued.** Each update while queued:
 
@@ -57,8 +57,8 @@ The first time a queued launch waits on the band, a log line says whether the sp
 
 - The pusher lock is released (the salvo sweeps from the lock position).
 - The pusher starts its salvo.
-- The **launched tally** grows by the number taken to be in the robot: the CS5 entry held count, at most 4 (built 2026-11-17; ran in the practice TeleOps of that day). With the "count by entries" switch off it is the higher of the entry count and the slot count, as before.
-- The CS5 entry count is reset to 0, which ends FULL.
+- The **launched tally** grows by the number taken to be in the robot, at most 4. Since 2026-12-06 (`COUNT_BY_ENTRIES` false; built, not run on the robot) that is the slot count's count; from 2026-11-17 to 2026-12-06 it was the CS5 entry held count (ran in the practice TeleOps of 2026-11-17 and later). The `SALVO started` line writes both the entry count and the counter.
+- The CS5 entry count, when CS5 is on, is reset to 0, which ends the entry FULL. The slot count follows the sensors as the arm sweeps.
 
 **The band is checked once.** A salvo that has started is never interrupted by the flywheel speed.
 
@@ -90,6 +90,7 @@ A launch request does not fix the load at once. It waits until the load tracker'
 - It waits at most `LAUNCH_GATE_MAX_SEC` 0.8 s, counted only while the tracker is not frozen by an arm move, and `LAUNCH_GATE_HARD_SEC` 2.5 s in all.
 - **Safe choice.** When the load is not launched as a mixed salvo (the count did not settle, the salvo refused, or the tracker and the sensors disagree) and any nectar was seen, the one sweep uses the NECTAR position and speed.
 - Why: the 20:48 run of 2026-12-05 launched 0.1 to 0.6 s after elements arrived, sent a nectar at the pollen position twice (two flywheel jams) and two mixed loads as all nectar.
+- When the gate ends the launch timer restarts (section 3), so the wait for the flywheel's band still has its full 3 s.
 - Every launch writes a `LAUNCH SUMMARY` line with the load, the gate wait and whether the tracker and the sensors agreed. Switch: `LAUNCH_GATE_ENABLED`.
 
 ### 3.3 The load type, and getting ready before the request
@@ -104,6 +105,8 @@ A launch request does not fix the load at once. It waits until the load tracker'
 ### 3.4 The firm HOLD
 
 After a mixed salvo that finished, and after a pusher check, the arm goes back to the nearest HOLD and tries again, up to `FIRM_HOLD_TRIES` 3 times, until it rests within `FIRM_HOLD_TOL_DEG` 2.0 of it. Switch: `FIRM_HOLD_ENABLED`.
+
+**What starts it** (only with the load keeper, that is the competition TeleOp): a mixed salvo that did not fail (an ordinary one-sweep salvo only with `FIRM_HOLD_AFTER_EVERY_SALVO`, false) and the pusher did not give up or fault, with no lock wanted and no launch queued; a pusher check that left the arm more than `FIRM_HOLD_TOL_DEG` from a HOLD with the track empty (`FIRM_HOLD_AFTER_CHECK`); and a launch dropped on its timeout after the arm had gone to the launch-ready angle. After a salvo the pusher check, when it is on, follows the firm HOLD. **What ends it early:** a launch queued, a reject started, the operator's outtake, or a pusher fault (`FIRM HOLD dropped: ...`).
 
 ### 3.5 The eject
 
@@ -124,7 +127,7 @@ A reject is a pusher reverse together with an intake outtake.
 - If the pusher is locked or locking: unlock first, cancel any queued launch, and start the reject by itself when the unlock finishes.
 - A queued launch or a running salvo is **cancelled** by a reject (the operator's way out of a jam).
 - The intake runs OUT for the whole reject move.
-- When the pusher stops, the reject is done and the CS5 entry count is reset.
+- When the pusher stops, the reject is done and the CS5 entry count (when CS5 is on) is reset.
 
 ## 5. Intake
 
@@ -147,7 +150,9 @@ The intake mode is decided fresh each update. Later rules override earlier ones.
 4. OFF while the pusher is locked or locking.
 5. OFF during a calibration sweep.
 
-Every change of mode is logged. The stretches during which the intake ran OUT are remembered so that elements leaving past CS5 are not counted as entries.
+Every change of mode is logged. The stretches during which the intake ran OUT are remembered so that elements leaving past CS5 are not counted as entries (CS5 is off since 2026-12-06).
+
+**The feed wheel** (`FeedWheel`, a continuous-rotation servo under CS1; built by the coordinator since 2026-12-05 in every opmode that uses it, unless `FeedWheel.FEED_WHEEL_PRESENT` is false or the servo is not configured). After the intake mode is decided, the coordinator drives it each loop: toward the hold at `FeedWheel.POWER` 0.5 whenever the intake is not OUT (also while the intake is OFF: `RUN_WHEN_INTAKE_STOPPED`, and through a locked pusher: `STOP_WHEN_PUSHER_LOCKED` false), and backward at half of that (`OUT_FRACTION` 0.5) while the intake is OUT. Two things override it: during an automatic clear the load keeper sets it (backward, then stopped), and `setFeedWheelEnabled(false)` stops it (the Intake Count Study's D-pad). It has no feedback and the coordinator does not read it. It ran in six TeleOp logs of 2026-12-05 and 12-06 and in the bring-up opmodes, not in an auto (hardware: [robot_design/mechanisms.md](../robot_design/mechanisms.md)).
 
 ## 6. Automatic pusher check
 
@@ -187,6 +192,8 @@ Every change of mode is logged. The stretches during which the intake ran OUT ar
 | full now (`isFullNow`): the rule holds on the steady load | the intake stop in the TeleOp, the pre-ready move and the load type (section 3.3), `N HELD` in green on the screen |
 | full, confirmed (`isFull`): it has held for `FULL_CONFIRM_SEC` 1.0 s, with the arm still where the load tracker runs (an arm move restarts it, `FULL_RECONFIRM_AFTER_ARM_MOVE`) | the "Full" warning, the end of a gather in an auto, the intake stop without "intake always on" (section 5), the lock when full (off) |
 
+The confirmed answer lets go only after the rule has stopped holding for `FULL_RELEASE_SEC` 0.3 s, so a flicker shorter than that does not restart the 1.0 s. With `FULL_BY_FIT` false the old rules come back: all four track sensors lit (`isFull`), or the width (the load keeper's stop).
+
 **Until 2026-12-06** the robot was FULL when 4 elements had entered by the CS5 entry count since the track was last emptied, and the track sensors played no part. CS5 is switched off ([element-counting.md](element-counting.md)), so that FULL is never declared now, and what was built on it does not run: the FULL sequence of section 7.2, the TeleOp's auto-launch when FULL, and the lock when FULL. The competition TeleOp did not act on it either (`FULL_AUTO` false).
 
 ### 7.2 The FULL sequence (TeleOp, FULL AUTO)
@@ -217,6 +224,8 @@ Lock states: none, locking, locked, unlocking.
 
 **Locking.** The CS1 to CS4 count is frozen (the arm will sit in view of sensors). When the arm stops, it is *locked* if within tolerance of the lock angle; otherwise the attempt has failed, the count is unfrozen, and it may be tried again up to the limit.
 
+**The launch-ready request has its own, narrower refusals** (`wantedLockRefusal`; the lock of a target lock, a Hive Dash, or an auto's `requestLaunchReady`): the pusher missing or not calibrated, no counter, a salvo, a queued launch or a reject running, a calibration sweep by hand, a reject waiting for an unlock, a pusher fault, a pusher that jammed or gave up on its last move (launch or reject first), and the two failed tries. The arm's position, a running pusher check, a re-home or a seek do not refuse it: they are stopped and the arm goes to the launch-ready angle ([pusher.md](pusher.md) section 3).
+
 **Unlocking** happens when: the reason for the lock has ended (after 0.5 s, and no launch is pending); the operator forces the intake in; or a reject is requested. When the arm stops, the count is unfrozen.
 
 **The reasons to lock (2026-11-19 to 2026-11-21, user).** The arm goes to the launch-ready position (`LAUNCH_READY_DEG`, 141 deg past HOLD since the night of 2026-11-19; first 156 deg: right behind the stack at the bottom of the feed ramp; [pusher.md](pusher.md)), so that the salvo from it is shorter.
@@ -226,7 +235,7 @@ Lock states: none, locking, locked, unlocking.
 
 No count and no FULL ever locks the pusher (`FULL_LOCKS_PUSHER` is false). The master switch `PUSHER_LOCK_ENABLED` is on.
 
-**Preload pre-position (autos).** At the very start of an auto the arm is moved to the lock angle while the flywheel spins up, so the preload salvo turns 310 deg instead of 400 and finishes about 0.3 s sooner. This calls the pusher's lock move directly and is independent of the switches above. Only the hidden programs Cybugs and Primary did this until their deletion on 2026-12-07 (`preparePusherForLaunch`, 90 deg); the shown autos ask for the launch-ready position at Start instead.
+**Preload pre-position (autos; no longer used).** At the very start of an auto the arm was moved to the 90 deg lock angle while the flywheel spun up, so the preload salvo turned 310 deg instead of 400 and finished about 0.3 s sooner. This called the pusher's lock move directly and is independent of the switches above. Only the hidden programs Cybugs and Primary did this until their deletion on 2026-12-07 (`preparePusherForLaunch`, 90 deg); the shown autos ask for the launch-ready position at Start instead (141 deg: the salvo from it turns 259 deg). Since 2026-12-07 `preparePusherForLaunch` and `Pusher.startLock()` have no callers; they are kept in the code.
 
 ## 8. Ramp
 
@@ -261,8 +270,8 @@ Entered by the TeleOp when the pose cannot be trusted; one way until the opmode 
 | Warning code | Condition |
 |---|---|
 | Counter override | the element counter is being ignored |
-| Counter not reading | one of the track sensors CS1, CS3, CS4 has stopped answering |
-| Full | 4 held by the CS5 entry count (by the slot count with the "count by entries" switch off) |
+| Counter not reading | one of the track sensors CS1 to CS4 has stopped answering (CS2 is a place again since 2026-12-05) |
+| Full | the full rule, confirmed (section 7.1: one more pollen would not fit, `FULL_BY_FIT`; with it off, all four track sensors lit). 4 held by the CS5 entry count only with `COUNT_BY_ENTRIES` true (the state of 2026-11-17 to 2026-12-06) |
 | Opponent nectar | the other alliance's nectar is at a named sensor; reject is the operator's decision |
 | Launch map empty | no speed source; the manual setpoint is in use |
 | Flywheel encoder lost | open loop at a fixed power |
@@ -290,7 +299,10 @@ These exist in the coordinator but no control reaches them in the competition op
 | Pusher check: wait / settle / count hold-off after | 2.0 s / 0.4 s / 0.8 s |
 | Arm near CS4: behind HOLD / ahead of HOLD | 70 deg / 70 deg |
 | Entry capacity | 4 |
-| Held count an auto starts with | 4 |
+| Held count an auto starts with (CS5 on only) | 4 |
+| Full rule (`FULL_BY_FIT`) / confirm / release | on / 1.0 s / 0.3 s |
+| Launch gate: wait / in all | 0.8 s / 2.5 s |
+| Eject timeout / spin-up wait | 6.0 s / 1.5 s |
 | Count by entries (full, the Full warning, the intake stop, the tally) | off since 2026-12-06: these come from the slot count (on from 2026-11-17 to 2026-12-06) |
 | FULL: intake runs on / reverses | 0.1 s / 0.1 s |
 | Lock: release delay / maximum tries | 0.5 s / 2 |
@@ -342,22 +354,26 @@ The coordinator itself keeps five jobs: build the actuators that exist; read the
 | Warnings | the standing list and the notices | 11 |
 
 - **The order the parts run in each update is behavior.** It is written down from the code when the split is made and kept: a launch request and a reject in the same loop, or FULL and a salvo start in the same loop, must come out as they do today.
-- **The order as built** (read from the code, 2026-11-17). A command (launch, reject, a ramp move and the rest) acts at once when the opmode calls it, before the update. The update then runs:
+- **The order as built** (read from the code 2026-11-17; redone 2026-12-07 after the load tracker, the load keeper, the mixed salvo and the firm HOLD were added). A command (launch, reject, a ramp move and the rest) acts at once when the opmode calls it, before the update. The update then runs:
   1. the flywheel position safety net;
-  2. the slot count: one sensor read, then its warnings;
-  3. the entry count: the new entries, then full;
-  4. the counts' log lines (the baselines once, the empty-track line, a change of the count);
-  5. the target cell, the distance, the setpoint, the launch grid, the lost-encoder setpoint, and their warnings;
-  6. the ramp: a checked stow that has become due;
-  7. the pusher's events: a reject that has finished, then a salvo that has finished, then a fault;
-  8. the pusher check: wanted at the start; aborted or updated while it runs; started or skipped while it is wanted;
-  9. the queued launch: dropped on its timeout, otherwise started when its conditions hold;
-  10. the pusher lock;
-  11. burst logging;
-  12. the flywheel's target, with its stop after a salvo;
-  13. the intake's mode;
-  14. the actuators, in the order intake, flywheel, pusher;
-  15. the log of the warnings that appeared or cleared.
+  2. the slot count: one sensor read (every loop in a sweep), then its warnings (counter override or not reading, the Full warning from the last loop's confirmed answer, opponent nectar);
+  3. the CS5 entry count (nothing while CS5 is off), then the beam break, the beam thread and the CS1 full flag (logged only), and the entry FULL when `COUNT_BY_ENTRIES` is true;
+  4. the counts' log lines (the baselines once, the empty-track line, a change of the count, `TRACK RAW`);
+  5. the target cell;
+  6. the load: the load tracker's update (frozen while the arm moves), the steady load string, FULL BY FIT (the two answers), the load type and the flywheel position servo;
+  7. the distance, the setpoint with the nectar delta, the launch grid, the lost-encoder setpoint, and their warnings;
+  8. the backup-mode warning (outside the ramp's block since 2026-12-07), then the ramp: a checked stow that has become due;
+  9. the pusher's events and warnings: a reject that has finished, then a salvo or mixed salvo that has finished (the firm HOLD, or the pusher check, is wanted), then a fault;
+  10. the firm HOLD move;
+  11. the pusher check: wanted at the start; aborted or updated while it runs; started or skipped while it is wanted;
+  12. the pre-ready move;
+  13. the load keeper: the nectar wait position, the width stop, the clear;
+  14. the queued launch: dropped on its timeout, otherwise the launch gate, the ready move and the start when its conditions hold;
+  15. the pusher lock;
+  16. burst logging, then the flywheel's target with its stop after a salvo;
+  17. the intake's mode, and the feed wheel;
+  18. the actuators, in the order intake, flywheel, pusher;
+  19. the log of the warnings that appeared or cleared.
 - Two consequences to keep: a launch the opmode requests is tested in the same update, so a salvo can start in the loop it was requested in; and the end of a salvo or a reject is seen one update late, because the pusher is updated last.
 - A part never talks to an actuator or to another part. It gets what it needs in its snapshot and returns decisions; the coordinator carries them.
 - The per-opmode settings of section 1 stay one table, handed to the parts.

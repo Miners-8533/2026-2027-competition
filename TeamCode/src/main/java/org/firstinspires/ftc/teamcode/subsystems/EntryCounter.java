@@ -87,8 +87,9 @@ public final class EntryCounter {
     public static boolean ENABLED = true;
     /**
      * THE CS5 SWITCH (2026-11-20, user): false = the robot runs as if CS5 were not there, WITHOUT changing the hub configuration (the sensor may stay configured, plugged in or not): tryCreate returns null,
-     * so nothing talks to the sensor (no preset write, no thread, no reads), and Mechanisms sees no entry counter. The effects are those of a configuration without "CS5": no entry count (the screen shows ? HELD), no
-     * FULL, a jostle that cannot end on "full", no held count handed from the auto to the TeleOp. Set it false BEFORE unplugging or removing the sensor; true again when it is back. Built-in: it is read once, at the
+     * so nothing talks to the sensor (no preset write, no thread, no reads), and Mechanisms sees no entry counter: no entry count and no held count handed from the auto to the TeleOp. Since 2026-12-06
+     * Mechanisms.COUNT_BY_ENTRIES is false, so the count, FULL and the jostle end come from the slot count (CS1 to CS4) and the screen shows it; with COUNT_BY_ENTRIES true the screen would show ? HELD and there
+     * would be no FULL (the state of 2026-11-20 to 2026-12-03). Set it false BEFORE unplugging or removing the sensor; true again when it is back. Built-in: it is read once, at the
      * start of an opmode (Dashboard or code).
      */
     public static boolean CS5_PRESENT = false;   // OFF from 2026-11-20 (user); ON again 2026-12-03 (user: color counting, in the competition TeleOp); OFF again 2026-12-06 (user: CS5 is dropped as a count, Mechanisms.COUNT_BY_ENTRIES, and
@@ -283,7 +284,7 @@ public final class EntryCounter {
     /** The counter on the configuration's "CS5", or null when there is none (the robot runs without it). */
     public static EntryCounter tryCreate(HardwareMap hardwareMap) {
         if (!CS5_PRESENT) {
-            org.firstinspires.ftc.teamcode.util.RunLog.event("CS5 SWITCHED OFF (EntryCounter.CS5_PRESENT is false): no entry counter, nothing talks to the sensor; the count shows ? HELD and there is no FULL");
+            org.firstinspires.ftc.teamcode.util.RunLog.event("CS5 SWITCHED OFF (EntryCounter.CS5_PRESENT is false): no entry counter, nothing talks to the sensor; the count and FULL come from the slot count (CS1 to CS4) while Mechanisms.COUNT_BY_ENTRIES is false (with it true the screen would show ? HELD and there would be no FULL)");
             return null;
         }
         RevColorSensorV3 s = hardwareMap.tryGet(RevColorSensorV3.class, "CS5");

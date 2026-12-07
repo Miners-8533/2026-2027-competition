@@ -30,13 +30,13 @@ import java.util.Locale;
  *
  * This class holds the state machine and the follower and touches no hardware: {@code TeleOpCompetition} gives it the loop's buffered pose and flags (nothing here reads a
  * sensor) and applies the {@link Output}. The dash is REFUSED, with no movement, when: backup mode / a Pinpoint fault / the pose is not seeded, the element counter reads and
- * holds nothing, or the robot is touching a hive support. If the count falls to zero on the way, the dash goes on and does not launch an empty robot on arrival.
+ * holds nothing, or (with GRID_ROUTES off: with it on, the default since 2026-11-18, the route moves clear first, see tryStart) the robot is touching a hive support. If the count falls to zero on the way, the dash goes on and does not launch an empty robot on arrival.
  */
 @Config
 public final class HiveDash {
 
     // ---- driving ----
-    /** The most power along a leg. 0.5 for the first runs (about 40 in/s on aligned legs, 13 dashes on 2026-11-05 with arrivals 1.5 to 2.5 in from the spot); 0.85 from 2026-11-05 (user), the power the Solo auto's cross-field legs use (58 in/s peak). At 0.85 the easing starts 17 in out (ALONG_KP 0.05). */
+    /** The most power along a leg. 0.5 for the first runs (about 40 in/s on aligned legs, 13 dashes on 2026-11-05 with arrivals 1.5 to 2.5 in from the spot); 0.85 from 2026-11-05 (user), the power the Solo auto's cross-field legs used then (58 in/s peak; Solo's CROSS_FIELD_MAX_POWER is 1.0 since 2026-11-05). At 0.85 the easing starts 17 in out (ALONG_KP 0.05). */
     public static double MAX_POWER = 0.85;
     /** Within this many inches of the goal the target lock takes the heading and the speed eases. */
     public static double LOCK_RADIUS_IN = 20.0;
@@ -123,7 +123,7 @@ public final class HiveDash {
         public boolean blue;
         /** Why the dash is not available (backup mode, a Pinpoint fault, ...), or null. */
         public String blockedWhy;
-        /** The robot reads empty: a count is reading and neither the CS5 entry count nor the counter on CS1 to CS4 holds anything (Mechanisms.getHeldEstimate() is 0; the counter alone until 2026-11-16). */
+        /** The robot reads empty: a count is reading and neither the CS5 entry count nor the counter on CS1 to CS4 holds anything (Mechanisms.getHeldEstimate() is 0; the counter alone until 2026-11-16, and again while CS5 is switched off, since 2026-12-06). */
         public boolean counterReadsEmpty;
         /** The robot may have something to launch (no count is reading, or one of them holds at least one). */
         public boolean hasElements;
@@ -145,7 +145,7 @@ public final class HiveDash {
         public HiveTarget overrideCell;
         /** While overrideCell is set: the distance the launch speed must be worked out for (the launch spot to the cell), so the flywheel goes to that speed at the start of the dash; 0 otherwise. */
         public double overrideDistanceIn;
-        /** While overrideCell is set: the launch spot itself (field frame), so the 2-D launch grid can work out the speed for it (branch launch-grid-2d); 0 otherwise. */
+        /** While overrideCell is set: the launch spot itself (field frame), so the 2-D launch grid can work out the speed for it (the 2-D grid is always on in the TeleOp); 0 otherwise. */
         public double overrideGoalX, overrideGoalY;
 
         void reset() {

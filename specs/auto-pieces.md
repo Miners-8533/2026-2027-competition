@@ -10,29 +10,29 @@ All poses are in the blue frame (x toward the audience, y toward the Blue Wall; 
 
 ## 1. Places
 
-Grid status is `spot-audit.cmd` on the table of 2026-12-07 (before the tuner runs of the session checklist): MEASURED = three measured corners; MIRRORED = the audience cell is the rear cell mirrored since 2026-12-07 (the audience table still reads SEEDED until the next `make_table.py` run writes the mirror); SEEDED = a corner is from the old launch angle or estimated, a guess; OUTSIDE = outside every triangle, the grid holds its nearest edge; NO SHOT = in a triangle with a no-shot corner. Speeds in ticks/s, aim residual in degrees. Programs deleted on 2026-12-07 (Cybugs, Primary, Garden Side, Flower Side, Boomerang, Triple Tip) are named in the tables as they were.
+Grid status is `spot-audit.cmd` on the table of 2026-12-07 (before the tuner runs of the session checklist): MEASURED = three measured corners; MIRRORED = the audience cell is the rear cell mirrored since 2026-12-07 (the audience table in the code is still the 2026-11-18 data with its spots flagged estimated, so its spots audit as SEEDED until the next `make_table.py` run writes the mirror); SEEDED = a corner is from the old launch angle or estimated, a guess; OUTSIDE = outside every triangle, the grid holds its nearest edge; NO SHOT = in a triangle with a no-shot corner. Speeds in ticks/s, aim residual in degrees. Programs in italics were deleted on 2026-12-07 (*Cybugs*, *Primary*, *Garden Side*, *Flower Side*, *Boomerang*, *Triple Tip*); their spots stay as catalog entries.
 
 | Place | Pose | Used by | Origin | Grid status (speed, residual) |
 |---|---|---|---|---|
-| Rear-wall start | (-63.4, 16.0), 0 deg | Solo, Boomerang, Triple Tip, Daryl, Garden Side, Cybugs, Primary | the tile marks; the preload launches from here (Solo, Boomerang, Triple Tip, Garden Side) | OUTSIDE (1422, +4.0, extrapolated); the preload takes the speed from the grid (`PRELOAD_GRID_SPEED`), the aim from the formula |
-| Audience-wall start | (63.4, 7.5), 180 deg | Flower Side, Blaser's Gambit | y 7.5 is on no tile seam, not decided ([autos.md](autos.md) section 9) | OUTSIDE at the wall spot (61.5, 7.5): 1420, +8.1 |
-| Audience launch spot (grid) | (56, 36) | Solo (three salvos), Daryl, Flower Side, Blaser's Gambit | chosen 2026-11-19 on the grid; (48, 36) before that | SEEDED 1415, +3.9; mirror trial 1426, +1.6 |
-| Rear launch spot, Triple Tip's | (-55.6, 26.2) | Triple Tip, Daryl, Garden Side, Blaser's Gambit; Boomerang until 2026-11-21 | measured zone of the grid | MEASURED 1403, +5.4 |
-| Rear launch spot, Boomerang's | (-57.6, 26.2) | Boomerang | 2 in nearer the wall; back corner 4.8 in from it (the user, 2026-11-21) | MEASURED 1407, +5.3 |
-| Rear spot at the start wall | (-61.5, 15.25) | Cybugs; Garden Side before 2026-11-21 | beside the start | OUTSIDE 1420, +4.0 |
-| Audience spot at the wall | (61.5, 7.5) | Flower Side before 2026-11-21 | beside the audience-wall start | OUTSIDE 1420, +8.1 |
-| Audience launch spot on the flower line | (50, 26.3) | Cybugs, Primary (retired) | 31.6 in from the cell, on the line of the audience flower | NO SHOT (a corner 3.3 in away is a no-shot spot); do not reuse |
-| Rear launch spot on the flower line | (-50, 26.3) | Primary (retired) | the mirror of the above | MEASURED 1391, +6.0 |
-| Garden pre-position | (-59.8, 46.0), 105 deg | every program with the garden | the angled approach, section 2.3 | not a launch spot |
+| Rear-wall start | (-63.4, 16.0), 0 deg | Solo, Daryl, *Boomerang*, *Triple Tip*, *Garden Side*, *Cybugs*, *Primary* | the tile marks; the preload launches from here (Solo, Daryl, *Boomerang*, *Triple Tip*, *Garden Side*) | OUTSIDE (1422, +4.0, extrapolated); the preload takes the speed from the grid (`PRELOAD_GRID_SPEED`), the aim from the formula |
+| Audience-wall start | (63.4, 7.5), 180 deg | Blaser's Gambit, *Flower Side* | y 7.5 is on no tile seam, not decided ([autos.md](autos.md) section 9) | OUTSIDE at the wall spot (61.5, 7.5): 1420, +8.1 |
+| Audience launch spot (grid) | (56, 36) | Solo (three salvos), Daryl, Blaser's Gambit, *Flower Side* | chosen 2026-11-19 on the grid; (48, 36) before that | SEEDED 1415, +3.9; mirror trial 1426, +1.6 |
+| Rear launch spot, *Triple Tip's* | (-55.6, 26.2) | Daryl, Blaser's Gambit, *Triple Tip*, *Garden Side*; *Boomerang* until 2026-11-21 | measured zone of the grid | MEASURED 1403, +5.4 |
+| Rear launch spot, *Boomerang's* | (-57.6, 26.2) | *Boomerang* (set the evening of 2026-11-21, never ran) | 2 in nearer the wall; back corner 4.8 in from it (the user, 2026-11-21) | MEASURED 1407, +5.3 |
+| Rear spot at the start wall | (-61.5, 15.25) | *Cybugs*; *Garden Side* before 2026-11-21 | beside the start | OUTSIDE 1420, +4.0 |
+| Audience spot at the wall | (61.5, 7.5) | *Flower Side* before 2026-11-21 | beside the audience-wall start | OUTSIDE 1420, +8.1 |
+| Audience launch spot on the flower line | (50, 26.3) | *Cybugs*, *Primary* | 31.6 in from the cell, on the line of the audience flower | NO SHOT (a corner 3.3 in away is a no-shot spot); do not reuse |
+| Rear launch spot on the flower line | (-50, 26.3) | *Primary* | the mirror of the above | MEASURED 1391, +6.0 |
+| Garden pre-position | (-59.8, 46.0), 105 deg | every program with the garden (Solo, Daryl, Blaser's Gambit, and the deleted ones) | the angled approach, section 2.3 | not a launch spot |
 | Garden pickup end | (-59.8, 58.5), 105 deg | the same | the last 12.5 in at 0.5 power in the one-leg form | |
-| Audience-wall flower | pre-position (38.0, 26.3), flower (55.3, 26.3), 0 deg; back-out end (46.3, 26.3) | Solo, Flower Side, Blaser's Gambit, Primary | tuned on the robot | |
-| Blue Wall flower | pre-position (-26.3, 38.0), flower (-26.3, 55.3), 90 deg; back-out end (-26.3, 46.3) | Solo, Daryl, Boomerang, Triple Tip, Garden Side, Blaser's Gambit, Cybugs, Primary | the audience poses rotated 90 deg, not measured; has a Dashboard nudge | |
-| East helper | (36, 40) | Solo, Daryl, Blaser's Gambit, Cybugs, Primary | pass-through around the outside of the hive on the audience side | |
-| West helper | (-36, 40) | Primary, Cybugs (park path) | the same, rear side | |
-| Park via point | (-20, 44) | Daryl, Boomerang, Triple Tip, Garden Side, Blaser's Gambit | arriving from the rear side | |
-| Park, hive side | (22, 55.1), 90 deg (Solo, from the audience side) or 30 deg (via (-20, 44)) | every shown program except Flower Side | 4 in nearer the center in x and 2 in farther in y than (26, 53.1), the user, 2026-11-20 | |
-| Park, hive side, old | (26, 53.1), 90 deg | Cybugs, Primary (retired) | | |
-| Park, audience side | (40, 55.1), 90 deg | Flower Side | y 55.1 since 2026-11-21 | |
+| Audience-wall flower | pre-position (38.0, 26.3), flower (55.3, 26.3), 0 deg; back-out end (46.3, 26.3) | Solo, Blaser's Gambit, *Flower Side*, *Primary* | tuned on the robot | |
+| Blue Wall flower | pre-position (-26.3, 38.0), flower (-26.3, 55.3), 90 deg; back-out end (-26.3, 46.3) | Solo, Daryl, Blaser's Gambit, *Boomerang*, *Triple Tip*, *Garden Side*, *Cybugs*, *Primary* | the audience poses rotated 90 deg, not measured; has a Dashboard nudge | |
+| East helper | (36, 40) | Solo, Daryl, Blaser's Gambit, *Cybugs*, *Primary* | pass-through around the outside of the hive on the audience side | |
+| West helper | (-36, 40) | *Primary*, *Cybugs* (park path) | the same, rear side | |
+| Park via point | (-20, 44) | Daryl, Blaser's Gambit, *Boomerang*, *Triple Tip*, *Garden Side* | arriving from the rear side | |
+| Park, hive side | (22, 55.1), 90 deg (Solo, from the audience side) or 30 deg (via (-20, 44)) | Solo, Daryl, Blaser's Gambit | 4 in nearer the center in x and 2 in farther in y than (26, 53.1), the user, 2026-11-20 | |
+| Park, hive side, old | (26, 53.1), 90 deg | *Cybugs*, *Primary* | | |
+| Park, audience side | (40, 55.1), 90 deg | *Flower Side* | y 55.1 since 2026-11-21 | |
 | Plain park (Solo switch) | (51.1, 54.0), 180 deg | Solo with `FINAL_FLOWER_ENABLED` false | | |
 
 At y 55.1 the robot's front edge ends 6 in from the wall and about 6 in inside the loading zone (8 in and about 4 in at y 53.1).
@@ -61,7 +61,7 @@ All are *drive to pose* with different options.
 
 | Program | Leg power | Cross power | Pass-through settle |
 |---|---|---|---|
-| Solo, Daryl, Cybugs, Primary, Flower Side and Garden Side (both from 2026-11-21) | 0.85 | 1.0 | 0 s |
+| Solo, Daryl, Blaser's Gambit (and the deleted *Cybugs*, *Primary*, and from 2026-11-21 *Flower Side* and *Garden Side*) | 0.85 | 1.0 | 0 s |
 
 Blaser's Gambit runs its three long legs at 1.0 (`B_LONG_LEG_POWER`).
 
@@ -74,7 +74,9 @@ Aim at the cell (with the launch's aim trim), then launch one salvo and wait for
 - **A salvo is always launched**, whatever any count says. A count that under-reads must never throw a salvo away (the user, 2026-11-06: an auto never skips a salvo on an empty counter).
 - The leg before a launch ends at a heading that already includes the aim and the trim, so the aim step only fine-tunes.
 - **Each launch has one aim trim, which holds all of its allowance.** The far-cell extra of [aiming.md](aiming.md) is not applied in any auto (built 2026-11-17; before that the far-cell launches got the extra and a -8.0 deg trim, which worked against each other).
-- The pusher goes to the launch-ready position on the last leg to a launch spot and is dropped when the salvo starts (`Mechanisms.requestLaunchReady`, 141 deg).
+- The pusher goes to the launch-ready position on the last leg to a launch spot and is dropped when the salvo starts (`Mechanisms.requestLaunchReady`, 141 deg; from there the salvo turns 259 deg, not 400). The 90 deg lock (`preparePusherForLaunch`) has had no callers since 2026-12-07.
+- **How a launch is aimed.** `AimAtCell` turns the robot in place with the target lock's law until it is within 1.0 deg and turning slowly for 0.15 s, or 0.6 s have passed, then the drive stops (`AimAtCell.ALIGNED_DEG`, `HOLD_SEC`, `TIMEOUT_SEC`; a breakaway turn power of 0.14 breaks the stall short of the aim). Two aims exist: the **formula aim** (the bearing from the launcher's line to the cell; the preload of all three autos, from the start pose, where the grid only extrapolates) and the **grid aim** (`withGrid()`: the bearing plus the 2-D launch grid's aim residual at the pose the robot is really at; every other salvo: Solo's garden, flower and third salvos, Daryl's two later salvos, Blaser's Gambit's three later salvos). The AIM log line says `grid residual +x deg` or `formula aim`. The leg to a launch spot already ends at a heading that includes the grid residual and the trim, so the aim only fine-tunes. The far-cell extra of [aiming.md](aiming.md) is never applied (every call passes 0.0) and every trim is 0. The flywheel speed comes from the grid from Start in all three programs (the preload's speed from the grid, `Mechanisms.setLaunchGrid`).
+- **The wait-launch variant** (`DuoKit.aimWaitLaunch`, Daryl and Blaser's Gambit): aim at once, rest aimed, wait until a time since Start (`DuoKit.waitUntil`, which writes one `AUTO WAIT <label> until <t> s: waited <s> s (on time | the time had already passed)` line and no `AUTO TIMING` line), then launch at once. The aim is not repeated after the wait, so a robot pushed during the wait launches from where it was pushed to. The flywheel stays at speed and the pusher at launch-ready during the wait. Used by Blaser's Gambit's preload (until 7.0 s, formula aim) and Daryl's last salvo (until 23.8 s, grid aim).
 
 ### 2.3 Garden pickup
 
@@ -83,7 +85,7 @@ Aim at the cell (with the launch's aim trim), then launch one salvo and wait for
 3. **Square approach:** turn to heading 90 deg, 3 in off the rear wall.
 4. **Square on the wall:** the side wall, then the front wall ([motion.md](motion.md)).
 
-**In one leg.** Solo, with Boomerang and Triple Tip which are built on it (since 2026-11-19, `GARDEN_ONE_LEG`), and Garden Side and Blaser's Gambit (since 2026-11-21) run steps 1 and 2 as a single leg to the end of the pickup, (-59.8, 58.5) at 105 deg, the last 12.5 in at power 0.5, and limit the squaring to 0.8 s for the two walls together. Daryl, and the hidden Cybugs and Primary, run the four steps as listed, without the 0.8 s limit.
+**In one leg.** Solo (since 2026-11-19, `GARDEN_ONE_LEG`) and Blaser's Gambit (since 2026-11-21; `DuoKit.gardenLeg`), and the deleted *Boomerang* and *Triple Tip* (built on Solo) and *Garden Side*, run steps 1 and 2 as a single leg to the end of the pickup, (-59.8, 58.5) at 105 deg, the last 12.5 in at power 0.5, and limit the squaring to 0.8 s for the two walls together (Solo's squaring is on, `GARDEN_SQUARING`, with the push deeper into the corner off, `GARDEN_DEEPER_PUSH`). Daryl runs the four steps as listed, without the 0.8 s limit (its squaring took 1.34 s on 2026-11-21).
 
 ### 2.4 Flower gather
 
@@ -119,9 +121,10 @@ Poses are in section 1. **The heading asked for at a pass-through point** (blue 
 |---|---|---|
 | East helper | Solo, on the way to the audience launch spot | the heading of the launch spot that follows |
 | East helper | Solo, on the way to the final gather | 180 deg |
-| East helper | Daryl, Cybugs, Primary | 180 deg |
-| West helper | Primary | 180 deg |
-| West helper | Cybugs, Garden Side, on the way to the park | 90 deg, the park's |
+| East helper | Daryl, Blaser's Gambit, *Cybugs*, *Primary* | 180 deg |
+| West helper | *Primary* | 180 deg |
+| West helper | *Cybugs*, *Garden Side*, on the way to the park | 90 deg, the park's |
+| Park via point (-20, 44) | Daryl, Blaser's Gambit, *Boomerang*, *Triple Tip*, *Garden Side* | 30 deg, the park's |
 
 ## 3. What each piece costs, from the logs
 
@@ -145,20 +148,26 @@ Poses are in section 1. **The heading asked for at a pass-through point** (blue 
 | Park, hive-side corner (Solo) | 20 | 1.73 | 1.03 to 3.03 |
 | Park via point + park (from the rear side) | 7 + 3 | 1.11 + 1.24 | 1.07 to 1.49 |
 | Rear launch spot leg (Boomerang, Daryl) | 7 | 1.34 | 1.29 to 2.39 |
+| Wait until a time: Blaser's Gambit's preload (until 7.0 s) | 3 | 6.37 | 6.36 to 6.38 |
+| Wait until a time: Daryl's last salvo (until 23.8 s) | 1 | 6.86 | |
 
-**Programs' finish times** (the last timed step's end): Solo 26.7 to 29.7 s; Boomerang 26.8 to 28.5 s; Daryl (new finish) 26.4 and 27.0 s.
+The wait rows come from the `AUTO WAIT` lines, which `auto_piece_times.py` and `cycle_times.py` read since 2026-12-07 (before that the two tools read only `AUTO TIMING` lines and left every wait out: Daryl's step kinds added up to 19.9 s of its 27.0 s). Each wait is its own row, `wait: <label>` in the tool's output.
+
+**Programs' finish times** (the last timed step's end): Solo 26.7 to 29.7 s; Boomerang 26.8 to 28.5 s; Daryl 27.0 s (its one finished run with the new finish; the 26.4 s of the run at 10:59 on 2026-11-21 was the old finish); Blaser's Gambit never finished its actions (the 15:46 run's last step ended at 30.0 s).
+
+**Measured against the estimates of Daryl's finish** (the run of 2026-11-21 17:05, the only one that finished): the park via point 1.07 s and the park leg 1.22 s (2.29 s together, 3.2 s estimated), the last salvo 0.87 s (1.0 s estimated); the rule of [autos.md](autos.md) section 4 (28.0 s less their sum) would give 24.8 s against the 23.8 s in the code, which is unchanged.
 
 ## 4. Lessons, by piece
 
 **Drive legs**
 - A tight tolerance ran legs to their time caps because the drive stalls short of its target. Launch spots and pass-through points stay loose; the aim step after the leg does the fine work.
-- The drive gains were never tuned on this robot ([autos.md](autos.md) section 9), so every program depends on loose tolerances, time caps and, at a wall, physical squaring. The Drive Acceptance of 2026-11-19 passed with thin margins on strafe and turns.
+- The autos' legs run without the static friction term ([autos.md](autos.md) section 9; the Drive Acceptance of 2026-11-19 passed with the term on, with thin margins on strafe and turns; see [motion.md](motion.md)), so every program depends on loose tolerances, time caps and, at a wall, physical squaring.
 - A pose is 2 to 3 in off after a drive: choose a launch spot whose neighbours in the grid are good, not a spot at the edge of a good zone.
 
 **Launch**
 - In every Novi Qualifier run the preload salvo waited about 0.8 s for the flywheel to reach its band: plan about 2 s for the preload (section 3).
-- The aim trims of the autos are 0 on the grid. The -2.5 deg trims of Cybugs and Primary were the net of two older allowances (a -8.0 deg trim and the far-cell extra); they are the symptom of the odometry drift of [robot_design/chassis.md](../robot_design/chassis.md) and are not to be reused.
-- A wait before a salvo (`wait until`) is the way to coordinate with a partner: Flower Side 9.0 s (the partner's preload and the tip), Blaser's Gambit 7.0 s, Daryl's last salvo 23.8 s.
+- The aim trims of the autos are 0 on the grid. The -2.5 deg trims of the deleted Cybugs and Primary were the net of two older allowances (a -8.0 deg trim and the far-cell extra); they are the symptom of the odometry drift of [robot_design/chassis.md](../robot_design/chassis.md) and are not to be reused.
+- A wait before a salvo (`wait until`) is the way to coordinate with a partner: the deleted Flower Side 9.0 s (the partner's preload and the tip), Blaser's Gambit 7.0 s, Daryl's last salvo 23.8 s.
 
 **Garden**
 - Approach at 105 deg so the pollen along the wall are caught and not plowed ahead.
@@ -171,8 +180,8 @@ Poses are in section 1. **The heading asked for at a pass-through point** (blue 
 - Blue Wall flower poses are a rotation of the audience numbers and have been fine in 28 runs.
 
 **Park**
-- The park is the first thing to lose time: Solo was cut off by the 30 s in three of its six Novi matches. The park is tried even when little time is left, and the salvos come before it ([autos.md](autos.md) Blaser's Gambit). Daryl's last salvo is timed from 30 s less a buffer and the measured park.
-- A park from the rear side goes through (-20, 44) and ends at heading 30 deg, 2.5 s; from the audience side it is 1.7 s at 90 deg.
+- The park is the first thing to lose time: Solo was cut off by the 30 s in three of its six Novi matches. The park is tried even when little time is left, and the salvos come before it ([autos.md](autos.md) Blaser's Gambit). Daryl's last salvo is timed from 30 s less a 2 s buffer and an estimated park and salvo (3.2 s and 1.0 s; measured later: 2.29 s and 0.87 s, section 3), and the code still holds the estimate.
+- A park from the rear side goes through (-20, 44) and ends at heading 30 deg, about 2.3 s measured (1.1 + 1.2 s); from the audience side it is 1.7 s at 90 deg.
 
 **Collisions with a partner**
 - A robot cannot see its partner; Daryl lost its park to a collision with the partner in a Hartland match (Q10). Nothing in the programs was changed for it. Where two autos share a lane, coordinate by the clock (section 2.5).
@@ -181,7 +190,7 @@ Poses are in section 1. **The heading asked for at a pass-through point** (blue 
 
 | Name | Value |
 |---|---|
-| Rear-wall start y / audience-wall start y | 16.0 / 7.5 in |
+| Rear-wall start y / audience-wall start y | 16.0 / 7.5 in (`AutonSolo.START_Y_IN` and `DuoAutos.G_START_Y_IN` / `B_START_Y_IN`) |
 | Garden: pre-position / end / heading | (-59.8, 46.0) / (-59.8, 58.5) / 105 deg |
 | Garden pickup power limit (the two-leg form) | 0.35 |
 | Garden in one leg: slow zone / power / squaring limit | 12.5 in / 0.5 / 0.8 s |
@@ -199,20 +208,35 @@ Poses are in section 1. **The heading asked for at a pass-through point** (blue 
 | Daryl: last salvo not before (from 2026-11-21) | 23.8 s |
 | Daryl: rear launch spot / park via point / park heading (from 2026-11-21) | (-55.6, 26.2) / (-20, 44) / 30 deg |
 | Daryl: every aim trim | 0 deg (the grid's aim since 2026-11-20) |
-| Cybugs and Primary (both hidden): audience-cell trims | -2.5 deg |
-| Cybugs: wait before the last salvo / rear trim | 1.0 s / 0 deg |
-| Garden Side: second launch not before / last launch not before / jostle deadline | 19.3 s / 24.8 s / 20.0 s |
-| Flower Side: first launch not before / jostle deadline | 9.0 s / 18.0 s |
-| Primary: wall jostle / audience jostle deadlines | 12.0 s / 21.0 s |
-| Primary: garden latest start / audience flower latest start | 18.0 s / never skipped |
+| *Cybugs* and *Primary*: audience-cell trims | -2.5 deg (deleted 2026-12-07; value in the tag) |
+| *Cybugs*: wait before the last salvo / rear trim | 1.0 s / 0 deg (deleted 2026-12-07; value in the tag) |
+| *Garden Side*: second launch not before / last launch not before / jostle deadline | 19.3 s / 24.8 s / 20.0 s (deleted 2026-12-07; value in the tag) |
+| *Flower Side*: first launch not before / jostle deadline | 9.0 s / 18.0 s (deleted 2026-12-07; value in the tag) |
+| *Primary*: wall jostle / audience jostle deadlines | 12.0 s / 21.0 s (deleted 2026-12-07; value in the tag) |
+| *Primary*: garden latest start / audience flower latest start | 18.0 s / never skipped (deleted 2026-12-07; value in the tag) |
 
-The -2.5 deg trims, left only in the hidden Cybugs and Primary, are the net of two older allowances at the far cell from (50, 26.3): a -8.0 deg trim, added because launches kept landing left, and the far-cell extra, which turned the robot about 5.5 deg the other way at that spot. Both are symptoms of the odometry drift described in [robot_design/chassis.md](../robot_design/chassis.md). The aim is the same as before at the spot itself (checked with the robot's own aiming code: 0.01 deg), and up to about half a degree different when a leg ends 2.5 in nearer to or further from the cell, because the extra's angle depended on the distance. Built 2026-11-17. The -2.5 deg trims have not run since 2026-11-07, and the other autos aim their far-cell launches on the grid with trim 0 since 2026-11-19.
+**Solo's switches** (`AutonSolo`, Dashboard values; defaults read from the code on 2026-12-07):
+
+| Switch | Default | What it does |
+|---|---|---|
+| `FINAL_FLOWER_ENABLED` | true | the final gather of the Blue Wall flower and the hive-side park; false: the plain park at (51.1, 54.0, 180 deg) |
+| `THIRD_SALVO_ENABLED` | true | the third salvo from (56, 36) before the park; false: the park straight after the final gather and the jostle deadline 26.5 s |
+| `PRELOAD_GRID_SPEED` | true | the preload takes the grid's flywheel speed from Start (the aim stays the formula's) |
+| `GARDEN_ONE_LEG` | true | the garden in one leg; false: pre-position and slow pickup as two legs |
+| `GARDEN_SQUARING` | true | the squaring after the garden, limited to `GARDEN_SQUARING_MAX_SEC` 0.8 s |
+| `GARDEN_DEEPER_PUSH` | false | a further push into the garden corner after the pickup leg |
+| `FLOWER_JOSTLE_ENABLED` | true | the jostle at both flowers; false: a pause of `FLOWER_PAUSE_SEC` 1.5 s at the flower (the test of 2026-11-19) |
+| `RAMP_DEPLOY_DURING_LAUNCH` | false | deploy the ramp during the garden salvo instead of right after it |
+| `FLOWER_TURN_WHILE_BACKING` | false | turn to the launch spot while backing out of the audience flower; false: back out straight first (a turn at the flower caught the ramp on the stand, 2026-11-03) |
+| `PARK_VIA_POINT` | false | a point level with the launch spot before the plain park (only with `FINAL_FLOWER_ENABLED` false) |
+
+The -2.5 deg trims, left only in the Cybugs and Primary (deleted 2026-12-07; `D_GARDEN_TRIM_DEG` and `D_WALL_TRIM_DEG` in `DuoAutos` still hold -2.5 and nothing reads them), are the net of two older allowances at the far cell from (50, 26.3): a -8.0 deg trim, added because launches kept landing left, and the far-cell extra, which turned the robot about 5.5 deg the other way at that spot. Both are symptoms of the odometry drift described in [robot_design/chassis.md](../robot_design/chassis.md). The aim is the same as before at the spot itself (checked with the robot's own aiming code: 0.01 deg), and up to about half a degree different when a leg ends 2.5 in nearer to or further from the cell, because the extra's angle depended on the distance. Built 2026-11-17. The -2.5 deg trims have not run since 2026-11-07, and the other autos aim their far-cell launches on the grid with trim 0 since 2026-11-19.
 
 ## 6. Retired programs
 
-Cybugs and Primary were complete code, `@Disabled`, and were **deleted on 2026-12-07** (the user). The code is at the git tag `autos-before-delete-2026-12-07` (commit `aeb91f4`): `git show autos-before-delete-2026-12-07:TeamCode/src/main/java/org/firstinspires/ftc/teamcode/opmodes/AutonCybugs.java`. This section is what they knew. The `DuoAutos` values only they used (`P_AUD_LAUNCH`, `P_REAR_LAUNCH`, the Primary's trims, jostle deadlines and latest starts, and `C_*`) went with them; the P_ names the shown duo autos share (the leg powers and the east helper) stay, and `DuoKit` is unchanged.
+Cybugs and Primary were complete code, `@Disabled`, and were **deleted on 2026-12-07** (the user), with the other four programs of this section (6.3 to 6.6). The code is at the git tag `autos-before-delete-2026-12-07` (commit `aeb91f4`): `git show autos-before-delete-2026-12-07:TeamCode/src/main/java/org/firstinspires/ftc/teamcode/opmodes/AutonCybugs.java`. This section is what they knew. The `DuoAutos` values only they used (`P_AUD_LAUNCH`, `P_REAR_LAUNCH`, the Primary's trims, jostle deadlines and latest starts, and `C_*`) went with them; the P_ names the shown duo autos share (the leg powers and the east helper) stay, and `DuoKit` is unchanged.
 
-### 6.1 Cybugs (`AutonCybugs.java`, hidden)
+### 6.1 Cybugs (`AutonCybugs.java`, deleted 2026-12-07)
 
 The user's design of 2026-11-07, built from Daryl; rear-wall start (-63.4, 16, 0 deg). Daryl without the last flower, ending with the intake outward so nothing more is picked up.
 
@@ -246,7 +270,7 @@ Steps of the 18:33 run (24.8 s):
 - It waits 1.0 s before the last salvo so the flywheel can stay spinning at the start-wall spot.
 - The garden gathered in four steps in 3.4 s including the squaring; the one-leg form is 1.35 s + 0.82 s.
 
-### 6.2 Duo Primary (`AutonDuoPrimary.java`, hidden)
+### 6.2 Duo Primary (`AutonDuoPrimary.java`, deleted 2026-12-07)
 
 The user's design of 2026-11-06, the longest program; it does not fit in 30 s with every step.
 
@@ -317,7 +341,7 @@ The other half of the pair with the Garden Side: audience-wall start, every salv
 4. To the Solo launch spot, blue (56, 36), the ramp stowing during the turn and the pusher going to the launch-ready position; launch the flower pollen with the grid's speed and aim.
 5. Park in the audience-side corner, (40, 55.1, 90 deg), straight from the launch spot.
 
-Changed 2026-11-21 to follow Solo, Daryl and Triple Tip (built, not run; this program has never run on the robot). Before: the 90 deg pusher lock for the preload only, the flower salvo from (61.5, 7.5) at the start wall with the formula aim, legs at 0.6 power, the park at (40, 53.1) through the point (46, 32). The grid at the start pose is an estimate (4.0 in outside the measured spots: speed 1375); at (56, 36) it is measured (speed 1371, aim residual +3.9 deg).
+Changed 2026-11-21 to follow Solo, Daryl and Triple Tip (built, not run; this program has never run on the robot). Before: the 90 deg pusher lock for the preload only, the flower salvo from (61.5, 7.5) at the start wall with the formula aim, legs at 0.6 power, the park at (40, 53.1) through the point (46, 32). The grid at the start pose is an estimate (4.0 in outside the measured spots: speed 1375); at (56, 36) it was measured on the table of 2026-11-21 (speed 1371, aim residual +3.9 deg; 1415 and +3.9 deg on the table of 2026-12-07, which flags that corner seeded or estimated).
 
 **The first leg and the center line (accepted, the user, 2026-11-21: do not worry about clearance).** The start is at y 7.5 (the side of the robot 0.65 in from the field's center line) and the leg to the flower turns the robot 180 deg. With the turn spread evenly over the leg the footprint keeps 0.5 in on our side; if the robot turns before it has moved, a corner swings up to 2.7 in over the line.
 
@@ -332,11 +356,11 @@ Changed 2026-11-21 to follow Solo, Daryl and Triple Tip (built, not run; this pr
 
 ### 6.5 Boomerang (`AutonBoomerang.java`, deleted 2026-12-07)
 
-The one retired program that ran in matches. The user's design of 2026-11-21: Solo, but the last salvo into the other hive cell, then park. A three-line subclass of `AutonSolo` (the hook `lastSalvoIntoFirstCell()`); the branch it switched on in `AutonSolo` (the rear launch spot, the launch into the first cell, the park through the via point) and its own launch spot constants were removed with it. The Triple Tip's rear finish, which shares the rear launch spot and the park path, stays.
+The one retired program that ran in matches. The user's design of 2026-11-21: Solo, but the last salvo into the other hive cell, then park. A three-line subclass of `AutonSolo` (the hook `lastSalvoIntoFirstCell()`); the branch it switched on in `AutonSolo` (the rear launch spot, the launch into the first cell, the park through the via point) and its own launch spot constants were removed with it. The Triple Tip's rear finish, which shared the rear launch spot and the park path, was deleted the same day (section 6.6).
 
 **Auton - Boomerang** (2026-11-21, the user: Solo, but the last salvo into the other hive cell, then park; ran in five playoff matches at the Novi Qualifier) is the Solo program up to and including the Blue Wall flower's back-out at (-26.3, 46.3) (`AutonBoomerang extends AutonSolo`, the hook `lastSalvoIntoFirstCell()`; every number is the Solo's). Then, where the Solo drives 81 in back to (56, 36) for a third salvo into the audience cell:
 
-**Boomerang's launch spot from 2026-11-21 (the user: closer to the wall):** blue (-57.6, 26.2) / red (57.6, -26.2) (`AutonSolo.BOOMERANG_LAUNCH_X / Y`), 2 in nearer the rear wall than the Triple Tip's (-55.6, 26.2), which is unchanged. Inside the grid's measured zone: speed 1402 ticks/s, aim residual +11.1 deg, heading -9.4 deg (blue), 38.5 in from the cell, the robot's back corner 4.8 in from the wall. The user first asked for 4 in; (-59.6, 26.2) is outside the measured zone and leaves 2.8 in to the wall, under the launch leg's 3 in tolerance, so 2 in was chosen. Built, not run on the robot.
+**Boomerang's launch spot from 2026-11-21 (the user: closer to the wall):** blue (-57.6, 26.2) / red (57.6, -26.2) (`AutonSolo.BOOMERANG_LAUNCH_X / Y`), 2 in nearer the rear wall than the Triple Tip's (-55.6, 26.2), which is unchanged. Inside the grid's measured zone (table of 2026-11-21): speed 1402 ticks/s, aim residual +11.1 deg, heading -9.4 deg (blue), 38.5 in from the cell, the robot's back corner 4.8 in from the wall. The user first asked for 4 in; (-59.6, 26.2) is outside the measured zone and leaves 2.8 in to the wall, under the launch leg's 3 in tolerance, so 2 in was chosen. Built, not run on the robot.
 
 1. Set the target to the **rear** cell (the one the preload went into). Straight to the Boomerang's launch spot, blue (-57.6, 26.2) (37 in away; in its matches at the Novi Qualifier it was the Triple Tip's (-55.6, 26.2), 35 in away), the ramp stowing and the pusher going to launch-ready.
 2. Launch the Blue Wall flower's pollen at the rear cell with the grid's speed and aim (trim `REAR_AIM_TRIM_DEG`, 0).
@@ -385,8 +409,8 @@ The user's design of 2026-11-20; **never run on the robot**. A two-line subclass
 
 ## 7. Before deleting a program
 
-1. Tag the commit that still has it, so it can be read again (`git tag autos-before-delete-YYYY-MM-DD <commit>`, then push the tag). Done for Cybugs and Primary: `autos-before-delete-2026-12-07`.
+1. Tag the commit that still has it, so it can be read again (`git tag autos-before-delete-YYYY-MM-DD <commit>`, then push the tag). Done on 2026-12-07 for all six deleted programs: the tag `autos-before-delete-2026-12-07`.
 2. Check the program's section here has its sequence, places, costs and the lessons; check that nothing else in `TeamCode` calls it (`DuoAutos.P_*` and `DuoKit` are used by the shown programs).
 3. Remove its row from [autos.md](autos.md) and move its section to section 6 of this page if it still has something to say.
 
-Garden Side (section 6.3), Flower Side (section 6.4), Boomerang (section 6.5) and Triple Tip (section 6.6) were retired the same day. Four programs remain: Solo, Daryl, Blaser's Gambit and the shared pieces.
+Garden Side (section 6.3), Flower Side (section 6.4), Boomerang (section 6.5) and Triple Tip (section 6.6) were retired the same day. Three programs remain: Solo, Daryl and Blaser's Gambit (the last two share `DuoKit` and `DuoAutos`).

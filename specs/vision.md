@@ -20,7 +20,7 @@ What the code relies on, from Limelight's documentation (read 2026-12-03):
 
 | Fact | Consequence |
 |---|---|
-| 640 x 480, 90 frames a second, a picture of 54.5 x 42 deg, no lights of its own | the yellow threshold depends on the venue's light; exposure must be fixed, not automatic |
+| 640 x 480, 90 frames a second in the documentation (the camera in use delivers about 53 pictures a second: 50 to 62 fps in the six calibration logs of 2026-12-06, section 7.3), a picture of 54.5 x 42 deg, no lights of its own | the yellow threshold depends on the venue's light; exposure must be fixed, not automatic |
 | A **rolling shutter** | a picture taken while the robot moves is skewed: calibration samples are taken with the robot still |
 | A color pipeline reports each blob's angles from the picture's center: tx to the right, ty up, as **view-plane angles** (tx = atan(sideways / forward), ty = atan(up / forward)) | the geometry of section 3 |
 | The plain tx and ty are measured from the **crosshair**, which the web interface can move | the code uses the "no crosshair" angles, from the principal pixel |
@@ -68,9 +68,9 @@ On the picture's center line this is Limelight's own distance formula, d = (h2 -
 
 `PollenCameraFit`, pure maths, run on the robot at the end of a calibration and by the PC tool from the log.
 
-- **Input:** looks at ONE pollen whose field position is known: for each, the robot's pose and the picture angles the camera reported.
+- **Input:** looks at ONE pollen whose field position is known: for each, the robot's pose and the picture angles the camera reported. (The mount in use, section 2, was fitted on 2026-12-06 from the 01:36 run with THREE known pollen at once, residual 0.52 deg rms. The script that combined the three pollen is not in the repository, so that fit cannot be reproduced from it; `PollenCameraFit` takes one pollen's looks per call.)
 - **Fitted by default:** the camera's three angles, and the pollen's field position, held near where it was placed (an inch away counts like 0.25 deg of picture error, about 2 in of freedom).
-- **Kept fixed by default:** the lens position. A sideways lens offset and a sideways pollen offset look alike unless the pollen is seen from different directions; the plan's first look gives a second direction, but only weakly (the check: the two are 0.97 correlated).
+- **Kept fixed by default:** the lens position. A sideways lens offset and a sideways pollen offset look alike unless the pollen is seen from different directions; the plan's first look gives a second direction, but only weakly (the check: the two are 0.97 correlated). When the pollen is placed exactly, `PollenCameraFit.anglesAndLens()` fits the three angles and the lens position (left, height, forward) with the pollen held where it was placed, and the opmode logs the result as `CAL FIT LENS` (2026-12-06; the lens values are to be checked with a tape).
 - **Method:** least squares on the picture angles, Levenberg-Marquardt, numerical Jacobian. The result has every value with its standard error, the residual (rms and worst), and the two fitted values that are most alike.
 - **The sign of ty:** the fit is run with ty as given and with it negated; the better one is kept and reported.
 - **Refused:** fewer samples than needed, or a sample behind the camera.
@@ -114,7 +114,8 @@ With the assumed 25 deg tilt, 25 of the 30 looks have the pollen at least 4 deg 
 | Pollen / nectar diameter | 2.8 / 3.6 in |
 | Floor map switch / nectar too | on / off (pollen only) |
 | Floor map: with nectar on, pollen dwell / nectar pictures / give up | 400 ms / 2 / 300 ms |
-| Floor map: report every | 5 s |
+| Floor map: report every / most clusters of a kind in a report | 5 s / 20 (`REPORT_MAX_PER_KIND`) |
+| Floor map: log every picture / extra delay added to a picture's age | on (`LOG_FRAMES`, what the PC tool builds the map from) / 0 ms (`EXTRA_DELAY_MS`) |
 | Floor map: the map's own numbers | section 7.2 (`FloorMap.Settings`) |
 
 ## 6. What comes next
@@ -174,9 +175,9 @@ With the assumed 25 deg tilt, 25 of the 30 looks have the pollen at least 4 deg 
 | Line | Holds |
 |---|---|
 | `MAPSETUP name=value ...` | the camera's mount, the pipelines and ball diameters, every setting of the map |
-| `MAPF,...` | one picture, at most one per loop (the camera sends 53 a second, an auto loops about 45 to 50 times a second, so an auto's log about doubles in size): seq, pipeline, t since Start, the picture's age, the pose at the picture, the pose when read, the speed and turn rate, then each blob's tx, ty, size (millionths of the picture), pixel width and height |
+| `MAPF,...` | one picture, at most one per loop (the camera sends 53 a second, an auto loops about 45 to 50 times a second, so an auto's log about doubles in size): `MAPF,<seq>,<pipeline>,<t since Start>,<the picture's age ms>,<x>,<y>,<heading deg>` (the pose at the picture), `<x>,<y>,<heading deg>` (the pose when read), `<vx>,<vy>,<turn rate deg/s>`, then the number of blobs, then for each blob `<tx>,<ty>,<size in millionths of the picture>,<pixel width>,<pixel height>` |
 | `MAP <label> at <t> s \| ...` | a report in words, one line per kind: clusters, pictures used and not, blobs placed and dropped by reason, the share of the floor seen |
-| `MAPC,<label>,...` | one cluster of a report: kind, rank, C or u, x, y, elements, evidence, cells, length, width, axis, pictures, viewpoint spread, first seen, last sighted, last looked at, place |
+| `MAPC,<label>,...` | one cluster of a report: `MAPC,<label>,<t s>,<kind: pollen, red or blue>,<rank>,<C confirmed or u>,<x>,<y>,<elements>,<evidence>,<cells>,<length>,<width>,<axis deg>,<pictures>,<viewpoint spread>,<first seen s>,<last sighted s>,<last looked at s>,<place>` |
 | `FLOOR MAP ...` | on / off, done (pictures per kind, pipeline switches), errors |
 
 Reports are written every 5 s (`periodic`), when the auto's actions finish (`actions finished`) and when the opmode ends (`final`). The robot builds its map from each picture's numbers as the log line has them, so the PC tool gets the robot's own map from the log.
@@ -187,7 +188,7 @@ Reports are written every 5 s (`periodic`), when the auto's actions finish (`act
 
 ### 7.5 Checks
 
-- **Self test** (`map-log.cmd --selftest`), a made-up field and drive with the robot's pipeline timing, 0.2 to 0.3 deg of noise and a camera 0.3 deg off: a lone pollen within 2.5 in as one element; three touching pollen as one cluster of about three; a pollen that falls onto floor already seen empty; a pollen driven over is gone; a pollen taken while the robot looked away is gone after the next look; yellow 5 in above the floor gives only a "one viewpoint" cluster; the map from the log lines equals the map built directly.
+- **Self test** (`map-log.cmd --selftest`), a made-up field and drive with the robot's pipeline timing, 0.2 to 0.3 deg of noise and a camera 0.3 deg off: a lone pollen within 2.5 in as one element; three touching pollen as one cluster of about three; a pollen that falls onto floor already seen empty; a pollen driven over is gone; a pollen taken while the robot looked away is gone after the next look; yellow 5 in above the floor gives only a "one viewpoint" cluster; with the robot cycling the pipelines as it does with `NECTAR` on, a red nectar is in the red map within 2.5 in and the blue map is empty; the map from the log lines equals the map built directly; and a mount or setting value changed by name takes effect while an unknown name is reported.
 - **Real motion** (the turning and driving tests of the calibration runs of 2026-12-06 01:11 and 01:24, one pollen at (0, 48), 1552 pictures read the first time they reached the hub, speeds to 46 in/s, turns to 165 deg/s). Distance of the placed pollen from where the standing robot placed it, median / 9 in 10 within, and in brackets the same without the pose at the picture's time:
 
   | Robot | With the pose at the picture | Without |

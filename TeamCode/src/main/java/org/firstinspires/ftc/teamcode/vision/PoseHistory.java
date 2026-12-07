@@ -1,7 +1,7 @@
 package org.firstinspires.ftc.teamcode.vision;
 
 /**
- * THE ROBOT'S RECENT POSES (2026-12-06, the floor map; specs/vision.md section 7): a camera picture is about 58 ms old when the robot reads it, so the pose that belongs to it is the one the robot had
+ * THE ROBOT'S RECENT POSES (2026-12-06, the floor map; specs/vision.md section 7): a camera picture is about 57 ms old when the robot reads it, so the pose that belongs to it is the one the robot had
  * when the picture was TAKEN. This keeps the last poses with their times and gives the pose at an earlier moment, interpolated, with the speed and the turn rate there. Pure: no hardware, no SDK.
  */
 public final class PoseHistory {

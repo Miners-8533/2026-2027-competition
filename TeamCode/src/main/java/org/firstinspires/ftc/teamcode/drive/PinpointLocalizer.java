@@ -229,7 +229,7 @@ public final class PinpointLocalizer implements Localizer {
         }
     }
 
-    /** Push offsets, pod type and encoder directions from {@link #PARAMS} to the device. Bring-up opmodes call this to apply Dashboard edits. */
+    /** Push offsets, pod type and encoder directions from {@link #PARAMS} to the device. The reset-and-seed start calls this itself; no opmode calls it (it was for the bring-up opmodes that applied Dashboard edits, now deleted). */
     public void applyParams() {
         pinpoint.setOffsets(PARAMS.xOffsetMM, PARAMS.yOffsetMM, DistanceUnit.MM);
         pinpoint.setEncoderResolution(PARAMS.podType);

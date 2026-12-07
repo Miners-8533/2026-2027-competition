@@ -5,12 +5,12 @@ import com.acmerobotics.dashboard.config.Config;
 import org.firstinspires.ftc.teamcode.subsystems.HiveTarget;
 
 /**
- * Auto-launch (a prototype of the competition TeleOp, switched on and off by the operator's right bumper): while the target lock is on and the
+ * Auto-launch (the competition TeleOp's, switched on and off by the operator's right bumper, off at Start; the zone centers are also the Hive Dash's launch spots): while the target lock is on and the
  * robot is inside the LAUNCH ZONE of the cell it is locked on, the TeleOp stops the chassis (the driver's translation is ignored) and, once the lock
  * is ALIGNED and the robot has stopped, launches one salvo by itself. The zones keep the launch roughly straight on to the cell and not too close.
  *
- * A zone is a circle of ZONE_RADIUS_IN around a good launch spot for the cell, about 34 in out along the cell's axis (inside the launch map's flat part,
- * 32 to 42 in; the spots were 40 in out, 2 in from the wall, until 2026-11-06, when the user moved them to 8 in from the wall: x +-55.4 = 71 - 8 - 7.6, so a pollen on the floor by the wall
+ * A zone is a circle of ZONE_RADIUS_IN around a good launch spot for the cell, about 34 in out along the cell's axis (34.0 and 34.3 in; the flywheel speed there comes from the 2-D launch grid, and
+ * from the launch map's distance table only where the grid is off; the spots were 40 in out, 2 in from the wall, until 2026-11-06, when the user moved them to 8 in from the wall: x +-55.4 = 71 - 8 - 7.6, so a pollen on the floor by the wall
  * is not pinned and the dash can always reach its spot, and the routes no longer hug the wall past a flower) with the launcher's line on that axis: ROBOT_1's launcher sits 2.5 in right of the centerline, so the rear cell's spot is at
  * y = 12.75 + 2.5 = 15.25 (heading 0), and the audience cell's at y = 7.5 (heading 180): 12.75 - 2.5 less an allowance for the far cell (the 7.5 leaves 2.75; TargetLock.FAR_CELL_EXTRA_LEFT_IN is 3.0 in size). The red zones are the
  * blue ones turned 180 deg about the field center. Chosen 2026-11-03 from the marked launches of 2026-11-02; the audience zone is from the geometry
@@ -19,7 +19,7 @@ import org.firstinspires.ftc.teamcode.subsystems.HiveTarget;
 @Config
 public final class AutoLaunch {
 
-    /** Radius of every zone, inches (about 30 to 50 in from the cell, within about 14 deg of straight on). */
+    /** Radius of every zone, inches (the spots are about 34 in out, so the zone reaches from about 24 to 44 in from the cell, within about 14 deg of straight on). */
     public static double ZONE_RADIUS_IN = 10.0;
     /** The chassis counts as stopped below this speed, inches per second. */
     public static double MAX_SPEED_IN_PER_S = 4.0;

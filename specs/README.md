@@ -2,7 +2,7 @@
 
 What the team's robot software does and how it behaves, written so that it could be rebuilt from these pages without the source. Team 8533, BIOBUZZ season (2026-27).
 
-These pages describe the **`integration` branch as of 2026-11-23** (robot code at commit 64087f6). They were first written on 2026-11-17 and are kept up with the code; the last full pass against the code and the run logs, those of the Novi Qualifier of 2026-11-21 included, was on 2026-11-23. They cover the team's own code only, not the FTC SDK.
+These pages describe the **`integration` branch as of 2026-12-07** (robot code at commit a7e0477 and the audit fixes after it). They were first written on 2026-11-17 and are kept up with the code; the last full pass against the code and the run logs (the newest TeleOp log is from 2026-12-06, the newest auto log from 2026-12-01; the Novi Qualifier logs of 2026-11-21 included) was on 2026-12-07. Everything built on 2026-12-06 and 2026-12-07 is marked "built, not run" where the logs do not show it. They cover the team's own code only, not the FTC SDK.
 
 ## How to read them
 
@@ -25,7 +25,7 @@ Start with [architecture.md](architecture.md). It explains the layers, the contr
 | [dashes.md](dashes.md) | route planner, Hive Dash, Park Dash, grid routes |
 | [teleop.md](teleop.md) | the competition TeleOp: INIT, controls, automatic behavior, backup mode, the screen |
 | [autos.md](autos.md) | the autonomous programs, each as a sequence of pieces, with its status |
-| [auto-pieces.md](auto-pieces.md) | the catalog the autos are built from: places, pieces, what each costs, lessons, parameters, and what the retired programs (Cybugs, Primary) knew |
+| [auto-pieces.md](auto-pieces.md) | the catalog the autos are built from: places, pieces, what each costs, lessons, parameters, and what the six programs deleted on 2026-12-07 (Cybugs, Duo Primary, Duo Garden Side, Duo Flower Side, Boomerang, Triple Tip; tag `autos-before-delete-2026-12-07`) knew |
 | [support-opmodes.md](support-opmodes.md) | Pit Check, tuners, studies, build aids |
 | [logging.md](logging.md) | run log, settings dump, loop profiler, build stamp |
 | [tools.md](tools.md) | PC tools the robot code depends on |
@@ -93,16 +93,16 @@ Collected from the pages; each is explained where it arises.
 
 | Open point | Answer |
 |---|---|
-| The drive-to-pose gains have never been tuned on this robot | Target T2 ([motion.md](motion.md), [support-opmodes.md](support-opmodes.md)); needs a tuning session |
+| The drive-to-pose gains are the untuned first values. The Drive Acceptance passed on 2026-11-19 (ALL PASS) with the static friction term on; the autos' legs run WITHOUT the term (`DriveToPose.STICTION_ALL_LEGS` false) | Target T2 ([motion.md](motion.md)): stays open until the autos adopt the term. Not decided; switching it on changes every auto leg and needs robot runs. The acceptance and tuner opmodes were deleted on 2026-12-07 ([support-opmodes.md](support-opmodes.md) section 7) |
 | Odometry drift across the field was allowed for in four separate places | Target T1 ([aiming.md](aiming.md)): drift is accepted and trimmed by the operator. Mostly built 2026-11-17; the aims kept over a TeleOp restart have run |
 | Two element counts with different rules for "full" | Target T3 ([element-counting.md](element-counting.md)): the CS5 entry count is the count. Built and first run 2026-11-17; it undercounted, its levels changed 2026-11-18 and 2026-11-19. **CS5 is switched off in the code since 2026-11-20** (the user), so the robot had no held count and was never FULL; the Novi Qualifier was played that way. **2026-12-06: CS5 is dropped as a count** (it misses elements since the intake rework) and switched off (`EntryCounter.CS5_PRESENT` false); the slot count is the count again (`Mechanisms.COUNT_BY_ENTRIES` false; built, not run) |
-| The present dashes are too slow to use and cut clearances fine | Target T9 ([dashes.md](dashes.md)); the grid routes as smooth paths are switched on since 2026-11-18 and need their first robot run |
+| The present dashes are too slow to use and cut clearances fine | Target T9 ([dashes.md](dashes.md)); the grid routes as smooth paths are switched on since 2026-11-18 and have run on the robot (2026-11-18 21:44 and 2026-12-05 20:13: Hive Dashes reached the launch spot and launched; no Park Dash has been driven to its corner; none in a match) |
 | Several live settings are missing from the settings dump | Target T8 ([logging.md](logging.md)) |
-| The entry count ran low in its first robot runs; at the levels of 2026-11-19 it is right at 204 of 208 loads by replay, and those levels ran only in four Solo autos on the night of 2026-11-19 (not examined) before CS5 was switched off | needs CS5 switched on again and a run; the true number of each load comes from CS2 in every log ([element-counting.md](element-counting.md) section 2.7) |
+| The entry count ran low in its first robot runs; at the levels of 2026-11-19 it is right at 204 of 208 loads by replay, and those levels ran only in four Solo autos on the night of 2026-11-19 (not examined) before CS5 was switched off | **Reversed 2026-12-06:** CS5 is no longer the count (it misses elements since the intake rework of 2026-12-03) and is switched off; the slot count CS1 to CS4 is the count and FULL comes from the slot count (`FULL_BY_FIT`, built 2026-12-07, not run). The CS5 work stays in the code for a later decision ([element-counting.md](element-counting.md)); CS2 is a track sensor again, so the old "true number from CS2" is not available in logs after 2026-12-05 |
 | CS2 has been moved to the top of the feed ramp (2026-11-18). Nothing counts what a salvo launches yet | Target T11 ([element-counting.md](element-counting.md) section 6): CS2 has left the slot count and is recorded through every salvo (built 2026-11-18; recorded in the runs of 2026-11-18 and 19; **switched off in the code since 2026-11-20**). The counting rule waits on those recordings, and the cost of the fast reads during a salvo is not known. **Withdrawn 2026-12-05:** CS2 went back into the track and `LaunchSensor` was deleted |
-| The launch grid: both blue cells are measured (2026-11-18) and the grid was used in every match at the Novi Qualifier. Its no-shot zone begins about 34 in from the audience cell and the driver only learns of it on arrival: up to 17 blocked presses in a playoff match | not decided ([aiming.md](aiming.md) section 4.3) |
+| The launch grid: the rear cell is measured (2026-11-12, 2026-11-18 and, at the present launch angle, 2026-12-05); the audience cell has been the rear cell's mirror since 2026-12-07 (the user), and the table in the code is not regenerated yet (it waits for the next robot runs). The grid was used in every match at the Novi Qualifier. Its no-shot zone begins about 34 in from the audience cell and the driver only learns of it on arrival: up to 17 blocked presses in a playoff match | not decided ([aiming.md](aiming.md) section 4.3) |
 | A press of the driver's A just after a salvo has ended starts another salvo, whatever is held. At the Novi Qualifier that gave 5 to 15 second salvos a match, each holding the drive about 0.85 s; about half launched nothing | not decided ([teleop.md](teleop.md) section 5) |
-| A stale empty baseline on one slot sensor (CS3) kept the track from reading empty all day at the Novi Qualifier, so the pusher check after a salvo was skipped every time | the baseline was re-measured on 2026-11-21 (not run since). After any change to a sensor or the track, compare every sensor's empty reading with its stored baseline ([element-counting.md](element-counting.md) section 1.6) |
+| A stale empty baseline on one slot sensor (CS3) kept the track from reading empty all day at the Novi Qualifier, so the pusher check after a salvo was skipped every time | the baseline was re-measured on 2026-11-21 (the pusher check has run since: PUSHER CHECK OK in 30 logs of 2026-12-05 and 5 of 2026-12-06). After any change to a sensor or the track, compare every sensor's empty reading with its stored baseline ([element-counting.md](element-counting.md) section 1.6) |
 | The autos' start pose at the audience wall (Blaser's Gambit, and the deleted Flower Side, y = 7.5) is not on a tile seam, and the team lines the robot up on the tile marks | not decided ([autos.md](autos.md) section 9) |
 
 ## Gaps found by a rebuild
@@ -124,7 +124,7 @@ On 2026-11-17 the team's code was rebuilt from these pages and `robot_design/` a
 | The corner speed table: this page and the earlier design notes (`design/dash-planner-grid.md`, in the git history) gave different values | [dashes.md](dashes.md) section 5.1 | settled: this page's values are the code's |
 | The layout of the launch grid data | [aiming.md](aiming.md) section 4.1 | filled |
 | The `PROTOTYPE` and `DRAFT_1` chassis profiles; how the hub's ids are read | [drive.md](drive.md) section 1 | filled |
-| The controls of the support opmodes | [support-opmodes.md](support-opmodes.md) | filled. Six of them use the Back button, which the page's own rule forbade |
+| The controls of the support opmodes | [support-opmodes.md](support-opmodes.md) | filled. Seven of them use the Back button (three shown: Launch Grid Tuner, Mixed Salvo Test, Pit Check; four hidden); an earlier page rule forbade it, the match opmodes never use it, and nothing uses Start |
 | The 34 tests of Drive Characterization | [support-opmodes.md](support-opmodes.md) section 7 (Drive Characterization was deleted 2026-12-07) | filled |
 | When the pusher counts as not calibrated | [pusher.md](pusher.md) section 1 | filled |
 | The heading asked for at a pass-through point of an auto | [auto-pieces.md](auto-pieces.md) section 2.7 | filled |

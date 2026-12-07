@@ -77,8 +77,8 @@ public class ShotConsistencyTest extends LinearOpMode {
     public static double RAMP_PER_SEC = 1.0;
     /** In VOLTS mode the set power is the power at this battery voltage. */
     public static double REFERENCE_VOLTS = 12.0;
-    /** The usual blue start: against the rear wall facing the audience wall (the Launch Grid Tuner's). */
-    public static double START_X_IN = -63.4, START_Y_IN = 16.5, START_HEADING_DEG = 0.0;
+    /** The usual blue start: against the rear wall facing the audience wall (the Launch Grid Tuner's and the TeleOp's: y 16.0 since 2026-11-18; this opmode still had 16.5 until 2026-12-07). */
+    public static double START_X_IN = -63.4, START_Y_IN = 16.0, START_HEADING_DEG = 0.0;
     public static double LAUNCH_ALIGN_WAIT_SEC = 1.5;
     public static double RESEED_HOLD_SEC = 1.0;
     public static double TRIGGER_THRESHOLD = 0.3;

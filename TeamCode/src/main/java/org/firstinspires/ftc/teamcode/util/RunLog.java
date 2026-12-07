@@ -24,14 +24,15 @@ import java.util.concurrent.TimeUnit;
 
 /**
  * Log files of the recent runs, for looking at after the match (copy them off the hub with tools/logs/pull_logs.py, or
- * {@code adb pull /sdcard/FIRST/runlogs}). The last KEEP_RUNS runs of each kind (auto, teleop, pitcheck, bringup) are kept: the
+ * {@code adb pull /sdcard/FIRST/runlogs}). The last KEEP_RUNS runs of each kind (the enum Kind: auto, teleop, pitcheck, bringup, waypoints and drivetest;
+ * drivetest has no open() caller since the Drive Characterization opmode was deleted 2026-12-07) are kept: the
  * newest as {@code teleop.log}, the one before it as {@code teleop_prev.log}, then {@code teleop_prev2.log}, {@code teleop_prev3.log}
  * and so on. Starting an opmode shifts the files back by one, dropping the oldest, so the auto and the TeleOp never touch
  * each other's, and an opmode that crashes and is started again leaves the crash in {@code *_prev.log} and the rest of the run in
  * {@code *.log}. The only run that is discarded is one that was initialized and stopped without ever starting (and did not crash).
  *
  * Lines are text, one per line, the first field says what it is:
- *   #   a comment (opmode, date, how the previous run ended)
+ *   #   a comment (the first line: opmode, date, how the previous run ended; the second line: the build stamp, "# Build: commit ...")
  *   H   the column names of the S rows
  *   S   a sample: seconds since the log opened, average and worst loop time since the last sample (ms), battery
  *       volts (refreshed once a second), then the columns the opmode registered
@@ -240,7 +241,7 @@ public final class RunLog {
     }
 
     /**
-     * BURST: while on, a sample row is written on every loop instead of every sample period (the loop is about 25 ms against the 100 ms period, so about 4 times the rows).
+     * BURST: while on, a sample row is written on every loop instead of every sample period (the loop is about 20 to 45 ms against the 100 ms period, so 2 to 5 times the rows).
      * The mechanisms switch it on around a salvo, so a salvo's flywheel speed, pusher angle and element slots are logged at loop rate. Call from the opmode thread.
      */
     public static void setBurst(boolean on) {

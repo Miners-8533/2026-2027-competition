@@ -16,7 +16,7 @@ The launcher's line is parallel to the robot's forward axis but offset sideways 
 
 | Name | Value |
 |---|---|
-| Launcher offset | -2.5 in (2.5 in to the right) |
+| Launcher offset | -2.5 in (2.5 in to the right; the Launcher Offset Finder measured 2.2 in on 2026-11-03 and 2.5 was kept; the opmode was deleted 2026-12-07, `tools/logs/launcher_offset.py` still reads its logs) |
 | Far-cell extra | -3.0 in |
 | Angle offset | 0 deg |
 
@@ -61,7 +61,7 @@ The autos use the same law through *aim at a cell* ([motion.md](motion.md)), wit
 
 - Each cell has a **launch zone**: a circle of radius 10 in around its launch spot ([field.md](field.md)).
 - The zone answers two questions: how far a point is from its center, and whether a point is inside.
-- The spots keep the launch roughly straight on to the cell (within about 14 deg) and in the flat part of the launch map (about 34 in out).
+- The spots keep the launch roughly straight on to the cell (within about 14 deg), about 34 in out (34.0 and 34.3 in), so the zone reaches from about 24 to 44 in from the cell. The flywheel speed there comes from the launch grid (section 4); the launch map's distance table is only the fallback ([flywheel.md](flywheel.md) section 5).
 
 The behavior built on the zones is the TeleOp's ([teleop.md](teleop.md)): inside the zone of the locked cell the chassis is held; once the lock is aligned and the robot has stopped, one salvo is launched; if that has not happened within a time limit, the driver gets the robot back.
 
@@ -76,18 +76,20 @@ The behavior built on the zones is the TeleOp's ([teleop.md](teleop.md)): inside
 
 **Purpose.** Replace "speed from distance, aim from a formula" with measured values per field position, because the best aim and speed vary with where the robot stands, not only how far it is.
 
-**Status:** built after Hartland; both blue cells were measured on 2026-11-18 (section 4.1). The TeleOp always uses it, from Start, where it has data (section 4.5; changed 2026-11-18). The shown autos take their flywheel speed from it and, at their launch spots, the aim (2026-11-19 to 21; section 4.5). Used in every match at the Novi Qualifier of 2026-11-21.
+**Status:** built after Hartland; both blue cells were measured on 2026-11-18, the near cell again at the present launch angle on 2026-12-05, and the far cell has been the near cell's mirror since 2026-12-07 (section 4.1). The TeleOp always uses it, from Start, where it has data (section 4.5; changed 2026-11-18). The shown autos take their flywheel speed from it and, at their launch spots, the aim (2026-11-19 to 21; section 4.5). Used in every match at the Novi Qualifier of 2026-11-21.
 
 ### 4.1 Data
 
 For each measured spot: where the robot actually stood, the flywheel speed that scored, the **aim residual** (the heading that scored minus the bearing to the cell's center), and whether a shot was possible at all.
 
-- Both blue cells are measured (2026-11-18): the near cell, `BLUE_REAR`, with 30 spots, and the far cell, `BLUE_AUDIENCE`, with 29, each from its own tuning runs. Before that the audience cell was a seed (the rear cell mirrored about x = 0, keeping the ball's path); the generator still builds the seed when it has no audience data.
+- **The near cell, `BLUE_REAR`,** is measured: 30 spots (23 good, 7 no shot) from the tuner runs of 2026-11-12, 2026-11-18 and 2026-12-05. The launch angle changed on 2026-12-04 (`ANGLE_CHANGE_DATE` in `make_table.py`), so the 2026-12-05 run is the data at the present angle; the spots still at the old angle (20 and 23) hold their old speed plus a shift fitted from the spots measured both before and after (a straight line of the shift against the distance to the cell, kept between 0 and the largest shift seen) and are flagged estimated. Aim residuals are not shifted. The table maker also applies two rulings of 2026-12-05 (the user): `USER_NO_SHOT` (BLUE_REAR spot 10 is a no shot although no salvo was fired) and `USER_SHOOTABLE` (BLUE_REAR spot 16 can be shot from although the data holds an old no-shot row: the row is dropped and the spot is estimated from its neighbours).
+- **The far cell, `BLUE_AUDIENCE`,** is the MIRROR of the near cell about x = 0 (2026-12-07, the user: the cells are mirrors, so no far-cell sweep is run; `AUDIENCE_MIRROR` in `make_table.py`). The ball's path is kept: the flown launch line crosses the opening face at some y, and the mirrored robot aims its launcher line at that point of the mirrored face. The audience data of 2026-11-18 is at the old angle and is not used. A spot measured on the audience side after the angle change replaces the mirrored spots within 8 in of it and prints a `MIRROR CHECK` line (how far the mirror was from it). The table is flagged seeded (`LaunchGridData.BLUE_AUDIENCE_SEEDED` true). **The table in the code has not been regenerated yet** (it waits for the next robot runs, [tools.md](tools.md) section 5): `LaunchGridData.java` still holds the 2026-11-18 audience measurements, their speeds seeded with the fitted shift and flagged estimated (21 of 29 spots), with `BLUE_AUDIENCE_SEEDED` false. Before 2026-11-18 the audience cell was a seed of the same kind.
 - The red cells are the blue data rotated 180 degrees: red audience from the blue rear, red rear from the blue audience.
-- Spots the tuner would have visited but nobody measured (near the walls) are **estimated** from their nearest measured neighbours and flagged.
+- Spots the tuner would have visited but nobody measured (near the walls) are **estimated** from their nearest measured neighbours and flagged. In the data, `estimated` = 1 therefore means an estimate from neighbours OR an old-angle speed seeded with a shift (the aim residual of such a spot is measured).
 - The table is generated source, produced by a PC tool from the tuning run's log. It must not be edited by hand.
 - **Layout of the generated table:** one table per measured blue cell (the rear and the audience), one row per spot, holding x, y, the speed in ticks/s, the aim residual in degrees, shot possible (1 or 0) and estimated (1 or 0); and a list of triangles, each three row numbers, so that the robot does not work out the triangles itself.
 - The measured spots themselves are in `tools/launchgrid/data/`. They are data and are not on these pages.
+- **The grid's speeds are POLLEN speeds.** A nectar load adds `Mechanisms.NECTAR_SPEED_DELTA` (100 ticks/s, [flywheel.md](flywheel.md) section 4) to the speed the grid gives. The tuner's CSVs have nectar columns; `make_table.py` does not use them.
 
 Because the residual is relative to the bearing, the grid's aim does not depend on the launcher offset or the far-cell extra of section 1; they are already in the data.
 
@@ -103,6 +105,8 @@ Given a cell and a position, the answer is a speed, a residual and a **zone**:
 | No data | the cell has no data at all | none |
 
 There is **no fallback to the formula** while the grid is on: wherever the grid has values, they are used.
+
+**What a lookup returns** (`LaunchGridMap.Result`): the zone, the speed, the residual, and four more things: `seeded` (the cell's table is the mirror, `BLUE_AUDIENCE_SEEDED`), `rotated` (the answer is for a red cell, from the blue data turned 180 degrees), `estimated` (the answer rests on an estimated spot, an old-angle seeded speed, or was held from the outline) and a `note` (for example "6.3 in outside the spots, nearest edge held"). The log line of a launch request prints them.
 
 ### 4.3 Use
 
@@ -122,11 +126,11 @@ The spot generator (used by the tuning opmode) keeps a lattice point for a cell 
 3. the shot is within 75 deg of the opening's normal;
 4. the robot, turned to its aim heading there, overlaps no hive support or flower stand (with the route planner's margin) and fits inside the walls less 3 in.
 
-A point that fails only on a wall is slid toward the field center, up to 8 in: on each axis it is moved by as much as the robot's rectangle is over the limit, and that is repeated until it fits. The lattice is centered on the field with a 12 in pitch, giving about 30 spots per cell, visited as a serpentine sweep. From 2026-12-04 the tuner's default sweep visits 20 of them per cell, with two extra spots for the audience cell ([support-opmodes.md](support-opmodes.md) section 2.2).
+A point that fails only on a wall is slid toward the field center, up to 8 in: on each axis it is moved by as much as the robot's rectangle is over the limit, and that is repeated until it fits. The lattice is centered on the field with a 12 in pitch, giving about 30 spots per cell, visited as a serpentine sweep. Since 2026-12-07 the tuner's default sweep visits only the spots with no measurement at the present launch angle: `NEAR_SPOTS` = 16, 20, 23, 25, 27, 29 for the rear cell, and `FAR_SPOTS` = 23 for the audience cell (spot 23 at (57.2, 35.9), 1.2 in from Solo's launch spot (56, 36): one check of the mirror), with no extra spots ([support-opmodes.md](support-opmodes.md) section 2.2; before that the sweep visited 20 spots per cell with two extras for the audience cell).
 
 ### 4.5 The grid is the launch method of the TeleOp (2026-11-18) and of the shown autos (2026-11-19 to 21); used at the Novi Qualifier
 
-The competition TeleOp always takes the flywheel speed and the aim from the 2-D launch grid (sections 4.1 to 4.3), from Start; there is no choice at INIT and no control during a run. Where the grid has no data for the spot (and in backup mode, with a fixed distance, or when it has no speed), the speed is the launch map's by distance ([flywheel.md](flywheel.md)) and the aim is the aim heading of section 1. **The autos** (2026-11-19 to 21; [autos.md](autos.md)). The mechanisms are told to use the grid from Start (`Mechanisms.setLaunchGrid`), so the flywheel speed is the grid's for where the robot stands, the preload included (at the start wall that value is extrapolated). At a launch spot the aim is the grid's as well (*aim at a cell* with the grid: the bearing plus the residual, plus the program's trim); the preload from the start pose keeps the formula aim. A spot for which the grid has no values falls back to the launch map and the formula aim. The hidden programs Cybugs and Primary (deleted 2026-12-07) kept the launch map and their own aim.
+The competition TeleOp always takes the flywheel speed and the aim from the 2-D launch grid (sections 4.1 to 4.3), from Start; there is no choice at INIT and no control during a run. Where the grid has no data for the spot (and in backup mode, with a fixed distance, or when it has no speed), the speed is the launch map's by distance ([flywheel.md](flywheel.md)) and the aim is the aim heading of section 1. **The autos** (2026-11-19 to 21; [autos.md](autos.md)). The mechanisms are told to use the grid from Start (`Mechanisms.setLaunchGrid`), so the flywheel speed is the grid's for where the robot stands, the preload included (at the start wall that value is extrapolated). At a launch spot the aim is the grid's as well (*aim at a cell* with the grid: the bearing plus the residual, plus the program's trim); the preload from the start pose keeps the formula aim. A spot for which the grid has no values falls back to the launch map and the formula aim. The Cybugs and Primary autos (deleted 2026-12-07; the tag `autos-before-delete-2026-12-07` has them) kept the launch map and their own aim; the three autos that remain all use the grid.
 
 A third method, the launch equation (two curves fitted to the grid's spots), was built and deleted on 2026-11-18 as the wrong approach; so was the choice of method at INIT (gamepad 1 Y) and the operator's left bumper + A cycle. They are in the git history (commit 0c481e0).
 
@@ -136,7 +140,7 @@ Not in the code. See "As built and target" in the [README](README.md).
 
 ### 5.1 The weakness
 
-The pose drifts as the robot travels away from where it was seeded. Measured with the Launcher Offset Finder on 2026-11-03: about 3 percent of the distance, roughly 4 in sideways after crossing the field, following the start wall.
+The pose drifts as the robot travels away from where it was seeded. Measured with the Launcher Offset Finder on 2026-11-03 (the opmode was deleted 2026-12-07; its logs are still read by `tools/logs/launcher_offset.py`): about 3 percent of the distance, roughly 4 in sideways after crossing the field, following the start wall.
 
 The code allows for it in four places that do not know of each other:
 
@@ -144,7 +148,7 @@ The code allows for it in four places that do not know of each other:
 |---|---|---|
 | Far-cell extra | the aim heading (section 1) | -3.0 in sideways when aiming at the far cell |
 | The far cell's launch spot | a typed-in field position ([field.md](field.md)) | y = 7.5, where the launcher offset alone gives 10.25 |
-| The autos' aim trims | Solo, Daryl, Cybugs, Primary (the last two deleted 2026-12-07; [autos.md](autos.md)) | -8.0 deg at the audience launch spot, **added to** the far-cell extra |
+| The autos' aim trims | before 2026-11-17: Solo, Daryl, Cybugs, Primary ([autos.md](autos.md)); today every launch of Solo, Daryl and Blaser's Gambit carries a trim of 0 deg on the grid (`GARDEN_AIM_TRIM_DEG`, `FLOWER_AIM_TRIM_DEG`, `THIRD_AIM_TRIM_DEG`, `D_GRID_TRIM_DEG`, `D_REAR_TRIM_DEG`, `D_PRELOAD_TRIM_DEG`, `B_*_TRIM_DEG` all 0.0; the preload of Solo has none) | -8.0 deg at the audience launch spot, **added to** the far-cell extra; -2.5 deg after 2026-11-17 for the formula aim. The grid's residual replaced both (2026-11-19). Cybugs and Primary (deleted 2026-12-07) kept -2.5 / -8.0; `D_GARDEN_TRIM_DEG` and `D_WALL_TRIM_DEG` still hold -2.5 in `DuoAutos` and nothing reads them |
 | The operator's remembered aim | the TeleOp ([teleop.md](teleop.md)) | 3 deg per report, up to 10 deg either way per cell |
 
 Two of these work against each other. By the formula of section 1, at the autos' audience launch spot the far-cell extra turns the robot about 5.5 deg to the left and the trim turns it 8 deg to the right, a net of about 2.5 deg right. The TeleOp marks asked for an allowance in one direction and the auto launches for the other, which is itself evidence that the drift depends on the path driven.
@@ -184,7 +188,7 @@ Decided the same day:
 
 - **The far cell's launch spot is worked out, not stored.** A launch spot is where the robot stands square to the wall with the launcher's line through the cell: the cell's y, shifted by the launcher offset and by the starting allowance. For the blue audience cell that is 12.75 - 2.5 - 3.0 = 7.25. In the code the spot is its own stored number, 7.5, set when the allowance was a little different, and the far-cell extra is another. Change the extra and the lock aims with the new value while the Hive Dash and the auto-launch zone still send the robot to the old spot, where it then has to stand slightly turned. With today's values the two differ by 0.25 in, which is under half a degree and harmless. The target removes the second number so they cannot drift apart: change the allowance and the spot and its zone move with it.
 - **Where the worked-out spot lives: a proposal, for the team to confirm.** The layers of target T5 ([architecture.md](architecture.md) section 2.1) let the field model use nothing but `math`, and keep the dashes from using the aiming code. But the spot is worked out from the launcher offset and the allowance, which are aiming values. The rebuild of 2026-11-17 settled it this way: the field model holds how far out a spot stands (55.4 in) and the rule; the aiming code supplies the sideways offset and gives out the spot; the opmode hands the spot, and the aim from it, to the dashes.
-- **Built 2026-11-17:** the remembered aims are saved with the pose hand-over ([teleop.md](teleop.md) section 5.1; 20 TeleOp starts continued them, 2026-11-17 to 2026-12-01, two with values that were not zero, 2026-11-19 19:15 and 2026-12-01 20:23); the match screen shows both cells' aim trims ([teleop.md](teleop.md) section 11; in every TeleOp build since, the logs do not show the screen); each auto launch has one trim and no far-cell extra ([auto-pieces.md](auto-pieces.md) section 5; in every auto run since 2026-11-19: all 113 aims in the auto logs to 2026-12-01 have one trim, 0 deg, 82 on the launch grid and 31 by the formula for the preload). The -2.5 deg trim that replaced the -8.0 has not run: no auto ran between 2026-11-07 and 2026-11-19, the far-cell launches aim on the grid with trim 0 since then, and -2.5 was left only in the hidden Cybugs and Primary, which last ran on 2026-11-07 and were deleted on 2026-12-07.
+- **Built 2026-11-17:** the remembered aims are saved with the pose hand-over ([teleop.md](teleop.md) section 5.1; 20 TeleOp starts continued them, 2026-11-17 to 2026-12-01, two with values that were not zero, 2026-11-19 19:15 and 2026-12-01 20:23); the match screen shows both cells' aim trims ([teleop.md](teleop.md) section 11; in every TeleOp build since, the logs do not show the screen); each auto launch has one trim and no far-cell extra ([auto-pieces.md](auto-pieces.md) section 5; in every auto run since 2026-11-19: all 113 aims in the auto logs to 2026-12-01 have one trim, 0 deg, 82 on the launch grid and 31 by the formula for the preload). The -2.5 deg trim that replaced the -8.0 has not run: no auto ran between 2026-11-07 and 2026-11-19, the far-cell launches aim on the grid with trim 0 since then, and -2.5 was left only in Cybugs and Primary (Primary last ran on 2026-11-06, Cybugs on 2026-11-07; both were deleted on 2026-12-07) and in two `DuoAutos` values that nothing reads.
 - **After each event** the log tools report, per match and per cell, the remembered aim the operator ended on. A value that repeats becomes the next starting allowance. This is how the fixed part follows what actually happened without anyone guessing.
 
 **The accepted drift is a number: 4 in.** Features that use a position without aiming are checked against it:

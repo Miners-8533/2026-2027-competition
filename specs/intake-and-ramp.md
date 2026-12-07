@@ -50,4 +50,4 @@ Hardware: [robot_design/mechanisms.md](../robot_design/mechanisms.md).
 | Clear distance | 24 in (a placeholder; the real ramp reach was never measured) |
 | Flower centers used by the check | (-68.45, -23.4), (-23.4, 68.45), (23.4, -68.45), (68.45, 23.4): the route planner's values since 2026-11-17 ([field.md](field.md); the manual's figures, 68.6 and 24.0, before) |
 
-These flower centers were read from the manual's figures and differ by a fraction of an inch from the CAD values the route planner uses ([field.md](field.md)).
+Until 2026-11-17 these centers were read from the manual's figures (68.6 and 24.0), which differ by a fraction of an inch from the CAD values. Since then `Ramp` reads the route planner's constants (`HiveRoute.FLOWER_NORMAL_IN` 68.45 and `FLOWER_OFFSET_IN` 23.4), so the field has one definition of them ([field.md](field.md)).

@@ -13,8 +13,8 @@ import java.util.Locale;
  * THE VALLEY RULE (2026-11-14, from the 14:16 TeleOp): an element passing the sensor is a bump that comes back DOWN TO THE EMPTY LEVEL before the next one: in the 14:16 run's 16 real entries the
  * valley before the peak was between 2 counts below and 2 above the empty level, and in the hand-fed study run (31 elements) at most 3 above. Once the driver had picked up too many elements and stopped with
  * them parked in front of the sensor, the proximity sat 6 to 7 counts above empty with wiggles of +6 to +15 on top (the intake jostling them): the 16 peaks there had valleys 4 to 8 above empty and 14 of them
- * were counted as elements. A peak whose valley is more than `valleyMax` counts above the empty level is REJECTED (counted in {@link #rejected()}, not offered to the grouper). The empty level is the median of
- * the first `baselineSec` (keep the intake clear then) and can only be LOWERED afterwards: when the last 2 s were quiet (a range of at most 4 counts) and their median is more than 1 count under the level (so a
+ * were counted as elements. A peak whose valley is more than `valleyMax` counts above the empty level is REJECTED (counted in {@link #rejected()}, not offered to the grouper). The empty level is the 90th percentile of
+ * the first `baselineSec` on the proximity (the median when counting by color; keep the intake clear then) and can only be LOWERED afterwards: when the last 2 s were quiet (a range of at most 4 counts) and their median is more than 1 count under the level (so a
  * high start is corrected, and an object parked in front can never raise it).
  */
 public final class EntryPipeline {

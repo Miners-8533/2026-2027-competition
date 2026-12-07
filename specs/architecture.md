@@ -20,16 +20,19 @@ features     target lock · auto-launch zones · hold position · Hive Dash · P
 actions      action framework · drive to pose · aim at a cell · square on a wall · jostle
    │
 mechanisms   coordinator ── intake · flywheel (+ position servo) · pusher (+ check) · ramp
+   │                        feed wheel · beam break (+ its reader thread) · pollen camera
    │                        slot count (CS1 to CS4) · entry count (CS5) · launch map
+   │                        load tracker · load keeper · mixed salvo · floor mapper
    │
 drive base   mecanum drive · localizer (Pinpoint) · pose hand-over · chassis profile · wheel check
    │
-foundation   math (pose, vector, rotation) · PID · run log · loop profiler · settings dump
+foundation   math (pose, vector, rotation) · clock · run log · loop profiler · settings dump
+             (the PID controller lives in motion, see T5; `vision` is pure maths beside this layer)
 ```
 
-**Packages.** `math`, `motion` (actions and closed-loop moves), `drive` (drive base and the features that plan or aim), `subsystems` (mechanisms and counts), `opmodes`, `util` (logging and profiling), `vision` (the pollen camera's geometry and calibration: a prototype, pure maths, [vision.md](vision.md)).
+**Packages.** `math`, `motion` (actions and closed-loop moves), `drive` (drive base and the features that plan or aim), `subsystems` (mechanisms and counts), `opmodes`, `util` (logging and profiling), `vision` (the pollen camera's geometry and calibration, and the floor map: `PollenCameraModel`, `PollenCameraFit`, `PollenCalibrationPlan`, `FloorMap`, `FloorMaps`, `FloorFrame`, `PoseHistory`; a prototype, pure maths, [vision.md](vision.md)). The camera wrapper and the floor mapper that talk to the device are in `subsystems`.
 
-**Dependencies as they are.** Only `math` is independent. `drive`, `motion`, `subsystems` and `util` refer to each other: the hive cell positions live with the mechanisms but are used by the aiming code; actions use both the drive and the mechanisms; the settings dump lists classes from every package including two opmodes. The diagram is the intended reading order, not an enforced rule.
+**Dependencies as they are.** `math` and `vision` are independent (they import nothing from the team's other packages). `drive`, `motion`, `subsystems` and `util` refer to each other: the hive cell positions live with the mechanisms but are used by the aiming code; actions use both the drive and the mechanisms; the settings dump lists classes from `drive`, `motion`, `subsystems` and `opmodes`, including four opmodes (`AutonSolo`, `DuoAutos`, `TeleOpCompetition` and the bring-up `PollenCameraCalibration`). The diagram is the intended reading order, not an enforced rule.
 
 ### 2.1 Target T5: packages in layers
 
@@ -54,6 +57,7 @@ foundation   math (pose, vector, rotation) · PID · run log · loop profiler ·
 | `util` | run log, loop profiler, settings dump (which discovers its classes, T8) | nothing |
 | `field` | the field model (T7): frame, walls, hive cells and supports, flowers, zones, start poses, launch spots, park corners, route points | `math` |
 | `robot` | the chassis profile: which robot, its device names, its dimensions | `math` |
+| `vision` | the pollen camera's geometry, calibration fit and plan, the floor map and the pose history (as built today: pure maths, no imports from the team's other packages) | `math` |
 | `actions` | the action framework: action, sequence, parallel, wait, instant | `util` |
 | `drive` | mecanum drive, localizer, pose hand-over, wheel check | `math`, `util`, `robot` |
 | `aiming` | aim heading, target lock, auto-launch zones, launch grid | `math`, `util`, `field` |
@@ -71,10 +75,15 @@ foundation   math (pose, vector, rotation) · PID · run log · loop profiler ·
 | [motion.md](motion.md) | actions and closed-loop moves, hold position |
 | [intake-and-ramp.md](intake-and-ramp.md), [flywheel.md](flywheel.md), [pusher.md](pusher.md) | the actuators |
 | [element-counting.md](element-counting.md) | the two counts |
+| [load.md](load.md) | what the robot holds: kinds, order, full by fit, the load keeper |
 | [mechanisms.md](mechanisms.md) | the coordinator and its cross-actuator rules |
+| [mixed-launch-study.md](mixed-launch-study.md) | launching a mixed load of pollen and nectar |
 | [aiming.md](aiming.md) | target lock, launch zones, launch grid |
 | [dashes.md](dashes.md) | route planning, Hive Dash, Park Dash, grid routes |
+| [vision.md](vision.md) | the pollen camera and the floor map (a prototype) |
 | [teleop.md](teleop.md), [autos.md](autos.md), [support-opmodes.md](support-opmodes.md) | the opmodes |
+| [auto-pieces.md](auto-pieces.md) | the catalog the autos are made of, and the deleted programs |
+| [idea-queue.md](idea-queue.md) | ideas kept but not built |
 | [logging.md](logging.md), [tools.md](tools.md) | logs, profiling, PC tools |
 
 ## 3. The control loop
@@ -136,7 +145,7 @@ The team's words are pusher, ramp, launch, launcher, launch map, salvo, hive cel
 
 ### 4.7 Operator interface rules
 
-- Start and Back are never bound (the Driver Station uses Start to assign gamepads). This holds for the match opmodes; six support opmodes use Back ([support-opmodes.md](support-opmodes.md)).
+- Start and Back are never bound (the Driver Station uses Start to assign gamepads). This holds for the match opmodes; seven support opmodes use Back, three of them shown (Launch Grid Tuner, Mixed Salvo Test, Pit Check; the other four are hidden: [support-opmodes.md](support-opmodes.md)). Nothing uses Start.
 - The driver's stick buttons are never bound (too easy to press by accident).
 - Risky actions need a second button held, and some need a one-second hold.
 - The controllers have no rumble: every signal to the drivers goes on the screen.
@@ -157,7 +166,7 @@ Five things are kept in memory for as long as the robot app runs, so that the Te
 |---|---|---|
 | Saved pose, alliance and its time | autos at their end; the TeleOp every loop | the TeleOp's INIT, if fresh |
 | The operator's remembered aims (built 2026-11-17; run: 20 restarted TeleOps continued with them) | the TeleOp, every loop; an auto drops them | a TeleOp that adopts the device's pose |
-| CS5 held count and its time (built 2026-11-17; in use from that evening to 2026-11-20, while CS5 was on; nothing is saved with CS5 off) | the autos and the TeleOp, every loop | the TeleOp's INIT, if fresh |
+| CS5 held count and its time (built 2026-11-17; in use from that evening to 2026-11-20, while CS5 was on; nothing is saved with CS5 off. While CS5 was on again, 2026-12-03 to 12-06, the five TeleOps of 2026-12-05 and the one of 2026-12-06 all started at 0: no count had been saved, so no carried count was ever seen then) | the autos and the TeleOp, every loop | the TeleOp's INIT, if fresh |
 | Pusher zero, and whether it has been verified | every opmode that builds the pusher; the pusher check | a TeleOp that continues from an auto |
 | Tunable values as edited in the Dashboard | the Dashboard | every opmode |
 
@@ -169,8 +178,11 @@ The Pinpoint keeps its own pose in the device for as long as it is powered, whic
 |---|---|
 | The opmode thread | everything, unless listed below |
 | Run log writer | writes queued lines to the file and flushes once a second |
-| CS5 entry counter | samples CS5 every 25 ms and runs the counting rule; starts with the first mechanisms update, stops when updates stop |
-| CS5 reader in the Intake Count Study (was the CS Pass Study) | that study only |
+| CS5 entry counter | samples CS5 every 25 ms and runs the counting rule; starts with the first mechanisms update, stops when updates stop. Not started while CS5 is switched off (since 2026-12-06) |
+| Beam break reader (`BeamThread`, named "beam break reader"; built 2026-12-06) | sends the hub's digital-input command for the beam break on its own clock and logs each block and clear; the coordinator starts it in the TeleOp and the Mixed Salvo Test, which only log its count; not run in a TeleOp |
+| Floor mapper camera (`FloorMapper`, named "FloorMapper camera"; every auto, built 2026-12-06) | starts and stops the camera and switches its pipeline (HTTP requests the SDK waits on); the loop only reads the result ([vision.md](vision.md) section 7.3); not run |
+| The SDK's Limelight polling thread | polls the camera at 100 Hz when the camera is switched on; not our code |
+| CS5 reader and a beam break reader of its own in the Intake Count Study (was the CS Pass Study) | that study only |
 
 The opmode thread never waits on these. Results cross over through small thread-safe queues and counters; the log is written only from the opmode thread's requests.
 
@@ -178,10 +190,10 @@ The opmode thread never waits on these. Results cross over through small thread-
 
 | Phase | Rule |
 |---|---|
-| INIT | Build everything. An auto resets and seeds the Pinpoint and commands the ramp stowed and the flywheel position. **The TeleOp moves nothing in INIT** (rule G403) and adopts the Pinpoint when it can. INIT screens verify the pose, the mechanisms found and the counts |
+| INIT | Build everything. An auto resets and seeds the Pinpoint and commands the ramp stowed and the flywheel position, and creates the floor mapper (which starts the camera on its own thread). **The TeleOp moves nothing in INIT** (rule G403) and adopts the Pinpoint when it can. INIT screens verify the pose, the mechanisms found and the counts |
 | Start | The TeleOp makes its first servo commands here |
 | Run | The loop of section 3 |
-| End | The TeleOp and the autos stop the drive, then stop all mechanisms at once, without a final update (the autos from 2026-11-17; run in every auto since 2026-11-19). An auto saves its pose and keeps reading the pose and updating the mechanisms until it is stopped. Both close the log on every way out |
+| End | The TeleOp and the autos stop the drive, then stop all mechanisms at once, without a final update (the autos from 2026-11-17; run in every auto since 2026-11-19). An auto saves its pose and keeps reading the pose and updating the mechanisms until it is stopped. Both close the log on every way out, and an auto calls `floorMapper.finish()` on every way out (the final floor map into the log, the camera stopped) |
 
 ### 7.1 Target T10: one way out
 
@@ -199,31 +211,30 @@ No behavior the drivers can see changes.
 | Queued launch, launch band, reject, pusher check, jam handling | in the tested build |
 | Target lock, auto-launch, hold position, reports, backup mode | in the tested build |
 | Hive Dash and Park Dash (hand-placed route points) | in the tested build; judged too slow to use as they are, and known to cut clearances fine at present speeds |
-| Solo, Daryl, Cybugs (deleted 2026-12-07) autos, as at Hartland | in the tested build |
+| Solo and Daryl, as at Hartland | in the tested build |
 | Solo with the launch grid, the launch-ready pusher and one launch spot (2026-11-19, 20) | ran in six matches at the Novi Qualifier |
-| Boomerang (2026-11-21; deleted 2026-12-07) | ran in five playoff matches at the Novi Qualifier and finished every time |
 | Daryl's new finish; Blaser's Gambit (2026-11-21) | each run three times on 2026-11-21 outside a match; Daryl finished once, Blaser's Gambit has not finished its actions |
-| Triple Tip (2026-11-20); Flower Side and Garden Side as rebuilt 2026-11-21 (all three deleted 2026-12-07) | built; not run |
-| CS5 entry count, FULL sequence, COUNT ONLY choice | added later; ran in practice to 2026-11-19; CS5 was switched off from 2026-11-20 to 2026-12-03 (no held count, nothing ever FULL, as at the Novi Qualifier) was ON again from 2026-12-03 to 2026-12-06, counting by color (run on the robot, not in a match), and is OFF since 2026-12-06 ([element-counting.md](element-counting.md)). CS2's recording is deleted (2026-12-05) |
+| Autos deleted 2026-12-07 (Cybugs, Duo Primary, Duo Garden Side, Duo Flower Side, Boomerang, Triple Tip) | history only, in the tag `autos-before-delete-2026-12-07` and [auto-pieces.md](auto-pieces.md) section 6. Cybugs was in the tested build; Boomerang ran in five playoff matches at the Novi Qualifier and finished every time; Triple Tip and Flower Side (as rebuilt 2026-11-21) never ran; Garden Side ran once, 2026-11-05, before its rebuild |
+| CS5 entry count, FULL sequence, COUNT ONLY choice | added later; ran in practice to 2026-11-19; CS5 was switched off from 2026-11-20 to 2026-12-03 (no held count, nothing ever FULL, as at the Novi Qualifier) was ON again from 2026-12-03 to 2026-12-06, counting by color (run on the robot, not in a match), and is OFF since 2026-12-06: the count and FULL are the slot count again (`Mechanisms.COUNT_BY_ENTRIES` false, full by fit `FULL_BY_FIT`; built 2026-12-06 and 07, not run: the last TeleOp log, 2026-12-06 01:00, ran with CS5 on) ([element-counting.md](element-counting.md)). CS2's recording is deleted (2026-12-05) |
 | Drive hold during a salvo | added later; ran in every match at the Novi Qualifier |
-| Flywheel position hold; flywheel encoder recovery | added later; not run |
+| Flywheel position hold; flywheel encoder recovery | added later; ran: `FLYWHEEL POSITION ->` lines in 177 logs, the pollen and nectar positions from 2026-12-05; the encoder recovery (`ENCODER BACK`) in two TeleOp logs of 2026-12-05 (20:48 and 21:57) |
 | Launch grid | on from Start in the TeleOp (2026-11-18) and in the shown autos (2026-11-19 to 21); used in every match at the Novi Qualifier |
 | No launch from a no-shot zone of the grid (TeleOp) | built 2026-11-19; ran at the Novi Qualifier |
 | Grid routes, driven as smooth paths | built; on since 2026-11-18 for both dashes; first robot runs 2026-11-18 and 2026-12-05 (six Hive Dashes started, four reached the launch spot and launched; no Park Dash driven to its corner; [dashes.md](dashes.md) section 5) |
 | Launch-ready pusher position | the autos' request ran in every auto at the Novi Qualifier; the TeleOp's (for a target lock or a dash) ran in two matches there and is off since 2026-11-21 |
 | Pusher re-home after a skipped check | built 2026-11-19; ran after every salvo at the Novi Qualifier, where a stale CS3 baseline kept the check itself from running (re-measured 2026-11-21; the check has run since, 68 passes in the TeleOps of 2026-12-01 to 2026-12-06) |
-| Pollen vision: the camera's geometry, the calibration fit and plan, the Pollen Camera Calibration opmode | a prototype, built 2026-12-03; the PC checks pass; the camera is on the robot since 2026-12-03 but switched off until its mount numbers are given; not run |
+| Pollen vision: the camera's geometry, the calibration fit and plan, the Pollen Camera Calibration opmode, the floor map | a prototype, built 2026-12-03. The camera is on the robot and switched on (`PollenCamera.LIMELIGHT_PRESENT` true), and its mount is FITTED (lens 2.15 / 4.19 / 11.51 in, pitch down 22.03, yaw -3.21, roll -1.84 deg, from the calibration run of 2026-12-06 01:36 with three pollen); the calibration ran six times on 2026-12-06. The floor map logs in every auto (built 2026-12-06) and has not run: no log holds a `MAPSETUP`, `MAPF`, `MAP` or `FLOOR MAP` line. The PC checks pass ([vision.md](vision.md)) |
 | Jostle strokes by time; a time limit for the whole wall squaring | built 2026-11-19, 20; ran at the Novi Qualifier |
-| Drive-to-pose static friction term | added later; opt-in; not run |
-| Drive-to-pose gain tuning on this robot | never done |
+| Drive-to-pose static friction term | added later; opt-in (`DriveToPose.STICTION_ALL_LEGS` false, no auto uses it); ran in the Drive Acceptance run of 2026-11-19 (ALL PASS) and is used by the Launch Grid Tuner and the Pollen Camera Calibration |
+| Drive-to-pose gain tuning on this robot | never done (the Drive Acceptance passed with the untuned gains, 2026-11-19; [motion.md](motion.md)) |
 | CS5 held count carried between opmodes; an auto starts at 4 | built 2026-11-17; ran while CS5 was on: 13 TeleOp starts took a saved count over (2026-11-17 to 2026-11-19, five of them a count above 0) and eight auto runs started at 4 (2026-11-19 and 2026-11-20). Nothing is carried while CS5 is off (since 2026-12-06) |
-| The entry count alone for full and the tally (jostle end, warning, intake stop) | built 2026-11-17; on; not run |
+| The entry count alone for full and the tally (jostle end, warning, intake stop) | built 2026-11-17; ran (`ENTRY FULL` lines in 57 logs of 2026-11-14 to 11-20, 2026-12-05 and 12-06); REVERSED 2026-12-06: the slot count is the count again, and full is by fit (built, not run) |
 | Autos: one aim trim per launch, no far-cell extra | built 2026-11-17; same aim by PC check; in every auto at the Novi Qualifier |
 | Remembered aims kept through a TeleOp restart; aim trims on the match screen | built 2026-11-17; the aims were continued at 20 TeleOp starts, 2026-11-17 to 2026-12-01 (two with values that were not zero); the screen line is in every TeleOp build since (the logs do not show the screen) |
 | Autos stop all mechanisms at their end | built 2026-11-17; in every auto at the Novi Qualifier |
-| Drive Acceptance opmode; overshoot in the drive log line; tuners write a log | built 2026-11-17; not run; the Drive Acceptance opmode and the tuners were deleted 2026-12-07 (git history) |
+| Drive Acceptance opmode; overshoot in the drive log line; tuners write a log | built 2026-11-17; the Drive Acceptance ran 2026-11-19 (ALL PASS, `robot-logs/2026-11-19/213230_bringup.log`); the tuners never ran; the acceptance opmode and the tuners were deleted 2026-12-07 (git history) |
 
-"Tested build" means the build used at the Hartland Qualifier on 2026-11-07, which is the `main` branch. These specs describe the `integration` branch, which has all of the above.
+"Tested build" means the build used at the Hartland Qualifier on 2026-11-07 (merged into `main` that day). `main` has not stayed that build: since 2026-11-23 it is the Novi Qualifier build (stamp commit 9599d8b; [README.md](README.md), Status words). These specs describe the `integration` branch, which has all of the above.
 
 ## 9. Known weaknesses and their targets
 
@@ -238,7 +249,7 @@ Each weakness of the code as built has a target: what the software should do ins
 | T5 | **Package dependencies are circular** | Packages in layers | section 2.1 | no | nothing |
 | T6 | **One study opmode was a fork** of the competition TeleOp and had drifted from it | The match loop exists once; the fork is retired | [support-opmodes.md](support-opmodes.md) section 3.1 | no | **done 2026-11-17:** the study is removed |
 | T7 | **Field constants are duplicated** (the path check's copy of the auto poses; helper points and park poses in several autos) | One field model that the robot code and the PC checks both read | [field.md](field.md) section 7 | no | nothing. The flower stands have one definition from 2026-11-17 |
-| T8 | **The settings dump's class list is kept by hand** and is missing classes | The dump finds every tunable class itself | [logging.md](logging.md) section 2.1 | more lines in the log | nothing. The three missing match classes were added by hand on 2026-11-17, and eight more on 2026-12-07 ([logging.md](logging.md) section 2) |
+| T8 | **The settings dump's class list is kept by hand** and is missing classes | The dump finds every tunable class itself | [logging.md](logging.md) section 2.1 | more lines in the log | nothing. The three missing match classes were added by hand on 2026-11-17, and eight more on 2026-12-07, of which seven remain listed (Drive Characterization was deleted the same day; [logging.md](logging.md) section 2) |
 | T9 | **The dashes are too slow to use** (team judgement) and still cut clearances fine; their speed values were set by hand | A dash must beat hand driving and touch nothing, both proven before the drivers get it; the grid routes are the route source | [dashes.md](dashes.md) sections 6.1 and 6.2 | yes | **gates built and run in simulation 2026-11-17; route tables regenerated with a 3 in drift margin, a stop that does not slide, a move-clear leg in place of a refusal:** the safety gate passes at 4 in of drift and no dash is refused; the speed gate fails, the median trip being 0.26 s slower than the drivers. Next: the time (a nearer goal, a faster last approach), then the first robot run |
 | T10 | **Opmodes end in different ways** | One shutdown for every opmode | section 7.1 | no | nothing. The autos end as the TeleOp does from 2026-11-17; the support opmodes are left |
 | T11 | **Nothing sees an element leave**; CS2, moved to the top of the feed ramp on 2026-11-18, is still read as a place along the track | CS2 counts the elements each salvo launches (team decision): the true number of each load, the launched tally, what is still held after a salvo | [element-counting.md](element-counting.md) section 6 | yes | **stages 1 and 2 built 2026-11-18; the recording ran in 33 logs of 2026-11-18 and 19:** CS2 has left the slot count and is recorded through every salvo. The rule waits on the recordings **WITHDRAWN 2026-12-05:** CS2 went back into the track and `LaunchSensor` was deleted |

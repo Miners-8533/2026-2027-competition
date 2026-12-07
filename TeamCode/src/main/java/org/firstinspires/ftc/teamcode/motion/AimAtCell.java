@@ -15,7 +15,7 @@ import org.firstinspires.ftc.teamcode.util.RunLog;
 
 /**
  * Turns the robot in place with the {@link TargetLock} (the same law and the same launcher-offset compensation as the TeleOp's lock, including the
- * far-cell extra) until it is ALIGNED on the cell for {@link #HOLD_SEC}, or {@link #TIMEOUT_SEC} passes, then stops the drive. The auto drives to
+ * far-cell extra when the caller leaves it to the lock's rule: no auto does, see extraLeftIn) until it is ALIGNED on the cell for {@link #HOLD_SEC}, or {@link #TIMEOUT_SEC} passes, then stops the drive. The auto drives to
  * a pose whose heading is already the aim (see {@link TargetLock#aimHeadingRad}); this takes out what is left, a degree or two, before the launch.
  */
 @Config
@@ -45,7 +45,7 @@ public final class AimAtCell implements Action {
     private final double trimDeg;
     private boolean useGrid = false;   // aim at the bearing plus the 2-D launch grid's residual where the grid has one (withGrid), else the formula aim
     private int kicks = 0;   // loops in which the breakaway raised the turn command (for the AIM log line)
-    /** NaN: the lock's own far-cell rule ({@link TargetLock#farCellExtraLeftIn}); a number: this extra sideways offset in inches instead (the duo autos launch only at the cell on their own start side, which needs none). */
+    /** NaN: the lock's own far-cell rule ({@link TargetLock#farCellExtraLeftIn}); a number: this extra sideways offset in inches instead. Every auto passes 0.0 (since 2026-11-17 the far-cell extra is not applied in any auto: each launch's trim holds its whole allowance; the trims the autos use are 0 on the grid aim). */
     private final double extraLeftIn;
     private final TargetLock lock = new TargetLock();
     private final ElapsedTime timeout = new ElapsedTime();

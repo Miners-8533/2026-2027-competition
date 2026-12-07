@@ -16,7 +16,12 @@ import java.util.function.BooleanSupplier;
 import java.util.function.IntSupplier;
 
 /**
- * Jostles an obstacle (the flower) that has to be shaken to give up its pollen. The contact point is ANCHORED: it is where the robot is when the jostle starts (pressed against the
+ * Jostles an obstacle (the flower) that has to be shaken to give up its pollen.
+ *
+ * THE STROKES ARE TIMED (2026-11-19 and 20, user): BACK_BY_TIME and PUSH_BY_TIME are true, so the back stroke lasts BACK_SEC and the push PUSH_TIMED_SEC. The paragraph below describes the
+ * strokes BY DISTANCE (back until BACK_IN behind the contact point, push until back at it), which is the superseded rule: it is still in the code and runs when a flag is false.
+ *
+ * The contact point is ANCHORED: it is where the robot is when the jostle starts (pressed against the
  * obstacle). First the robot keeps pressing for START_HOLD_SEC (2026-11-05: a pause after squaring on the wall, so the pollen can come in; 0 since 2026-11-20, no opening press), then each cycle backs off BACK_IN inches
  * (a small shake: 0.25 in from 2026-11-05, 0.5 in since 2026-11-07) behind that point at BACK_POWER (or for BACK_MAX_SEC), pushes forward until it is back at the point (at least PUSH_SEC, at most PUSH_MAX_SEC), and then
  * keeps pressing for PRESS_HOLD_SEC (the long pause on the forward stroke: the robot stays under the flower before it pulls back). Measuring from where the previous cycle ended let the robot creep from x 54.3 to

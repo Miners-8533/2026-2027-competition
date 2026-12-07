@@ -5,9 +5,9 @@ import org.firstinspires.ftc.teamcode.subsystems.HiveTarget;
 import java.util.Locale;
 
 /**
- * PC check of LaunchGridMap (branch launch-grid-2d), run by tools/launchgrid/run-check.cmd: every spot (measured or estimated) gives back its own speed and residual, the hive side of the
+ * PC check of LaunchGridMap (the 2-D launch grid), run by tools/launchgrid/run-check.cmd: every spot (measured or estimated) gives back its own speed and residual, the hive side of the
  * recorded spots is a NO_SHOT zone that still gives a speed and an aim, outside the spots the nearest edge is held, EVERY point of the field gets a speed and an aim (the 2-D method never
- * falls back to the formula), the red cells are the blue data turned 180 degrees, the seeded cell says so; prints a map of the zones.
+ * falls back to the formula), the red cells are the blue data turned 180 degrees, the audience cell's seeded flag follows the table (BLUE_AUDIENCE_SEEDED: false for measured data, true for the rear cell's mirror, 2026-12-07); prints a map of the zones.
  */
 public class GridMapCheck {
     static int fails = 0;
@@ -29,7 +29,7 @@ public class GridMapCheck {
     }
 
     public static void main(String[] args) {
-        // 1. every recorded spot of both measured cells gives itself back (2026-11-18: the far cell is measured too)
+        // 1. every recorded spot of both cells gives itself back (the far cell was measured on 2026-11-18; since 2026-12-07 its table is the near cell's mirror once regenerated)
         for (HiveTarget cellUnderTest : new HiveTarget[]{HiveTarget.BLUE_REAR, HiveTarget.BLUE_AUDIENCE}) {
             for (double[] s : cellUnderTest == HiveTarget.BLUE_REAR ? LaunchGridData.BLUE_REAR : LaunchGridData.BLUE_AUDIENCE) {
                 LaunchGridMap.Result r = LaunchGridMap.lookup(cellUnderTest, s[0], s[1]);
@@ -66,9 +66,9 @@ public class GridMapCheck {
         check(a.hasValues() && b.hasValues() && Math.abs(a.speed - b.speed) < 1e-9 && Math.abs(a.residualDeg - b.residualDeg) < 1e-9 && b.rotated, "red audience is the blue rear turned: " + b.describe());
         LaunchGridMap.Result a2 = LaunchGridMap.lookup(HiveTarget.BLUE_AUDIENCE, 48.0, -24.0), b2 = LaunchGridMap.lookup(HiveTarget.RED_REAR, -48.0, 24.0);
         check(a2.hasValues() && b2.hasValues() && Math.abs(a2.speed - b2.speed) < 1e-9 && Math.abs(a2.residualDeg - b2.residualDeg) < 1e-9 && b2.rotated, "red rear is the blue audience turned: " + b2.describe());
-        // 4. the far cell is measured now (it was a seed until 2026-11-18)
+        // 4. the far cell's seeded flag follows the table: false while it holds measured data, true when it is the rear cell's mirror (make_table.py AUDIENCE_MIRROR, 2026-12-07)
         LaunchGridMap.Result measured = LaunchGridMap.lookup(HiveTarget.BLUE_AUDIENCE, 48.0, -24.0);
-        check(!measured.seeded && measured.hasValues(), "the blue audience cell is measured, not seeded: " + measured.describe());
+        check(measured.seeded == LaunchGridData.BLUE_AUDIENCE_SEEDED && measured.hasValues(), "the blue audience cell's seeded flag follows the table (BLUE_AUDIENCE_SEEDED = " + LaunchGridData.BLUE_AUDIENCE_SEEDED + "): " + measured.describe());
         // 5. continuity: a small step changes the speed by little
         double worst = 0.0;
         for (double x = -58.0; x <= -40.0; x += 0.5) {

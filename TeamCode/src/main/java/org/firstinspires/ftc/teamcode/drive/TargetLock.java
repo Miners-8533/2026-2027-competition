@@ -18,7 +18,8 @@ import org.firstinspires.ftc.teamcode.subsystems.HiveTarget;
  * It reports {@link #isAligned()} (within ALIGNED_DEG and nearly stopped) so the driver can launch at the right moment. The gains are a
  * starting point from a simulation of the measured turn response (about 335 deg/s per unit of power): tune them on the robot.
  * AIM_OFFSET_DEG corrects a launcher whose line is not exactly the robot's forward. The launcher launches along a line parallel to the
- * front but LAUNCHER_OFFSET_LEFT_IN to the side of the pose point (ROBOT_1: 2.5 in to the right, ON again since 2026-11-02 for the BLUE-bias test), so with it set
+ * front but LAUNCHER_OFFSET_LEFT_IN to the side of the pose point (ROBOT_1: 2.5 in to the right; the Launcher Offset Finder measured 2.2 in on 2026-11-03 and 2.5 was kept; the
+ * opmode was deleted on 2026-12-07, the PC tool tools/logs/launcher_offset.py still reads its logs), so with it set
  * the robot aims that line, not its centerline, at the target: the heading is the bearing minus asin(offset / distance).
  */
 @Config
@@ -39,7 +40,7 @@ public final class TargetLock {
     public static double AIM_OFFSET_DEG = 0.0;
     /**
      * Sideways position of the launcher's line from the robot's centerline, inches, positive = to the robot's left. ROBOT_1's launcher is 2.5 in
-     * to the right, so the compensation is ON at -2.5 (2026-11-02, to test the launches that landed right). Set 0 to turn it off: the lock then aims the centerline.
+     * to the right (the Launcher Offset Finder measured 2.2 in on 2026-11-03; 2.5 kept), so the compensation is ON at -2.5. Set 0 to turn it off: the lock then aims the centerline.
      */
     public static double LAUNCHER_OFFSET_LEFT_IN = -2.5;
     /**
@@ -97,7 +98,7 @@ public final class TargetLock {
     }
 
     /**
-     * As above, with the aim from the 2-D launch grid (branch launch-grid-2d): gridResidualDeg, when it is a number, is the aim residual of {@link LaunchGridMap} (the heading that scored
+     * As above, with the aim from the 2-D launch grid: gridResidualDeg, when it is a number, is the aim residual of {@link LaunchGridMap} (the heading that scored
      * minus the bearing to the cell), so the aim is the bearing plus it, instead of {@link #aimHeadingRad} (the launcher offset and the far-cell extra are already in the data). The
      * driver's nudge and the remembered correction are added as always. NaN: the formula.
      */

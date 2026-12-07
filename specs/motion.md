@@ -28,7 +28,7 @@ The building blocks the autos (and a few TeleOp features) use to move the chassi
 - Each axis is clamped to a maximum power separately. Consequence: a diagonal move with both axes saturated starts as a 45 degree line, not a straight line to the target. Paths that must clear an obstacle add a via point.
 - The gains are re-read every loop, so Dashboard edits act at once.
 
-**Finish.** Done when position and heading have both been inside tolerance for the settle time, or when the time cap passes. The drive is stopped on finish and one log line says `settled` or `TIMED OUT` with the time, the final error and the **overshoot**: the furthest the robot went past the target along its line of travel, and past the target heading in the direction it was turning. The same figures can be read from the leg by the opmode that ran it.
+**Finish.** Done when position and heading have both been inside tolerance for the settle time, or when the time cap passes. The drive is stopped on finish and one log line says `settled` or `TIMED OUT` with the time, the final error and the **overshoot**: the furthest the robot went past the target along its line of travel, and past the target heading in the direction it was turning. The same figures can be read from the leg through getters (`getOvershootIn`, `getFinalErrorIn` and the like); no opmode calls them since the tuning opmodes and the Drive Acceptance were deleted on 2026-12-07, so today they are read from the log line.
 
 **Options a leg may set.**
 
@@ -61,7 +61,7 @@ The building blocks the autos (and a few TeleOp features) use to move the chassi
 | Stiction start: forward / strafe / turn | 0.10 / 0.15 / 0.14 |
 | Counts as still below | 1.5 in/s, 6 deg/s |
 
-**Known limit.** These gains were never tuned on `ROBOT_1` with the tuning opmodes. Without the stiction term a leg stalls 1.5 to 3 in short of its target, so the autos use coarse tolerances and time caps to move on.
+**Known limit.** These gains were never tuned on `ROBOT_1` with the tuning opmodes. Without the stiction term a leg stalls 1.5 to 3 in short of its target, so the autos use coarse tolerances and time caps to move on. The Drive Acceptance passed on 2026-11-19 with these gains and **with** the stiction term on (section 2.1). **The autos' legs still run without the term:** `DriveToPose.STICTION_ALL_LEGS` is false, the only callers of `withStiction(true)` are the bring-up opmodes Launch Grid Tuner and Pollen Camera Calibration, and every auto leg is a plain `new DriveToPose`. So the acceptance covers legs with the term on, not the legs the autos drive today.
 
 ### 2.1 Target T2: tuned, and proven before anything is built on it
 
@@ -74,11 +74,11 @@ Not in the code. See "As built and target" in the [README](README.md).
 **Requirement.**
 
 1. A leg that is meant to settle does settle. The time cap is a safety net.
-2. The control law in use is the one that was tuned: the static friction term is part of it, not an option.
+2. The control law in use is the one that was tuned: the static friction term is part of it, not an option. **Still open (2026-12-07):** the term passed the acceptance, but no auto adopts it. Whether the autos switch it on is the team's decision, not taken; switching it on changes every auto leg and needs robot runs.
 3. A tuned value is in the code, with the date and the log it came from.
 4. Every number in the acceptance test is measured and reported by the opmode that runs it. Nobody works them out by hand. **Built 2026-11-17, run 2026-11-19:** the Drive Acceptance opmode (deleted 2026-12-07; it is in git history, [support-opmodes.md](support-opmodes.md) section 7).
 
-**Acceptance test** (on `ROBOT_1`, run by the Drive Acceptance opmode, deleted 2026-12-07 (restore it from git history, [support-opmodes.md](support-opmodes.md) section 7), with the battery at least 12.0 V at rest). The values are proposed and are to be fixed at the tuning session.
+**Acceptance test** (on `ROBOT_1`, run by the Drive Acceptance opmode, deleted 2026-12-07 (restore it from git history, [support-opmodes.md](support-opmodes.md) section 7), with the battery at least 12.0 V at rest). The values were proposed on 2026-11-17 and are the ones the acceptance ran with on 2026-11-19.
 
 | Test, 10 runs each | Pass |
 |---|---|
@@ -105,12 +105,12 @@ The thin margins: the strafe stops 0.73 to 0.87 in short of its target every tim
 
 **Design consequences.**
 
-- The static friction term loses its switch once it has passed the test.
+- The static friction term was to lose its switch once it passed the test. The test passed on 2026-11-19, but the switch (`STICTION_ALL_LEGS`, `withStiction`) stays until the team decides whether the autos adopt the term.
 - Every leg is declared as one of two kinds. A **settling** leg must end inside its tolerance. A **timed** leg ends on its clock by intent (the ram, the wall-squaring phases).
 - A `TIMED OUT` on a settling leg is a fault. It is logged as such and the event-day report counts them per run.
 - The distance-based time cap keeps its formula, with its speed taken from the measured drive performance in [robot_design/chassis.md](../robot_design/chassis.md), not from an estimate.
 
-**Waits on** a tuning session on the robot. Nothing in the autos is reworked before it passes ([autos.md](autos.md) section 9).
+**Waits on** the team's decision whether the autos adopt the static friction term (requirement 2) and, if they do, robot runs of the autos with it. A tuning session of the gains was never held; the acceptance passed with the starting values (recorded as accepted, requirement 3). Nothing in the autos is reworked before then ([autos.md](autos.md) section 9).
 
 ## 3. Aim at a cell
 
@@ -118,7 +118,8 @@ The thin margins: the strafe stops 0.73 to 0.87 in short of its target every tim
 
 **Behavior.**
 
-- Uses the same turn law, launcher offset and far-cell extra as the TeleOp target lock ([aiming.md](aiming.md)), with no translation.
+- Uses the same turn law and launcher offset as the TeleOp target lock ([aiming.md](aiming.md)), with no translation. The far-cell extra is the lock's own rule unless the caller gives an explicit sideways extra; every auto gives 0.0, so the far-cell extra is not applied in the autos.
+- **With the launch grid (`withGrid`, 2026-11-19):** the aim is the bearing plus the 2-D launch grid's residual at the pose the robot is really at, where the grid has data for that cell and spot, otherwise the formula aim. The `AIM` log line ends with `grid residual +x deg` or `formula aim`. The autos pass it for their launches on the grid ([auto-pieces.md](auto-pieces.md) section 2.2); the legacy `AimAtCell` calls without it use the formula aim.
 - Takes an aim trim in degrees (positive counterclockwise) for that launch, and optionally an explicit sideways extra that replaces the far-cell rule.
 - **Breakaway:** while the error is outside the turn law's dead band, the commanded turn is smaller than the breakaway power and the robot is turning slower than the stall rate, the command is raised to the breakaway power. Once the robot moves, the normal law takes over.
 - Done when the error has been within the aligned angle and the turn rate below the target lock's aligned rate for the hold time, or when the time cap passes. The launch goes ahead either way.
@@ -143,7 +144,7 @@ The thin margins: the strafe stops 0.73 to 0.87 in short of its target every tim
 
 The pose is **not** reseeded. Each phase writes a log line with the pose before and after and its difference from the pose a flush robot should read, so odometry drift can be read from the logs.
 
-**A limit for the whole squaring.** The caller may give one time limit for both phases together (`withTotalLimit`). When it passes, the phase in progress ends and its log line says it was timed out by the total limit. The autos that take the garden in one leg use 0.8 s ([autos.md](autos.md)); without a limit each phase runs to its own times in the table.
+**A limit for the whole squaring.** The caller may give one time limit for both phases together (`withTotalLimit`). When it passes, the phase in progress ends and its log line says it was timed out by the total limit. Solo and Blaser's Gambit give 0.8 s (`GARDEN_SQUARING_MAX_SEC`, `B_GARDEN_SQUARING_MAX_SEC`); Daryl gives none ([auto-pieces.md](auto-pieces.md) section 2.3). Without a limit each phase runs to its own times in the table.
 
 | Name | Value |
 |---|---|

@@ -1,5 +1,5 @@
 @echo off
-rem The PC test of the mechanisms (specs/tools.md, section 6): the robot's REAL Mechanisms, Pusher, Flywheel, Intake, Ramp, ElementCounter on fake hardware and simulated time, and a golden trace to compare with.
+rem The PC test of the mechanisms (specs/tools.md, section 2.1): the robot's REAL Mechanisms, Pusher, Flywheel, Intake, Ramp, ElementCounter on fake hardware and simulated time, and a golden trace to compare with.
 rem Needs a JDK on the PATH and Python. Run from the repo root. Arguments go to MechSim:
 rem   tools\mechsim\run-mechsim.cmd list                     the scenarios
 rem   tools\mechsim\run-mechsim.cmd run load4-fire           print a scenario's trace

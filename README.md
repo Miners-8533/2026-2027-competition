@@ -7,14 +7,14 @@ The robot code for **FIRST Tech Challenge team 8533, the CSPA Miners**, for the 
 ## What it does
 - **TeleOp - Competition:**
   - field-oriented drive with a PD **target lock** on a hive cell;
-  - the flywheel speed and the aim from a measured **2-D launch grid** (the launch map by distance where the grid has no data), and no launch from a spot the grid measured as no shot;
+  - the flywheel speed and the aim from a measured **2-D launch grid** (the launch map's table by distance, at the old launch angle, only where the grid is off), and no launch from a spot the grid measured as no shot;
   - **hold position** and a drive hold while a salvo is launched;
   - the operator's reports of where a salvo landed, which trim the aim per cell and the speed;
   - **Auto Launch**, an operator toggle (launch by itself in a launch zone);
   - **Hive Dash** and **Park Dash** (hold a D-pad direction and the robot drives to a cell's launch spot or a park corner on precomputed routes): built, not used in a match so far;
   - a backup mode for a lost pose.
-- **Three autos**, blue or red picked at INIT: **Solo** (launch the preload, take the garden, launch, take a flower, launch, take the other flower, launch, park), and two for an alliance whose partner also launches: **Duo Daryl** and **Blaser's Gambit**. Solo and Duo Daryl have run in matches; what each does and whether it has run is in [specs/autos.md](specs/autos.md).
-- **Support opmodes:** Pit Check (the hardware check, robot on blocks), the Launch Grid Tuner (shown again from 2026-12-04 to retune every launch spot after the launch angle changed), the Mixed Salvo Test, the Pollen Camera Calibration (a prototype for finding pollen with a Limelight, [specs/vision.md](specs/vision.md)) and the Track Sensor Position Study are shown on the Driver Station (since 2026-12-07); the tuners and studies are kept hidden ([specs/support-opmodes.md](specs/support-opmodes.md)).
+- **Three autos**, blue or red picked at INIT: **Solo** (launch the preload, take the garden, launch, take a flower, launch, take the other flower, launch, park), and two for an alliance whose partner also launches: **Duo Daryl** and **Blaser's Gambit**. Solo and Duo Daryl have run in matches (Blaser's Gambit only outside a match); six earlier autos were deleted on 2026-12-07 (tag `autos-before-delete-2026-12-07`); what each does and whether it has run is in [specs/autos.md](specs/autos.md).
+- **Support opmodes:** Pit Check (the hardware check, robot on blocks), the Launch Grid Tuner (shown again from 2026-12-04 to retune the launch spots after the launch angle changed), the Mixed Salvo Test, the Pollen Camera Calibration (a prototype for finding pollen with a Limelight, [specs/vision.md](specs/vision.md)), the Track Sensor Position Study and Ramp and Flywheel Timing (moves the ramp and the flywheel position servo for filming and timing; built 2026-12-07, not run) are shown on the Driver Station (since 2026-12-07); the tuners and studies are kept hidden ([specs/support-opmodes.md](specs/support-opmodes.md)).
 - Every run writes a log to the hub; tools in `tools/logs/` pull the logs and analyse them, including a competition-day report per match.
 
 ## Layout
@@ -23,7 +23,7 @@ The robot code for **FIRST Tech Challenge team 8533, the CSPA Miners**, for the 
 | `TeamCode/src/main/java/org/firstinspires/ftc/teamcode/` | `opmodes/` (the opmodes), `subsystems/` (intake, flywheel, pusher, ramp, element counter, and `Mechanisms`, the coordinator), `drive/` (mecanum drive, Pinpoint localizer, target lock, Hive Dash, hold position, hive routing), `motion/` (drive-to-pose, the auto actions), `vision/` (the pollen camera's geometry, its calibration fit and the floor map), `util/` (the run log, the Dashboard config dump), `math/` |
 | `specs/` | what the software does and how it behaves, as built, with the status of each feature (start with [specs/README.md](specs/README.md)) |
 | `robot_design/` | the physical robot: devices, wiring, dimensions, measured constants, and the hub setup checklist ([robot_design/README.md](robot_design/README.md)) |
-| `tools/` | PC tools ([specs/tools.md](specs/tools.md)): `logs/` (pull and analyse the run logs), `hive/` (route, auto path and launch grid checks), `dash/` (the dash simulator, the route table generator, the drive model), `launchgrid/` (builds the launch grid data from tuning runs), `entry/` (replays the entry counting rule), `vision/` (checks and the calibration report of the pollen camera prototype), `video/` (match video analysis and the official scores) |
+| `tools/` | PC tools ([specs/tools.md](specs/tools.md)): `logs/` (pull and analyse the run logs), `hive/` (route, auto path and launch grid checks), `dash/` (the dash simulator, the route table generator, the drive model), `launchgrid/` (builds the launch grid data from tuning runs; the grid check and the spot audit), `entry/` (replays the entry counting rule), `mechsim/` (the robot's mechanisms on fake hardware and simulated time, with golden traces), `vision/` (checks and the calibration report of the pollen camera prototype), `video/` (match video analysis and the official scores) |
 | `FtcRobotController/` | the FTC SDK app (unchanged) |
 
 ## Build and run
@@ -47,6 +47,10 @@ python tools/logs/event_day.py report --event "<event>"   # per-match and day re
 python tools/logs/cycle_times.py --event "<event>"       # each TeleOp cycle split into salvo, collect, transit and lock
 python tools/logs/launch_stability.py             # flywheel speed during salvos
 python tools/logs/baseline_health.py              # post-match health check of the color sensors' baselines
+python tools/logs/baseline_report.py              # the report of a robot session (PASS / FAIL / WARN per check); --save, --diff OLD NEW
+python tools/logs/auto_piece_times.py             # what each piece of an auto costs (--program NAME, --since DATE)
+python tools/logs/pusher_zero.py                  # where the pusher's zero moved (belt skips)
+tools\mechsim\run-mechsim.cmd check               # the mechanisms test against its golden traces
 python tools/logs/loop_profile.py                 # where the loop time goes (the LOOP PROFILE lines of the newest TeleOp and auto)
 python tools/logs/config_changes.py               # which Dashboard values changed between runs
 ```

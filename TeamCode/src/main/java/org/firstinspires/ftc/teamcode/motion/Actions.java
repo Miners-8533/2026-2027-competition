@@ -44,13 +44,13 @@ public final class Actions {
     }
 
     /**
-     * Tuning aid: drives {@code waypoints} in a loop forever (0, 1, 2, ..., 0, 1, ...)
+     * Tuning aid (no opmode calls it since 2026-12-07, when the tuning opmodes that used it were deleted; kept, git history has them): drives {@code waypoints} in a loop forever (0, 1, 2, ..., 0, 1, ...)
      * with a fresh {@link DriveToPose} for each leg. Watch the {@code dtp/*} values on
      * the FTC Dashboard graph and adjust the {@link DriveToPose} gains live.
      *
      * gamepad1.B is a kill switch: stops the drive and ends the OpMode.
      *
-     * With a run log open (the tuners open one from 2026-11-17) every leg writes its DRIVE lines (time, final error, overshoot), and the gains are logged at the start and again
+     * With a run log open (the tuners opened one from 2026-11-17) every leg writes its DRIVE lines (time, final error, overshoot), and the gains are logged at the start and again
      * whenever a Dashboard edit has changed them, so a tuning session leaves a record of which gains gave which legs.
      */
     public static void cycle(LinearOpMode opMode, MecanumDrive drive, Pose2d... waypoints) {

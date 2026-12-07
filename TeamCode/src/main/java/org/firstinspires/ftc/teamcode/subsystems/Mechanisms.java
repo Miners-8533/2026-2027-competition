@@ -77,10 +77,6 @@ public class Mechanisms {
     /** The track sensors' load string must read the same this long before it counts (CS2 and CS3 flicker). */
     public static double MIXED_STEADY_SEC = 0.25;
     /**
-     * LAUNCH-READY MOVE for a mixed load (2026-12-05, ported from the Mixed Salvo Test; in the TeleOp builds from the 21:29 run that evening, hub clock; the log has no line of its own for the move): while the launch waits for the flywheel, the arm goes forward to MixedSalvo.launchReadyDeg of the load (the first element's
-     * predicted exit less READY_MARGIN_DEG 30, at most Pusher.LAUNCH_READY_DEG, never backward) so the salvo starts with the first element nearly at the flywheel. Only for a mixed load; every other salvo starts from the HOLD as before.
-     */
-    /**
      * The LAUNCH GATE (2026-12-05, TeleOp with the load tracker): a launch request does not fix the load at once. It waits until the tracker's count has settled and every element is firm (LoadTracker.isFirm),
      * at most LAUNCH_GATE_MAX_SEC, and only then decides the load type, the servo, the speed and a mixed salvo. The 20:48 run launched 0.1 to 0.6 s after elements arrived and sent a nectar at the pollen position (two jams)
      * and two mixed loads as all nectar (undecided elements count as nectar). SAFE FALLBACK: when the load is not a mixed salvo (count not settled at the end of the wait, a refusal), the one sweep uses the NECTAR position and speed
@@ -136,6 +132,10 @@ public class Mechanisms {
     public static double FLY_JAM_REVERSE_SEC = 0.5;
     public static double FLY_JAM_VERIFY_SEC = 0.9;
     public static int FLY_JAM_MAX_TRIES = 2;
+    /**
+     * LAUNCH-READY MOVE for a mixed load (2026-12-05, ported from the Mixed Salvo Test; in the TeleOp builds from the 21:29 run that evening, hub clock; the log has no line of its own for the move): while the launch waits for the flywheel, the arm goes forward to MixedSalvo.launchReadyDeg of the load (the first element's
+     * predicted exit less READY_MARGIN_DEG 30, at most Pusher.LAUNCH_READY_DEG, never backward) so the salvo starts with the first element nearly at the flywheel. Only for a mixed load; every other salvo starts from the HOLD as before.
+     */
     public static boolean READY_MOVE_ENABLED = true;
     /**
      * FIRM HOLD MOVE (2026-12-05, ported from the Mixed Salvo Test): after a mixed salvo that finished (not one that stalled) the arm goes back to the nearest HOLD, and again, up to FIRM_HOLD_TRIES times, until it rests within FIRM_HOLD_TOL_DEG of it;
@@ -158,7 +158,8 @@ public class Mechanisms {
      * PUSHER LOCK (2026-11-04, changed 2026-11-05): while the opmode REQUESTS it ({@link #setPusherLockWanted}: the TeleOp asks during a target lock or a Hive Dash, never because of a count or
      * FULL, and whatever the count says, even 0) and the arm is at HOLD, move the arm Pusher.LAUNCH_READY_DEG (141; 156 as a first guess on 2026-11-19, moved back 15 deg the same day; 90 until 2026-11-19: right behind the stack at the feed ramp) forward so the pollen cannot roll back out; the element count
      * is frozen and the intake is OFF while locked (it used to run OUT). A launch goes from the lock (400 less the ready angle), a reject unlocks first, and the operator forcing the intake IN (right trigger) unlocks it.
-     * When the request has ended for LOCK_RELEASE_DELAY_SEC the arm goes back to HOLD. The autos never request it. False turns the whole lock off.
+     * When the request has ended for LOCK_RELEASE_DELAY_SEC the arm goes back to HOLD. The autos ask for the same position once per salvo with requestLaunchReady (the TeleOp does not since 2026-11-21: LAUNCH_READY_IN_TELEOP false). The 90 deg
+     * lock of the autos' preload (preparePusherForLaunch, Pusher.startLock()) has no callers since 2026-12-07 and is kept in the code. False turns the whole lock off.
      */
     /** The pusher lock master switch. It was off from 2026-11-06 (user: the intake is always IN, so the arm must not lock across the entrance) and is ON again since 2026-11-19 (see the comment on the value). False: no lock. */
     public static boolean PUSHER_LOCK_ENABLED = true;   // TRUE again 2026-11-19 (user): the lock now parks the arm at the LAUNCH-READY position (Pusher.LAUNCH_READY_DEG, 141), right behind the stack at the feed ramp; it ran in the autos at the Novi Qualifier, and the TeleOp does not ask for it since 2026-11-21 (TeleOpCompetition.LAUNCH_READY_IN_TELEOP false)
@@ -452,7 +453,7 @@ public class Mechanisms {
     private HiveTarget gridCell = null;        // the cell and spot of the last update, for getGridResult() (null before the first update)
     private double gridX = 0.0, gridY = 0.0;
     private boolean gridSpeedUsed = false;
-    private boolean launchGridOn = false;   // only the TeleOp turns it on, at Start (2026-11-18, user): the speed and the aim come from the 2-D launch grid where it has data; the autos keep the 1-D launch map and their own aim
+    private boolean launchGridOn = false;   // the TeleOp turns it on at Start (2026-11-18, user) and the shown autos call setLaunchGrid(true) from Start (Solo, Daryl, Blaser's Gambit): the speed and the aim come from the 2-D launch grid where it has data, else from the 1-D launch map and the formula aim
     private double lastSetpoint = 0.0;
 
     // for the run log
@@ -728,8 +729,9 @@ public class Mechanisms {
     }
 
     /**
-     * Ask for the pusher lock (the TeleOp: a target lock or a Hive Dash is on) or let it go. The lock only happens when the arm is at HOLD, something is held and nothing else is
-     * moving the pusher; when the request has been off for LOCK_RELEASE_DELAY_SEC the arm goes back to HOLD (a salvo releases it by itself). Call every loop.
+     * Ask for the pusher lock (the TeleOp: a target lock or a Hive Dash is on, only with TeleOpCompetition.LAUNCH_READY_IN_TELEOP; the autos ask through requestLaunchReady) or let it go. The lock goes to the launch-ready angle
+     * (Pusher.LAUNCH_READY_DEG, 141) from wherever the arm rests, whatever the count says (even 0), unless wantedLockRefusal says otherwise (a salvo, a launch or a reject, a jam or a fault); when the request has been off for
+     * LOCK_RELEASE_DELAY_SEC the arm goes back to HOLD (a salvo releases it by itself). Call every loop.
      */
     public void setPusherLockWanted(boolean wanted) {
         if (wanted != lockWanted) {
@@ -841,7 +843,7 @@ public class Mechanisms {
         RunLog.event("PUSHER UNLOCK (" + why + "): " + pusher.getLastCommand());
     }
 
-    /** A salvo starts from the lock (400 deg less the lock angle: 259 from the launch-ready 141, 310 from the autos' 90 deg preload lock): the count follows the sensors again as the arm sweeps. */
+    /** A salvo starts from the lock (400 deg less the lock angle: 259 from the launch-ready 141; the 90 deg preload lock, 310 deg, has no caller since 2026-12-07): the count follows the sensors again as the arm sweeps. */
     private void releaseLockForSalvo() {
         if (lockState == LockState.NONE) return;
         RunLog.event("PUSHER LOCK released by the salvo (the arm is " + String.format(Locale.US, "%.1f", pusher.getAnglePastHoldDeg()) + " deg past HOLD)");
@@ -1363,7 +1365,7 @@ public class Mechanisms {
         RunLog.event(String.format(Locale.US, "BACKUP MODE: the launch speed is fixed for %.0f in, no pose", distanceIn));
     }
 
-    /** The Hive Dash's launch spot (field frame; NaN clears it): the 2-D launch grid works out the speed for it while a dash runs (branch launch-grid-2d). */
+    /** The Hive Dash's launch spot (field frame; NaN clears it): the 2-D launch grid works out the speed for it while a dash runs. */
     public void setDashLaunchSpot(double x, double y) {
         dashSpotX = x;
         dashSpotY = y;
@@ -1409,10 +1411,9 @@ public class Mechanisms {
         return salvoMinSpeed;
     }
 
-    /** The distance the launch speed was last worked out for (the open cell, the dash's spot or the backup mode's fixed distance), inches. For the competition screen. */
     /**
-     * The 2-D launch grid (the TeleOp turns it on at Start; the autos never call this, so they keep the 1-D launch map): the flywheel speed here and the aim in the TeleOp's target lock come from
-     * the grid's measured spots where it has data, and from the 1-D launch map and the formula aim everywhere else. by: who changed it, for the log.
+     * The 2-D launch grid (the TeleOp turns it on at Start, and so do the shown autos: Solo, Daryl and Blaser's Gambit call this with true from Start): the flywheel speed here and the aim
+     * (the TeleOp's target lock, the autos' AimAtCell.withGrid) come from the grid's measured spots where it has data, and from the 1-D launch map and the formula aim everywhere else. by: who changed it, for the log.
      */
     public void setLaunchGrid(boolean on, String by) {
         launchGridOn = on;
@@ -1435,6 +1436,7 @@ public class Mechanisms {
         return gridSpeedUsed;
     }
 
+    /** The distance the launch speed was last worked out for (the open cell, the dash's spot or the backup mode's fixed distance), inches. For the competition screen. */
     public double getLastDistance() {
         return lastDistance;
     }
@@ -1472,7 +1474,7 @@ public class Mechanisms {
     }
 
     /**
-     * For the autos (the user, 2026-11-06): moves the arm from HOLD to the lock position (LOCK_DEG, 90) while the flywheel spins up for the PRELOAD, so that salvo turns about 310 deg instead of 400 (median 1.08 s
+     * NO CALLERS since 2026-12-07 (the shown autos ask for the launch-ready position with requestLaunchReady instead; the deleted Cybugs and Primary called this); kept in the code. For the autos (the user, 2026-11-06): moves the arm from HOLD to the lock position (LOCK_DEG, 90) while the flywheel spins up for the PRELOAD, so that salvo turns about 310 deg instead of 400 (median 1.08 s
      * against 1.37 s in the logs) with no time lost: the flywheel takes 1.1 s or more to reach the launch band and the arm needs about 0.6 s. Only for the preload: later salvos already start from the arm's rest
      * about 45 deg past HOLD (1.22 s), and a locked arm would block the stragglers the autos keep the intake open for. The queued salvo waits for the arm to stop, then runs from the lock. Does nothing
      * unless the arm is idle and calibrated.
@@ -1783,10 +1785,11 @@ public class Mechanisms {
 
         fullNow = full;
 
+        // backup mode has nothing to do with the ramp (it used to sit inside the ramp's block below; moved out 2026-12-07)
+        if (poseOverride) warn(WarningCode.BACKUP_MODE, String.format(Locale.US, "BACKUP MODE (no pose): robot-oriented drive, launch speed fixed for %.0f in, no target lock; service the robot", fixedDistanceIn));
         // rule 5: remembered stow
         if (ramp != null) {
             if (!ramp.isConfigured()) warn(WarningCode.RAMP_NOT_CONFIGURED, "Ramp positions not measured: it will not move");
-            if (poseOverride) warn(WarningCode.BACKUP_MODE, String.format(Locale.US, "BACKUP MODE (no pose): robot-oriented drive, launch speed fixed for %.0f in, no target lock; service the robot", fixedDistanceIn));
             if (stowPending) {
                 if (poseOverride || Ramp.isClearOfFlower(pose)) {
                     ramp.stow();
@@ -2429,12 +2432,12 @@ public class Mechanisms {
         entryFullActionsAllowed = allowed;
     }
 
-    /** True while the robot is FULL by the CS5 entry count and this opmode acts on it (for the screen, the auto-launch and the pusher lock). */
     /** True when the FULL actions are on for this opmode (FULL AUTO): the master switch ENTRY_FULL_ACTIONS and the opmode's choice. False: COUNT ONLY, the count is shown and logged, nothing acts on the CS5 FULL (the load keeper's stop of the intake on a full track, from CS1 to CS4, is separate and acts either way). */
     public boolean isEntryFullActionsOn() {
         return ENTRY_FULL_ACTIONS && entryFullActionsAllowed;
     }
 
+    /** True while the robot is FULL by the CS5 entry count and this opmode acts on it (for the screen, the auto-launch and the pusher lock). Never true while CS5 is switched off (since 2026-12-06). */
     public boolean isEntryFull() {
         return ENTRY_FULL_ACTIONS && entryFullActionsAllowed && entryFull;
     }

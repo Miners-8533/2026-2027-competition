@@ -10,8 +10,8 @@ import org.firstinspires.ftc.teamcode.math.Pose2d;
  * open CELL is on the rear side and red's on the audience side; a tip flips them. The opening is
  * 53.5 to 65.6 in above the tiles.
  *
- * Distance is measured from the robot's center to this point. Any offset to the real launcher exit is
- * absorbed by measuring the launch map on the real robot.
+ * Distance is measured from the robot's pose point to this point. The real launcher exit is 2.5 in to the right of the pose point on ROBOT_1: the aim heading allows for it
+ * (TargetLock.LAUNCHER_OFFSET_LEFT_IN), and the 2-D launch grid's aim residuals (LaunchGridMap) already contain it; the speed tables are measured on the real robot, from the pose point.
  */
 public enum HiveTarget {
     BLUE_REAR(-21.5, 12.75),

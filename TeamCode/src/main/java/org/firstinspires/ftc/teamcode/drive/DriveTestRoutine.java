@@ -13,8 +13,8 @@ import java.util.Random;
 
 /**
  * The drive characterization routine (the Drive Characterization opmode ran it until it was deleted 2026-12-07, see git history): a fixed list of open-loop drive tests, each driven from a known start
- * on one alliance's HALF of the field, to fit the drive model from logs at the loop rate. Pure logic (no SDK, no hardware): {@code opmodes.tuning.DriveCharacterization}
- * gives it the pose and the deadman button each loop and sends the powers it returns; tools/dash/DashSim runs the same class against the simulated drive
+ * on one alliance's HALF of the field, to fit the drive model from logs at the loop rate. Pure logic (no SDK, no hardware): the Drive Characterization opmode (deleted 2026-12-07, git history;
+ * it was {@code opmodes.tuning.DriveCharacterization}; no opmode calls this class now) gave it the pose and the deadman button each loop and sent the powers it returned; tools/dash/DashSim runs the same class against the simulated drive
  * ({@code run-sim.cmd drivetest}) to check the time and the geofence.
  *
  * Everything here is in the BLUE frame (the Blue Wall half, y &gt; 0); the opmode turns a red robot's pose 180 degrees about the field center before it calls

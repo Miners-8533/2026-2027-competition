@@ -1,4 +1,4 @@
-"""Fits the WHEEL drive model to Drive Characterization logs (specs/support-opmodes.md, Drive Characterization).
+"""Fits the WHEEL drive model to Drive Characterization logs (the opmode was deleted 2026-12-07, see git history; the tool reads old logs; specs/support-opmodes.md section 7).
 
     python -I tools/dash/fit_drivetest.py [drivetest.log ...]      (default: robot-logs/latest/drivetest.log)
 

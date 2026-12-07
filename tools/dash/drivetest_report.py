@@ -1,6 +1,6 @@
-"""Drive Characterization report (specs/support-opmodes.md, Drive Characterization).
+"""Drive Characterization report (the opmode was deleted 2026-12-07, see git history; the tool reads old logs; specs/support-opmodes.md section 7).
 
-Reads a drivetest.log (opmodes/tuning/DriveCharacterization: a row every loop with the pose, the field velocity, the commanded robot powers, the wheel powers,
+Reads a drivetest.log (written by the Drive Characterization opmode, opmodes/tuning/DriveCharacterization: a row every loop with the pose, the field velocity, the commanded robot powers, the wheel powers,
 the battery and one motor current per loop) and prints, per test and segment, what the drive did in the ROBOT frame: the speed along and across the
 robot and the turn rate at the end of each segment, the rise to 63 percent for steps, the deceleration after a drop in power, and the heading and
 sideways drift of the straight runs. Usage (repo root):

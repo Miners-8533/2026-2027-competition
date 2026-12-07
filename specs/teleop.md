@@ -136,7 +136,7 @@ After a salvo the operator can report where it landed, as seen from behind the r
 
 While armed and the target lock is on:
 
-1. Nothing happens if the robot reads empty (both counts read and both hold nothing).
+1. Nothing happens if the robot reads empty: the higher of the CS5 entry count and the slot count (CS1 to CS4) is 0 (`Mechanisms.getHeldEstimate`). While CS5 is switched off (since 2026-12-06) that is the slot count alone. When neither count is reading, the robot is taken to hold something and the launch goes ahead.
 2. When the robot enters the launch zone of the locked cell, the driver's translation is ignored and the chassis stops.
 3. Once the lock is aligned and the robot has been slower than 4 in/s for 0.15 s, one salvo is requested.
 4. If that has not happened 2.5 s after entering the zone, auto-launch gives up for this lock and the driver has the robot back.
@@ -218,10 +218,10 @@ The match screen uses the Driver Station's HTML display mode, which is the only 
 |---|---|
 | Red | `BACKUP MODE`, `PINPOINT FAULT`, `DRIVE WHEEL LB?` (a wheel drawing too little current), `FLYWHEEL LOST`, `FLY OPEN LOOP`, `PUSHER STALLED`, `PUSHER NOT CALIBRATED`, `PUSHER JAMMED` |
 | Largest red text, above the alerts | `NO SHOT` with `LAUNCH BLOCKED: MOVE`: the robot stands in a no-shot zone of the launch grid and the launch is refused (2026-11-19) |
-| Yellow | `BACKUP IN 0.6 s` and `RESEED IN 0.4 s` (hold countdowns), `DASH REFUSED`, `PARK DASH REFUSED`, `CS5 NOT ANSWERING`, `PUSHER ZERO?`, `OPPONENT NECTAR: REJECT`, `COUNTER NOT READING`, `LAUNCH MAP EMPTY`, any current notice (cut to 26 characters), `CHECK ROBOT (verbose)` for a warning with no alert of its own |
+| Yellow | `BACKUP IN 0.6 s` and `RESEED IN 0.4 s` (hold countdowns), `DASH REFUSED`, `PARK DASH REFUSED`, `CS5 NOT ANSWERING` (only while CS5 is the count, `Mechanisms.COUNT_BY_ENTRIES`: it cannot appear now that this is false), `PUSHER ZERO?`, `OPPONENT NECTAR: REJECT`, `COUNTER NOT READING`, `COUNTER OVERRIDE` (the counter is ignored by an override; `Mechanisms.toggleCounterOverride` has no caller now, so it cannot appear), `LAUNCH MAP EMPTY`, any current notice (cut to 26 characters), `CHECK ROBOT (verbose)` for a warning with no alert of its own |
 | Cyan | `DRIVE HELD`, the FULL sequence step, `AUTO-LAUNCH ARMED` |
 
-The alerts are chosen from the coordinator's warning **codes**, not their wording. Four warnings are deliberately not shown: the Full warning (the count line already turns green), stow waiting, zero not verified yet, and the coordinator's own backup warning.
+The alerts are chosen from the coordinator's warning **codes**, not their wording. Five warnings are deliberately not shown: the Full warning (the count line already turns green), stow waiting, zero not verified yet, the coordinator's own backup warning, and the ramp not being configured (the ramp is not on this screen).
 
 The controllers have no rumble, so every signal to the drivers is on this screen.
 
@@ -260,7 +260,7 @@ Kind TELEOP ([logging.md](logging.md)). Sample columns: pose; the driver's stick
 | Reseed hold / backup hold | 1.0 s / 1.0 s |
 | Backup: Pinpoint fault for / fixed distance | 0.5 s / 42 in |
 | Drive hold during the sweep / fail-safe | on / 6.0 s (2.0 s until 2026-12-05) |
-| Auto-launch armed by FULL | on |
+| Auto-launch armed by FULL (`AUTO_LAUNCH_WHEN_FULL`) | on; with CS5 off nothing declares the CS5 FULL, so it never arms (section 7) |
 | Automatic lock when full (slot count) | off |
 | Sample period | 100 ms |
 

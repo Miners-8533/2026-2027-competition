@@ -16,7 +16,7 @@ The question: can a mixed load of pollen and nectar, in any order, be launched a
 | Element widths on the arm | pollen 57.5 +/- 1.1 deg, nectar 85.1 +/- 1.9 deg; the element resting on the arm about 10.6 deg shorter | `tools/logs/arc_length_fit.py`, 31 exits, 2026-11-16 |
 | Exit angle past the load's HOLD | an element on the arm leaves at C[type] less the widths behind it: C pollen 358.1, nectar 340.2 deg (model B, 15 deg steps); the 5 deg steps left about 21 deg LATER | same |
 | Which gap jams | a nectar at the pollen position jams; a pollen at the nectar position goes out but misses | 2026-11-16 logs |
-| What fits at HOLD | 4 pollen, or 1 nectar + 3 pollen; not 2 + 2; 3 nectar fit | the user |
+| What fits at HOLD | 4 pollen, or 1 nectar + 3 pollen; 3 nectar fit; 2 nectar + 2 pollen: "not 2 + 2" (the user, 2026-12-04). Since then the Mixed Salvo Tests of 2026-12-05 held and launched the orders with a nectar last (NPPN, PNPN), while the three with a pollen last (NNPP, NPNP, PNNP) are pushed out into the intake; the intent is that every order of 2 + 2 works ([load.md](load.md) section 2) | the user; the logs of 2026-12-05 |
 | Not measured | the **window**: how far past an exit the arm can go before the next element touches the wheel at the wrong gap | the first goal of this study |
 
 The reworked intake (2026-12-03) may have changed the track length or the HOLD fit: **NOT RECORDED**. Treat the widths above as unverified for the present robot until Test 1 confirms them.

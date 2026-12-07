@@ -107,7 +107,7 @@ import java.util.Locale;
  *   (the target cell is not picked: it is always the closer of your alliance's own two cells, chosen from the pose)
  *   right bumper         AUTO-LAUNCH on / off (a toggle, off at Start; a prototype). With it on, while the target lock is on (automatic or manual) and the robot is inside the
  *                        launch zone of the cell it is locked on (see {@link AutoLaunch}), the chassis stops by itself and, once the lock is ALIGNED and the robot has stopped,
- *                        one salvo is launched. It does nothing when the robot reads empty (the CS5 entry count and the counter both at 0), and the driver gets the robot back if the launch has not gone within
+ *                        one salvo is launched. It does nothing when the robot reads empty (Mechanisms.getHeldEstimate is 0: the higher of the CS5 entry count and the counter on CS1 to CS4, which is the counter alone while CS5 is off since 2026-12-06), and the driver gets the robot back if the launch has not gone within
  *                        AutoLaunch.FREEZE_MAX_SEC. The salvo releases the lock as always.
  *   hold left bumper + Y pusher calibration sweep now (the track must be empty; the intake is held off by itself until it ends; again to stop it); Y alone stows
  *   (no control clears a pusher fault: the pusher does not fault while Pusher.FAULTS_ENABLED is false, the current setting)
@@ -151,7 +151,8 @@ public class TeleOpCompetition extends LinearOpMode {
     public static final boolean LOCK_DRIVE_DURING_SALVO = true;
     /**
      * (2026-11-14, user) FULL (4 elements entered by the CS5 count since the last salvo, Mechanisms.isEntryFull) ARMS the auto-launch like the operator's right bumper does: inside the launch zone of the locked cell the chassis
-     * stops and one salvo goes when the lock is ALIGNED and the robot has stopped (the driver still holds the target lock). The operator's toggle still works on its own.
+     * stops and one salvo goes when the lock is ALIGNED and the robot has stopped (the driver still holds the target lock). The operator's toggle still works on its own. While CS5 is switched off (since 2026-12-06)
+     * isEntryFull is never true, so nothing arms it: auto-launch when full has no source now (the user, 2026-12-06: not to be actioned yet).
      */
     public static boolean AUTO_LAUNCH_WHEN_FULL = true;
     /**
@@ -175,12 +176,12 @@ public class TeleOpCompetition extends LinearOpMode {
     /** An auto pose older than this is ignored (a leftover from an earlier run). */
     public static double AUTO_POSE_MAX_AGE_SEC = 300.0;
     public static double RESEED_HOLD_SEC = 1.0;
-    /** True: target lock also engages by itself when the robot holds a full load (until the salvo is done). OFF since 2026-11-03: the lock is held by the driver (the right trigger, the right bumper since 2026-11-05). */
     /**
      * False (the match screen, 2026-11-06): the short, large, colored HTML screen of CompetitionScreen. True: the old detailed screen (every value, the controls cheat sheet) in the plain display
      * format, for the pit and practice. Changed on the Dashboard; read every loop.
      */
     public static boolean TELEMETRY_VERBOSE = false;
+    /** True: target lock also engages by itself when the robot holds a full load (until the salvo is done). OFF since 2026-11-03: the lock is held by the driver (the right trigger, the right bumper since 2026-11-05). */
     public static boolean AUTO_LOCK_WHEN_FULL = false;
     /** With the lock held and not ALIGNED, the driver's launch waits for ALIGNED (at most this long, then it is dropped) instead of firing at once. */
     public static boolean LAUNCH_WAITS_FOR_ALIGN = true;
@@ -246,7 +247,6 @@ public class TeleOpCompetition extends LinearOpMode {
                 lockOn ? (targetLock.isAligned() ? "ALIGNED" : "on") + String.format(Locale.US, " err %+.1f deg nudge %+.1f deg", targetLock.errorDeg(), targetLock.trimDeg()) : "off", cellNudgeDeg[t.ordinal()], gridSummary(t, pose, blue));
     }
 
-    /** What the 2-D launch grid (in use from Start) and the formula aim and the 1-D launch map (used where the grid has no data) say for this launch. */
     /** The robot stands where the 2-D launch grid says no shot works (for the cell it targets); false without a trusted pose (backup mode, a Pinpoint fault) or when the grid is not in use. */
     private static boolean inNoShotZone(Mechanisms m, boolean backupMode, boolean pinpointBad) {
         if (backupMode || pinpointBad || !m.isGridOn()) return false;
@@ -261,6 +261,7 @@ public class TeleOpCompetition extends LinearOpMode {
         return true;
     }
 
+    /** What the 2-D launch grid (in use from Start) and the formula aim and the 1-D launch map (used where the grid has no data) say for this launch. */
     private static String gridSummary(HiveTarget t, Pose2d pose, boolean blue) {
         LaunchGridMap.Result g = LaunchGridMap.lookup(t, pose.position.x, pose.position.y);
         double bearing = Math.toDegrees(Math.atan2(t.y - pose.position.y, t.x - pose.position.x));
