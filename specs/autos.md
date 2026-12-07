@@ -11,10 +11,9 @@ Building blocks: [motion.md](motion.md), [mechanisms.md](mechanisms.md), [aiming
 | Auton - Triple Tip | rear | yes | (2026-11-20, built, not run) Solo up to the first flower gather, the partner launches with our garden salvo; then around the outside of the hive to the first cell's side, two salvos into the first cell from blue (-55.6, 26.2) with the alliance-wall flower between them, and the park through (-20, 44) |
 | Auton - Blaser's Gambit | audience | yes | (2026-11-21; run three times that day outside a match, none finished its actions) a triple tip from the audience wall: the preload after a 7 s wait and the audience flower into the audience cell, the Blue Wall flower and the garden into the rear cell from the Triple Tip's launch spot; the salvos come before the park, which is tried last |
 | Auton - Duo Daryl | rear | yes | garden first; since 2026-11-20 the garden salvo launches from blue (56, 36) with the 2-D grid's speed and aim, every salvo from the launch-ready pusher position, the preload takes the grid's flywheel speed, and it parks at (22, 55.1); since 2026-11-21 the Blue Wall flower's pollen go into the original (preload's) cell from blue (-55.6, 26.2) and the partner wait, the second audience-cell salvo and the audience flower are gone (the version of 2026-11-20 ran once at the Novi Qualifier, as practice; the new finish ran three times that afternoon outside a match and finished once, in 27.0 s) |
-| Auton - Duo Garden Side | rear | yes (from 2026-11-21) | one half of a matched pair; since 2026-11-21 with the changes of the other autos and its last two salvos as late as the park allows (section 6), built, not run in this form (the program ran once, on 2026-11-05) |
 | Auton - Duo Flower Side | audience | yes (from 2026-11-21) | the other half of the pair; since 2026-11-21 with the Solo and Daryl changes (section 6), built, never run |
 
-A hidden program is complete code that is disabled from the Driver Station list. Cybugs and Primary, the two hidden ones, were deleted on 2026-12-07 (the user; [auto-pieces.md](auto-pieces.md) section 6). Since 2026-11-19 (the user) only Solo and Daryl are shown; Triple Tip was added 2026-11-20, Flower Side, Blaser's Gambit, Garden Side and Boomerang 2026-11-21.
+A hidden program is complete code that is disabled from the Driver Station list. Cybugs, Primary and, with them, Garden Side were deleted on 2026-12-07 (the user; [auto-pieces.md](auto-pieces.md) section 6). Since 2026-11-19 (the user) only Solo and Daryl are shown; Triple Tip was added 2026-11-20, Flower Side, Blaser's Gambit, Garden Side and Boomerang 2026-11-21.
 
 ## 1. Common frame
 
@@ -100,19 +99,11 @@ The 23.8 s is 30 s less a 2.0 s buffer, 3.2 s for the park (the via point about 
 
 Deleted 2026-12-07 (the user). Its sequence, timings and lessons are in [auto-pieces.md](auto-pieces.md) section 6.1; the code is in git at the tag `autos-before-delete-2026-12-07`.
 
-## 6. Auton - Duo Garden Side and Duo Flower Side
+## 6. Auton - Duo Flower Side (and the deleted Duo Garden Side)
 
-A matched pair for an alliance whose partner runs the other. Each robot launches only at the cell on its own start side, so neither needs an allowance for the far cell. The two take turns tipping the hive.
+Built as a matched pair for an alliance whose partner runs the other: each robot launches only at the cell on its own start side, so neither needs an allowance for the far cell, and the two take turns tipping the hive. The Garden Side half was deleted on 2026-12-07; the Flower Side stays.
 
-**Garden Side** (rear wall):
-
-1. Start at the rear wall, (-63.4, 16, 0 deg). From Start the flywheel takes the 2-D launch grid's speed and the pusher goes to the launch-ready position; launch the preload at the rear cell from the start pose with the formula aim.
-2. Blue Wall flower gather (pre-position (-26.3, 38), ram, one jostle cycle, back out to (-26.3, 46.3)); jostle deadline 20 s.
-3. To the rear launch spot (-55.6, 26.2), the Triple Tip's, the ramp stowing and the pusher going to launch-ready; aim at once with the grid's aim and rest aimed; **wait until 19.3 s**, then launch the flower pollen.
-4. Garden as the Solo auto gathers it (one leg to (-59.8, 58.5, 105 deg), the last 12.5 in at 0.5 power, then the squaring for at most 0.8 s); back to the rear launch spot; aim at once; **not before 24.8 s**, launch the garden pollen.
-5. Through the via point (-20, 44), park at (22, 55.1) at heading 30 deg.
-
-Changed 2026-11-21 to follow the other autos (the user; built, not run; this program has run once, on 2026-11-05, before these changes). **The last two salvos are as late as the park allows with a 1 s buffer:** the last at 24.8 s = 30 - 1.0 buffer - 3.2 park - 1.0 salvo, the one before it at 19.3 s = 24.8 - 5.5 (its own salvo 1.0, the garden leg 1.6, the squaring 1.0, the leg back 1.5, the aim 0.4). Every piece is an estimate; after the first run the last is set to 29.0 s less the measured park and salvo, and the second from the measured time between them. A robot that reaches the spot later than its time launches at once. Estimated times: preload done 2.4 s, the flower backed out 6.9 s, at the launch spot and aimed about 8.8 s, a wait of about 10.5 s, the flower salvo 19.3 to 20.3 s, the garden salvo 24.8 to 25.8 s, parked about 29.0 s. Before: the 90 deg pusher lock for the preload only, both later salvos from (-61.5, 15.25) at the start wall with the formula aim, the three-step garden with the full squaring, legs at 0.6 power, one wait until 25 s before the flower salvo (which could not fit the 30 s), and the park at (26, 53.1) through the west helper.
+**Garden Side** (rear wall): deleted 2026-12-07 (the user). Its sequence, the reasoning of its waits, and what its one run showed are in [auto-pieces.md](auto-pieces.md) section 6.3; the code is in git at the tag `autos-before-delete-2026-12-07`.
 
 **Flower Side** (audience wall, start (63.4, 7.5, 180 deg)):
 
@@ -126,7 +117,7 @@ Changed 2026-11-21 to follow Solo, Daryl and Triple Tip (built, not run; this pr
 
 **The first leg and the center line (accepted, the user, 2026-11-21: do not worry about clearance).** The start is at y 7.5 (the side of the robot 0.65 in from the field's center line) and the leg to the flower turns the robot 180 deg. With the turn spread evenly over the leg the footprint keeps 0.5 in on our side; if the robot turns before it has moved, a corner swings up to 2.7 in over the line.
 
-All aim trims are 0. The Garden Side's two waits (19.3 s and 24.8 s) are estimates to be tuned from its first logged run.
+All aim trims are 0.
 
 ## 6a. Auton - Blaser's Gambit
 
@@ -156,7 +147,6 @@ Moved on 2026-12-07 to [auto-pieces.md](auto-pieces.md) section 5.
 - **The Novi Qualifier (2026-11-21), on `integration`.** Solo ran in six matches (Q9, Q17, Q23, Q28, Q40 and playoff match 3): it finished in 27.6 to 29.1 s in three of them and was cut off by the 30 s in the other three (Q9, Q17, M3). Boomerang ran in five playoff matches and finished and parked every time (26.9 to 28.5 s); in its first (M7) the garden gather came up short (two held, the squaring ended 1.8 in from the wall) and the second cell was not tipped in the auto. In every run the preload salvo waited about 0.8 s for the flywheel to reach its band.
 - Run outside a match that day: Daryl's new finish (three runs, one finished, in 27.0 s) and Blaser's Gambit (three runs, none finished). Not run: Triple Tip, Boomerang's moved launch spot.
 - **Open: the start pose at the audience wall** (Flower Side and Blaser's Gambit, y = 7.5). The team lines the robot up on the tile marks, and y = 7.5 is on no seam (the user, 2026-11-21). Which seam and which part of the robot is not decided.
-- Garden Side is shown on the Driver Station again from 2026-11-21 with the changes of section 6; it ran once, on 2026-11-05, and not since.
 - Flower Side is shown again from 2026-11-21 (the user) with the changes of section 6; it has never run on the robot.
 - **The drive gains were never tuned on this robot**, so every program relies on loose tolerances, time caps and, at the wall, physical squaring. The autos are due a rework. Target T2 ([motion.md](motion.md) section 2.1) comes first: the rework is built on a drive that passes its acceptance test, and the leg table of section 2.1 is then revised so that each coarse tolerance states its purpose. "The drive stalls short" stops being one.
 - Path checks on a PC sweep the robot's footprint along the duo legs against the hive supports and flower stands; the paths clear them.

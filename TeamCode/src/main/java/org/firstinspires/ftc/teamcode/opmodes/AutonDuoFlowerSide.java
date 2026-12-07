@@ -15,7 +15,7 @@ import org.firstinspires.ftc.teamcode.subsystems.HiveTarget;
 import org.firstinspires.ftc.teamcode.subsystems.Mechanisms;
 
 /**
- * Duo auto, the FLOWER side (the audience wall): the partner runs {@link AutonDuoGardenSide}. Blue frame; red is turned 180 deg about the center.
+ * Duo auto, the FLOWER side (the audience wall): its matched partner, the Garden Side, was deleted 2026-12-07 (tag autos-before-delete-2026-12-07). Blue frame; red is turned 180 deg about the center.
  *
  *   1. Start with the back flush to the audience wall (heading 180); the flywheel spins from Start at the 2-D launch grid's speed and the pusher goes to the LAUNCH-READY position.
  *   2. Aim at the audience cell at once (the formula aim, from the start pose), then hold still until F_FIRST_LAUNCH_NOT_BEFORE_SEC (9.0 s: the partner's preload salvo and the tip) and launch the preload

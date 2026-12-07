@@ -10,7 +10,7 @@ All poses are in the blue frame (x toward the audience, y toward the Blue Wall; 
 
 ## 1. Places
 
-Grid status is `spot-audit.cmd` on the table of 2026-12-07 (before the tuner runs of the session checklist): MEASURED = three measured corners; MIRRORED = the audience cell is the rear cell mirrored since 2026-12-07 (the audience table still reads SEEDED until the next `make_table.py` run writes the mirror); SEEDED = a corner is from the old launch angle or estimated, a guess; OUTSIDE = outside every triangle, the grid holds its nearest edge; NO SHOT = in a triangle with a no-shot corner. Speeds in ticks/s, aim residual in degrees.
+Grid status is `spot-audit.cmd` on the table of 2026-12-07 (before the tuner runs of the session checklist): MEASURED = three measured corners; MIRRORED = the audience cell is the rear cell mirrored since 2026-12-07 (the audience table still reads SEEDED until the next `make_table.py` run writes the mirror); SEEDED = a corner is from the old launch angle or estimated, a guess; OUTSIDE = outside every triangle, the grid holds its nearest edge; NO SHOT = in a triangle with a no-shot corner. Speeds in ticks/s, aim residual in degrees. Programs deleted on 2026-12-07 (Cybugs, Primary, Garden Side) are named in the tables as they were.
 
 | Place | Pose | Used by | Origin | Grid status (speed, residual) |
 |---|---|---|---|---|
@@ -210,7 +210,7 @@ The -2.5 deg trims, left only in the hidden Cybugs and Primary, are the net of t
 
 ## 6. Retired programs
 
-Both were complete code, `@Disabled`, and were **deleted on 2026-12-07** (the user). The code is at the git tag `autos-before-delete-2026-12-07` (commit `aeb91f4`): `git show autos-before-delete-2026-12-07:TeamCode/src/main/java/org/firstinspires/ftc/teamcode/opmodes/AutonCybugs.java`. This section is what they knew. The `DuoAutos` values only they used (`P_AUD_LAUNCH`, `P_REAR_LAUNCH`, the Primary's trims, jostle deadlines and latest starts, and `C_*`) went with them; the P_ names the shown duo autos share (the leg powers and the east helper) stay, and `DuoKit` is unchanged.
+Cybugs and Primary were complete code, `@Disabled`, and were **deleted on 2026-12-07** (the user). The code is at the git tag `autos-before-delete-2026-12-07` (commit `aeb91f4`): `git show autos-before-delete-2026-12-07:TeamCode/src/main/java/org/firstinspires/ftc/teamcode/opmodes/AutonCybugs.java`. This section is what they knew. The `DuoAutos` values only they used (`P_AUD_LAUNCH`, `P_REAR_LAUNCH`, the Primary's trims, jostle deadlines and latest starts, and `C_*`) went with them; the P_ names the shown duo autos share (the leg powers and the east helper) stay, and `DuoKit` is unchanged.
 
 ### 6.1 Cybugs (`AutonCybugs.java`, hidden)
 
@@ -280,10 +280,35 @@ Steps of the 01:57 run (garden included, 29.97 s):
 - The audience-wall flower between two audience-cell salvos costs 2.39 s of jostle and 1.45 + 0.98 s of legs.
 - Its rear launch spot (-50, 26.3) is measured and good in the grid (1391, +6.0), but the Triple Tip's (-55.6, 26.2) is nearer the wall and shorter from the Blue Wall flower.
 
+### 6.3 Duo Garden Side (`AutonDuoGardenSide.java`, deleted 2026-12-07)
+
+One half of the matched pair with the Flower Side (the partner tips the hive from the audience wall); rear-wall start, every salvo into the rear cell. The user's design of 2026-11-05, rebuilt on 2026-11-21 with the learnings of the other autos (built, not run in that form).
+
+**Garden Side** (rear wall):
+
+1. Start at the rear wall, (-63.4, 16, 0 deg). From Start the flywheel takes the 2-D launch grid's speed and the pusher goes to the launch-ready position; launch the preload at the rear cell from the start pose with the formula aim.
+2. Blue Wall flower gather (pre-position (-26.3, 38), ram, one jostle cycle, back out to (-26.3, 46.3)); jostle deadline 20 s.
+3. To the rear launch spot (-55.6, 26.2), the Triple Tip's, the ramp stowing and the pusher going to launch-ready; aim at once with the grid's aim and rest aimed; **wait until 19.3 s**, then launch the flower pollen.
+4. Garden as the Solo auto gathers it (one leg to (-59.8, 58.5, 105 deg), the last 12.5 in at 0.5 power, then the squaring for at most 0.8 s); back to the rear launch spot; aim at once; **not before 24.8 s**, launch the garden pollen.
+5. Through the via point (-20, 44), park at (22, 55.1) at heading 30 deg.
+
+Changed 2026-11-21 to follow the other autos (the user; built, not run; this program has run once, on 2026-11-05, before these changes). **The last two salvos are as late as the park allows with a 1 s buffer:** the last at 24.8 s = 30 - 1.0 buffer - 3.2 park - 1.0 salvo, the one before it at 19.3 s = 24.8 - 5.5 (its own salvo 1.0, the garden leg 1.6, the squaring 1.0, the leg back 1.5, the aim 0.4). Every piece is an estimate; after the first run the last is set to 29.0 s less the measured park and salvo, and the second from the measured time between them. A robot that reaches the spot later than its time launches at once. Estimated times: preload done 2.4 s, the flower backed out 6.9 s, at the launch spot and aimed about 8.8 s, a wait of about 10.5 s, the flower salvo 19.3 to 20.3 s, the garden salvo 24.8 to 25.8 s, parked about 29.0 s. Before: the 90 deg pusher lock for the preload only, both later salvos from (-61.5, 15.25) at the start wall with the formula aim, the three-step garden with the full squaring, legs at 0.6 power, one wait until 25 s before the flower salvo (which could not fit the 30 s), and the park at (26, 53.1) through the west helper.
+
+**Ran:** once, on 2026-11-05 (the version before the 2026-11-21 changes): it launched the preload (2.64 s, waiting about 1.2 s for the flywheel), the Blue Wall flower (the jostle took the whole 12 s limit, 6.4 to 18.4 s) and the flower salvo ending at 26.6 s, then began the garden and was cut off by the 30 s at the square approach. 3 drives timed out. Steps of that run: preload aim 0.16, preload launch 2.64, wall flower pre-position 2.98, ram 0.61, jostle 12.01, back-out 1.52, launch spot 1.75, aim 0.17, flower salvo 1.43, garden pre-position 1.32, garden pickup 0.88, square approach 0.33.
+
+**Why retired:** it never ran in its rebuilt form and its job (a launcher for the partner's tip from the rear wall) is covered by Daryl and Blaser's Gambit, which share its rear launch spot (-55.6, 26.2), the one-leg garden and the park path through (-20, 44).
+
+**What it knew:**
+- The last two salvos are timed as late as the park allows: the last at 24.8 s = 30 - 1.0 buffer - 3.2 park - 1.0 salvo, the one before it at 19.3 s = 24.8 - 5.5 (its own salvo 1.0, the garden leg 1.6, the squaring 1.0, the leg back 1.5, the aim 0.4). Every piece was an estimate; the plan was to set the last to 29.0 s less the measured park and salvo after the first run.
+- A jostle that runs to its deadline (12 s here) uses most of the auto: set the deadline, not the one-cycle jostle, from the time budget.
+- Estimated timeline: preload done 2.4 s, the flower backed out 6.9 s, at the rear launch spot and aimed about 8.8 s, a wait of about 10.5 s, the flower salvo 19.3 to 20.3 s, the garden salvo 24.8 to 25.8 s, parked about 29.0 s.
+- The earlier form (the 2026-11-05 run) used the 90 deg pusher lock for the preload, both later salvos from (-61.5, 15.25) at the start wall with the formula aim, the three-step garden with the full squaring, legs at 0.6 power, one wait until 25 s before the flower salvo (which could not fit the 30 s), and the park at (26, 53.1) through the west helper.
+- The Dashboard values were `G_*` in `DuoAutos`; they went with the program (jostle deadline 20.0 s, trims 0).
+
 ## 7. Before deleting a program
 
 1. Tag the commit that still has it, so it can be read again (`git tag autos-before-delete-YYYY-MM-DD <commit>`, then push the tag). Done for Cybugs and Primary: `autos-before-delete-2026-12-07`.
 2. Check the program's section here has its sequence, places, costs and the lessons; check that nothing else in `TeamCode` calls it (`DuoAutos.P_*` and `DuoKit` are used by the shown programs).
 3. Remove its row from [autos.md](autos.md) and move its section to section 6 of this page if it still has something to say.
 
-Garden Side is the next candidate to retire: it ran once, on 2026-11-05, and its pieces are now in Daryl and Blaser's Gambit. Not decided.
+Garden Side was retired the same day (section 6.3).

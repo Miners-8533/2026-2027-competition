@@ -149,7 +149,7 @@ final class DuoKit {
                 .withTolerance(DuoAutos.WALL_PRE_POS_TOL_IN, DuoAutos.WALL_PRE_HEADING_TOL_DEG));
     }
 
-    /** The garden in one leg (the Garden Side and Blaser's Gambit; the Daryl auto has the two-leg garden since 2026-11-07, slowLeg below): from where the robot is straight to the wall squaring pose, the last D_GARDEN_SLOW_ZONE_IN inches limited to D_GARDEN_SLOW_POWER (the pollen are in a line of 4). */
+    /** The garden in one leg (Blaser's Gambit, and the Garden Side until 2026-12-07; the Daryl auto has the two-leg garden since 2026-11-07, slowLeg below): from where the robot is straight to the wall squaring pose, the last D_GARDEN_SLOW_ZONE_IN inches limited to D_GARDEN_SLOW_POWER (the pollen are in a line of 4). */
     Action gardenLeg(String label, MecanumDrive drive, Pose2d target) {
         DriveToPose d = baseDrive(drive, target).withTolerance(DuoAutos.COARSE_POS_IN, DuoAutos.COARSE_HEADING_DEG)
                 .withSlowZone(DuoAutos.D_GARDEN_SLOW_ZONE_IN, DuoAutos.D_GARDEN_SLOW_POWER);

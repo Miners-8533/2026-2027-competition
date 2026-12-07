@@ -3,7 +3,7 @@ package org.firstinspires.ftc.teamcode.opmodes;
 import com.acmerobotics.dashboard.config.Config;
 
 /**
- * The Dashboard values of the two DUO autos, "Auton - Duo Flower Side" and "Auton - Duo Garden Side" (specs/autos.md), and, added since, of the autos built on the same base: the Duo Daryl (D_*), Blaser's Gambit (B_*), and, under the P_ names the Duo Primary left behind, the path speeds and the east helper that Flower Side, Garden Side, Daryl and Blaser's Gambit still use (Primary and Cybugs were deleted 2026-12-07, tag autos-before-delete-2026-12-07, specs/auto-pieces.md section 6). The first two are a matched pair: the alliance partner runs the other one,
+ * The Dashboard values of the two DUO autos, "Auton - Duo Flower Side" (specs/autos.md; its matched partner, the Garden Side, was deleted 2026-12-07), and, added since, of the autos built on the same base: the Duo Daryl (D_*), Blaser's Gambit (B_*), and, under the P_ names the Duo Primary left behind, the path speeds and the east helper that Flower Side, Garden Side, Daryl and Blaser's Gambit still use (Primary and Cybugs were deleted 2026-12-07, tag autos-before-delete-2026-12-07, specs/auto-pieces.md section 6). The first two are a matched pair: the alliance partner runs the other one,
  * and the two take turns tipping the blue hive. All poses are in the BLUE frame (x, y inches, heading degrees; origin at the field center, +X toward the audience wall, +Y toward the Blue Wall);
  * red is the same path turned 180 degrees about the center. Most numbers are copied from {@code AutonSolo}, whose tuned values they start from; these are separate Dashboard values so tuning
  * one auto does not move the other.
@@ -20,17 +20,8 @@ public final class DuoAutos {
     // ---- the waits (seconds from Start), tuned from the first logged runs ----
     /** F's preload launch is not before this: 9.0 s from 2026-11-21 (user). It was 7.2: G's preload salvo ends at about 2.7 s, then the 4 s tip, then 0.5 s of margin. The robot aims BEFORE the wait (DuoKit.aimWaitLaunch), so the salvo starts when the time passes. */
     public static double F_FIRST_LAUNCH_NOT_BEFORE_SEC = 9.0;
-    /**
-     * THE GARDEN SIDE'S LAST TWO SALVOS ARE AS LATE AS THE PARK ALLOWS with a 1 s buffer (user, 2026-11-21). The robot aims at the rear launch spot at once and rests aimed (DuoKit.aimWaitLaunch); neither salvo
-     * is before its time. The LAST (the garden pollen): 24.8 = 30 s - 1.0 s buffer - 3.2 s of park (the via point about 1.5 s, the park leg about 1.7 s) - 1.0 s of salvo from launch-ready. The SECOND (the flower
-     * pollen): 19.3 = 24.8 - 5.5 (its own 1.0 s of salvo, then the garden leg about 1.6 s, the squaring approach and the squaring 1.0 s, the leg back 1.5 s and the aim 0.4 s). Every piece is an ESTIMATE (from
-     * the Solo runs of 2026-11-20 and 21; these legs have not run): after the first run set the last to 29.0 less the measured park via point + park + salvo, and the second to the last less the measured time from
-     * the second salvo's start to the last aim's end. A robot that reaches the spot later than its time launches at once. Before 2026-11-21 there was one wait, until 25.0 s, before the flower salvo (F's second
-     * salvo and its tip), which left no time for the garden and the park.
-     */
-    public static double G_SECOND_LAUNCH_NOT_BEFORE_SEC = 19.3, G_LAST_LAUNCH_NOT_BEFORE_SEC = 24.8;
     /** Each robot's flower jostle ends by this many seconds into the auto at the latest (it also ends when the robot is full). */
-    public static double F_JOSTLE_DEADLINE_SEC = 18.0, G_JOSTLE_DEADLINE_SEC = 20.0;
+    public static double F_JOSTLE_DEADLINE_SEC = 18.0;
 
     // ---- the starts ----
     /** F starts at the audience wall (the blue frame y; the launch zone's y is 7.5), back flush, heading 180. G starts at the rear wall like the solo auto. */
@@ -45,11 +36,9 @@ public final class DuoAutos {
      * the aim come from the grid at the pose the robot is really at (DuoKit.launchOnGrid, Mechanisms.setLaunchGrid), so the launch leg ends within LAUNCH_POS_TOL_IN and F_FLOWER_TRIM_DEG stays 0.
      */
     public static double F_FLOWER_LAUNCH_X = 56.0, F_FLOWER_LAUNCH_Y = 36.0;
-    public static double G_LAUNCH_X = -61.5, G_LAUNCH_Y = 15.25;
 
     // ---- aim trims (degrees, positive = counterclockwise, negative = clockwise), one per launch; the AIM log line shows them ----
     public static double F_PRELOAD_TRIM_DEG = 0.0, F_FLOWER_TRIM_DEG = 0.0;
-    public static double G_PRELOAD_TRIM_DEG = 0.0, G_FLOWER_TRIM_DEG = 0.0, G_GARDEN_TRIM_DEG = 0.0;
 
     // ---- the audience-wall flower (F), the solo auto's numbers, blue frame ----
     public static double FLOWER_PRE_X = 38.0, FLOWER_PRE_Y = 26.3, FLOWER_HEADING_DEG = 0.0;
@@ -70,7 +59,7 @@ public final class DuoAutos {
     public static double GARDEN_PICKUP_MAX_POWER = 0.35;
 
     // ---- the parks: both in the blue loading zone (x 23.9 to 46.6, y 59.1 to 70.1), facing the Blue Wall, F at the audience-side corner and G at the inner one ----
-    public static double F_PARK_X = 40.0, F_PARK_Y = 55.1, G_PARK_X = 26.0, G_PARK_Y = 53.1, PARK_HEADING_DEG = 90.0;   // F's y 55.1 from 2026-11-21 (was 53.1): 2 in farther from the field center, as the Solo and Daryl parks moved on 2026-11-20; its x stays 40 (the audience-side corner, the partner has the inner one)
+    public static double F_PARK_X = 40.0, F_PARK_Y = 55.1, PARK_HEADING_DEG = 90.0;   // F's y 55.1 from 2026-11-21 (was 53.1): 2 in farther from the field center, as the Solo and Daryl parks moved on 2026-11-20; its x stays 40 (the audience-side corner, the partner has the inner one)
     /** The park run uses full power; a target PARK_OVERSHOOT_IN past the pose pushes through the stall (0 here: with the front toward the wall a target 1 in further would press the wall). */
     public static double PARK_MAX_POWER = 1.0, PARK_OVERSHOOT_IN = 0.0, PARK_POS_TOL_IN = 2.5, PARK_HEADING_TOL_DEG = 5.0, PARK_TIMEOUT_SEC = 3.0;
     /** G's way to its park goes around the hive supports through this point (blue frame; the solo auto's helper, mirrored: G leaves from the rear side). */
@@ -145,14 +134,6 @@ public final class DuoAutos {
     public static double B_LONG_LEG_POWER = 1.0;
     /** The park is TRIED last (the salvos come first in this auto), through the via point clear of the hive's foot bar, as the Triple Tip's and the Daryl's. */
     public static double B_PARK_X = 22.0, B_PARK_Y = 55.1, B_PARK_VIA_X = -20.0, B_PARK_VIA_Y = 44.0, B_PARK_HEADING_DEG = 30.0;
-
-    // ---- Auton - Duo Garden Side with the learnings of the other autos (2026-11-21; built, not run) ----
-    /** The launch spot of its two later salvos: the Triple Tip's rear launch spot, blue (-55.6, 26.2) / red (55.6, -26.2), with the 2-D grid's speed and aim (it was G_LAUNCH_X / Y at the start wall with the formula aim; the Cybugs auto still uses that one). */
-    public static double G_REAR_LAUNCH_X = -55.6, G_REAR_LAUNCH_Y = 26.2, G_REAR_TRIM_DEG = 0.0;
-    /** The squaring after its garden ends after this long at the latest, as the Solo auto's. */
-    public static double G_GARDEN_SQUARING_MAX_SEC = 0.8;
-    /** Its park: (22, 55.1) through the via point (-20, 44) at heading 30 deg, as the Daryl's and the Triple Tip's (it was G_PARK_X / Y (26, 53.1) through HELPER_X / Y, which the Cybugs and Primary autos keep). */
-    public static double G_SIDE_PARK_X = 22.0, G_SIDE_PARK_Y = 55.1, G_PARK_VIA_X = -20.0, G_PARK_VIA_Y = 44.0, G_PARK_HEADING_DEG = 30.0;
 
     // ---- legs, as in the solo auto ----
     public static double TIMEOUT_BASE_SEC = 1.0, TIMEOUT_IN_PER_S = 22.0, TIMEOUT_MIN_SEC = 1.5, TIMEOUT_TURN_EXTRA_SEC = 0.5, TIMEOUT_MAX_SEC = 8.0;
