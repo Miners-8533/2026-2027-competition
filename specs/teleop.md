@@ -199,7 +199,7 @@ The match screen uses the Driver Station's HTML display mode, which is the only 
 |---|---|
 | Alerts | at most three, red first. Blank when all is well |
 | Alliance | `BLUE` or `RED`, the largest text, in the alliance color |
-| Flywheel and count | `READY` (green), `SPIN UP` or `SLOWING` (yellow), `NO FLY` (red); then `N HELD`, green when all four track sensors see an element (one of the three rules for full, [load.md](load.md) section 5.4: a load that is full with three elements is not shown green), or `? HELD` in yellow when the count is not reading |
+| Flywheel and count | `READY` (green), `SPIN UP` or `SLOWING` (yellow), `NO FLY` (red); then `N HELD`, green when the robot is full (one more pollen would not fit, [load.md](load.md) section 5.4: the same answer that stops the intake, so a load that is full with three elements is green too; from 2026-12-07, built, not run), or `? HELD` in yellow when the count is not reading |
 | Activity | only when there is one (below) |
 | Target | `REAR 36 in` or `AUDIENCE 34 in`; `FIXED 42 in` in backup mode |
 | Pose | x, y, heading |

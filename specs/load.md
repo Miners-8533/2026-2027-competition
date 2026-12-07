@@ -64,7 +64,7 @@ The ruling of 2026-11-17 that an undercount is the worse error was made for the 
 | The kind and place of every element | the mixed salvo: the arm stops where the kind changes, the position servo and the speed follow each element | the load tracker (section 5.2) |
 | The kind of the first element; any nectar at all | the position servo and the speed of a one-sweep salvo; the safe choice when the load is not settled | the load tracker and the track sensors |
 | Are the kinds firm | the launch gate: a launch waits for a settled load ([mechanisms.md](mechanisms.md) section 3.2) | the load tracker |
-| Full | stopping the intake; the launch-ready move by itself; `FULL` on the screen; the end of a gather in an auto; auto-launch when full | three different rules (section 5.4) |
+| Full | stopping the intake; the launch-ready move by itself; `FULL` on the screen; the end of a gather in an auto; auto-launch when full | one rule, with a confirmed answer for what cannot be undone (section 5.4) |
 | A nectar is aboard | the nectar wait position of the arm | the load keeper (section 5.3) |
 | A problem load | the automatic clear | the load keeper |
 | The opponent's nectar is aboard | the warning; the operator rejects (rule G408, [field.md](field.md)) | the track sensors |
@@ -82,6 +82,10 @@ Each loop, each sensor says what is under it: pollen, red nectar, blue nectar, o
 
 - **The count** is the number of sensors that see an element, steady for a moment.
 - **A nectar is wider than the sensor spacing:** three nectar light all four sensors. Four nectar letters are read as three nectars (`ElementCounter.normalizeLetters`).
+- **An "other" reading beside a nectar is that nectar's edge** and not an element, unless all four sensors hold something (`ElementCounter.NECTAR_EDGE_RULE`, 2026-12-07; built, not run on the robot). Before, such an edge was held as an undecided element for seconds: a pollen and a nectar were launched as PNN, which reads full with room for two more pollen.
+- **An "other" reading with the empty track's colour is nothing,** at every sensor (`ElementCounter.OTHER_MIN_SHIFT` 0.05, 2026-12-07; built, not run on the robot): two thirds of the "other" readings in the test logs were of this kind.
+- **A pollen just under the pollen limit is read as a pollen** at CS1 to CS3 (`POLLEN_RELAXED_CS1_TO_CS3`, green from 1.40 times blue, 2026-12-07; built, not run on the robot): a pollen squeezed beside a blue nectar read "other".
+- **An "other" reading at CS3 alone is nothing** (`LONE_CS3_OTHER_RULE`, 2026-12-07; built, not run on the robot). CS3 also no longer uses its distance reading, whose empty value wanders ([element-counting.md](element-counting.md) sections 1.2, 1.4 and 1.6).
 - **This is a snapshot.** It cannot see an element that has not reached CS1, and a sensor that misses its element makes the load one short.
 
 ### 5.2 The load tracker (`subsystems/LoadTracker`)
@@ -106,21 +110,35 @@ Source: replayed on the 20:13 TeleOp log and the labelled Mixed Salvo Test logs 
 | **Track full by width** | the load's width plus one more pollen passes `TRACK_CAPACITY_DEG`: the intake stops (`TRACK FULL BY WIDTH` in the log). The operator's intake controls override it |
 | **Automatic clear** | a problem load (four read, with three nectars, or with two nectars in the first three and a pollen last: the arm would push that pollen out into the intake, section 2) that has stood `AUTO_CLEAR_HOLD_SEC` 0.5 s with the arm at rest: the feed wheel runs backward 2.0 s with the intake stopped, the intake runs out 0.10 s, the wheel runs forward again. One try per load; the other elements stay for the launch |
 
-### 5.4 Full, as built: three rules (a known gap)
+### 5.4 Full, as built: one rule (2026-12-07, the user; built, not run on the robot)
 
-| Rule | In the code | Decides |
+**The rule** (`LoadKeeper.fitsNoMore`, switch `Mechanisms.FULL_BY_FIT`): the width of the load plus one pollen passes `TRACK_CAPACITY_DEG`. Anything not known to be nectar counts as a pollen, the narrower element, so doubt delays full. (For launching, the same doubt counts as nectar: section 3.)
+
+**The load it reads:** the load tracker's where it runs (the competition TeleOp), the track sensors' steady reading elsewhere (the autos, the tuners).
+
+**Two answers from the one rule,** because calling full too early is the worse mistake (section 3):
+
+| Answer | When it is true | Who asks |
 |---|---|---|
-| All four track sensors see an element | `Mechanisms.isFull()` | `FULL` on the screen, the "Full" warning, the end of a gather in an auto |
-| One more pollen would not fit | `LoadKeeper.isWidthFull()` | the intake stop in the TeleOp; what the CS1 full flag is judged against in the log |
-| Either of the two | `fullTrack` in `Mechanisms` | the launch-ready move by itself; whether the load type may change |
+| **Full now** (`isFullNow`) | the rule holds on the steady load | what can be undone: the intake stop in the TeleOp, the pre-ready move and the load type, `N HELD` in green on the screen |
+| **Full, confirmed** (`isFull`) | the rule has held without a break for `FULL_CONFIRM_SEC` 1.0 s; it lets go after `FULL_RELEASE_SEC` 0.3 s without it | what cannot be undone: the end of a gather in an auto, the "Full" warning, the intake stop of the modes without "intake always on", the lock when full (off) |
 
-Only the second is the definition of section 2. Until they are one:
+- The 1.0 s is the time the four-sensor rule waited since 2026-11-04: a pack of elements sliding along the track lit all four sensors for 0.5 to 1 s at a time.
+- Without the load tracker the confirmed answer reads the sensors as they are on each loop, so in an auto with pollen it is what it was before: all four sensors lit for 1.0 s. A salvo ends it as the elements leave.
+- With the load tracker both answers keep their value while a launch is queued or a salvo runs, and drop when the track reads empty after it.
+- **An arm move restarts the confirmation** (`Mechanisms.FULL_RECONFIRM_AFTER_ARM_MOVE`, 2026-12-07, the user; built, not run on the robot; with the load tracker only, so the autos are as before): while the arm moves, and until the rule has held for `FULL_CONFIRM_SEC` with the arm still afterwards, "full, confirmed" is false. "Full now" is not touched. In the log: `FULL confirmation restarted: the arm moves ...`. The reason is section 5.6.
+- In the log: `FULL by fit: the load ... takes w deg ...`, `FULL by fit over`, `FULL CONFIRMED ...`, `FULL no longer confirmed`; columns `full_now` and `full`.
 
-- the intake can stop for an NPN load while the screen does not say `FULL`;
-- an auto does not end a gather on a load that is full with three elements (the autos gather pollen, so this has not mattered);
-- four sensors lit by three nectars reads as full by the first rule, which happens to be right.
+**Replayed on the TeleOp logs of 2026-12-05 22:00 and 2026-12-06 01:00** (the tracker's kinds on every loop): the rule is never true where the earlier pre-ready rule was false. It is later in 94 of 648 loops and 6 of 171 loops, all with an undecided element; 87 of them are one load read as nectar, pollen and one undecided for about 3 s.
 
-**Target:** one full, the definition of section 2, for every user. Not built; the user has not asked for it yet.
+**What changed for the robot:**
+
+- the screen shows full for a load that is full with three elements (NPN, NNN), when the intake stops for it;
+- three elements that light four sensors (a wide nectar over two) are no longer called full by that alone;
+- a load with an undecided element is taken as narrower, so the intake may take one more element before it stops; the automatic clear is the backstop;
+- the autos' gather end is unchanged for pollen.
+
+**Before 2026-12-07 there were three rules:** all four track sensors lit (the screen, the autos), the width (the intake stop) and either of the two (the pre-ready move). `FULL_BY_FIT` false brings them back.
 
 ### 5.5 What is not used: arrivals
 
@@ -128,22 +146,41 @@ Only the second is the definition of section 2. Until they are one:
 - **The beam break thread** counts passes at the second stage. Logged only.
 - **The CS1 full flag** (CS1 covered for 1.0 s with the feed wheel running) is a full signal that does not depend on kinds or widths. Logged only.
 
+### 5.6 How long an answer must stand (analysis of 2026-12-07)
+
+From the four TeleOp runs that log the load tracker (2026-12-05 21:29, 21:57, 22:00 and 2026-12-06 01:00; 53 launches, 113 fully decided answers before a launch was asked for). "Taken back" means the answer later changed in a way an arrival cannot explain (a kind changed, or the count went down, with no salvo or eject between). The check on a launched load is the salvo sweep: the order of kinds that passed CS4 during the salvo. It gives no reliable count (one sensor is read per loop, about one read per 50 deg of arm travel), it cannot see an element already past CS4, and it is not video.
+
+| The answer had stood at least | Answers | Taken back later, any cause | Taken back with the arm still |
+|---|---|---|---|
+| 0 s | 113 | 26 % | 11 % |
+| 0.25 s | 102 | 24 % | 9 % |
+| 0.5 s | 85 | 21 % | 5 % |
+| 1.0 s | 70 | 21 % | 1 answer |
+| 1.5 s | 51 | 24 % | 0 |
+| 3.0 s | 28 | 18 % | 0 |
+
+- **Sensor flicker settles within about a second with the arm still.** The 0.25 s steady answer is wrong about 1 time in 11, an answer that has stood 1.0 s about 1 in 70. This supports `FULL_CONFIRM_SEC` 1.0 s.
+- **An arm move takes answers back whatever their age.** 17 of the 29 came with an arm move (the pre-ready move, the nectar wait, the firm hold), on answers that had stood 1 to 11 s. Of 56 arm moves under a decided answer 10 changed it: 0 of 14 with one element, 3 of 13 with two, 3 of 17 with three, 4 of 12 with four. Hence the restart of section 5.4.
+- **Larger answers are weaker.** Stood 0.5 s or more: one element 0 of 30 taken back, two 4 of 18, three 7 of 22, four 7 of 15.
+- **An undecided element either resolves fast or not by waiting.** 112 of 148 were over within 0.5 s; 26 lasted 1 s or more (one 16 s). Those were: an "other" beside a nectar that was the nectar's edge (the rule of section 5.1); a lone "other" at CS3 with an empty track (CS3's distance, section 5.1); and a real nectar at the back that did not go with the salvo and was launched alone next (2026-12-05 22:00, launches 4 and 11). The last kind is not solved.
+- By the sweep, about 12 of the 53 launched loads were not what passed CS4; most were of these three kinds and had stood for seconds.
+
 ## 6. Automatic actions
 
 The user, 2026-12-06: the actions that do not act yet "do not need to be actioned yet". They stay on the list as what the answers are for.
 
 | Action | Needs | State |
 |---|---|---|
-| Stop the intake when full | full | **on** in the TeleOp, by width |
+| Stop the intake when full | full | **on** in the TeleOp |
 | Nectar wait position | a nectar aboard | **on** in the TeleOp |
 | Automatic clear of an element that does not fit | a problem load | **on** in the TeleOp |
 | Hold the load type until the load is confident | firm, and full or an aim lock | **on** in the TeleOp |
 | Launch-ready move by itself (pre-ready) | firm, and full or an aim lock | **on** in the TeleOp |
 | Launch gate | firm | **on** in the TeleOp |
 | Mixed salvo | kind and order | **on** in the TeleOp |
-| End a gather in an auto when full | full | **on**, by four sensors lit |
+| End a gather in an auto when full | full, confirmed | **on** |
 | Opponent-nectar warning | kinds | **on**; the reject is the operator's |
-| Auto-launch when full | full | **no source** (it was tied to the CS5 full); not to be actioned yet |
+| Auto-launch when full | full, confirmed | **not connected** (it was tied to the CS5 full; the confirmed answer of section 5.4 is its source when wanted); not to be actioned yet |
 | Lock the pusher when full | full | **off** (`FULL_LOCKS_PUSHER` false) |
 | Outtake when over the limit | over the limit | **not built** ([idea-queue.md](idea-queue.md) item 1); not to be actioned yet |
 
@@ -164,7 +201,9 @@ There is no truth yet for what the robot really held: 29 hand-typed loads, hand 
 
 - **Any order of two nectar and two pollen should work (the intent); three of the six orders do not** (a pollen last, section 2). Not being worked on; whether the cure is in the pusher or in how the arm moves is not known.
 - The capacity number (270 deg) and the two widths are first guesses. They give the as-built answer to "would one more pollen fit" for every load of three.
-- One full for every user (section 5.4).
 - How often the snapshot misses an element in a crowded track since the rework: no truth yet.
 - Whether a count of arrivals (the beam break) or the CS1 full flag should take over full: waits for the match video.
 - A fifth element in the intake is invisible.
+- A nectar at the back that is read but does not go with the salvo (section 5.6): where it sits and why the arm does not take it is not known. Counted as a pollen for full, it lets the intake run on with N, P, N aboard.
+- With all four sensors holding something and an "other" between a pollen and a nectar, the sensors cannot tell three elements (P, a nectar over two sensors, P) from four (N, P, P, N with a pollen read as "other"): it is kept as an element.
+- An arm move can hide the front element from CS4 (the tracker then drops one): three launches went one pollen short on the tracker's word after the pre-ready move; whether the element was there is not known without video.

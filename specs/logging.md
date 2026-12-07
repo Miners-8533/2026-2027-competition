@@ -136,6 +136,7 @@ These prefixes are relied on by the analysis tools, so they are part of the inte
 | `RUN ENDED`, `CRASH:` | how the run ended. (The tool takes the last of the two it meets, and a crashed run writes `CRASH:` and then `RUN ENDED (after a crash)`, so it files a crashed run as ended normally) |
 | `SETUP profile <name>, alliance <BLUE or RED>, start pose <default or from the AUTO> (<x>, <y>, <heading> deg), driver forward <deg> deg; ...` | the alliance and the start |
 | `SALVO started` | the number of salvos |
+| `FULL by fit`, `FULL by fit over`, `FULL CONFIRMED`, `FULL no longer confirmed`, `FULL confirmation restarted` (an arm move, with the load tracker) | the rule for full and its confirmed answer, in every opmode with the track sensors (from 2026-12-07; [load.md](load.md) section 5.4) |
 | `BEAM THREAD` (`on`, `blocked #n at clock`, `clear after`, `COUNT since the last salvo started`, statistics) and `CS1 OCCUPIED`, `CS1 CLEAR`, `CS1 FULL ...`, `CS1 FULL CHECK` | the beam break read on its own thread and the CS1 full flag, logged only, in the competition TeleOp from 2026-12-06 ([element-counting.md](element-counting.md) sections 2.9 and 2.9a) |
 | `BEAM BREAK` (`first reading`, `blocked #n`, `clear after`, `SWITCHED OFF`, `not in the hub configuration`) | the beam break in the reworked intake ([element-counting.md](element-counting.md) section 2.9); the `SALVO started` line ends with its count since the last salvo |
 | `MARK <n>`, `CHECK <n>` | the Auto Waypoint Marker's marks |

@@ -95,7 +95,7 @@ A launch request does not fix the load at once. It waits until the load tracker'
 - **The load type** (the servo position and the speed) changes only when the load is confident: the tracker is firm and has an element, and the track is full or an aim lock is held (the driver's target lock, a Hive Dash). A launch request still fixes it at the gate. Before, it followed every flicker (113 servo moves in the 20:48 run). Switch: `LOAD_TYPE_CONFIDENT_ONLY`.
 - **Pre-ready.** Under the same condition the arm goes by itself to the load's launch-ready angle (the first element's predicted exit less 30 deg, at most 141 deg past the HOLD), so the salvo starts with the first element nearly at the flywheel. It goes back to the HOLD `PRE_READY_RELEASE_SEC` 0.6 s after the condition ends, counted from the arm's arrival. Switch: `PRE_READY_ENABLED`.
 - **Launch-ready move at the request.** A mixed load that was not pre-readied makes the same move while the launch waits for the flywheel. Switch: `READY_MOVE_ENABLED`.
-- "Full" here is either rule of [load.md](load.md) section 5.4.
+- "Full" here is the "full now" answer of [load.md](load.md) section 5.4.
 
 ### 3.4 The firm HOLD
 
@@ -138,7 +138,7 @@ The intake mode is decided fresh each update. Later rules override earlier ones.
 **Without it (the default, used by some test opmodes).**
 
 1. IN if the intake was requested or the ramp is deployed.
-2. A full robot stops it, clears the request and raises a notice. Full here is all four track sensors lit (from 2026-12-06; by the CS5 entry count before).
+2. A full robot stops it, clears the request and raises a notice. Full here is the confirmed answer of section 7.1 (from 2026-12-07; all four track sensors lit on 2026-12-06; by the CS5 entry count before).
 3. OUT while a reject runs or the manual outtake is held.
 4. OFF while the pusher is locked or locking.
 5. OFF during a calibration sweep.
@@ -176,15 +176,12 @@ Every change of mode is logged. The stretches during which the intake ran OUT ar
 
 **The definition (the user, 2026-12-06): the robot is full when one more pollen would not fit.** It is not "four elements": NPN and NNN are full with three. The definition, its numbers and its users are in [load.md](load.md).
 
-**As built there are three rules** ([load.md](load.md) section 5.4):
+**As built (2026-12-07, built, not run on the robot) it is one rule with two answers** ([load.md](load.md) section 5.4; switch `FULL_BY_FIT`):
 
-| Rule | Decides |
+| Answer | Decides |
 |---|---|
-| all four track sensors see an element (`isFull`) | `FULL` on the screen, the "Full" warning, the end of a gather in an auto |
-| one more pollen would not fit by width (`LoadKeeper.isWidthFull`) | the intake stop in the TeleOp |
-| either | the pre-ready move and the load type (section 3.3) |
-
-Making them one is a target, not built.
+| full now (`isFullNow`): the rule holds on the steady load | the intake stop in the TeleOp, the pre-ready move and the load type (section 3.3), `N HELD` in green on the screen |
+| full, confirmed (`isFull`): it has held for `FULL_CONFIRM_SEC` 1.0 s, with the arm still where the load tracker runs (an arm move restarts it, `FULL_RECONFIRM_AFTER_ARM_MOVE`) | the "Full" warning, the end of a gather in an auto, the intake stop without "intake always on" (section 5), the lock when full (off) |
 
 **Until 2026-12-06** the robot was FULL when 4 elements had entered by the CS5 entry count since the track was last emptied, and the track sensors played no part. CS5 is switched off ([element-counting.md](element-counting.md)), so that FULL is never declared now, and what was built on it does not run: the FULL sequence of section 7.2, the TeleOp's auto-launch when FULL, and the lock when FULL. The competition TeleOp did not act on it either (`FULL_AUTO` false).
 
@@ -302,7 +299,7 @@ These exist in the coordinator but no control reaches them in the competition op
 
 Every sample row of the run log carries the coordinator's state: setpoint, flywheel target, speed and ready flag; pusher state, angle, speed and current; intake mode; ramp target; CS1 to CS4 count and slots; launch state; number of warnings; overrides; pusher check status; flywheel power and current; pusher lock state; active hold power; intake current; CS5 total entries, held count, FULL flag, latest proximity and raw samples; launched tally; the CS5 load order; CS2's raw samples; the beam break's state and count. See [logging.md](logging.md).
 
-**Column names**, in order: `setpoint`, `fly_target`, `fly_vel`, `fly_ready`, `pusher_state`, `pusher_deg`, `pusher_vel`, `pusher_amps`, `intake_mode`, `ramp`, `count`, `slots`, `launch`, `warnings`, `overrides`, `check`, `fly_power`, `fly_amps`, `pusher_lock`, `pusher_hold`, `intake_amps`, `cs5_entries`, `cs5_held`, `cs5_full`, `cs5_prox`, `cs5f` (the raw samples), `launched_total`, `cs5_load` (the load order, one letter per held element, the first one in first; [element-counting.md](element-counting.md) section 2.8; added 2026-11-17), (`cs2f`, the raw samples of CS2 on the feed ramp, was here from 2026-11-18 to 2026-12-04 and is removed since 2026-12-05: `LaunchSensor` is deleted), `beam_blocked` and `beam_count` (the beam break in the reworked intake: whether it is blocked now, and how many blocks since the opmode started; [element-counting.md](element-counting.md) section 2.9; added 2026-12-03), `cs5s` (the summed color of CS5's samples in the form of `cs5f`, the signal of the color count; [element-counting.md](element-counting.md) section 2.10; added 2026-12-03), the twelve columns of the mixed salvo work of 2026-12-05 (`fly_pos`, `load_type`, `trk`, `trk_kinds`, `trk_state`, `gate`, `fly_jam`, `eject`, `mixed`, `pre_ready`, `keeper`, `aim_lock`), and from 2026-12-06 `beam_thr` and `beam_thr_raw` (the beam thread's elements and blocks) and `cs1_occ`, `cs1_raw`, `cs1_full`, `cs1_conf` (the CS1 full flag), empty in an opmode that does not ask for them ([element-counting.md](element-counting.md) sections 2.9 and 2.9a).
+**Column names**, in order: `setpoint`, `fly_target`, `fly_vel`, `fly_ready`, `pusher_state`, `pusher_deg`, `pusher_vel`, `pusher_amps`, `intake_mode`, `ramp`, `count`, `slots`, `launch`, `warnings`, `overrides`, `check`, `fly_power`, `fly_amps`, `pusher_lock`, `pusher_hold`, `intake_amps`, `cs5_entries`, `cs5_held`, `cs5_full`, `cs5_prox`, `cs5f` (the raw samples), `launched_total`, `cs5_load` (the load order, one letter per held element, the first one in first; [element-counting.md](element-counting.md) section 2.8; added 2026-11-17), (`cs2f`, the raw samples of CS2 on the feed ramp, was here from 2026-11-18 to 2026-12-04 and is removed since 2026-12-05: `LaunchSensor` is deleted), `beam_blocked` and `beam_count` (the beam break in the reworked intake: whether it is blocked now, and how many blocks since the opmode started; [element-counting.md](element-counting.md) section 2.9; added 2026-12-03), `cs5s` (the summed color of CS5's samples in the form of `cs5f`, the signal of the color count; [element-counting.md](element-counting.md) section 2.10; added 2026-12-03), the twelve columns of the mixed salvo work of 2026-12-05 (`fly_pos`, `load_type`, `trk`, `trk_kinds`, `trk_state`, `gate`, `fly_jam`, `eject`, `mixed`, `pre_ready`, `keeper`, `aim_lock`), and from 2026-12-06 `beam_thr` and `beam_thr_raw` (the beam thread's elements and blocks) and `cs1_occ`, `cs1_raw`, `cs1_full`, `cs1_conf` (the CS1 full flag), empty in an opmode that does not ask for them, and from 2026-12-07 `full_now` and `full` (the two answers of the rule for full, section 7.1) ([element-counting.md](element-counting.md) sections 2.9 and 2.9a).
 
 **The count in use (2026-12-06):** `COUNT_BY_ENTRIES` is false, so full, the screen's count and the launched tally come from the slot count ([element-counting.md](element-counting.md), the first section). **The launch sweep of a mixed salvo** (`isLaunchSweep`, which the TeleOp's drive hold follows) ends when the arm has passed the last element's predicted exit plus `MixedSalvo.MARGIN_DEG` (`DRIVE_HOLD_ENDS_AT_LAST_ELEMENT`, true; built 2026-12-06, not run): the arm finishes its travel 0.33 to 0.37 s later (the 00:38 Mixed Salvo Test). A one-sweep salvo's window is unchanged (to 360 deg of its 400).
 

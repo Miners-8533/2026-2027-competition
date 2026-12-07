@@ -111,6 +111,22 @@ public class LoadKeeper {
     }
 
     /** The arc of a load string: N a nectar, anything else (P, ?) a pollen; the arm (A) is not an element. */
+    /** THE RULE FOR FULL (specs/load.md): one more pollen would not fit. Anything that is not an N counts as a pollen, the narrower element; a pusher arm is left out. */
+    public static boolean fitsNoMore(String letters) {
+        if (letters == null) return false;
+        double held = widthOfLetters(letters);
+        return held > 0.0 && held + MixedSalvo.W_POLLEN_DEG > TRACK_CAPACITY_DEG;
+    }
+
+    /** The owner's answer to "is the robot full" and the load it judged (Mechanisms.FULL_BY_FIT), set every loop; null = this class works it out from the steady sensor reading, as before 2026-12-07. */
+    private Boolean ownerFull = null;
+    private String ownerLetters = "";
+
+    public void setOwnerFull(Boolean full, String letters) {
+        ownerFull = full;
+        ownerLetters = letters == null ? "" : letters;
+    }
+
     public static double widthOfLetters(String letters) {
         double w = 0.0;
         for (int i = 0; i < letters.length(); i++) {
@@ -153,11 +169,12 @@ public class LoadKeeper {
             return;
         }
         double now = clock.seconds();
-        double held = widthOfLetters(steady);
-        widthFull = CAPACITY_STOP_ENABLED && held > 0.0 && held + MixedSalvo.W_POLLEN_DEG > TRACK_CAPACITY_DEG;
+        String judged = ownerFull != null ? ownerLetters : steady;
+        double held = widthOfLetters(judged);
+        widthFull = CAPACITY_STOP_ENABLED && (ownerFull != null ? ownerFull : fitsNoMore(steady));
         if (widthFull && !widthLogged) {
             widthLogged = true;
-            RunLog.event(String.format(Locale.US, "TRACK FULL BY WIDTH: the held elements take %.0f deg (track sensors %s) and one more pollen (%.1f) would pass the capacity %.0f: the intake stops", held, steady, MixedSalvo.W_POLLEN_DEG, TRACK_CAPACITY_DEG));
+            RunLog.event(String.format(Locale.US, "TRACK FULL BY WIDTH: the held elements take %.0f deg (load %s) and one more pollen (%.1f) would pass the capacity %.0f: the intake stops", held, judged, MixedSalvo.W_POLLEN_DEG, TRACK_CAPACITY_DEG));
         }
         if (!widthFull) widthLogged = false;
         if (steady.length() < 4) {

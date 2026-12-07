@@ -103,7 +103,7 @@ Aim at the cell (with the launch's aim trim), then launch one salvo and wait for
 2. Drive to the **pre-position**, facing the flower, and wait for the ramp to settle.
 3. Force the intake in.
 4. **Ram:** drive at a target 12 in beyond the flower at power 0.6 for 0.6 s.
-5. **Jostle** ([motion.md](motion.md)) until the robot is full: from 2026-12-06 by the slot count on CS1 to CS4 again (the user dropped CS5 as a count; `Mechanisms.COUNT_BY_ENTRIES` false; built, not run; [element-counting.md](element-counting.md)). Before that by the CS5 entry count (built 2026-11-17; before, by the slot count; with CS5 switched off, as it was from 2026-11-20 to 2026-12-03, the robot is never full), or the jostle's deadline in seconds since Start passes, or its one cycle is done.
+5. **Jostle** ([motion.md](motion.md)) until the robot is full: from 2026-12-07 by the one rule for full, confirmed for 1.0 s ([load.md](load.md) section 5.4; with pollen that is all four track sensors lit for 1.0 s, as on 2026-12-06 when the user dropped CS5 as a count; built, not run). Before that by the CS5 entry count (built 2026-11-17; before, by the slot count; with CS5 switched off, as it was from 2026-11-20 to 2026-12-03, the robot is never full), or the jostle's deadline in seconds since Start passes, or its one cycle is done.
 6. **Back out** straight, 9 in, before any turn. Turning at the flower catches the ramp on the stand.
 7. Stow the ramp: either at once after the back-out, or during the following turn as soon as the robot has turned 45 deg from the flower heading.
 

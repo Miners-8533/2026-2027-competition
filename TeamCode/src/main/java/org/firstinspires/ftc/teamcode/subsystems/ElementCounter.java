@@ -72,8 +72,45 @@ public class ElementCounter {
      * elements made the held count one too high and stopped the intake. Below this CS1 reads EMPTY. 0 turns it off (every present CS1 reading that is not pollen or nectar is OTHER again).
      */
     public static double CS1_OTHER_MIN_SHIFT = 0.08;
+    /**
+     * CS2 to CS4 (2026-12-07, user; built, NOT run on the robot): the same rule with its own limit. A present reading that classifies as OTHER counts only if its colour shares are at least this far from that sensor's empty
+     * baseline; below it the sensor shows the empty track's colour and is only held "present" by its brightness or its distance, so it reads EMPTY. Of the 223 OTHER readings with raw values in the Mixed Salvo Test logs of
+     * 2026-12-05 and 12-06, 148 had a shift under 0.05 (CS2 51 of 83, CS3 62 of 83), while no pollen or nectar reading at any sensor was under 0.062. Hand fed, the robot standing: the TRACK RAW lines of the competition
+     * TeleOp (Mechanisms.TRACK_RAW_LOG) are there to check it on a driven run. 0 turns it off.
+     */
+    public static double OTHER_MIN_SHIFT = 0.05;
+    /**
+     * CS1 to CS3 (2026-12-07, user: "build B at 1.40 behind a switch"; built, NOT run on the robot): a reading that is still OTHER after the rule above (so its colour is away from the empty track's) is a POLLEN when its green is
+     * at least POLLEN_RELAXED_GREEN_OVER_BLUE times its blue (and red at most POLLEN_MAX_RED), in place of POLLEN_MIN_GREEN_OVER_BLUE 1.5. A pollen squeezed beside a blue nectar reads just under 1.5 (N P P N read as
+     * B O P B from CS1: 0.26/0.44/0.30, 1.9 times the empty brightness, 1.7 cm nearer). Not 1.30: the OTHER readings beside a RED nectar reach a green/blue of 1.29, and a nectar taken for a pollen is the worse mistake
+     * (it can jam the flywheel); 14 such readings only, all with the robot standing. Not CS4: its OTHER is also the arm's edge, and two OTHER readings there beside a red nectar would have become pollen. false: 1.5 everywhere.
+     */
+    public static boolean POLLEN_RELAXED_CS1_TO_CS3 = true;
+    public static double POLLEN_RELAXED_GREEN_OVER_BLUE = 1.40;
     /** A new presence state must persist this long before it is reported. */
     public static double DEBOUNCE_MS = 150.0;
+    /**
+     * CS3 ONLY (2026-12-07, user; built, NOT run on the robot): false leaves the DISTANCE out of CS3's presence test (colour and alpha decide alone). CS3's empty distance wanders: 3.4 to 3.9 cm at 17:45 to 19:17 on
+     * 2026-12-05, 4.1 to 4.2 cm from 19:39 to midnight, then down to 3.2 cm by 00:53 (the stored value is 4.10). At 3.2 to 3.3 cm the drop of 0.8 to 0.9 cm sits on DIST_DROP_OFF_CM, so once an element had lit CS3 it stayed
+     * present with the empty track's colour and read OTHER: a lone OTHER at CS3 after 10 of the 11 salvos of the 01:00 TeleOp of 2026-12-06, 1.4 to 6.7 s each, and one salvo launched on it at an empty track. The distance
+     * does no work at CS3: all 340 pollen and nectar readings there in the Mixed Salvo Test logs of 2026-12-05 and 12-06 were present by colour, and a pollen is only about 1.0 cm nearer than the empty view (under the
+     * 1.5 cm ON). true brings the distance back (then re-measure BASE_DIST for CS3 first).
+     */
+    public static boolean CS3_PRESENCE_BY_DISTANCE = false;
+    /**
+     * NECTAR EDGE RULE (2026-12-07, user; built, NOT run on the robot): an OTHER reading next to a sensor that reads nectar is that nectar's own edge, not another element, unless all four sensors hold something (then every
+     * sensor has its own element, or it is the three-nectar picture of normalizeLetters). A nectar is wider than the sensor spacing, so its edge shows at the next sensor as OTHER. In the TeleOp runs of 2026-12-05 21:29
+     * to 2026-12-06 01:00 such an edge was held as an element for seconds (a nectar alone read as N plus an undecided element for 3.2 s; a pollen and a nectar launched as PNN, which reads full when there was room for two
+     * more pollen); the salvo sweep showed one nectar each time. Replayed on the 49 labelled loads of the Mixed Salvo Test logs: 1 more right (NN read N?N), none worse; WITHOUT the four-sensor exception it would have
+     * taken away a real pollen read as OTHER beside a nectar in 4 packed loads (NPPN read as B O P B from CS1). The slot string in the log (slotsCompact) still shows the O. false: every OTHER counts as before.
+     */
+    public static boolean NECTAR_EDGE_RULE = true;
+    /**
+     * LONE CS3 RULE (2026-12-07, user; built, NOT run on the robot): an OTHER at CS3 with nothing at CS1, CS2 and CS4 is not an element. An element alone in the track rests at CS4, against the arm, and one passing CS3
+     * reads as pollen or nectar; both salvos launched on a lone OTHER at CS3 (2026-12-05 22:00 #9, 2026-12-06 01:00 #10) found nothing at any sensor. The main cause is taken away by CS3_PRESENCE_BY_DISTANCE; this
+     * catches what is left. false: it counts as before.
+     */
+    public static boolean LONE_CS3_OTHER_RULE = true;
 
     /** Pollen: green at least this many times blue (a dim or far pollen reads about 1.5; the empty views read 1.25-1.45), modest red. */
     public static double POLLEN_MIN_GREEN_OVER_BLUE = 1.5;
@@ -195,9 +232,14 @@ public class ElementCounter {
         return wasPresent ? !off : on;
     }
 
+    /** The distance the presence test of this sensor (0 = CS1) is given: its reading, or NaN (the test then leaves the distance out) for CS3 while CS3_PRESENCE_BY_DISTANCE is false. */
+    public static double distanceForPresence(int sensor, double distCm) {
+        return sensor == 2 && !CS3_PRESENCE_BY_DISTANCE ? Double.NaN : distCm;
+    }
+
     /** True if a reading looks like sensor i's EMPTY baseline: nothing in the track in front of it, and the lighting as measured (for the pit check). */
     public static boolean looksEmpty(int sensor, double shareR, double shareG, double shareB, double alpha, double dist) {
-        return !presenceNext(false, shareR, shareG, shareB, alpha, dist,
+        return !presenceNext(false, shareR, shareG, shareB, alpha, distanceForPresence(sensor, dist),
                 BASE_SHARES[sensor][0], BASE_SHARES[sensor][1], BASE_SHARES[sensor][2], BASE_ALPHA[sensor], BASE_DIST[sensor]);
     }
 
@@ -246,7 +288,7 @@ public class ElementCounter {
         readAtNs[i] = now;
         readCount[i]++;
 
-        boolean raw = presenceNext(present[i], shareR, shareG, shareB, c.alpha, d,
+        boolean raw = presenceNext(present[i], shareR, shareG, shareB, c.alpha, distanceForPresence(i, d),
                 BASE_SHARES[i][0], BASE_SHARES[i][1], BASE_SHARES[i][2], BASE_ALPHA[i], BASE_DIST[i]);
         if (raw != candidate[i]) {
             candidate[i] = raw;
@@ -254,9 +296,13 @@ public class ElementCounter {
         }
         if (candidate[i] != present[i] && (now - candidateSinceNs[i]) / 1e6 >= DEBOUNCE_MS) present[i] = candidate[i];
         slot[i] = present[i] ? classify(i, shareR, shareG, shareB, d) : Slot.EMPTY;
-        if (i == 0 && slot[i] == Slot.OTHER && CS1_OTHER_MIN_SHIFT > 0.0) {
+        double otherMin = i == 0 ? CS1_OTHER_MIN_SHIFT : OTHER_MIN_SHIFT;
+        if (slot[i] == Slot.OTHER && otherMin > 0.0) {
             double shift = Math.sqrt(Math.pow(shareR - BASE_SHARES[i][0], 2) + Math.pow(shareG - BASE_SHARES[i][1], 2) + Math.pow(shareB - BASE_SHARES[i][2], 2));
-            if (shift < CS1_OTHER_MIN_SHIFT) slot[i] = Slot.EMPTY;   // the wheel or the empty track's flicker, not an element
+            if (shift < otherMin) slot[i] = Slot.EMPTY;   // the empty track's colour (at CS1 also the wheel), held present by brightness or distance: not an element
+        }
+        if (slot[i] == Slot.OTHER && POLLEN_RELAXED_CS1_TO_CS3 && i != ARM_SENSOR && shareG >= POLLEN_RELAXED_GREEN_OVER_BLUE * shareB && shareR <= POLLEN_MAX_RED) {
+            slot[i] = Slot.POLLEN;   // a pollen just under the usual green/blue limit (squeezed beside a nectar)
         }
     }
 
@@ -264,7 +310,22 @@ public class ElementCounter {
         if (allCountIgnored || System.nanoTime() < countIgnoredUntilNs) return false;
         if (i == ARM_SENSOR && armCountIgnored) return false;
         if (i == ARM_SENSOR && armNear && slot[i] == Slot.OTHER) return false;   // the edge of the arm in CS4's view, not an element
+        if (otherIsNotElement(i)) return false;   // a nectar's edge, or a lone OTHER at CS3
         return slot[i] != Slot.EMPTY && slot[i] != Slot.PUSHER_ARM;
+    }
+
+    /** Something other than the arm is read at sensor j (an OTHER at CS4 with the arm near is the arm's edge). */
+    private boolean holdsSomething(int j) {
+        return slot[j] != Slot.EMPTY && slot[j] != Slot.PUSHER_ARM && !(j == ARM_SENSOR && armNear && slot[j] == Slot.OTHER);
+    }
+
+    /** True when sensor i reads OTHER and one of the two rules says it is not an element: NECTAR_EDGE_RULE (next to a nectar, not all four sensors holding something) or LONE_CS3_OTHER_RULE (CS3, the other three empty). */
+    private boolean otherIsNotElement(int i) {
+        if (slot[i] != Slot.OTHER) return false;
+        int holding = 0;
+        for (int j = 0; j < N; j++) if (holdsSomething(j)) holding++;
+        if (LONE_CS3_OTHER_RULE && i == 2 && holding == 1) return true;
+        return NECTAR_EDGE_RULE && holding < N && ((i > 0 && isNectar(slot[i - 1])) || (i < N - 1 && isNectar(slot[i + 1])));
     }
 
     /**
@@ -337,6 +398,7 @@ public class ElementCounter {
         int n = 0;
         for (int i = N - 1; i >= 0; i--) {
             if (isElement(i)) n++;
+            else if (otherIsNotElement(i)) continue;   // a nectar's edge is part of the run
             else break;
         }
         return n;
@@ -419,10 +481,11 @@ public class ElementCounter {
         return n >= 2 ? "NNN" : raw;
     }
 
-    /** One letter per sensor that holds something, first out first, exactly as the sensors read it. */
+    /** One letter per sensor that holds something, first out first, as the sensors read it; an OTHER that the nectar edge rule or the lone CS3 rule says is not an element is left out (slotsCompact still shows it as O). */
     public String rawLetters() {
         StringBuilder s = new StringBuilder();
         for (int i = N - 1; i >= 0; i--) {
+            if (otherIsNotElement(i)) continue;
             switch (slot[i]) {
                 case POLLEN: s.append('P'); break;
                 case RED_NECTAR: case BLUE_NECTAR: s.append('N'); break;

@@ -277,6 +277,27 @@ public class Mechanisms {
      * BEAM_THREAD_PAUSE_IN_SALVO stops the reads while a salvo runs (the hub is the pusher's and the flywheel's then), so an element that enters during a salvo is not counted.
      */
     public static boolean BEAM_THREAD_ENABLED = true;
+    /**
+     * FULL BY FIT (2026-12-07, user: one rule for full; built, NOT run on the robot). The robot is full when ONE MORE POLLEN WOULD NOT FIT: the width of the load (a pollen MixedSalvo.W_POLLEN_DEG, a nectar
+     * W_NECTAR_DEG, anything not known to be nectar counted as a pollen, the narrower one, so doubt delays full) plus one pollen passes LoadKeeper.TRACK_CAPACITY_DEG ({@link LoadKeeper#fitsNoMore}). It is not
+     * "four elements": NPN and NNN are full with three (specs/load.md). The load is the load tracker's where it runs (the competition TeleOp) and the track sensors' steady reading elsewhere. Two answers come from
+     * the one rule, because the user ruled that calling full too early is the worse mistake:
+     * - {@link #isFullNow}: the rule on the steady load. For what can be undone: the TeleOp's intake stop (the load keeper), the pre-ready move, the load type, the screen.
+     * - {@link #isFull}: the rule has held without a break for FULL_CONFIRM_SEC (1.0 s, the time the four-sensor rule waited since 2026-11-04: a sliding pack lights all four sensors for 0.5 to 1 s), and it
+     *   lets go only after FULL_RELEASE_SEC without it. For what cannot be undone: the end of a gather in an auto, the "Full" warning, the intake stop of the modes without "intake always on", the lock when full.
+     *   Without the load tracker this one reads the sensors as they are each loop, so a salvo ends it as before.
+     * Before, three rules: all four track sensors lit (isFull: the screen, the autos), the width (the load keeper's intake stop) and either (the pre-ready move). False here brings those back.
+     */
+    public static boolean FULL_BY_FIT = true;
+    public static double FULL_CONFIRM_SEC = 1.0;
+    public static double FULL_RELEASE_SEC = 0.3;
+    /**
+     * An arm move RESTARTS the confirmation of full (2026-12-07, user; built, NOT run on the robot; with the load tracker only, so the autos are as before): while the arm moves, and until the rule has held for
+     * FULL_CONFIRM_SEC with the arm still afterwards, {@link #isFull} is false ({@link #isFullNow} is not touched). In the four TeleOp runs of 2026-12-05 21:29 to 2026-12-06 01:00, 17 of the 29 times the tracker took
+     * an answer back came with an arm move (the pre-ready move, the nectar wait, the firm hold), on answers that had stood 1 to 11 s: 10 of 56 moves changed the answer (4 of 12 with four elements). With the arm still
+     * the answer settles with time (taken back later: 9 % held 0.25 s, 5 % held 0.5 s, 1 of 70 held 1.0 s, none of 51 held 1.5 s), so the wait is right but it has to start after the move. false: as before.
+     */
+    public static boolean FULL_RECONFIRM_AFTER_ARM_MOVE = true;
     public static double BEAM_THREAD_POLL_MS = 15.0;
     public static boolean BEAM_THREAD_PAUSE_IN_SALVO = true;
     public static double BEAM_THREAD_STATS_SEC = 30.0;
@@ -308,6 +329,9 @@ public class Mechanisms {
     private boolean intakeRequested = false;
     private boolean manualOuttake = false;
     private boolean fullNow = false;
+    private boolean fullFast = false, fullSure = false, fullFitPending = false, fullFastLogged = false, fullSureLogged = false, fullRestartLogged = false;   // FULL_BY_FIT
+    private String fullLetters = "";
+    private final ElapsedTime fullFitClock = new ElapsedTime(), fullNotFitClock = new ElapsedTime();
     private int salvosDone = 0;
     private boolean flywheelLostSeen = false;
     private boolean manualCalibration = false;   // the operator's pusher calibration sweep is running: the intake is held off
@@ -1448,6 +1472,14 @@ public class Mechanisms {
         return fullNow;
     }
 
+    /**
+     * Full by the one rule, on the steady load, without the confirmation time of {@link #isFull} (see FULL_BY_FIT): for what can be undone (the screen, the intake stop, the pre-ready move). With FULL_BY_FIT off:
+     * the confirmed four-sensor full or the load keeper's width stop.
+     */
+    public boolean isFullNow() {
+        return FULL_BY_FIT ? fullFast : (fullNow || (keeper != null && keeper.isWidthFull()));
+    }
+
     /** How many elements the robot holds, by the count in use (COUNT_BY_ENTRIES: the CS5 entry count; else the counter on CS1 to CS4); -1 when that count is missing or not answering. For log lines. */
     public int getHeldCount() {
         if (COUNT_BY_ENTRIES) return getShownCount();
@@ -1489,7 +1521,7 @@ public class Mechanisms {
                 warn(WarningCode.COUNTER_NOT_READING, "ELEMENT COUNTER NOT READING: there is no 4-element stop (count by eye; hold the left trigger to push extras out)");
             } else {
                 if (!COUNT_BY_ENTRIES) {
-                    full = counter.isFull();
+                    full = FULL_BY_FIT ? fullSure : counter.isFull();   // FULL_BY_FIT: the confirmed answer of the last loop (it is worked out below, once the load string is known)
                     if (full) warn(WarningCode.FULL, "FULL: " + counter.count() + " elements held");
                 }
                 int opponentAt = counter.opponentNectarAt(blueAlliance);
@@ -1584,6 +1616,42 @@ public class Mechanisms {
                 steadyLetters = now;
             }
         }
+        // FULL BY FIT: one more pollen would not fit (see FULL_BY_FIT)
+        boolean countUsable = FULL_BY_FIT && counter != null && counter.isValid() && !counterOverride;
+        if (!countUsable) fullLetters = "";
+        else if (trackerOn) {
+            if (!launchQueued && !salvoActive && tracker.isSteady()) fullLetters = tracker.kinds();   // P, N, u: an undecided element is a pollen for this (doubt delays full)
+        } else fullLetters = steadyLetters;
+        fullFast = countUsable && LoadKeeper.fitsNoMore(fullLetters);
+        boolean fitForSure = countUsable && (trackerOn ? fullFast : LoadKeeper.fitsNoMore(counter.sensedLetters()));
+        // an arm move restarts the confirmation (FULL_RECONFIRM_AFTER_ARM_MOVE): the confirmed answer is earned again with the arm still
+        boolean armMovesNow = FULL_RECONFIRM_AFTER_ARM_MOVE && trackerOn && pusher != null && !pusher.isStopped();
+        if (armMovesNow && fullSure && !fullRestartLogged) {
+            fullRestartLogged = true;
+            RunLog.event(String.format(Locale.US, "FULL confirmation restarted: the arm moves (load %s); confirmed again after %.1f s with the arm still", fullLetters.isEmpty() ? "-" : fullLetters, FULL_CONFIRM_SEC));
+        }
+        if (!armMovesNow) fullRestartLogged = false;
+        if (fitForSure) {
+            fullNotFitClock.reset();
+            if (!fullFitPending || armMovesNow) {
+                fullFitPending = true;
+                fullFitClock.reset();
+            }
+            fullSure = fullFitClock.seconds() >= FULL_CONFIRM_SEC;
+        } else if (!(fullSure && fullNotFitClock.seconds() < FULL_RELEASE_SEC)) {
+            fullFitPending = false;
+            fullSure = false;
+        }
+        if (fullFast != fullFastLogged) {
+            fullFastLogged = fullFast;
+            RunLog.event(fullFast ? String.format(Locale.US, "FULL by fit: the load %s takes %.0f deg and one more pollen (%.1f) would pass the capacity %.0f", fullLetters, LoadKeeper.widthOfLetters(fullLetters),
+                    MixedSalvo.W_POLLEN_DEG, LoadKeeper.TRACK_CAPACITY_DEG) : "FULL by fit over (the load reads " + (fullLetters.isEmpty() ? "-" : fullLetters) + ")");
+        }
+        if (fullSure != fullSureLogged) {
+            fullSureLogged = fullSure;
+            RunLog.event(fullSure ? String.format(Locale.US, "FULL CONFIRMED: one more pollen has not fitted for %.1f s (load %s, track sensors %s)", FULL_CONFIRM_SEC, fullLetters.isEmpty() ? "-" : fullLetters,
+                    counter == null ? "-" : counter.slotsCompact()) : "FULL no longer confirmed");
+        }
         mixedUsableNow = mixedUsable;
         boolean mixedLoadNow = mixedUsable && isMixedLetters(steadyLetters);
         if (!launchQueued) gatePending = false;
@@ -1591,7 +1659,7 @@ public class Mechanisms {
             forcedNectar = false;
             RunLog.event("EJECT over: the load type follows the sensors again");
         }
-        boolean typeConfident = !(trackerOn && LOAD_TYPE_CONFIDENT_ONLY) || (tracker.isFirm() && tracker.size() > 0 && (aimLockHeld || keeper.isWidthFull() || tracker.size() >= ElementCounter.CAPACITY));
+        boolean typeConfident = !(trackerOn && LOAD_TYPE_CONFIDENT_ONLY) || (tracker.isFirm() && tracker.size() > 0 && (aimLockHeld || (FULL_BY_FIT ? fullFast : keeper.isWidthFull() || tracker.size() >= ElementCounter.CAPACITY)));
         if (nectarModeOn && !launchQueued && !salvoActive && counter != null && counter.isValid() && typeConfident) {
             boolean nectarNow = mixedLoadNow ? steadyLetters.charAt(0) != 'P' : trackerOn ? steadyLetters.indexOf('N') >= 0 : counter.hasNectar();   // a mixed load starts with the type of its FIRST element
             if (nectarNow != nectarLoad) {
@@ -1809,7 +1877,7 @@ public class Mechanisms {
                 if (preReadyMoving && !pusher.isPositionMoveActive()) preReadyMoving = false;
             } else {
                 boolean confident = tracker.isFirm() && tracker.size() > 0;
-                boolean fullTrack = keeper.isWidthFull() || tracker.size() >= ElementCounter.CAPACITY;
+                boolean fullTrack = FULL_BY_FIT ? fullFast : keeper.isWidthFull() || tracker.size() >= ElementCounter.CAPACITY;
                 boolean wanted = confident && (aimLockHeld || fullTrack);
                 if (preReadyMoving) {
                     preOffClock.reset();   // the release timer does not run while the arm is on its way: it ran during the whole move (1.1 to 1.4 s) and released the arm the moment it arrived (2026-12-05 22:00 log: 12 of 18)
@@ -1854,6 +1922,7 @@ public class Mechanisms {
             boolean idleK = !launchQueued && !salvoActive && !rejectActive && !manualOuttake && !manualCalibration && !counterOverride && lockState == LockState.NONE;
             boolean armFreeK = !checkPending && !rehoming && !firmHold && !readyMoving && !preReadyActive && !preReadyMoving && (pusherCheck == null || !pusherCheck.isActive());
             keeper.setTrackerNectar(trackerOn ? Boolean.valueOf(tracker.hasNectar()) : null);
+            keeper.setOwnerFull(FULL_BY_FIT ? Boolean.valueOf(fullFast) : null, fullLetters);   // the intake stop follows the one rule for full
             keeper.update(counter, pusher, steadyLetters, idleK, armFreeK);
         }
 
@@ -2000,7 +2069,7 @@ public class Mechanisms {
                             cs1Flag.newLoad();   // the load was not read: nothing to judge the flags against
                         } else {
                             double widthDeg = LoadKeeper.widthOfLetters(sumLoad);
-                            cs1Flag.judge(RunLog.seconds(), widthDeg + MixedSalvo.W_POLLEN_DEG > LoadKeeper.TRACK_CAPACITY_DEG, String.format(Locale.US,
+                            cs1Flag.judge(RunLog.seconds(), LoadKeeper.fitsNoMore(sumLoad), String.format(Locale.US,
                                     "launched load %s by the track sensors, %.0f deg of %.0f (full = one more pollen does not fit; the sensors' reading, not a truth)", sumLoad, widthDeg, LoadKeeper.TRACK_CAPACITY_DEG));
                         }
                     }
@@ -2460,12 +2529,12 @@ public class Mechanisms {
     }
 
     /** The column names of {@link #sampleRow()}, for {@link RunLog#setSampler}. */
-    public static final String SAMPLE_COLUMNS = "setpoint,fly_target,fly_vel,fly_ready,pusher_state,pusher_deg,pusher_vel,pusher_amps,intake_mode,ramp,count,slots,launch,warnings,overrides,check,fly_power,fly_amps,pusher_lock,pusher_hold,intake_amps,cs5_entries,cs5_held,cs5_full,cs5_prox,cs5f,launched_total,cs5_load,beam_blocked,beam_count,cs5s,fly_pos,load_type,trk,trk_kinds,trk_state,gate,fly_jam,eject,mixed,pre_ready,keeper,aim_lock,beam_thr,beam_thr_raw,cs1_occ,cs1_raw,cs1_full,cs1_conf";
+    public static final String SAMPLE_COLUMNS = "setpoint,fly_target,fly_vel,fly_ready,pusher_state,pusher_deg,pusher_vel,pusher_amps,intake_mode,ramp,count,slots,launch,warnings,overrides,check,fly_power,fly_amps,pusher_lock,pusher_hold,intake_amps,cs5_entries,cs5_held,cs5_full,cs5_prox,cs5f,launched_total,cs5_load,beam_blocked,beam_count,cs5s,fly_pos,load_type,trk,trk_kinds,trk_state,gate,fly_jam,eject,mixed,pre_ready,keeper,aim_lock,beam_thr,beam_thr_raw,cs1_occ,cs1_raw,cs1_full,cs1_conf,full_now,full";
 
     /** One log row of the mechanisms' state, from values already read this loop (no hub reads). */
     public String sampleRow() {
         String launch = launchQueued ? "queued" : salvoActive ? "salvo" : rejectActive ? "reject" : "idle";
-        return String.format(Locale.US, "%.0f,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%d,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%d,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s",
+        return String.format(Locale.US, "%.0f,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%d,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%d,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s",
                 lastSetpoint,
                 flywheel == null ? "" : String.format(Locale.US, "%.0f", flywheel.getTargetVelocity()),
                 flywheel == null ? "" : String.format(Locale.US, "%.0f", flywheel.getVelocity()),
@@ -2508,7 +2577,8 @@ public class Mechanisms {
                 aimLockHeld ? "1" : "0",
                 beamThread == null || !beamThreadAnnounced ? "" : String.valueOf(beamThread.mergedCount()),
                 beamThread == null || !beamThreadAnnounced ? "" : String.valueOf(beamThread.count()),
-                cs1FlagAnnounced ? cs1Flag.columns() : ",,,");
+                cs1FlagAnnounced ? cs1Flag.columns() : ",,,",
+                FULL_BY_FIT ? (fullFast ? "1" : "0") : "", fullNow ? "1" : "0");
     }
 
     public void log(Telemetry telemetry) {

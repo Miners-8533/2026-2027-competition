@@ -75,6 +75,7 @@ A dim blue nectar at CS4 is close to the arm's color; the arm is told apart by i
 - One skipped belt tooth (18 deg) moves the arm out of the parked window, so a parked look detects any slip.
 - The arm's edge has a long tail toward HOLD: with the arm resting a few degrees to about 60 deg past HOLD, CS4 can read an unclassified object. After a salvo the arm rests in that zone (40 to 60 deg).
 - `CS1` to `CS3` also see the arm as an unclassified object when it sweeps past them.
+- `CS3`'s empty distance is not steady: 3.2 to 4.2 cm within one evening (2026-12-05 17:45 to 2026-12-06 01:00), with its colour and brightness unchanged. The sensor is mounted rigidly (checked by the user, 2026-12-07), so it is not the mount; the cause is **NOT RECORDED**. The code leaves the distance out of CS3's presence test from 2026-12-07.
 
 ## CS2 on the feed ramp (2026-11-18 to 2026-12-05, history)
 

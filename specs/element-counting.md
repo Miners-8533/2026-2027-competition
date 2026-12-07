@@ -61,12 +61,15 @@ Each sensor reports one of: EMPTY, POLLEN, RED NECTAR, BLUE NECTAR, OTHER, PUSHE
 
 A new presence state must persist 150 ms before it is reported.
 
+**CS3 does not use the distance test** (`ElementCounter.CS3_PRESENCE_BY_DISTANCE` false, 2026-12-07, the user; built, not run on the robot). Its empty distance wanders (section 1.6) and the distance does no work there: all 340 pollen and nectar readings at CS3 in the Mixed Salvo Test logs of 2026-12-05 and 12-06 were present by colour, and a pollen at CS3 is only about 1.0 cm nearer than the empty view, under the 1.5 cm that turns a sensor on. Color Sensors Test and Pit Check judge CS3 the same way.
+
 **Kind** (what a present object is), tested in this order on the color shares:
 
 1. **Pusher arm** (CS4 only): blue from 0.34 to 0.42, red at most 0.28, green within 0.10 of blue, and no distance condition (changed 2026-11-19, user: CS4's empty view now reads about 3 cm and the arm 2.5 to 3.0 cm, as near as pollen; before: blue at least 0.36, green within 0.06 of blue, at least 4.0 cm away. Pollen's blue is 0.18 to 0.27 and nectar's 0.44 and up, so the color alone separates them). Not yet checked on the robot.
 2. **Red nectar:** red at least 0.28, red not below blue (less 0.01), green at most 0.42, blue under 0.34 (relaxed 2026-12-05, user, from the 13:29 study run where nectar sat far from CS2 and CS3 and read red 0.30; was: red at least 0.35, red not below green, blue under 0.30).
 3. **Blue nectar:** blue at least 0.40, blue at least 0.04 above green, red at most 0.25 (relaxed 2026-12-05 the same way; was 0.44 and 0.08). Replayed on that run: red nectar right 41 % to 79 %, blue 67 % to 84 %, pollen 99 % unchanged, no read of one kind named another. Nectar of either colour can be asked for with `isNectar(slot)`, `nectarSensors()` and `hasNectar()`; OTHER is not counted as nectar (it is also the edge of a pollen).
 4. **Pollen:** green at least 1.5 times blue, red at most 0.35.
+   - **At CS1 to CS3 a reading that would be OTHER is a pollen from 1.40 times** (`POLLEN_RELAXED_CS1_TO_CS3`, `POLLEN_RELAXED_GREEN_OVER_BLUE` 1.40; 2026-12-07, the user; built, not run on the robot). It applies only to a reading whose colour is away from the empty track's (section 1.4). A pollen squeezed beside a blue nectar reads just under 1.5 (N P P N read as B O P B from CS1: shares 0.26 / 0.44 / 0.30, 1.9 times the empty brightness, 1.7 cm nearer). The limit is not lower because the OTHER readings beside a red nectar reach 1.29, and a nectar taken for a pollen is the worse mistake; there are only 14 such readings, all with the robot standing. Not at CS4: its OTHER is also the arm's edge. Replayed with the empty-colour rule on the 223 OTHER readings of the Mixed Salvo Test logs (shares logged to two decimals): 162 read empty, 23 become pollen (all at CS2 but one; the three with a typed label are the N P P N loads), 38 stay OTHER.
 5. Otherwise **other**.
 
 ### 1.3 The count
@@ -91,6 +94,9 @@ The end sensor flickers for about a second while an element moves, hence the win
 |---|---|
 | The arm is near CS4 (from 70 deg behind HOLD to 70 deg ahead of it) | an OTHER reading at CS4 is taken as the arm's edge and not counted; pollen and nectar readings still count |
 | CS1 reads OTHER with its colour shares less than `CS1_OTHER_MIN_SHIFT` 0.08 from its empty baseline (2026-12-05, user: the feed wheel is seen as OTHER; all 28 CS1 OTHER readings in the 17:56 to 18:54 Mixed Salvo Test logs had a shift of 0.071 or less, while pollen at CS1 shifts 0.09 and more) | CS1 reads EMPTY (0 turns it off); CS2 to CS4 are unchanged. Built, not run on the robot; it reaches the production count too |
+| CS2, CS3 or CS4 reads OTHER with its colour shares less than `OTHER_MIN_SHIFT` 0.05 from its empty baseline (2026-12-07, the user; built, not run on the robot) | the sensor reads EMPTY: it shows the empty track's colour and is only held "present" by its brightness or distance. Of the 223 OTHER readings with raw values in the Mixed Salvo Test logs of 2026-12-05 and 12-06, 148 were under 0.05 (CS2 51 of 83, CS3 62 of 83); no pollen or nectar reading at any sensor was under 0.062. Hand fed with the robot standing: to be checked on a driven run with the `TRACK RAW` lines. 0 turns it off |
+| **Nectar edge** (`NECTAR_EDGE_RULE`, 2026-12-07, the user; built, not run on the robot): a sensor reads OTHER, a sensor next to it reads nectar, and not all four sensors hold something | that OTHER is the nectar's own edge and is not an element: it is not counted and not in the load string. The slot text of the log still shows the O. Not applied with all four sensors holding something: then each sensor has its own element, or it is the three-nectar picture below |
+| **Lone OTHER at CS3** (`LONE_CS3_OTHER_RULE`, 2026-12-07, the user; built, not run on the robot): CS3 reads OTHER and CS1, CS2 and CS4 hold nothing | not an element. An element alone in the track rests at CS4, against the arm |
 | A pusher check is running | CS4 is not counted |
 | A pusher check is sweeping | no sensor is counted (the arm passes all of them) |
 | For 0.8 s after a pusher check | no sensor is counted |
@@ -110,6 +116,8 @@ The end sensor flickers for about a second while an element moves, hence the win
 
 The empty readings are constants in the code (values in [robot_design/sensors.md](../robot_design/sensors.md)). They cannot be measured at the start of a match because the robot starts loaded. They are re-measured in the pit when the lighting or the track changes.
 
+**CS3's empty distance wanders (found 2026-12-07 in the logs of 2026-12-05 and 12-06).** With the track empty it read 3.4 to 3.9 cm from 17:45 to 19:17, 4.1 to 4.2 cm from 19:39 to midnight, 3.9 cm at 00:13, 3.8 at 00:26, 3.4 at 00:38 and 3.2 at 00:53 and 01:00, against a stored 4.10 cm. Its colour (a shift of 0.003 to 0.006) and its brightness (1.0 to 1.2 times the stored value) did not move. At 3.2 to 3.3 cm the empty view sits on the 0.8 cm release threshold, so once an element had lit CS3 it stayed "occupied" with the empty track's colour and read OTHER: after 10 of the 11 salvos of the 01:00 TeleOp, for 1.4 to 6.7 s, and one salvo was launched on it at an empty track. Why the distance moves is not known (it rose early in the evening and fell after midnight). It is not the mount: the user checked on 2026-12-07 that CS3 is mounted rigidly. The cure in the code is to leave the distance out at CS3 (section 1.2), not a new stored number, which would hold only until the reading moves again.
+
 To catch a stale baseline, while the track reads empty the coordinator logs the four live color shifts once a second, and logs the stored baselines once at the start of every run.
 
 **What a stale baseline does (the Novi Qualifier, 2026-11-21).** CS3's stored empty reading (alpha 0.353, 3.92 cm) no longer matched the sensor: empty, it read alpha 0.575, which is 1.63 to 1.66 times the stored value and above the 1.6 release ratio of section 1.2. So once the first pollen of a run had passed, CS3 never went back to "empty". All day the track read `.-OO` after a salvo (CS3 held "occupied"; CS4 reads "other" while the arm is away from HOLD), the slot count read up to one too high, and the pusher check after a salvo was skipped every time because the track did not read empty in its 2.0 s ([mechanisms.md](mechanisms.md) section 6). The baseline was re-measured that evening (values in [robot_design/sensors.md](../robot_design/sensors.md); not run on the robot since).
@@ -126,6 +134,11 @@ To catch a stale baseline, while the track reads empty the coordinator logs the 
 | Count steady: rise / full / fall | 150 / 1000 / 300 ms |
 | Capacity | 4 |
 | Software gain | 1.0 |
+| CS3 presence uses the distance (`CS3_PRESENCE_BY_DISTANCE`) | false |
+| An OTHER counts from this colour shift: CS1 (`CS1_OTHER_MIN_SHIFT`) / CS2 to CS4 (`OTHER_MIN_SHIFT`) | 0.08 / 0.05 |
+| Pollen from green / blue at CS1 to CS3, for a reading that would be OTHER (`POLLEN_RELAXED_GREEN_OVER_BLUE`) | 1.40 (switch `POLLEN_RELAXED_CS1_TO_CS3` on) |
+| Nectar edge rule (`NECTAR_EDGE_RULE`) | on |
+| Lone OTHER at CS3 rule (`LONE_CS3_OTHER_RULE`) | on |
 
 ### 1.8 CS2 is no longer in the track (2026-11-18)
 

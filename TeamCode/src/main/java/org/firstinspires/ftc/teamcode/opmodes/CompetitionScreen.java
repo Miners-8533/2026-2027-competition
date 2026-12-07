@@ -104,7 +104,7 @@ public final class CompetitionScreen {
     static void fromMechanisms(State s, Mechanisms m, boolean backupMode, double backupFixedDistanceIn) {
         // the count in use (Mechanisms.COUNT_BY_ENTRIES): from 2026-12-06 the counter on CS1 to CS4 (user: CS5 is dropped as a count); it was CS5's entry count from 2026-11-15. Green when FULL. -1 shows ? HELD.
         s.count = m.getHeldCount();
-        s.full = m.isFull() || m.isEntryFull();
+        s.full = (Mechanisms.FULL_BY_FIT ? m.isFullNow() : m.isFull()) || m.isEntryFull();   // full by fit (one more pollen would not fit), the same answer that stops the intake
         if (Mechanisms.COUNT_BY_ENTRIES && m.isEntryCounterDown()) s.alert(YELLOW, "CS5 NOT ANSWERING");   // only while CS5 is the count
 
         if (m.flywheel == null) {

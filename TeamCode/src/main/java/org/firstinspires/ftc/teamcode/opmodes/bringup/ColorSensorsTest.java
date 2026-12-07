@@ -358,7 +358,7 @@ public class ColorSensorsTest extends LinearOpMode {
                     double shift = Math.sqrt(Math.pow(sr[i] - bR[i], 2) + Math.pow(sg[i] - bG[i], 2) + Math.pow(sb[i] - bB[i], 2));
                     double ratio = alpha[i] / Math.max(bAlpha[i], 1e-6);
                     double drop = Double.isNaN(dist[i]) ? 0.0 : bDist[i] - dist[i];
-                    boolean raw = ElementCounter.presenceNext(present[i], sr[i], sg[i], sb[i], alpha[i], dist[i],
+                    boolean raw = ElementCounter.presenceNext(present[i], sr[i], sg[i], sb[i], alpha[i], ElementCounter.distanceForPresence(i, dist[i]),
                             bR[i], bG[i], bB[i], bAlpha[i], bDist[i]);
                     if (raw != candidate[i]) {
                         candidate[i] = raw;
