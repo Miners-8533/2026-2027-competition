@@ -5,6 +5,8 @@
     python tools/logs/load_fit.py replay robot-logs\\<day>\\<run>.log  # every standing reading of one run: fit, robot, what was launched
     python tools/logs/load_fit.py explain ..OB 0                  # one reading (CS1 first) at one arm angle: every load's cost
     python tools/logs/load_fit.py positions robot-logs\\<day>\\<run>.log  # a Track Sensor Position Study run: the measured sensor angles and the GAP
+    python tools/logs/load_fit.py reads robot-logs\\<day>\\<run>.log      # the TR lines (one per track sensor read, from 2026-12-07): how often each sensor was read; --csv writes them as a table
+    python tools/logs/load_fit.py sweep robot-logs\\<day>\\<run>.log      # each launch: what slid past CS4 during the sweep, beside the load the robot (or the typed label) had
 
 Nothing here runs on the robot. It is the design check for specs/load.md "fit the load to the sensor positions" (proposal C of 2026-12-07).
 
@@ -656,6 +658,346 @@ def cmd_explain(args):
         print("   %4.1f  %-5s %5.1f deg%s" % (c, l or "empty", width(l), "   (packed)" if len(l) >= PACKED_FROM else ""))
 
 
+# ---------------------------------------------------------------- TR lines (one per track sensor read, from 2026-12-07) and the sweep read-out
+
+TR_LINE = re.compile(r"TR (\d) (\S) (\d+) (\d+) (\d+) (\d+) (-|[\d.Ee+-]+) (-|[\d.Ee+-]+)(?: ([sf]))?\s*$")
+SWEEP_O_ELEMENT_DEG = 35.0    # an O seen over this much arm travel or more, with no kind beside it of its own, is listed as an element of unknown kind; shorter is a joint or an edge
+SWEEP_TAIL_AT_DEG = 310.0     # the arm angle at which the row's tail (the arm's front) passes CS4: CS4 at 326.7 less half the 33 deg over which CS4 sees the arm. NOT measured on its own
+SWEEP_LAG_DEG = 35.0          # readings from this far past it are no longer the load (the letter is held between reads)
+SWEEP_WAIT_DEG = 30.0         # the furthest forward the arm stands with a load behind it (the nectar wait): the capacity is 270 deg plus this
+MAX_HELD = 4                  # the most elements the robot may hold (rule G407)
+SWEEP_ARM_FROM_DEG = 300.0    # the arm itself is expected at CS4 from here on in a sweep (its centre passes at 326.7); a reading of the arm before this is a joint or the empty track (their colour is close to the arm's)
+SWEEP_LAG_SEC = {"sample rows": 0.15, "TR lines": 0.0}   # how late a change of kind shows, as time: the slot letter in the sample rows is held between reads of CS4 (160 to 240 ms apart, on a value up to 100 ms old); a TR line is the read itself
+SWEEP_LOOKBACK_SEC = 20.0     # how far back from a launch the last standing reading at the HOLD or the wait is looked for
+
+
+def track_reads(events):
+    """Every TR line: dict(t, sensor 0..3, letter, r, g, b, alpha (shares and alpha 0..1), dist (cm or None), arm (deg, 0..360, or None), mark '', 's' or 'f')."""
+    out = []
+    for t, e in events:
+        if not e.startswith("TR "):
+            continue
+        m = TR_LINE.match(e)
+        if not m:
+            continue
+        out.append(dict(t=t, sensor=int(m.group(1)) - 1, letter=m.group(2), r=int(m.group(3)) / 1000.0, g=int(m.group(4)) / 1000.0, b=int(m.group(5)) / 1000.0,
+                        alpha=int(m.group(6)) / 1000.0, dist=None if m.group(7) == "-" else float(m.group(7)), arm=None if m.group(8) == "-" else float(m.group(8)),
+                        mark=m.group(9) or ""))
+    return out
+
+
+def quantile(values, q):
+    v = sorted(values)
+    return v[int(q * (len(v) - 1))] if v else float("nan")
+
+
+def cmd_reads(args):
+    for path in args.logs:
+        head, rows, events = read_log(path)
+        reads = track_reads(events)
+        print("=" * 8, path, "|", head[:70])
+        if not reads:
+            print("  no TR lines in this log (it is from before 2026-12-07, or Mechanisms.TRACK_READ_LOG was off)")
+            continue
+        span = reads[-1]["t"] - reads[0]["t"]
+        print("  %d TR lines over %.1f s: %.1f a second" % (len(reads), span, len(reads) / max(span, 1e-9)))
+        for label, pick in (("outside a sweep", lambda r: r["mark"] == ""), ("in a sweep", lambda r: r["mark"] != "")):
+            part = [r for r in reads if pick(r)]
+            if not part:
+                print("  %-16s no reads" % label)
+                continue
+            cells = []
+            for k in range(4):
+                mine = [r for r in part if r["sensor"] == k]
+                gaps = [b["t"] - a["t"] for a, b in zip(mine, mine[1:]) if b["t"] - a["t"] < 1.0]   # a longer gap is the other kind of reading in between
+                cells.append("CS%d %d reads, every %.0f ms (9 in 10 within %.0f)" % (k + 1, len(mine), 1000 * quantile(gaps, 0.5), 1000 * quantile(gaps, 0.9)) if gaps else "CS%d %d reads" % (k + 1, len(mine)))
+            print("  %-16s %s" % (label, " | ".join(cells)))
+        cs4 = [r for r in reads if r["sensor"] == 3 and r["mark"] != "" and r["arm"] is not None]
+        steps = []
+        for a, b in zip(cs4, cs4[1:]):
+            if b["t"] - a["t"] < 0.5:
+                d = (b["arm"] - a["arm"] + 180.0) % 360.0 - 180.0
+                if abs(d) >= 3.0:   # the arm was moving
+                    steps.append(abs(d))
+        if steps:
+            print("  CS4 in a sweep, the arm moving: %.0f deg of arm travel between reads (9 in 10 within %.0f, largest %.0f); a pollen is %.1f deg, a nectar %.1f" % (
+                quantile(steps, 0.5), quantile(steps, 0.9), max(steps), W["P"], W["N"]))
+        fast = sum(1 for r in reads if r["mark"] == "f")
+        sweep4 = sum(1 for r in reads if r["sensor"] == 3 and r["mark"] != "")
+        if sweep4:
+            print("  CS4 at its 25 ms colour rate in %d of its %d sweep reads" % (fast, sweep4))
+        if args.csv:
+            with open(args.csv, "w", encoding="utf-8", newline="") as fh:
+                fh.write("t,sensor,letter,red,green,blue,alpha,dist_cm,arm_deg,mark\n")
+                for r in reads:
+                    fh.write("%.3f,CS%d,%s,%.3f,%.3f,%.3f,%.3f,%s,%s,%s\n" % (r["t"], r["sensor"] + 1, r["letter"], r["r"], r["g"], r["b"], r["alpha"],
+                                                                      "" if r["dist"] is None else "%.2f" % r["dist"], "" if r["arm"] is None else "%.1f" % r["arm"], r["mark"]))
+            print("  written: %s (%d rows)" % (args.csv, len(reads)))
+
+
+def believed_kinds(text):
+    """A load as the robot or the labels gave it, first out first: P, N, and ? for anything else (an undecided element)."""
+    return "".join("P" if c == "P" else "N" if c in "NRB" else "?" for c in text.strip() if c not in " .-")
+
+
+def kind_runs(load):
+    return "".join(c for i, c in enumerate(load) if i == 0 or c != load[i - 1])
+
+
+def same_load(a, b):
+    """Two loads agree element by element; a ? agrees with anything."""
+    return len(a) == len(b) and all(x == y or "?" in (x, y) for x, y in zip(a, b))
+
+
+def same_order(a, b):
+    """The kinds come in the same order (how many of each in a row is left out); a load with a ? is not judged."""
+    return None if "?" in a + b else kind_runs(a) == kind_runs(b)
+
+
+def find_launches(run):
+    """The launches of a run: dict(t0, t1, what, believed, truth). t0 is the last standing reading at the HOLD or the wait before it; truth is True for a load typed in full before the launch."""
+    out = []
+    if run.kind == "test":
+        typed = {t_launch: load for load, t_label, t_launch in labelled_loads(run)}
+        req = started = None
+        for t, e in run.events:
+            if e.startswith("LAUNCH ALL: load "):
+                if req and started:
+                    out.append(dict(t0=req[0], t1=t, what="MIXED SALVO TEST", believed=req[1], truth=req[0] in typed))
+                req, started = (t, e[17:].split(",")[0].strip()), None
+            elif req and (e.startswith("MIXED SALVO started") or e.startswith("SALVO started")):
+                started = t
+            elif req and started and e.startswith("AT HOLD"):
+                out.append(dict(t0=req[0], t1=t, what="MIXED SALVO TEST", believed=req[1], truth=req[0] in typed))
+                req = started = None
+        if req and started:
+            out.append(dict(t0=req[0], t1=started + 6.0, what="MIXED SALVO TEST", believed=req[1], truth=req[0] in typed))
+        return out
+    for t, e in run.events:
+        m = re.match(r"LAUNCH SUMMARY #(\d+) \[([^\]]*)\]: (\S+) of (\S+)", e)
+        if not m:
+            continue
+        # the salvo's own rows, then back to the last standing reading at the HOLD or the wait
+        i = max((k for k, r in enumerate(run.rows) if r["t"] <= t), default=None)
+        while i is not None and i > 0 and run.rows[i].get("launch") != "salvo" and t - run.rows[i]["t"] < 3.0:
+            i -= 1
+        while i is not None and i > 0 and run.rows[i - 1].get("launch") in ("salvo", "queued"):
+            i -= 1
+        if i is None:
+            continue
+        t_first = run.rows[i]["t"]
+        t0 = t_first
+        for r in reversed(run.rows[:i + 1]):
+            if t_first - r["t"] > SWEEP_LOOKBACK_SEC:
+                break
+            try:
+                still, arm = run._standing(r)
+            except (KeyError, ValueError):
+                continue
+            if still and ARM_MIN_DEG <= arm <= ARM_MAX_DEG:
+                t0 = r["t"]
+                break
+        if out:
+            t0 = max(t0, out[-1]["t1"])   # a launch that follows a failed one: the arm was never back at the HOLD in between
+        out.append(dict(t0=t0, t1=t, what="#%s %s%s" % (m.group(1), m.group(3), "" if m.group(2) == "done" else " [%s]" % m.group(2)[:40]), believed=m.group(4), truth=False))
+    return out
+
+
+def cs4_scan(run, reads, t0, t1):
+    """What CS4 read from t0 to t1, with the arm angle unwrapped from the start: [(arm, letter, read or None)], and where it came from ('TR lines' or 'sample rows')."""
+    mine = [r for r in reads if r["sensor"] == 3 and t0 - 0.3 <= r["t"] <= t1 and r["arm"] is not None]
+    if len(mine) >= 3:
+        seq, source = [(r["arm"], r["letter"], r, r["t"]) for r in mine], "TR lines"
+    else:
+        seq, source = [], "sample rows"
+        col = "turned_deg" if run.kind == "test" else "pusher_deg"
+        for r in run.rows:
+            if t0 - 0.3 <= r["t"] <= t1 and len(r.get("slots", "")) == 4:
+                try:
+                    seq.append((float(r[col]), r["slots"][3], None, r["t"]))
+                except (KeyError, ValueError):
+                    pass
+    out, offset, prev = [], 0.0, None
+    for arm, letter, read, t in seq:
+        if prev is None:
+            arm0 = norm_arm(arm)
+            offset = arm0 - arm
+        else:
+            d = arm - prev
+            if d < -180.0:
+                offset += 360.0
+            elif d > 180.0:
+                offset -= 360.0
+        prev = arm
+        out.append((arm + offset, letter, read, t))
+    return out, source
+
+
+def stretches(scan):
+    """Consecutive readings of one letter, for the listing: [(letter, arm at its first reading, arm at its last, readings)], the arm as the furthest it had been."""
+    out = []
+    for far, letter, t in scan:
+        if out and out[-1][0] == letter:
+            out[-1][2], out[-1][3] = far, out[-1][3] + 1
+        else:
+            out.append([letter, far, far, 1])
+    return out
+
+
+def sweep_readout(scan, lag_sec=0.0):
+    """
+    The load as it passed CS4: [kind, least, most, deg or None] per run of one kind, first out first, and whether the sweep reached the end of the load.
+
+    How it is worked out. The arm goes round and pushes the row from behind, so the row's TAIL is always at the arm's front, and it passes CS4 when the arm is at SWEEP_TAIL_AT_DEG. From the first change of kind
+    on, the place where one kind gives way to the next is therefore known in degrees from the tail, whatever the arm did before it touched the row: a run's length is the arm travel between its two borders (the
+    last run: from its border to the tail), and its count is that over the element's width, rounded. The FIRST run is different: it is under CS4 when the sweep starts, partly past it, and it stands still until
+    the arm arrives, so its length is not in the sweep. It is given as "1 to n", n being what the track's capacity leaves beside the other runs. A load of one kind only is one first run: the sweep says its kind, not its count.
+    """
+    arm0 = scan[0][0]
+    runs = []   # [kind, far of its first reading, far of its last reading, time of its first reading]
+    o_from = None
+    reached = False
+    for far, letter, t in scan:
+        if far >= SWEEP_TAIL_AT_DEG + SWEEP_LAG_DEG or (letter == "A" and far >= SWEEP_ARM_FROM_DEG):
+            reached = True
+            break
+        kind = "P" if letter == "P" else "N" if letter in "RB" else None
+        if kind is None:
+            if letter == "O":
+                o_from = far if o_from is None else o_from
+                if runs and far - o_from >= SWEEP_O_ELEMENT_DEG and runs[-1][0] != "?" and far - runs[-1][2] >= SWEEP_O_ELEMENT_DEG:
+                    runs.append(["?", o_from, far, t])
+                elif runs and runs[-1][0] == "?":
+                    runs[-1][2] = far
+            continue
+        o_from = None
+        if runs and runs[-1][0] == kind:
+            runs[-1][2] = far
+        else:
+            runs.append([kind, far, far, t])
+    reached = reached or (bool(scan) and scan[-1][0] >= SWEEP_TAIL_AT_DEG - 5.0)
+    borders = []
+    for k in range(len(runs) - 1):
+        t_b = runs[k + 1][3]
+        near = [(far, t) for far, letter, t in scan if abs(t - t_b) <= 0.25]
+        speed = (near[-1][0] - near[0][0]) / (near[-1][1] - near[0][1]) if len(near) >= 2 and near[-1][1] > near[0][1] else 0.0
+        b = (runs[k][2] + runs[k + 1][1]) / 2.0 - speed * lag_sec   # the change showed late by lag_sec: that far back along the arm's travel
+        borders.append(max(b, borders[-1] if borders else arm0))
+    out = []
+    for k, (kind, first, last, t_first) in enumerate(runs):
+        if k == 0:
+            out.append([kind, 1, None, None])
+            continue
+        end = borders[k] if k < len(runs) - 1 else (SWEEP_TAIL_AT_DEG if reached else last)
+        deg = max(0.0, end - borders[k - 1])
+        n = 1 if kind == "?" else max(1, int(round(deg / W[kind])))
+        out.append([kind, n, n, deg])
+    if out:
+        rest = sum(W.get(kind, W["P"]) * n for kind, n, m, deg in out[1:])
+        room = CAPACITY_DEG + min(max(arm0, 0.0), SWEEP_WAIT_DEG) + OVERFILL_DEG - rest   # the row had to fit in the track with the arm where it stood
+        held = sum(n for kind, n, m, deg in out[1:])
+        out[0][2] = 1 if out[0][0] == "?" else max(1, min(int(room // W[out[0][0]]), MAX_HELD - held))
+    return out, reached
+
+
+def readout_text(runs):
+    return " ".join("%s x %s" % (kind, n if n == m else "%d to %d" % (n, m)) for kind, n, m, deg in runs) or "nothing"
+
+
+def believed_runs(load):
+    out = []
+    for c in load:
+        if out and out[-1][0] == c:
+            out[-1][1] += 1
+        else:
+            out.append([c, 1])
+    return out
+
+
+def compare(runs, want):
+    """
+    ('same' | 'count' (the same kinds in order, another count) | 'order' (the kinds differ) | None (the load given has an undecided element), what the sweep's undecided elements were taken as).
+    An element the sweep could not name (a long O) is tried as a pollen and as a nectar; the best outcome counts.
+    """
+    if "?" in want:
+        return None, ""
+    wr = believed_runs(want)
+    best = ("order", "")
+    unknown = [k for k, r in enumerate(runs) if r[0] == "?"]
+    for kinds in itertools.product("PN", repeat=len(unknown)):
+        merged = []
+        for k, (kind, lo, hi, deg) in enumerate(runs):
+            kind = kinds[unknown.index(k)] if k in unknown else kind
+            if merged and merged[-1][0] == kind:
+                merged[-1][1], merged[-1][2] = merged[-1][1] + lo, merged[-1][2] + hi
+            else:
+                merged.append([kind, lo, hi])
+        if [r[0] for r in merged] != [w[0] for w in wr]:
+            continue
+        v = "same" if all(r[1] <= w[1] <= r[2] for r, w in zip(merged, wr)) else "count"
+        if v == "same" or best[0] == "order":
+            best = (v, "".join(kinds))
+        if v == "same":
+            break
+    return best
+
+
+VERDICT = {"same": "agrees", "count": "the same kinds in order, ANOTHER COUNT", "order": "DIFFERS", None: "not judged (the load given has an undecided element)"}
+
+
+def cmd_sweep(args):
+    tally = collections.Counter()
+    for path in args.logs:
+        run = Run(path)
+        print("=" * 8, path, "|", run.head[:70])
+        if run.kind == "other":
+            print("  no track sensor columns in this log")
+            continue
+        reads = track_reads(run.events)
+        found = find_launches(run)
+        if not found:
+            print("  no launch in this log")
+            continue
+        for L in found:
+            raw, source = cs4_scan(run, reads, L["t0"], L["t1"])
+            if len(raw) < 2:
+                print("  %8.1f  %s of %s: no CS4 readings in its window" % (L["t0"], L["what"], L["believed"]))
+                continue
+            scan, far = [], -1e9
+            for arm, letter, read, t in raw:
+                far = max(far, arm)   # the furthest the arm has been: the row does not come back with it
+                scan.append((far, letter, t))
+            runs, reached = sweep_readout(scan, SWEEP_LAG_SEC[source])
+            want = believed_kinds(L["believed"])
+            v, taken = compare(runs, want)
+            who = "typed" if L["truth"] else "robot"
+            tally[(who, "n")] += 1
+            tally[(who, v)] += 1
+            tally[(source, "launches")] += 1
+            moving = [b[0] - a[0] for a, b in zip(scan, scan[1:]) if b[0] - a[0] >= 3.0]
+            print("  %8.1f  %s of %s (%s) | passed CS4: %s%s | %s | %d CS4 readings from the %s, %.0f deg apart while the arm moved" % (
+                L["t0"], L["what"], L["believed"], "typed label" if L["truth"] else "the robot's load", readout_text(runs), "" if reached else " (the sweep did not reach the end of the load)",
+                VERDICT[v] + (" (the undecided element taken as %s)" % " and ".join("a pollen" if c == "P" else "a nectar" for c in taken) if taken and v != "order" else ""), len(scan), source, quantile(moving, 0.5) if moving else 0.0))
+            if args.detail or v in ("count", "order"):
+                for kind, n, m, deg in runs:
+                    print("              %s: %s" % (kind, "the first run, under CS4 at the start: its length is not in the sweep" if deg is None else "%.0f deg, %.2f widths" % (deg, deg / W.get(kind, W["P"]))))
+                print("              CS4 letter by arm angle: " + "  ".join("%s %.0f-%.0f (%d)" % (l, a, b, n) for l, a, b, n in stretches(scan)))
+            if args.trace:
+                for arm, letter, read, t in raw:
+                    print("              %7.1f %s%s" % (arm, letter, "" if read is None else "  shares %.3f/%.3f/%.3f alpha %.3f dist %s %s" % (
+                        read["r"], read["g"], read["b"], read["alpha"], "-" if read["dist"] is None else "%.2f" % read["dist"], read["mark"])))
+    print()
+    for who, text in (("typed", "launch(es) of a load typed in full (the truth)"), ("robot", "launch(es) judged against the robot's own load (not a truth)")):
+        n = tally[(who, "n")]
+        if n:
+            print("%d %s: the sweep agrees in %d, has the same kinds in order but another count in %d, differs in %d, not judged %d" % (
+                n, text, tally[(who, "same")], tally[(who, "count")], tally[(who, "order")], tally[(who, None)]))
+    print("CS4 readings came from the TR lines in %d launch(es), and from the sample rows (the slot letter, held between reads) in %d" % (
+        tally[("TR lines", "launches")], tally[("sample rows", "launches")]))
+    print("The first run's count is not in the sweep (\"1 to n\": n is what the capacity leaves); the other counts are arm travel over the element's width, rounded.")
+    print("In a one-sweep salvo the feed wheel can move the front of the row on before the arm reaches its tail, so the counts there are less sure than in a mixed salvo.")
+
+
 def main():
     global POS, GAP_DEG, EDGE_DEG
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
@@ -671,13 +1013,20 @@ def main():
     p = sub.add_parser("positions")
     p.add_argument("logs", nargs="+")
     p.add_argument("--from-raw", action="store_true", help="judge 'sees the pollen' from the raw values with this tool's limits, not the robot's flags")
+    rd = sub.add_parser("reads")
+    rd.add_argument("logs", nargs="+")
+    rd.add_argument("--csv", help="write the TR lines of the (last) log to this file as a table")
+    sw = sub.add_parser("sweep")
+    sw.add_argument("logs", nargs="+")
+    sw.add_argument("--detail", action="store_true", help="list the stretches of every launch, not only of those that differ")
+    sw.add_argument("--trace", action="store_true", help="list every CS4 reading of every launch (with its raw values where the log has TR lines)")
     e = sub.add_parser("explain")
     e.add_argument("letters"), e.add_argument("arm", type=float), e.add_argument("--top", type=int, default=12)
     args = ap.parse_args()
     POS = [args.cs1 if args.cs1 is not None else POS[0], args.cs2 if args.cs2 is not None else POS[1], args.cs3 if args.cs3 is not None else POS[2], POS[3]]
     GAP_DEG = args.gap if args.gap is not None else GAP_DEG
     EDGE_DEG = args.edge
-    {"calibrate": cmd_calibrate, "score": cmd_score, "replay": cmd_replay, "explain": cmd_explain, "positions": cmd_positions}[args.cmd](args)
+    {"calibrate": cmd_calibrate, "score": cmd_score, "replay": cmd_replay, "explain": cmd_explain, "positions": cmd_positions, "reads": cmd_reads, "sweep": cmd_sweep}[args.cmd](args)
 
 
 if __name__ == "__main__":

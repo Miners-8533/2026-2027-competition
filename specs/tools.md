@@ -80,6 +80,8 @@ The log's event prefixes and column names are these tools' input format ([loggin
 | `score` | the labelled launches: the fit's answer beside the letters' answer and today's letter rules |
 | `replay <log>` | every standing reading of one run (a Mixed Salvo Test or a TeleOp): the fit, the rules, the tracker, and what was launched |
 | `explain <letters> <arm deg>` | one reading (CS1 first): every load's cost |
+| `reads <log>` | the `TR` lines of a run (one per track sensor read, from 2026-12-07; [logging.md](logging.md) section 1.6): how often each sensor was read outside and inside a sweep, how far the arm travelled between two reads of CS4, and how many of CS4's sweep reads were at its 25 ms rate. `--csv <file>` writes them as a table |
+| `sweep <log>` | each launch of a run (a TeleOp or a Mixed Salvo Test): what slid past CS4 during the sweep, beside the load the robot had, or the typed label (see "The sweep read-out" below). `--detail` lists the runs and CS4's letter by arm angle for every launch, `--trace` every CS4 reading with its raw values |
 | `positions <log>` | a Track Sensor Position Study run ([support-opmodes.md](support-opmodes.md) section 3.2): each pass's edges, the GAP and the angles of CS1 to CS3, the median over the passes and how far the passes differ. `--from-raw` judges "sees the pollen" from the logged raw values instead of the robot's own flags |
 
 **The model.** Arm degrees; a place is the arm angle at which the arm's centre is there.
@@ -108,6 +110,24 @@ The log's event prefixes and column names are these tools' input format ([loggin
 - **The fit is rarely wrong and often not sure.** Its doubt is between three and four elements: at the 30 deg wait the tail of a three-element row and the last pollen of a four-element row both end within a few degrees of CS1.
 - **The answers move with the sensor places**, and these logs do not fix them. Measured angles (to about 3 deg) are needed before the fit is judged or built on the robot.
 - **The arm cannot be used to measure CS1 to CS3**: in every logged sweep of an empty track those three sensors read nothing as the arm passed. Ways open: the angles from the CAD (asked for, 2026-12-07), and the Track Sensor Position Study (built 2026-12-07, not run): one pollen on the arm's back, the arm stepped backward along the track. `positions` turns its log into the numbers for this file; checked on a made-up log with known angles, it gave them back within 1.3 deg at 2 deg steps.
+**The sweep read-out (`sweep`, 2026-12-07, the user: a second check of what was held).**
+
+- **Where the readings come from.** The `TR` lines of CS4 where the log has them. In an older log, the fourth letter of the `slots` column against the arm angle: that letter is held between reads of CS4 and shows a change about 0.15 s late, which the tool allows for.
+- **The window** of a launch runs from the last standing reading at the HOLD or the wait before it to its end, so the arm's ready move is in it.
+- **How the load is worked out.** The arm goes round and pushes the row from behind, so the row's tail is at the arm's front and passes CS4 when the arm is at about 310 deg (CS4 at 326.7 less half the 33 deg over which CS4 sees the arm; not measured on its own). From the first change of kind on, each border between two kinds is therefore known in degrees from the tail: a run's length is the arm travel between its borders, and its count is that over the element's width, rounded.
+- **What it cannot say.** The first run is under CS4 when the sweep starts and stands still until the arm arrives, so its length is not in the sweep: it is given as "1 to n", where n is what the track's capacity (and four elements) leaves. A load of one kind is one such run: the sweep confirms its kind, not its count. A long OTHER is listed as an element of unknown kind and tried as either.
+- **The verdict** is "agrees" (nothing in the sweep contradicts the load), "the same kinds in order, another count", or "differs".
+
+| On the logs of 2026-12-05 and 12-06 (sample rows only: no log has `TR` lines yet) | Result |
+|---|---|
+| 24 Mixed Salvo Test launches of a load typed in full | agrees 20, another count 1, differs 3 |
+| The 3 that differ | all PNNP: the last pollen passed CS4 without being read (CS4 was read every 160 to 240 ms). This is what the sweep reading of 2026-12-07 is for |
+| 53 launches of four TeleOp runs, against the robot's own load (not a truth) | agrees 27, another count 7, differs 19. The known cases are among them: the two salvos launched on a lone OTHER at CS3 (nothing passed CS4), and the nectar that stayed behind |
+
+- Checked on a made-up log with `TR` lines (a real run's rows turned into `TR` lines): the parser, the table and the read-out work from them. **Not yet seen: a real log with `TR` lines.**
+- In a one-sweep salvo the feed wheel can move the front of the row on before the arm reaches its tail, so the counts there are less sure than in a mixed salvo.
+- Open: whether the raw brightness or distance in the `TR` lines shows the joint between two touching elements of one kind, and the moment the row starts to move. Either would give the first run's count.
+
 - A seen arm width of about 33 deg at CS4 (`PUSHER CHECK ... crossing` lines) puts the arm's back about 16 deg behind its centre, inside the GAP's range.
 
 ## 5. Launch grid tools
