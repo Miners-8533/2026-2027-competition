@@ -1,0 +1,600 @@
+# MechSim trace of 'eject': pollen, nectar, pollen enter; the operator ejects: one full sweep at the nectar servo position and speed; 45 s at most
+# R rows: setpoint,fly_target,fly_vel,fly_ready,pusher_state,pusher_deg,pusher_vel,pusher_amps,intake_mode,ramp,count,slots,launch,warnings,overrides,check,fly_power,fly_amps,pusher_lock,pusher_hold,intake_amps,cs5_entries,cs5_held,cs5_full,cs5_prox,cs5f,launched_total,cs5_load,beam_blocked,beam_count,cs5s,fly_pos,load_type,trk,trk_kinds,trk_state,gate,fly_jam,eject,mixed,pre_ready,keeper,aim_lock,beam_thr,beam_thr_raw,cs1_occ,cs1_raw,cs1_full,cs1_conf,full_now,full,pusher_power,feed_wheel
+R,0.000,1415,1415,0,false,HOLD,0.0,0,0.00,IN,stowed,0,....,idle,1,-,-,1.00,0.00,-,0.00,0.00,,,,,,0,,0,0,,P,P,,,,-,NONE,0,-,-,off,0,,,,,,,0,0,0.00,0.50
+H,0.000,intake 1.00  fly 1.00 (0 t/s)  gate 0.00 (-0.0 deg)  ramp 1.00/0.00  fly_pos 0.45  feed -0.50  beam clear  elements _ _ _
+E,0.000,CS5 SWITCHED OFF (EntryCounter.CS5_PRESENT is false): no entry counter, nothing talks to the sensor; the count shows ? HELD and there is no FULL
+E,0.000,COMMAND ramp stow at Start (not commanded in INIT: the position was unknown)
+E,0.000,FLYWHEEL POSITION -> POLLEN (servo fly_pos at 0.450)
+E,0.000,COMMAND flywheel position POLLEN at Start (held all match)
+E,0.000,COMMAND launch speed and aim -> 2-D launch grid (the 1-D launch map and the formula aim where the grid has no data) (TeleOp - Competition at Start)
+E,0.000,
+E,0.000,BEAM BREAK first reading: clear (the pin reads HIGH; a broken beam is HIGH: false)
+E,0.000,COUNTER baselines: CS1 alpha 0.035 dist 8.26 cm shares 0.211/0.422/0.367; CS2 alpha 0.126 dist 5.80 cm shares 0.220/0.409/0.371; CS3 alpha 0.153 dist 4.10 cm shares 0.230/0.428/0.343; CS4 alpha 0.128 dist 4.53 cm shares 0.248/0.415/0.337 | presence ON at shift 0.05, OFF below 0.03
+E,0.000,TRACK READ log ON: TR <sensor> <letter> <red> <green> <blue> <alpha> (thousandths) <distance cm> <arm deg> [s = a read in a sweep, f = CS4 at 25 ms] | sweep reading ON in a salvo, a reject and the arm's ready move: a read every 0 ms (0 = every loop), CS4 one read in 2, CS4's colour every 25 ms
+E,0.000,OPEN CELL -> BLUE_AUDIENCE
+E,0.000,PUSHER state null -> HOLD
+E,0.000,INTAKE mode null -> IN
+E,0.000,FEED WHEEL power -0.50 (intake in true, out false, pusher locked false, enabled true)
+E,0.000,FLYWHEEL control law: SEEDED_BAND (seed 235.2 ticks/s per volt, 1.56 dead volts; boost on)
+E,0.000,WARNING ELEMENT COUNTER NOT READING: there is no 4-element stop (count by eye; hold the left trigger to push extras out)
+E,0.040,TR 1 . 211 422 367 35 8.26 0.0
+E,0.080,TR 2 . 220 409 371 126 5.8 0.0
+E,0.120,TR 3 . 230 428 343 153 4.1 0.0
+E,0.160,TR 4 . 248 415 337 128 4.53 0.0
+E,0.160,CS1 FULL FLAG on (logged only, nothing acts on it): dwell 1.0 s, gate mask 12, not judged in a launch, a reject, a clear, an outtake, an arm move, with the arm more than 45 deg past the HOLD, nor 1.5 s after; the feed wheel runs with the intake
+E,0.160,TRACK RAW - -> .... (load -, arm -0 deg past the HOLD) | CS1 . shift 0.000 alpha 0.035 dist 8.3 shares 0.211/0.422/0.367 | CS2 . shift 0.000 alpha 0.126 dist 5.8 shares 0.220/0.409/0.371 | CS3 . shift 0.001 alpha 0.153 dist 4.1 shares 0.230/0.428/0.343 | CS4 . shift 0.000 alpha 0.128 dist 4.5 shares 0.248/0.415/0.337
+E,0.160,WARNING cleared: ELEMENT COUNTER NOT READING: there is no 4-element stop (count by eye; hold the left trigger to push extras out)
+R,0.200,1415,1415,872,false,HOLD,0.0,0,0.00,IN,stowed,0,....,idle,0,-,-,1.00,0.00,-,0.00,2.00,,,,,,0,,0,0,,P,P,,,firm,-,NONE,0,-,-,idle,0,,,0,0,0,0,0,0,0.00,0.50
+H,0.200,intake 1.00  fly 1.00 (872 t/s)  gate 0.00 (-0.0 deg)  ramp 1.00/0.00  fly_pos 0.45  feed -0.50  beam clear  elements _ _ _
+E,0.200,TR 1 . 211 422 367 35 8.26 0.0
+E,0.240,TR 2 . 220 409 371 126 5.8 0.0
+E,0.280,TR 3 . 230 428 343 153 4.1 0.0
+E,0.320,TR 4 . 248 415 337 128 4.53 0.0
+E,0.360,TR 1 . 211 422 367 35 8.26 0.0
+R,0.400,1415,1415,1384,false,HOLD,0.0,0,0.00,IN,stowed,0,....,idle,0,-,-,0.69,6.00,-,0.00,2.00,,,,,,0,,0,0,,P,P,,,firm,-,NONE,0,-,-,idle,0,,,0,0,0,0,0,0,0.00,0.50
+H,0.400,intake 1.00  fly 0.69 (1384 t/s)  gate 0.00 (-0.0 deg)  ramp 1.00/0.00  fly_pos 0.45  feed -0.50  beam clear  elements _ _ _
+E,0.440,TR 2 . 220 409 371 126 5.8 0.0
+E,0.480,TR 3 . 230 428 343 153 4.1 0.0
+E,0.520,TR 4 . 248 415 337 128 4.53 0.0
+E,0.560,TR 1 . 211 422 367 35 8.26 0.0
+R,0.600,1415,1415,1428,true,HOLD,0.0,0,0.00,IN,stowed,0,....,idle,0,-,-,0.53,3.19,-,0.00,2.00,,,,,,0,,0,0,,P,P,,,firm,-,NONE,0,-,-,idle,0,,,0,0,0,0,0,0,0.00,0.50
+H,0.600,intake 1.00  fly 0.53 (1428 t/s)  gate 0.00 (-0.0 deg)  ramp 1.00/0.00  fly_pos 0.45  feed -0.50  beam clear  elements _ _ _
+E,0.600,TR 2 . 220 409 371 126 5.8 0.0
+E,0.640,TR 3 . 230 428 343 153 4.1 0.0
+E,0.680,TR 4 . 248 415 337 128 4.53 0.0
+E,0.720,TR 1 . 211 422 367 35 8.26 0.0
+E,0.760,TR 2 . 220 409 371 126 5.8 0.0
+R,0.800,1415,1415,1430,true,HOLD,0.0,0,0.00,IN,stowed,0,....,idle,0,-,-,0.53,3.19,-,0.00,2.00,,,,,,0,,0,0,,P,P,,,firm,-,NONE,0,-,-,idle,0,,,0,0,0,0,0,0,0.00,0.50
+H,0.800,intake 1.00  fly 0.53 (1430 t/s)  gate 0.00 (-0.0 deg)  ramp 1.00/0.00  fly_pos 0.45  feed -0.50  beam clear  elements _ _ _
+E,0.800,TR 3 . 230 428 343 153 4.1 0.0
+E,0.840,TR 4 . 248 415 337 128 4.53 0.0
+E,0.880,TR 1 . 211 422 367 35 8.26 0.0
+E,0.920,TR 2 . 220 409 371 126 5.8 0.0
+E,0.960,TR 3 . 230 428 343 153 4.1 0.0
+R,1.000,1415,1415,1434,true,HOLD,0.0,0,0.00,IN,stowed,0,....,idle,0,-,-,0.53,3.19,-,0.00,2.00,,,,,,0,,0,0,,P,P,,,firm,-,NONE,0,-,-,idle,0,,,0,0,0,0,0,0,0.00,0.50
+H,1.000,intake 1.00  fly 0.53 (1434 t/s)  gate 0.00 (-0.0 deg)  ramp 1.00/0.00  fly_pos 0.45  feed -0.50  beam clear  elements _ _ _
+E,1.000,TR 4 . 248 415 337 128 4.53 0.0
+E,1.000,COUNTER EMPTY shift 0.000 0.000 0.001 0.000 | alpha 0.035 0.126 0.153 0.128 | dist 8.3 5.8 4.1 4.5 | arm near CS4
+E,1.040,TR 1 . 211 422 367 35 8.26 0.0
+E,1.080,TR 2 . 220 409 371 126 5.8 0.0
+E,1.120,TR 3 . 230 428 343 153 4.1 0.0
+E,1.160,TR 4 . 248 415 337 128 4.53 0.0
+R,1.200,1415,1415,1437,true,HOLD,0.0,0,0.00,IN,stowed,0,....,idle,0,-,-,0.53,4.15,-,0.00,2.00,,,,,,0,,0,0,,P,P,,,firm,-,NONE,0,-,-,idle,0,,,0,0,0,0,0,0,0.00,0.50
+H,1.200,intake 1.00  fly 0.53 (1437 t/s)  gate 0.00 (-0.0 deg)  ramp 1.00/0.00  fly_pos 0.45  feed -0.50  beam clear  elements _ _ _
+E,1.200,TR 1 . 211 422 367 35 8.26 0.0
+E,1.240,TR 2 . 220 409 371 126 5.8 0.0
+E,1.280,TR 3 . 230 428 343 153 4.1 0.0
+E,1.320,TR 4 . 248 415 337 128 4.53 0.0
+E,1.360,TR 1 . 211 422 367 35 8.26 0.0
+R,1.400,1415,1415,1437,true,HOLD,0.0,0,0.00,IN,stowed,0,....,idle,0,-,-,0.53,4.14,-,0.00,2.00,,,,,,0,,0,0,,P,P,,,firm,-,NONE,0,-,-,idle,0,,,0,0,0,0,0,0,0.00,0.50
+H,1.400,intake 1.00  fly 0.53 (1437 t/s)  gate 0.00 (-0.0 deg)  ramp 1.00/0.00  fly_pos 0.45  feed -0.50  beam clear  elements _ _ _
+E,1.400,TR 2 . 220 409 371 126 5.8 0.0
+E,1.440,TR 3 . 230 428 343 153 4.1 0.0
+E,1.480,TR 4 . 248 415 337 128 4.53 0.0
+E,1.520,TR 1 . 211 422 367 35 8.26 0.0
+E,1.560,TR 2 . 220 409 371 126 5.8 0.0
+R,1.600,1415,1415,1436,true,HOLD,0.0,0,0.00,IN,stowed,0,....,idle,0,-,-,0.53,4.14,-,0.00,2.00,,,,,,0,,0,0,,P,P,,,firm,-,NONE,0,-,-,idle,0,,,0,0,0,0,0,0,0.00,0.50
+H,1.600,intake 1.00  fly 0.53 (1436 t/s)  gate 0.00 (-0.0 deg)  ramp 1.00/0.00  fly_pos 0.45  feed -0.50  beam clear  elements _ _ _
+E,1.600,TR 3 . 230 428 343 153 4.1 0.0
+E,1.640,TR 4 . 248 415 337 128 4.53 0.0
+E,1.680,TR 1 . 211 422 367 35 8.26 0.0
+E,1.720,TR 2 . 220 409 371 126 5.8 0.0
+E,1.760,TR 3 . 230 428 343 153 4.1 0.0
+R,1.800,1415,1415,1434,true,HOLD,0.0,0,0.00,IN,stowed,0,....,idle,0,-,-,0.53,3.17,-,0.00,2.00,,,,,,0,,0,0,,P,P,,,firm,-,NONE,0,-,-,idle,0,,,0,0,0,0,0,0,0.00,0.50
+H,1.800,intake 1.00  fly 0.53 (1434 t/s)  gate 0.00 (-0.0 deg)  ramp 1.00/0.00  fly_pos 0.45  feed -0.50  beam clear  elements _ _ _
+E,1.800,TR 4 . 248 415 337 128 4.53 0.0
+E,1.840,TR 1 . 211 422 367 35 8.26 0.0
+E,1.880,TR 2 . 220 409 371 126 5.8 0.0
+E,1.920,TR 3 . 230 428 343 153 4.1 0.0
+E,1.960,TR 4 . 248 415 337 128 4.53 0.0
+R,2.000,1415,1415,1431,true,HOLD,0.0,0,0.00,IN,stowed,0,....,idle,0,-,-,0.53,3.16,-,0.00,2.00,,,,,,0,,0,0,,P,P,,,firm,-,NONE,0,-,-,idle,0,,,0,0,0,0,0,0,0.00,0.50
+H,2.000,intake 1.00  fly 0.53 (1431 t/s)  gate 0.00 (-0.0 deg)  ramp 1.00/0.00  fly_pos 0.45  feed -0.50  beam clear  elements _ _ _
+E,2.000,TR 1 . 211 422 367 35 8.26 0.0
+E,2.000,COUNTER EMPTY shift 0.000 0.000 0.001 0.000 | alpha 0.035 0.126 0.153 0.128 | dist 8.3 5.8 4.1 4.5 | arm near CS4
+E,2.040,TR 2 . 220 409 371 126 5.8 0.0
+E,2.080,TR 3 . 230 428 343 153 4.1 0.0
+E,2.120,TR 4 . 248 415 337 128 4.53 0.0
+E,2.160,TR 1 . 211 422 367 35 8.26 0.0
+R,2.200,1415,1415,1425,true,HOLD,0.0,0,0.00,IN,stowed,0,....,idle,0,-,-,0.52,3.16,-,0.00,2.00,,,,,,0,,0,0,,P,P,,,firm,-,NONE,0,-,-,idle,0,,,0,0,0,0,0,0,0.00,0.50
+H,2.200,intake 1.00  fly 0.52 (1425 t/s)  gate 0.00 (-0.0 deg)  ramp 1.00/0.00  fly_pos 0.45  feed -0.50  beam clear  elements _ _ _
+E,2.200,TR 2 . 220 409 371 126 5.8 0.0
+E,2.240,TR 3 . 230 428 343 153 4.1 0.0
+E,2.280,TR 4 . 248 415 337 128 4.53 0.0
+E,2.320,TR 1 . 211 422 367 35 8.26 0.0
+E,2.360,TR 2 . 220 409 371 126 5.8 0.0
+R,2.400,1415,1415,1417,true,HOLD,0.0,0,0.00,IN,stowed,0,....,idle,0,-,-,0.52,3.14,-,0.00,2.00,,,,,,0,,0,0,,P,P,,,firm,-,NONE,0,-,-,idle,0,,,0,0,0,0,0,0,0.00,0.50
+H,2.400,intake 1.00  fly 0.52 (1417 t/s)  gate 0.00 (-0.0 deg)  ramp 1.00/0.00  fly_pos 0.45  feed -0.50  beam clear  elements _ _ _
+E,2.400,TR 3 . 230 428 343 153 4.1 0.0
+E,2.440,TR 4 . 248 415 337 128 4.53 0.0
+E,2.480,TR 1 . 211 422 367 35 8.26 0.0
+E,2.520,TR 2 . 220 409 371 126 5.8 0.0
+E,2.560,TR 3 . 230 428 343 153 4.1 0.0
+R,2.600,1415,1415,1410,true,HOLD,0.0,0,0.00,IN,stowed,0,....,idle,0,-,-,0.68,3.13,-,0.00,2.00,,,,,,0,,0,0,,P,P,,,firm,-,NONE,0,-,-,idle,0,,,0,0,0,0,0,0,0.00,0.50
+H,2.600,intake 1.00  fly 0.68 (1410 t/s)  gate 0.00 (-0.0 deg)  ramp 1.00/0.00  fly_pos 0.45  feed -0.50  beam clear  elements _ _ _
+E,2.600,TR 4 . 248 415 337 128 4.53 0.0
+E,2.640,TR 1 . 211 422 367 35 8.26 0.0
+E,2.680,TR 2 . 220 409 371 126 5.8 0.0
+E,2.720,TR 3 . 230 428 343 153 4.1 0.0
+E,2.760,TR 4 . 248 415 337 128 4.53 0.0
+R,2.800,1415,1415,1399,true,HOLD,0.0,0,0.00,IN,stowed,0,....,idle,0,-,-,0.68,3.12,-,0.00,2.00,,,,,,0,,0,0,,P,P,,,firm,-,NONE,0,-,-,idle,0,,,0,0,0,0,0,0,0.00,0.50
+H,2.800,intake 1.00  fly 0.68 (1399 t/s)  gate 0.00 (-0.0 deg)  ramp 1.00/0.00  fly_pos 0.45  feed -0.50  beam clear  elements _ _ _
+E,2.800,TR 1 . 211 422 367 35 8.26 0.0
+E,2.840,TR 2 . 220 409 371 126 5.8 0.0
+E,2.880,TR 3 . 230 428 343 153 4.1 0.0
+E,2.920,TR 4 . 248 415 337 128 4.53 0.0
+E,2.960,TR 1 . 211 422 367 35 8.26 0.0
+R,3.000,1415,1415,1427,true,HOLD,0.0,0,0.00,IN,stowed,0,....,idle,0,-,-,0.52,3.12,-,0.00,2.00,,,,,,0,,1,1,,P,P,,,firm,-,NONE,0,-,-,idle,0,,,0,0,0,0,0,0,0.00,0.50
+H,3.000,intake 1.00  fly 0.52 (1427 t/s)  gate 0.00 (-0.0 deg)  ramp 1.00/0.00  fly_pos 0.45  feed -0.50  beam BLOCKED  elements P-1.0 _ _
+E,3.000,TR 2 . 220 409 371 126 5.8 0.0
+E,3.000,BEAM BREAK blocked #1
+E,3.000,COUNTER EMPTY shift 0.000 0.000 0.001 0.000 | alpha 0.035 0.126 0.153 0.128 | dist 8.3 5.8 4.1 4.5 | arm near CS4
+E,3.040,TR 3 . 230 428 343 153 4.1 0.0
+E,3.080,TR 4 . 248 415 337 128 4.53 0.0
+E,3.120,TR 1 . 211 422 367 35 8.26 0.0
+E,3.160,TR 2 . 220 409 371 126 5.8 0.0
+R,3.200,1415,1415,1413,true,HOLD,0.0,0,0.00,IN,stowed,0,....,idle,0,-,-,0.68,4.07,-,0.00,2.00,,,,,,0,,1,1,,P,P,,,firm,-,NONE,0,-,-,idle,0,,,0,0,0,0,0,0,0.00,0.50
+H,3.200,intake 1.00  fly 0.68 (1413 t/s)  gate 0.00 (-0.0 deg)  ramp 1.00/0.00  fly_pos 0.45  feed -0.50  beam BLOCKED  elements P-0.2 _ _
+E,3.200,TR 3 . 230 428 343 153 4.1 0.0
+E,3.240,TR 4 . 248 415 337 128 4.53 0.0
+E,3.280,TR 1 . 260 440 300 63 4.96 0.0
+E,3.280,BEAM BREAK clear after 280 ms (shortest so far 280 ms)
+E,3.320,TR 2 . 220 409 371 126 5.8 0.0
+E,3.360,TR 3 . 230 428 343 153 4.1 0.0
+R,3.400,1415,1415,1434,true,HOLD,0.0,0,0.00,IN,stowed,0,....,idle,0,-,-,0.52,3.10,-,0.00,2.00,,,,,,0,,0,1,,P,P,,,firm,-,NONE,0,-,-,idle,0,,,0,0,0,0,0,0,0.00,0.50
+H,3.400,intake 1.00  fly 0.52 (1434 t/s)  gate 0.00 (-0.0 deg)  ramp 1.00/0.00  fly_pos 0.45  feed -0.50  beam clear  elements P0.6 _ _
+E,3.400,TR 4 . 248 415 337 128 4.53 0.0
+E,3.440,TR 1 . 211 422 367 35 8.26 0.0
+E,3.480,TR 2 . 260 440 300 227 3.48 0.0
+E,3.520,TR 3 . 230 428 343 153 4.1 0.0
+E,3.560,TR 4 . 248 415 337 128 4.53 0.0
+R,3.600,1415,1415,1421,true,HOLD,0.0,0,0.00,IN,stowed,0,....,idle,0,-,-,0.52,3.10,-,0.00,2.00,,,,,,0,,0,1,,P,P,,,firm,-,NONE,0,-,-,idle,0,,,0,0,0,0,0,0,0.00,0.50
+H,3.600,intake 1.00  fly 0.52 (1421 t/s)  gate 0.00 (-0.0 deg)  ramp 1.00/0.00  fly_pos 0.45  feed -0.50  beam clear  elements P1.4 _ _
+E,3.600,TR 1 . 211 422 367 35 8.26 0.0
+E,3.640,TR 2 . 220 409 371 126 5.8 0.0
+E,3.680,TR 3 . 260 440 300 275 2.46 0.0
+E,3.720,TR 4 . 248 415 337 128 4.53 0.0
+E,3.760,TR 1 . 211 422 367 35 8.26 0.0
+R,3.800,1415,1415,1406,true,HOLD,0.0,0,0.00,IN,stowed,0,....,idle,0,-,-,0.67,3.09,-,0.00,2.00,,,,,,0,,0,1,,P,P,,,firm,-,NONE,0,-,-,idle,0,,,0,0,0,0,0,0,0.00,0.50
+H,3.800,intake 1.00  fly 0.67 (1406 t/s)  gate 0.00 (-0.0 deg)  ramp 1.00/0.00  fly_pos 0.45  feed -0.50  beam clear  elements P2.2 _ _
+E,3.800,TR 2 . 220 409 371 126 5.8 0.0
+E,3.840,TR 3 P 260 440 300 275 2.46 0.0
+E,3.840,TRACK RAW .... -> ..P. (load P, arm -0 deg past the HOLD) | CS1 . shift 0.000 alpha 0.035 dist 8.3 shares 0.211/0.422/0.367 | CS2 . shift 0.000 alpha 0.126 dist 5.8 shares 0.220/0.409/0.371 | CS3 P shift 0.054 alpha 0.275 dist 2.5 shares 0.260/0.440/0.300 lit | CS4 . shift 0.000 alpha 0.128 dist 4.5 shares 0.248/0.415/0.337
+E,3.880,TR 4 . 248 415 337 128 4.53 0.0
+E,3.920,TR 1 . 211 422 367 35 8.26 0.0
+E,3.960,TR 2 . 220 409 371 126 5.8 0.0
+R,4.000,1415,1415,1428,true,HOLD,0.0,0,0.00,IN,stowed,0,....,idle,0,-,-,0.51,4.05,-,0.00,2.00,,,,,,0,,0,1,,P,P,,,firm,-,NONE,0,-,-,idle,0,,,0,0,0,0,0,0,0.00,0.50
+H,4.000,intake 1.00  fly 0.51 (1428 t/s)  gate 0.00 (-0.0 deg)  ramp 1.00/0.00  fly_pos 0.45  feed -0.50  beam clear  elements P3.0 _ _
+E,4.000,TR 3 . 230 428 343 153 4.1 0.0
+E,4.000,COUNTER EMPTY shift 0.000 0.000 0.001 0.000 | alpha 0.035 0.126 0.153 0.128 | dist 8.3 5.8 4.1 4.5 | arm near CS4
+E,4.000,TRACK RAW ..P. -> .... (load -, arm -0 deg past the HOLD) | CS1 . shift 0.000 alpha 0.035 dist 8.3 shares 0.211/0.422/0.367 | CS2 . shift 0.000 alpha 0.126 dist 5.8 shares 0.220/0.409/0.371 | CS3 . shift 0.001 alpha 0.153 dist 4.1 shares 0.230/0.428/0.343 lit | CS4 . shift 0.000 alpha 0.128 dist 4.5 shares 0.248/0.415/0.337
+E,4.040,TR 4 . 255 455 290 193 2.41 0.0
+E,4.080,TR 1 . 211 422 367 35 8.26 0.0
+E,4.120,TR 2 . 220 409 371 126 5.8 0.0
+E,4.160,TR 3 . 230 428 343 153 4.1 0.0
+R,4.200,1415,1415,1410,true,HOLD,0.0,0,0.00,IN,stowed,0,...P,idle,0,-,-,0.67,3.08,-,0.00,2.00,,,,,,0,,0,1,,P,P,,,settling,-,NONE,0,-,-,idle,0,,,0,0,0,0,0,0,0.00,0.50
+H,4.200,intake 1.00  fly 0.67 (1410 t/s)  gate 0.00 (-0.0 deg)  ramp 1.00/0.00  fly_pos 0.45  feed -0.50  beam clear  elements P3.0 _ _
+E,4.200,TR 4 P 255 455 290 193 2.41 0.0
+E,4.200,TRACK RAW .... -> ...P (load P, arm -0 deg past the HOLD) | CS1 . shift 0.000 alpha 0.035 dist 8.3 shares 0.211/0.422/0.367 | CS2 . shift 0.000 alpha 0.126 dist 5.8 shares 0.220/0.409/0.371 | CS3 . shift 0.001 alpha 0.153 dist 4.1 shares 0.230/0.428/0.343 | CS4 P shift 0.062 alpha 0.193 dist 2.4 shares 0.255/0.455/0.290 lit
+E,4.240,TR 1 . 211 422 367 35 8.26 0.0
+E,4.280,TR 2 . 220 409 371 126 5.8 0.0
+E,4.320,TR 3 . 230 428 343 153 4.1 0.0
+E,4.360,TR 4 P 255 455 290 193 2.41 0.0
+E,4.360,ELEMENTS 0 -> 1  stack ...P (CS1..CS4)
+R,4.400,1415,1415,1429,true,HOLD,0.0,0,0.00,IN,stowed,1,...P,idle,0,-,-,0.51,3.08,-,0.00,2.00,,,,,,0,,0,1,,P,P,,,settling,-,NONE,0,-,-,idle,0,,,0,0,0,0,0,0,0.00,0.50
+H,4.400,intake 1.00  fly 0.51 (1429 t/s)  gate 0.00 (-0.0 deg)  ramp 1.00/0.00  fly_pos 0.45  feed -0.50  beam clear  elements P3.0 _ _
+E,4.400,TR 1 . 211 422 367 35 8.26 0.0
+E,4.440,TR 2 . 220 409 371 126 5.8 0.0
+E,4.480,TR 3 . 230 428 343 153 4.1 0.0
+E,4.480,LOAD TRACKER: N (kinds u, sensors read P, stack ...P)
+E,4.520,TR 4 P 255 455 290 193 2.41 0.0
+E,4.520,BEAM BREAK blocked #2
+E,4.560,TR 1 . 211 422 367 35 8.26 0.0
+R,4.600,1415,1415,1410,true,HOLD,0.0,0,0.00,IN,stowed,1,...P,idle,0,-,-,0.67,4.04,-,0.00,2.00,,,,,,0,,1,2,,P,P,P,P,steady,-,NONE,0,-,-,idle,0,,,0,0,0,0,0,0,0.00,0.50
+H,4.600,intake 1.00  fly 0.67 (1410 t/s)  gate 0.00 (-0.0 deg)  ramp 1.00/0.00  fly_pos 0.45  feed -0.50  beam BLOCKED  elements P3.0 N-0.6 _
+E,4.600,TR 2 . 220 409 371 126 5.8 0.0
+E,4.600,LOAD TRACKER: P (kinds P, sensors read P, stack ...P)
+E,4.640,TR 3 . 230 428 343 153 4.1 0.0
+E,4.680,TR 4 P 255 455 290 193 2.41 0.0
+E,4.720,TR 1 . 400 300 300 63 4.96 0.0
+E,4.760,TR 2 . 220 409 371 126 5.8 0.0
+E,4.760,BEAM BREAK clear after 240 ms (shortest so far 240 ms)
+R,4.800,1415,1415,1429,true,HOLD,0.0,0,0.00,IN,stowed,1,...P,idle,0,-,-,0.51,3.08,-,0.00,2.00,,,,,,0,,0,2,,P,P,P,P,firm,-,NONE,0,-,-,idle,0,,,0,0,0,0,0,0,0.00,0.50
+H,4.800,intake 1.00  fly 0.51 (1429 t/s)  gate 0.00 (-0.0 deg)  ramp 1.00/0.00  fly_pos 0.45  feed -0.50  beam clear  elements P3.0 N0.2 _
+E,4.800,TR 3 . 230 428 343 153 4.1 0.0
+E,4.840,TR 4 P 255 455 290 193 2.41 0.0
+E,4.880,TR 1 . 211 422 367 35 8.26 0.0
+E,4.920,TR 2 . 400 300 300 227 3.48 0.0
+E,4.960,TR 3 . 230 428 343 153 4.1 0.0
+R,5.000,1415,1415,1410,true,HOLD,0.0,0,0.00,IN,stowed,1,...P,idle,0,-,-,0.67,3.08,-,0.00,2.00,,,,,,0,,0,2,,P,P,P,P,firm,-,NONE,0,-,-,idle,0,,,0,0,0,0,0,0,0.00,0.50
+H,5.000,intake 1.00  fly 0.67 (1410 t/s)  gate 0.00 (-0.0 deg)  ramp 1.00/0.00  fly_pos 0.45  feed -0.50  beam clear  elements P3.0 N1.0 _
+E,5.000,TR 4 P 255 455 290 193 2.41 0.0
+E,5.040,TR 1 . 211 422 367 35 8.26 0.0
+E,5.080,TR 2 R 400 300 300 227 3.48 0.0
+E,5.080,TRACK RAW ...P -> .R.P (load PN, arm -0 deg past the HOLD) | CS1 . shift 0.000 alpha 0.035 dist 8.3 shares 0.211/0.422/0.367 | CS2 R shift 0.222 alpha 0.227 dist 3.5 shares 0.400/0.300/0.300 lit | CS3 . shift 0.001 alpha 0.153 dist 4.1 shares 0.230/0.428/0.343 | CS4 P shift 0.062 alpha 0.193 dist 2.4 shares 0.255/0.455/0.290 lit
+E,5.080,WARNING OPPONENT NECTAR at sensor 2 (CS2): reject (LB + B)
+E,5.120,TR 3 . 230 428 343 153 4.1 0.0
+E,5.160,TR 4 P 255 455 290 193 2.41 0.0
+R,5.200,1415,1415,1429,true,HOLD,0.0,0,0.00,IN,stowed,1,.R.P,idle,1,-,-,0.51,4.04,-,0.00,2.00,,,,,,0,,0,2,,P,P,P,P,settling,-,NONE,0,-,-,idle,0,,,0,0,0,0,0,0,0.00,0.50
+H,5.200,intake 1.00  fly 0.51 (1429 t/s)  gate 0.00 (-0.0 deg)  ramp 1.00/0.00  fly_pos 0.45  feed -0.50  beam clear  elements P3.0 N1.8 _
+E,5.200,TR 1 . 211 422 367 35 8.26 0.0
+E,5.240,TR 2 . 220 409 371 126 5.8 0.0
+E,5.240,TRACK RAW .R.P -> ...P (load P, arm -0 deg past the HOLD) | CS1 . shift 0.000 alpha 0.035 dist 8.3 shares 0.211/0.422/0.367 | CS2 . shift 0.000 alpha 0.126 dist 5.8 shares 0.220/0.409/0.371 lit | CS3 . shift 0.001 alpha 0.153 dist 4.1 shares 0.230/0.428/0.343 | CS4 P shift 0.062 alpha 0.193 dist 2.4 shares 0.255/0.455/0.290 lit
+E,5.240,WARNING cleared: OPPONENT NECTAR at sensor 2 (CS2): reject (LB + B)
+E,5.280,TR 3 . 400 300 300 275 2.46 0.0
+E,5.320,TR 4 P 255 455 290 193 2.41 0.0
+E,5.360,TR 1 . 211 422 367 35 8.26 0.0
+R,5.400,1415,1415,1409,true,HOLD,0.0,0,0.00,IN,stowed,1,...P,idle,0,-,-,0.67,3.08,-,0.00,2.00,,,,,,0,,0,2,,P,P,P,P,firm,-,NONE,0,-,-,idle,0,,,0,0,0,0,0,0,0.00,0.50
+H,5.400,intake 1.00  fly 0.67 (1409 t/s)  gate 0.00 (-0.0 deg)  ramp 1.00/0.00  fly_pos 0.45  feed -0.50  beam clear  elements P3.0 N2.0 _
+E,5.400,TR 2 . 220 409 371 126 5.8 0.0
+E,5.440,TR 3 R 400 300 300 275 2.46 0.0
+E,5.440,TRACK RAW ...P -> ..RP (load PN, arm -0 deg past the HOLD) | CS1 . shift 0.000 alpha 0.035 dist 8.3 shares 0.211/0.422/0.367 | CS2 . shift 0.000 alpha 0.126 dist 5.8 shares 0.220/0.409/0.371 | CS3 R shift 0.217 alpha 0.275 dist 2.5 shares 0.400/0.300/0.300 lit | CS4 P shift 0.062 alpha 0.193 dist 2.4 shares 0.255/0.455/0.290 lit
+E,5.440,WARNING OPPONENT NECTAR at sensor 3 (CS3): reject (LB + B)
+E,5.480,TR 4 P 255 455 290 193 2.41 0.0
+E,5.520,TR 1 . 211 422 367 35 8.26 0.0
+E,5.560,TR 2 . 220 409 371 126 5.8 0.0
+R,5.600,1415,1415,1428,true,HOLD,0.0,0,0.00,IN,stowed,2,..RP,idle,1,-,-,0.51,4.04,-,0.00,2.00,,,,,,0,,0,2,,P,P,P,P,settling,-,NONE,0,-,-,idle,0,,,0,0,0,0,0,0,0.00,0.50
+H,5.600,intake 1.00  fly 0.51 (1428 t/s)  gate 0.00 (-0.0 deg)  ramp 1.00/0.00  fly_pos 0.45  feed -0.50  beam clear  elements P3.0 N2.0 _
+E,5.600,TR 3 R 400 300 300 275 2.46 0.0
+E,5.600,ELEMENTS 1 -> 2  stack ..RP (CS1..CS4)
+E,5.640,TR 4 P 255 455 290 193 2.41 0.0
+E,5.680,TR 1 . 211 422 367 35 8.26 0.0
+E,5.720,TR 2 . 220 409 371 126 5.8 0.0
+E,5.720,LOAD TRACKER: PN (kinds Pu, sensors read PN, stack ..RP)
+E,5.760,TR 3 R 400 300 300 275 2.46 0.0
+R,5.800,1415,1415,1409,true,HOLD,0.0,0,0.00,IN,stowed,2,..RP,idle,1,-,-,0.67,4.04,-,0.00,2.00,,,,,,0,,0,2,,P,P,PN,Pu,steady,-,NONE,0,-,-,idle,0,,,0,0,0,0,0,0,0.00,0.50
+H,5.800,intake 1.00  fly 0.67 (1409 t/s)  gate 0.00 (-0.0 deg)  ramp 1.00/0.00  fly_pos 0.45  feed -0.50  beam clear  elements P3.0 N2.0 _
+E,5.800,TR 4 P 255 455 290 193 2.41 0.0
+E,5.840,TR 1 . 211 422 367 35 8.26 0.0
+E,5.880,TR 2 . 220 409 371 126 5.8 0.0
+E,5.920,TR 3 R 400 300 300 275 2.46 0.0
+E,5.960,TR 4 P 255 455 290 193 2.41 0.0
+R,6.000,1415,1415,1428,true,HOLD,0.0,0,0.00,IN,stowed,2,..RP,idle,1,-,-,0.51,3.08,-,0.00,2.00,,,,,,0,,1,3,,P,P,PN,PN,firm,-,NONE,0,-,-,idle,0,,,0,0,0,0,0,0,0.00,0.50
+H,6.000,intake 1.00  fly 0.51 (1428 t/s)  gate 0.00 (-0.0 deg)  ramp 1.00/0.00  fly_pos 0.45  feed -0.50  beam BLOCKED  elements P3.0 N2.0 P-1.0
+E,6.000,TR 1 . 211 422 367 35 8.26 0.0
+E,6.000,BEAM BREAK blocked #3
+E,6.040,TR 2 . 220 409 371 126 5.8 0.0
+E,6.040,NECTAR WAIT: the track sensors read nectar (..RP, load PN): the arm goes from -0.0 to 30 deg past the HOLD (NECTAR_WAIT_DEG 30, the load's launch-ready angle 141)
+E,6.080,TR 3 R 400 300 300 275 2.46 0.0
+E,6.080,PUSHER state HOLD -> SEEK
+E,6.120,TR 4 P 255 455 290 193 2.41 1.0
+E,6.160,TR 1 . 260 440 300 63 4.96 1.9
+R,6.200,1415,1415,1409,true,SEEK,6.7,129,0.34,IN,stowed,2,..RP,idle,1,-,-,0.67,4.04,-,0.00,2.00,,,,,,0,,1,3,,P,P,PN,PN,frozen,-,NONE,0,-,-,moving to the wait position,0,,,0,0,0,0,0,0,0.11,0.50
+H,6.200,intake 1.00  fly 0.67 (1409 t/s)  gate 0.11 (6.6 deg)  ramp 1.00/0.00  fly_pos 0.45  feed -0.50  beam BLOCKED  elements P3.0 N2.0 P-0.2
+E,6.200,TR 2 . 220 409 371 126 5.8 4.3
+E,6.240,TR 3 R 400 300 300 275 2.46 6.7
+E,6.280,TR 4 P 255 455 290 193 2.41 10.1
+E,6.280,BEAM BREAK clear after 280 ms (shortest so far 240 ms)
+E,6.320,TR 1 P 260 440 300 63 4.96 13.4
+E,6.320,TRACK RAW ..RP -> P.RP (load PNP, arm 13 deg past the HOLD) | CS1 P shift 0.085 alpha 0.063 dist 5.0 shares 0.260/0.440/0.300 lit | CS2 . shift 0.000 alpha 0.126 dist 5.8 shares 0.220/0.409/0.371 | CS3 R shift 0.217 alpha 0.275 dist 2.5 shares 0.400/0.300/0.300 lit | CS4 P shift 0.062 alpha 0.193 dist 2.4 shares 0.255/0.455/0.290 lit
+E,6.360,TR 2 . 220 409 371 126 5.8 18.2
+R,6.400,1415,1415,1428,true,SEEK,24.9,129,0.34,IN,stowed,2,P.RP,idle,1,-,-,0.51,4.04,-,0.00,2.00,,,,,,0,,0,3,,P,P,PN,PN,frozen,-,NONE,0,-,-,moving to the wait position,0,,,0,0,0,0,0,0,0.09,0.50
+H,6.400,intake 1.00  fly 0.51 (1428 t/s)  gate 0.09 (24.9 deg)  ramp 1.00/0.00  fly_pos 0.45  feed -0.50  beam clear  elements P3.0 N2.0 P0.6
+E,6.400,TR 3 R 400 300 300 275 2.46 22.5
+E,6.440,TR 4 P 255 455 290 193 2.41 24.9
+E,6.480,TR 1 . 211 422 367 35 8.26 27.3
+E,6.480,TRACK RAW P.RP -> ..RP (load PN, arm 27 deg past the HOLD) | CS1 . shift 0.000 alpha 0.035 dist 8.3 shares 0.211/0.422/0.367 lit | CS2 . shift 0.000 alpha 0.126 dist 5.8 shares 0.220/0.409/0.371 | CS3 R shift 0.217 alpha 0.275 dist 2.5 shares 0.400/0.300/0.300 lit | CS4 P shift 0.062 alpha 0.193 dist 2.4 shares 0.255/0.455/0.290 lit
+E,6.520,TR 2 . 260 440 300 227 3.48 28.7
+E,6.560,TR 3 R 400 300 300 275 2.46 29.7
+R,6.600,1415,1415,1409,true,SEEK,30.2,0,0.06,IN,stowed,2,..RP,idle,1,-,-,0.67,3.08,-,0.00,2.00,,,,,,0,,0,3,,P,P,PN,PN,frozen,-,NONE,0,-,-,moving to the wait position,0,,,0,0,0,0,0,0,-0.01,0.50
+H,6.600,intake 1.00  fly 0.67 (1409 t/s)  gate -0.01 (30.0 deg)  ramp 1.00/0.00  fly_pos 0.45  feed -0.50  beam clear  elements P3.0 N2.0 P1.0
+E,6.600,TR 4 P 255 455 290 193 2.41 30.2
+E,6.640,TR 1 . 211 422 367 35 8.26 30.2
+E,6.680,TR 2 P 260 440 300 227 3.48 30.2
+E,6.680,TRACK RAW ..RP -> .PRP (load PNP, arm 30 deg past the HOLD) | CS1 . shift 0.000 alpha 0.035 dist 8.3 shares 0.211/0.422/0.367 | CS2 P shift 0.087 alpha 0.227 dist 3.5 shares 0.260/0.440/0.300 lit | CS3 R shift 0.217 alpha 0.275 dist 2.5 shares 0.400/0.300/0.300 lit | CS4 P shift 0.062 alpha 0.193 dist 2.4 shares 0.255/0.455/0.290 lit
+E,6.720,TR 3 R 400 300 300 275 2.46 30.2
+E,6.720,PUSHER state SEEK -> HOLD
+E,6.720,NECTAR WAIT reached: the arm is 30.2 deg past the HOLD (PID move settled after 0.64 s: -0.2 deg to go (+ = short), peak overshoot 0.2 deg, travelled 30 deg), the stack .PRP
+E,6.760,TR 4 P 255 455 290 193 2.41 30.2
+R,6.800,1415,1415,1428,true,HOLD,30.2,0,0.02,IN,stowed,2,.PRP,idle,1,-,-,0.51,4.04,-,0.00,2.00,,,,,,0,,0,3,,P,P,PN,PN,settling,-,NONE,0,-,-,waiting at 30 deg,0,,,0,0,0,0,0,0,0.00,0.50
+H,6.800,intake 1.00  fly 0.51 (1428 t/s)  gate 0.00 (30.0 deg)  ramp 1.00/0.00  fly_pos 0.45  feed -0.50  beam clear  elements P3.0 N2.0 P1.0
+E,6.800,TR 1 . 211 422 367 35 8.26 30.2
+E,6.840,TR 2 P 260 440 300 227 3.48 30.2
+E,6.840,ELEMENTS 2 -> 3  stack .PRP (CS1..CS4)
+E,6.880,TR 3 R 400 300 300 275 2.46 30.2
+E,6.920,TR 4 P 255 455 290 193 2.41 30.2
+E,6.960,TR 1 . 211 422 367 35 8.26 30.2
+R,7.000,1415,1415,1409,true,HOLD,30.2,0,0.00,IN,stowed,3,.PRP,idle,1,-,-,0.67,3.08,-,0.00,2.00,,,,,,0,,0,3,,P,P,PN,Pu,settling,-,NONE,0,-,-,waiting at 30 deg,0,,,0,0,0,0,0,0,0.00,0.50
+H,7.000,intake 1.00  fly 0.67 (1409 t/s)  gate 0.00 (30.0 deg)  ramp 1.00/0.00  fly_pos 0.45  feed -0.50  beam clear  elements P3.0 N2.0 P1.0
+E,7.000,TR 2 P 260 440 300 227 3.48 30.2
+E,7.040,TR 3 R 400 300 300 275 2.46 30.2
+E,7.040,LOAD TRACKER: PNN (kinds PNu, sensors read PNP, stack .PRP)
+E,7.080,TR 4 P 255 455 290 193 2.41 30.2
+E,7.120,TR 1 . 211 422 367 35 8.26 30.2
+E,7.160,TR 2 P 260 440 300 227 3.48 30.2
+E,7.160,LOAD TRACKER: PNP (kinds PNP, sensors read PNP, stack .PRP)
+R,7.200,1415,1415,1428,true,HOLD,30.2,0,0.00,IN,stowed,3,.PRP,idle,1,-,-,0.51,3.08,-,0.00,2.00,,,,,,0,,0,3,,P,P,PNP,PNP,steady,-,NONE,0,-,-,waiting at 30 deg,0,,,0,0,0,0,0,0,0.00,0.50
+H,7.200,intake 1.00  fly 0.51 (1428 t/s)  gate 0.00 (30.0 deg)  ramp 1.00/0.00  fly_pos 0.45  feed -0.50  beam clear  elements P3.0 N2.0 P1.0
+E,7.200,TR 3 R 400 300 300 275 2.46 30.2
+E,7.240,TR 4 P 255 455 290 193 2.41 30.2
+E,7.280,TR 1 . 211 422 367 35 8.26 30.2
+E,7.320,TR 2 P 260 440 300 227 3.48 30.2
+E,7.360,TR 3 R 400 300 300 275 2.46 30.2
+R,7.400,1415,1415,1409,true,HOLD,30.2,0,0.00,IN,stowed,3,.PRP,idle,1,-,-,0.67,4.04,-,0.00,2.00,,,,,,0,,0,3,,P,P,PNP,PNP,firm,-,NONE,0,-,-,waiting at 30 deg,0,,,0,0,0,0,0,0,0.00,0.50
+H,7.400,intake 1.00  fly 0.67 (1409 t/s)  gate 0.00 (30.0 deg)  ramp 1.00/0.00  fly_pos 0.45  feed -0.50  beam clear  elements P3.0 N2.0 P1.0
+E,7.400,TR 4 P 255 455 290 193 2.41 30.2
+E,7.440,TR 1 . 211 422 367 35 8.26 30.2
+E,7.480,TR 2 P 260 440 300 227 3.48 30.2
+E,7.520,TR 3 R 400 300 300 275 2.46 30.2
+E,7.560,TR 4 P 255 455 290 193 2.41 30.2
+R,7.600,1415,1415,1428,true,HOLD,30.2,0,0.00,IN,stowed,3,.PRP,idle,1,-,-,0.51,3.08,-,0.00,2.00,,,,,,0,,0,3,,P,P,PNP,PNP,firm,-,NONE,0,-,-,waiting at 30 deg,0,,,0,0,0,0,0,0,0.00,0.50
+H,7.600,intake 1.00  fly 0.51 (1428 t/s)  gate 0.00 (30.0 deg)  ramp 1.00/0.00  fly_pos 0.45  feed -0.50  beam clear  elements P3.0 N2.0 P1.0
+E,7.600,TR 1 . 211 422 367 35 8.26 30.2
+E,7.640,TR 2 P 260 440 300 227 3.48 30.2
+E,7.680,TR 3 R 400 300 300 275 2.46 30.2
+E,7.720,TR 4 P 255 455 290 193 2.41 30.2
+E,7.760,TR 1 . 211 422 367 35 8.26 30.2
+R,7.800,1415,1415,1408,true,HOLD,30.2,0,0.00,IN,stowed,3,.PRP,idle,1,-,-,0.67,3.08,-,0.00,2.00,,,,,,0,,0,3,,P,P,PNP,PNP,firm,-,NONE,0,-,-,waiting at 30 deg,0,,,0,0,0,0,0,0,0.00,0.50
+H,7.800,intake 1.00  fly 0.67 (1408 t/s)  gate 0.00 (30.0 deg)  ramp 1.00/0.00  fly_pos 0.45  feed -0.50  beam clear  elements P3.0 N2.0 P1.0
+E,7.800,TR 2 P 260 440 300 227 3.48 30.2
+E,7.840,TR 3 R 400 300 300 275 2.46 30.2
+E,7.880,TR 4 P 255 455 290 193 2.41 30.2
+E,7.920,TR 1 . 211 422 367 35 8.26 30.2
+E,7.960,TR 2 P 260 440 300 227 3.48 30.2
+R,8.000,1415,1415,1428,true,HOLD,30.2,0,0.00,IN,stowed,3,.PRP,idle,1,-,-,0.51,4.04,-,0.00,2.00,,,,,,0,,0,3,,P,P,PNP,PNP,firm,-,NONE,0,-,-,waiting at 30 deg,0,,,0,0,0,0,0,0,0.00,0.50
+H,8.000,intake 1.00  fly 0.51 (1428 t/s)  gate 0.00 (30.0 deg)  ramp 1.00/0.00  fly_pos 0.45  feed -0.50  beam clear  elements P3.0 N2.0 P1.0
+E,8.000,TR 3 R 400 300 300 275 2.46 30.2
+E,8.040,TR 4 P 255 455 290 193 2.41 30.2
+E,8.080,TR 1 . 211 422 367 35 8.26 30.2
+E,8.120,TR 2 P 260 440 300 227 3.48 30.2
+E,8.160,TR 3 R 400 300 300 275 2.46 30.2
+R,8.200,1415,1415,1408,true,HOLD,30.2,0,0.00,IN,stowed,3,.PRP,idle,1,-,-,0.67,3.08,-,0.00,2.00,,,,,,0,,0,3,,P,P,PNP,PNP,firm,-,NONE,0,-,-,waiting at 30 deg,0,,,0,0,0,0,0,0,0.00,0.50
+H,8.200,intake 1.00  fly 0.67 (1408 t/s)  gate 0.00 (30.0 deg)  ramp 1.00/0.00  fly_pos 0.45  feed -0.50  beam clear  elements P3.0 N2.0 P1.0
+E,8.200,TR 4 P 255 455 290 193 2.41 30.2
+E,8.240,TR 1 . 211 422 367 35 8.26 30.2
+E,8.320,TR 2 P 260 440 300 227 3.48 30.2
+E,8.360,TR 3 R 400 300 300 275 2.46 30.2
+R,8.400,1415,1415,1428,true,HOLD,30.2,0,0.00,IN,stowed,3,.PRP,idle,1,-,-,0.51,4.04,-,0.00,2.00,,,,,,0,,0,3,,P,P,PNP,PNP,firm,-,NONE,0,-,-,waiting at 30 deg,0,,,0,0,0,0,0,0,0.00,0.50
+H,8.400,intake 1.00  fly 0.51 (1428 t/s)  gate 0.00 (30.0 deg)  ramp 1.00/0.00  fly_pos 0.45  feed -0.50  beam clear  elements P3.0 N2.0 P1.0
+E,8.400,TR 4 P 255 455 290 193 2.41 30.2
+E,8.440,TR 1 . 211 422 367 35 8.26 30.2
+E,8.480,TR 2 P 260 440 300 227 3.48 30.2
+E,8.520,TR 3 R 400 300 300 275 2.46 30.2
+E,8.560,TR 4 P 255 455 290 193 2.41 30.2
+R,8.600,1415,1415,1408,true,HOLD,30.2,0,0.00,IN,stowed,3,.PRP,idle,1,-,-,0.67,4.04,-,0.00,2.00,,,,,,0,,0,3,,P,P,PNP,PNP,firm,-,NONE,0,-,-,waiting at 30 deg,0,,,0,0,0,0,0,0,0.00,0.50
+H,8.600,intake 1.00  fly 0.67 (1408 t/s)  gate 0.00 (30.0 deg)  ramp 1.00/0.00  fly_pos 0.45  feed -0.50  beam clear  elements P3.0 N2.0 P1.0
+E,8.600,TR 1 . 211 422 367 35 8.26 30.2
+E,8.640,TR 2 P 260 440 300 227 3.48 30.2
+E,8.680,TR 3 R 400 300 300 275 2.46 30.2
+E,8.720,TR 4 P 255 455 290 193 2.41 30.2
+E,8.760,TR 1 . 211 422 367 35 8.26 30.2
+R,8.800,1415,1415,1428,true,HOLD,30.2,0,0.00,IN,stowed,3,.PRP,idle,1,-,-,0.51,3.08,-,0.00,2.00,,,,,,0,,0,3,,P,P,PNP,PNP,firm,-,NONE,0,-,-,waiting at 30 deg,0,,,0,0,0,0,0,0,0.00,0.50
+H,8.800,intake 1.00  fly 0.51 (1428 t/s)  gate 0.00 (30.0 deg)  ramp 1.00/0.00  fly_pos 0.45  feed -0.50  beam clear  elements P3.0 N2.0 P1.0
+E,8.800,TR 2 P 260 440 300 227 3.48 30.2
+E,8.840,TR 3 R 400 300 300 275 2.46 30.2
+E,8.880,TR 4 P 255 455 290 193 2.41 30.2
+E,8.920,TR 1 . 211 422 367 35 8.26 30.2
+E,8.960,TR 2 P 260 440 300 227 3.48 30.2
+R,9.000,1415,1415,1408,true,HOLD,30.2,0,0.00,IN,stowed,3,.PRP,idle,1,-,-,0.67,4.04,-,0.00,2.00,,,,,,0,,0,3,,P,P,PNP,PNP,firm,-,NONE,0,-,-,waiting at 30 deg,0,,,0,0,0,0,0,0,0.00,0.50
+H,9.000,intake 1.00  fly 0.67 (1408 t/s)  gate 0.00 (30.0 deg)  ramp 1.00/0.00  fly_pos 0.45  feed -0.50  beam clear  elements P3.0 N2.0 P1.0
+E,9.000,TR 3 R 400 300 300 275 2.46 30.2
+E,9.040,TR 4 P 255 455 290 193 2.41 30.2
+E,9.080,TR 1 . 211 422 367 35 8.26 30.2
+E,9.120,TR 2 P 260 440 300 227 3.48 30.2
+E,9.160,TR 3 R 400 300 300 275 2.46 30.2
+R,9.200,1415,1415,1428,true,HOLD,30.2,0,0.00,IN,stowed,3,.PRP,idle,1,-,-,0.51,4.04,-,0.00,2.00,,,,,,0,,0,3,,P,P,PNP,PNP,firm,-,NONE,0,-,-,waiting at 30 deg,0,,,0,0,0,0,0,0,0.00,0.50
+H,9.200,intake 1.00  fly 0.51 (1428 t/s)  gate 0.00 (30.0 deg)  ramp 1.00/0.00  fly_pos 0.45  feed -0.50  beam clear  elements P3.0 N2.0 P1.0
+E,9.200,TR 4 P 255 455 290 193 2.41 30.2
+E,9.240,TR 1 . 211 422 367 35 8.26 30.2
+E,9.280,TR 2 P 260 440 300 227 3.48 30.2
+E,9.320,TR 3 R 400 300 300 275 2.46 30.2
+E,9.360,TR 4 P 255 455 290 193 2.41 30.2
+R,9.400,1415,1415,1408,true,HOLD,30.2,0,0.00,IN,stowed,3,.PRP,idle,1,-,-,0.67,3.08,-,0.00,2.00,,,,,,0,,0,3,,P,P,PNP,PNP,firm,-,NONE,0,-,-,waiting at 30 deg,0,,,0,0,0,0,0,0,0.00,0.50
+H,9.400,intake 1.00  fly 0.67 (1408 t/s)  gate 0.00 (30.0 deg)  ramp 1.00/0.00  fly_pos 0.45  feed -0.50  beam clear  elements P3.0 N2.0 P1.0
+E,9.400,TR 1 . 211 422 367 35 8.26 30.2
+E,9.440,TR 2 P 260 440 300 227 3.48 30.2
+E,9.480,TR 3 R 400 300 300 275 2.46 30.2
+E,9.520,TR 4 P 255 455 290 193 2.41 30.2
+E,9.560,TR 1 . 211 422 367 35 8.26 30.2
+R,9.600,1415,1415,1428,true,HOLD,30.2,0,0.00,IN,stowed,3,.PRP,idle,1,-,-,0.51,4.04,-,0.00,2.00,,,,,,0,,0,3,,P,P,PNP,PNP,firm,-,NONE,0,-,-,waiting at 30 deg,0,,,0,0,0,0,0,0,0.00,0.50
+H,9.600,intake 1.00  fly 0.51 (1428 t/s)  gate 0.00 (30.0 deg)  ramp 1.00/0.00  fly_pos 0.45  feed -0.50  beam clear  elements P3.0 N2.0 P1.0
+E,9.600,TR 2 P 260 440 300 227 3.48 30.2
+E,9.640,TR 3 R 400 300 300 275 2.46 30.2
+E,9.680,TR 4 P 255 455 290 193 2.41 30.2
+E,9.720,TR 1 . 211 422 367 35 8.26 30.2
+E,9.760,TR 2 P 260 440 300 227 3.48 30.2
+R,9.800,1415,1415,1408,true,HOLD,30.2,0,0.00,IN,stowed,3,.PRP,idle,1,-,-,0.67,3.08,-,0.00,2.00,,,,,,0,,0,3,,P,P,PNP,PNP,firm,-,NONE,0,-,-,waiting at 30 deg,0,,,0,0,0,0,0,0,0.00,0.50
+H,9.800,intake 1.00  fly 0.67 (1408 t/s)  gate 0.00 (30.0 deg)  ramp 1.00/0.00  fly_pos 0.45  feed -0.50  beam clear  elements P3.0 N2.0 P1.0
+E,9.800,TR 3 R 400 300 300 275 2.46 30.2
+E,9.840,TR 4 P 255 455 290 193 2.41 30.2
+E,9.880,TR 1 . 211 422 367 35 8.26 30.2
+E,9.920,TR 2 P 260 440 300 227 3.48 30.2
+E,9.960,TR 3 R 400 300 300 275 2.46 30.2
+R,10.000,1415,1415,1428,true,HOLD,30.2,0,0.00,IN,stowed,3,.PRP,idle,1,-,-,0.51,3.08,-,0.00,2.00,,,,,,0,,0,3,,P,P,PNP,PNP,firm,-,NONE,0,-,-,waiting at 30 deg,0,,,0,0,0,0,0,0,0.00,0.50
+H,10.000,intake 1.00  fly 0.51 (1428 t/s)  gate 0.00 (30.0 deg)  ramp 1.00/0.00  fly_pos 0.45  feed -0.50  beam clear  elements P3.0 N2.0 P1.0
+E,10.000,TR 4 P 255 455 290 193 2.41 30.2
+E,10.000,SCRIPT operator presses eject
+E,10.000,FLYWHEEL POSITION -> NECTAR (servo fly_pos at 0.300)
+E,10.000,COMMAND eject: one full sweep at the nectar position and the nectar speed (track read PNP)
+E,10.000,COMMAND launch queued: flywheel 1420 of 1415 ticks/s, 3 held (.PRP)
+E,10.040,TR 1 . 211 422 367 35 8.26 30.2
+E,10.080,TR 2 P 260 440 300 227 3.48 30.2
+E,10.120,TR 3 R 400 300 300 275 2.46 30.2
+E,10.160,TR 4 P 255 455 290 193 2.41 30.2
+E,10.160,LAUNCH held: the flywheel (filtered 1454 ticks/s) is BELOW the band 1454 to 1576; the salvo starts when it is inside (at most 3.0 s)
+R,10.200,1515,1515,1524,true,HOLD,30.2,0,0.00,IN,stowed,3,.PRP,queued,1,-,-,0.55,6.00,-,0.00,2.00,,,,,,0,,0,3,,N,N,PNP,PNP,frozen,-,NONE,1,-,-,waiting at 30 deg,0,,,0,0,0,0,0,0,0.00,0.50
+H,10.200,intake 1.00  fly 0.55 (1524 t/s)  gate 0.00 (30.0 deg)  ramp 1.00/0.00  fly_pos 0.30  feed -0.50  beam clear  elements P3.0 N2.0 P1.0
+E,10.200,TR 1 . 211 422 367 35 8.26 30.2
+E,10.240,TR 2 P 260 440 300 227 3.48 30.2
+E,10.280,TR 3 R 400 300 300 275 2.46 30.2
+E,10.280,LAUNCH released: the flywheel is inside the band after 0.28 s of waiting
+E,10.280,SALVO started: flywheel 1512 of 1515 ticks/s, 3 held (.PRP) | salvo from HOLD, -30.2 deg to nearest HOLD, now 63 ticks, target 835 ticks | LAUNCHED 3 (the entry count 0, the counter 3): 3 in all | BEAM BREAK count: 3 since the last salvo started (3 in all, shortest block 240 ms)
+E,10.280,CS1 FULL CHECK at clock 10.280 s: launched load PNP by the track sensors, 200 deg of 270 (full = one more pollen does not fit; the sensors' reading, not a truth) (not full); flags since the last launch: gated never up, raw never up, conf never up; 0 CS1 stretches, 0 rejected by the gate -> correctly not full
+E,10.320,TR 4 P 255 455 290 193 2.41 30.2 s
+E,10.320,SWEEP READING: the colour rate of CS4 could not be set (java.lang.IllegalStateException: CS4 is not a REV Color Sensor V3): CS4 stays as it was, the rest of the sweep reading goes on
+E,10.320,PUSHER state HOLD -> SALVO
+E,10.360,TR 1 . 211 422 367 35 8.26 42.6 s
+R,10.400,1515,1515,1506,true,SALVO,68.5,668,1.20,IN,stowed,3,.PRP,salvo,1,-,-,0.71,4.24,-,0.00,2.00,,,,,,3,,0,3,,N,N,,,frozen,-,NONE,1,-,-,idle,0,,,0,0,0,0,0,0,0.30,0.50
+H,10.400,intake 1.00  fly 0.71 (1506 t/s)  gate 0.30 (68.4 deg)  ramp 1.00/0.00  fly_pos 0.30  feed -0.50  beam clear  elements P3.0 N2.0 P1.0
+E,10.400,TR 4 P 255 455 290 193 2.41 55.5 s
+E,10.440,TR 2 P 260 440 300 227 3.48 68.5 s
+E,10.480,TR 4 P 255 455 290 193 2.41 81.4 s
+E,10.520,TR 3 R 400 300 300 275 2.46 93.9 s
+E,10.560,TR 4 P 255 455 290 193 2.41 106.8 s
+R,10.600,1515,1515,1526,true,SALVO,132.6,668,1.20,IN,stowed,3,.PRP,salvo,1,-,-,0.55,4.24,-,0.00,2.00,,,,,,3,,0,3,,N,N,,,frozen,-,NONE,1,-,-,idle,0,,,0,0,0,0,0,0,0.30,0.50
+H,10.600,intake 1.00  fly 0.55 (1526 t/s)  gate 0.30 (132.4 deg)  ramp 1.00/0.00  fly_pos 0.30  feed -0.50  beam clear  elements P3.0 N2.0 P1.0
+E,10.600,TR 1 . 211 422 367 35 8.26 119.7 s
+E,10.640,TR 4 P 255 455 290 193 2.41 132.6 s
+E,10.680,TR 2 P 260 440 300 227 3.48 145.1 s
+E,10.720,TR 4 P 255 455 290 193 2.41 158.0 s
+E,10.760,TR 3 R 400 300 300 275 2.46 170.9 s
+R,10.800,1515,1515,1507,true,SALVO,196.3,668,1.20,IN,stowed,3,.PRP,salvo,1,-,-,0.71,3.28,-,0.00,2.00,,,,,,3,,0,3,,N,N,,,frozen,-,NONE,1,-,-,idle,0,,,0,0,0,0,0,0,0.30,0.50
+H,10.800,intake 1.00  fly 0.71 (1507 t/s)  gate 0.30 (196.4 deg)  ramp 1.00/0.00  fly_pos 0.30  feed -0.50  beam clear  elements P3.0 N2.0 P1.0
+E,10.800,TR 4 P 255 455 290 193 2.41 183.4 s
+E,10.840,TR 1 . 211 422 367 35 8.26 196.3 s
+E,10.880,TR 4 P 255 455 290 193 2.41 209.3 s
+E,10.920,TR 2 P 260 440 300 227 3.48 222.2 s
+E,10.960,TR 4 P 255 455 290 193 2.41 234.6 s
+R,11.000,1515,1515,1527,true,SALVO,260.5,668,1.20,IN,stowed,3,.PRP,salvo,1,-,-,0.55,4.24,-,0.00,2.00,,,,,,3,,0,3,,N,N,,,frozen,-,NONE,1,-,-,idle,0,,,0,0,0,0,0,0,0.30,0.50
+H,11.000,intake 1.00  fly 0.55 (1527 t/s)  gate 0.30 (260.4 deg)  ramp 1.00/0.00  fly_pos 0.30  feed -0.50  beam clear  elements P3.0 N2.0 P1.0
+E,11.000,TR 3 R 400 300 300 275 2.46 247.6 s
+E,11.040,TR 4 P 255 455 290 193 2.41 260.5 s
+E,11.080,TR 1 . 211 422 367 35 8.26 273.4 s
+E,11.120,TR 4 P 255 455 290 193 2.41 285.9 s
+E,11.160,TR 2 P 260 440 300 227 3.48 298.8 s
+R,11.200,1515,1515,1508,true,SALVO,324.7,668,1.20,IN,stowed,3,.PRA,salvo,1,-,-,0.71,3.28,-,0.00,2.00,,,,,,3,,0,3,,N,N,,,frozen,-,NONE,1,-,-,idle,0,,,0,0,0,0,0,0,0.30,0.50
+H,11.200,intake 1.00  fly 0.71 (1508 t/s)  gate 0.30 (324.4 deg)  ramp 1.00/0.00  fly_pos 0.30  feed -0.50  beam clear  elements P3.0 N2.0 P1.0
+E,11.200,TR 4 A 215 415 370 300 2.75 311.7 s
+E,11.200,TRACK RAW .PRP -> .PRA (load ANP, arm -48 deg past the HOLD, salvo) | CS1 . shift 0.000 alpha 0.035 dist 8.3 shares 0.211/0.422/0.367 | CS2 P shift 0.087 alpha 0.227 dist 3.5 shares 0.260/0.440/0.300 lit | CS3 R shift 0.217 alpha 0.275 dist 2.5 shares 0.400/0.300/0.300 lit | CS4 A shift 0.047 alpha 0.300 dist 2.8 shares 0.215/0.415/0.370 lit
+E,11.240,TR 3 R 400 300 300 275 2.46 324.7 s
+E,11.280,TR 4 P 255 455 290 193 2.41 337.1 s
+E,11.280,TRACK RAW .PRA -> .PRP (load PNP, arm -23 deg past the HOLD, salvo) | CS1 . shift 0.000 alpha 0.035 dist 8.3 shares 0.211/0.422/0.367 | CS2 P shift 0.087 alpha 0.227 dist 3.5 shares 0.260/0.440/0.300 lit | CS3 R shift 0.217 alpha 0.275 dist 2.5 shares 0.400/0.300/0.300 lit | CS4 P shift 0.062 alpha 0.193 dist 2.4 shares 0.255/0.455/0.290 lit
+E,11.320,TR 1 . 211 422 367 35 8.26 350.0 s
+E,11.360,TR 4 P 255 455 290 193 2.41 3.0 s
+R,11.400,1515,1515,1527,true,SALVO,28.3,668,1.20,IN,stowed,3,.PRP,salvo,1,-,-,0.55,3.28,-,0.00,2.00,,,,,,3,,0,3,,N,N,,,frozen,-,NONE,1,-,-,idle,0,,,0,0,0,0,0,0,0.30,0.50
+H,11.400,intake 1.00  fly 0.55 (1527 t/s)  gate 0.30 (388.4 deg)  ramp 1.00/0.00  fly_pos 0.30  feed -0.50  beam clear  elements P3.0 N2.0 P1.0
+E,11.400,TR 2 P 260 440 300 227 3.48 15.4 s
+E,11.440,TR 4 P 255 455 290 193 2.41 28.3 s
+E,11.480,TR 3 R 400 300 300 275 2.46 41.3 s
+E,11.480,PUSHER state SALVO -> HOLD
+E,11.520,TR 4 P 255 455 290 193 2.41 41.3 s
+E,11.520,SALVO done: lowest flywheel speed 1505 ticks/s | SALVO cut off by threshold after 1.16 s: travelled 371 deg, -1.3 deg left to target at the cut, speed 320 deg/s | PID move settled after 0.64 s: -0.2 deg to go (+ = short), peak overshoot 0.2 deg, travelled 30 deg
+E,11.520,LAUNCH SUMMARY #1 [done]: EJECT of PNP (tracker kinds PNP, sensors read PNP, CS5 order -, stack .PRP, 3 held) | gate wait none, tracker vs sensors - | request to start 0.28 s | servo NECTAR, setpoint 1515 | sweep 1.24 s, lowest flywheel 1505 | after: 3 held (.PRP) | pusher SALVO cut off by threshold after 1.16 s: travelled 371 deg, -1.3 deg left to target at the cut, speed 320 deg/s
+E,11.560,TR 4 . 248 415 337 128 4.53 41.3
+E,11.560,TRACK RAW .PRP -> .PR. (load NP, arm 41 deg past the HOLD) | CS1 . shift 0.000 alpha 0.035 dist 8.3 shares 0.211/0.422/0.367 | CS2 P shift 0.087 alpha 0.227 dist 3.5 shares 0.260/0.440/0.300 lit | CS3 R shift 0.217 alpha 0.275 dist 2.5 shares 0.400/0.300/0.300 lit | CS4 . shift 0.000 alpha 0.128 dist 4.5 shares 0.248/0.415/0.337 lit
+E,11.560,EJECT over: the load type follows the sensors again
+R,11.600,1515,1515,1507,true,HOLD,41.3,0,1.20,IN,stowed,3,.PR.,idle,1,-,-,0.70,4.23,-,0.00,2.00,,,,,,3,,0,3,,N,N,,,settling,-,NONE,0,-,-,idle,0,,,0,0,0,0,0,0,0.00,0.50
+H,11.600,intake 1.00  fly 0.70 (1507 t/s)  gate 0.00 (401.2 deg)  ramp 1.00/0.00  fly_pos 0.30  feed -0.50  beam clear  elements x x x
+E,11.600,TR 1 . 211 422 367 35 8.26 41.3
+E,11.640,TR 2 . 220 409 371 126 5.8 41.3
+E,11.640,TRACK RAW .PR. -> ..R. (load N, arm 41 deg past the HOLD) | CS1 . shift 0.000 alpha 0.035 dist 8.3 shares 0.211/0.422/0.367 | CS2 . shift 0.000 alpha 0.126 dist 5.8 shares 0.220/0.409/0.371 lit | CS3 R shift 0.217 alpha 0.275 dist 2.5 shares 0.400/0.300/0.300 lit | CS4 . shift 0.000 alpha 0.128 dist 4.5 shares 0.248/0.415/0.337 lit
+E,11.680,TR 3 . 230 428 343 153 4.1 41.3
+E,11.680,TRACK RAW ..R. -> .... (load -, arm 41 deg past the HOLD) | CS1 . shift 0.000 alpha 0.035 dist 8.3 shares 0.211/0.422/0.367 | CS2 . shift 0.000 alpha 0.126 dist 5.8 shares 0.220/0.409/0.371 lit | CS3 . shift 0.001 alpha 0.153 dist 4.1 shares 0.230/0.428/0.343 lit | CS4 . shift 0.000 alpha 0.128 dist 4.5 shares 0.248/0.415/0.337 lit
+E,11.680,WARNING cleared: OPPONENT NECTAR at sensor 3 (CS3): reject (LB + B)
+E,11.720,TR 4 . 248 415 337 128 4.53 41.3
+E,11.760,TR 1 . 211 422 367 35 8.26 41.3
+R,11.800,1515,1515,1525,true,HOLD,41.3,0,0.00,IN,stowed,3,....,idle,0,-,-,0.54,3.27,-,0.00,2.00,,,,,,3,,0,3,,N,N,,,firm,-,NONE,0,-,-,idle,0,,,0,0,0,0,0,0,0.00,0.50
+H,11.800,intake 1.00  fly 0.54 (1525 t/s)  gate 0.00 (401.2 deg)  ramp 1.00/0.00  fly_pos 0.30  feed -0.50  beam clear  elements x x x
+E,11.800,TR 2 . 220 409 371 126 5.8 41.3
+E,11.840,TR 3 . 230 428 343 153 4.1 41.3
+E,11.880,TR 4 . 248 415 337 128 4.53 41.3
+E,11.920,TR 1 . 211 422 367 35 8.26 41.3
+E,11.960,TR 2 . 220 409 371 126 5.8 41.3
+R,12.000,1515,1515,1505,true,SEEK,41.3,0,0.00,IN,stowed,0,....,idle,0,-,seek,0.70,3.27,-,0.00,2.00,,,,,,3,,0,3,,N,N,,,firm,-,NONE,0,-,-,idle,0,,,0,0,0,0,0,0,-0.20,0.50
+H,12.000,intake 1.00  fly 0.70 (1505 t/s)  gate -0.20 (401.2 deg)  ramp 1.00/0.00  fly_pos 0.30  feed -0.50  beam clear  elements x x x
+E,12.000,TR 3 . 230 428 343 153 4.1 41.3
+E,12.000,COUNTER EMPTY shift 0.000 0.000 0.001 0.000 | alpha 0.035 0.126 0.153 0.128 | dist 8.3 5.8 4.1 4.5 | arm near CS4
+E,12.000,ELEMENTS 3 -> 0  stack .... (CS1..CS4)
+E,12.000,PUSHER CHECK started: parking at 326.7 deg ahead of HOLD (-33.3 deg from the nearest HOLD)
+E,12.040,TR 4 . 248 415 337 128 4.53 41.3
+E,12.040,PUSHER state HOLD -> SEEK
+E,12.080,TR 1 . 211 422 367 35 8.26 33.1
+E,12.120,TR 2 . 220 409 371 126 5.8 25.5
+E,12.160,TR 3 . 230 428 343 153 4.1 17.8
+R,12.200,1515,1515,1524,true,SEEK,2.0,-411,0.00,IN,stowed,0,....,idle,0,-,seek,0.54,4.23,-,0.00,2.00,,,,,,3,,0,3,,N,N,,,frozen,-,NONE,0,-,-,idle,0,,,0,0,0,0,0,0,-0.20,0.50
+H,12.200,intake 1.00  fly 0.54 (1524 t/s)  gate -0.20 (361.8 deg)  ramp 1.00/0.00  fly_pos 0.30  feed -0.50  beam clear  elements x x x
+E,12.200,TR 4 . 248 415 337 128 4.53 9.7
+E,12.240,TR 1 . 211 422 367 35 8.26 2.0
+E,12.280,TR 2 . 220 409 371 126 5.8 353.9
+E,12.320,TR 3 . 230 428 343 153 4.1 346.2
+E,12.360,TR 4 . 215 415 370 300 2.75 338.1
+R,12.400,1515,1515,1504,true,HOLD,330.4,0,0.80,IN,stowed,0,....,idle,0,-,seek,0.70,3.27,-,0.00,2.00,,,,,,3,,0,3,,N,N,,,frozen,-,NONE,0,-,-,idle,0,,,0,0,0,0,0,0,0.00,0.50
+H,12.400,intake 1.00  fly 0.70 (1504 t/s)  gate 0.00 (330.3 deg)  ramp 1.00/0.00  fly_pos 0.30  feed -0.50  beam clear  elements x x x
+E,12.400,TR 1 . 211 422 367 35 8.26 330.4
+E,12.400,PUSHER state SEEK -> HOLD
+E,12.440,TR 2 . 220 409 371 126 5.8 330.4
+E,12.480,TR 3 . 230 428 343 153 4.1 330.4
+E,12.520,TR 4 A 215 415 370 300 2.75 330.4
+E,12.520,TRACK RAW .... -> ...A (load A, arm -30 deg past the HOLD) | CS1 . shift 0.000 alpha 0.035 dist 8.3 shares 0.211/0.422/0.367 | CS2 . shift 0.000 alpha 0.126 dist 5.8 shares 0.220/0.409/0.371 | CS3 . shift 0.001 alpha 0.153 dist 4.1 shares 0.230/0.428/0.343 | CS4 A shift 0.047 alpha 0.300 dist 2.8 shares 0.215/0.415/0.370 lit
+E,12.560,TR 1 . 211 422 367 35 8.26 330.4
+R,12.600,1515,1515,1523,true,HOLD,330.4,0,0.00,IN,stowed,0,...A,idle,0,-,look,0.54,4.23,-,0.00,2.00,,,,,,3,,0,3,,N,N,,,frozen,-,NONE,0,-,-,idle,0,,,0,0,0,0,0,0,0.00,0.50
+H,12.600,intake 1.00  fly 0.54 (1523 t/s)  gate 0.00 (330.3 deg)  ramp 1.00/0.00  fly_pos 0.30  feed -0.50  beam clear  elements x x x
+E,12.600,TR 2 . 220 409 371 126 5.8 330.4
+E,12.640,TR 3 . 230 428 343 153 4.1 330.4
+E,12.680,TR 4 A 215 415 370 300 2.75 330.4
+E,12.720,TR 1 . 211 422 367 35 8.26 330.4
+E,12.760,TR 2 . 220 409 371 126 5.8 330.4
+R,12.800,1515,1515,1503,true,HOLD,330.4,0,0.00,IN,stowed,0,...A,idle,0,-,look,0.70,4.23,-,0.00,2.00,,,,,,3,,0,3,,N,N,,,frozen,-,NONE,0,-,-,idle,0,,,0,0,0,0,0,0,0.00,0.50
+H,12.800,intake 1.00  fly 0.70 (1503 t/s)  gate 0.00 (330.3 deg)  ramp 1.00/0.00  fly_pos 0.30  feed -0.50  beam clear  elements x x x
+E,12.800,TR 3 . 230 428 343 153 4.1 330.4
+E,12.840,TR 4 A 215 415 370 300 2.75 330.4
+E,12.840,PUSHER CHECK look: arm at 330.4 deg by the zero (expected 326.7), CS4 SEES the arm
+E,12.840,PUSHER CHECK: the arm is at the expected position
+E,12.880,TR 1 . 211 422 367 35 8.26 330.4
+E,12.920,TR 2 . 220 409 371 126 5.8 330.4
+E,12.920,PUSHER state HOLD -> RETURN
+E,12.960,TR 3 . 230 428 343 153 4.1 343.3
+R,13.000,1515,1515,1522,true,HOLD,8.7,668,0.00,IN,stowed,0,....,idle,0,-,return,0.54,3.27,-,0.00,2.00,,,,,,3,,0,3,,N,N,,,frozen,-,NONE,0,-,-,idle,0,,,0,0,0,0,0,0,0.00,0.50
+H,13.000,intake 1.00  fly 0.54 (1522 t/s)  gate 0.00 (368.7 deg)  ramp 1.00/0.00  fly_pos 0.30  feed -0.50  beam clear  elements x x x
+E,13.000,TR 4 . 248 415 337 128 4.53 355.8
+E,13.000,TRACK RAW ...A -> .... (load -, arm -4 deg past the HOLD) | CS1 . shift 0.000 alpha 0.035 dist 8.3 shares 0.211/0.422/0.367 | CS2 . shift 0.000 alpha 0.126 dist 5.8 shares 0.220/0.409/0.371 | CS3 . shift 0.001 alpha 0.153 dist 4.1 shares 0.230/0.428/0.343 | CS4 . shift 0.000 alpha 0.128 dist 4.5 shares 0.248/0.415/0.337 lit
+E,13.040,TR 1 . 211 422 367 35 8.26 8.7
+E,13.040,COUNTER EMPTY shift 0.000 0.000 0.001 0.000 | alpha 0.035 0.126 0.153 0.128 | dist 8.3 5.8 4.1 4.5 | arm near CS4
+E,13.040,PUSHER state RETURN -> HOLD
+E,13.080,TR 2 . 220 409 371 126 5.8 8.7
+E,13.080,PUSHER CHECK OK: the arm is where the zero says
+E,13.080,FIRM HOLD (after the pusher check): the arm goes from 8.7 deg past a HOLD to the nearest HOLD
+E,13.120,TR 3 . 230 428 343 153 4.1 8.7
+E,13.120,PUSHER state HOLD -> SEEK
+E,13.160,TR 4 . 248 415 337 128 4.53 8.2
+R,13.200,1515,1515,1503,true,SEEK,4.9,-90,0.22,IN,stowed,0,....,idle,0,-,ok,0.70,4.22,-,0.00,2.00,,,,,,3,,0,3,,N,N,,,frozen,-,NONE,0,-,-,idle,0,,,0,0,0,0,0,0,-0.10,0.50
+H,13.200,intake 1.00  fly 0.70 (1503 t/s)  gate -0.10 (364.8 deg)  ramp 1.00/0.00  fly_pos 0.30  feed -0.50  beam clear  elements x x x
+E,13.200,TR 1 . 211 422 367 35 8.26 6.3
+E,13.240,TR 2 . 220 409 371 126 5.8 4.9
+E,13.280,TR 3 . 230 428 343 153 4.1 2.0
+E,13.320,TR 4 . 248 415 337 128 4.53 0.1
+E,13.360,TR 1 . 211 422 367 35 8.26 359.1
+R,13.400,1515,1515,1522,true,SEEK,0.6,64,0.26,IN,stowed,0,....,idle,0,-,ok,0.54,4.22,-,0.00,2.00,,,,,,3,,0,3,,N,N,,,frozen,-,NONE,0,-,-,idle,0,,,0,0,0,0,0,0,-0.06,0.50
+H,13.400,intake 1.00  fly 0.54 (1522 t/s)  gate -0.06 (360.4 deg)  ramp 1.00/0.00  fly_pos 0.30  feed -0.50  beam clear  elements x x x
+E,13.400,TR 2 . 220 409 371 126 5.8 359.1
+E,13.440,TR 3 . 230 428 343 153 4.1 0.6
+E,13.480,TR 4 . 248 415 337 128 4.53 359.6
+E,13.480,PUSHER state SEEK -> HOLD
+E,13.480,FIRM HOLD done: the arm is -0.4 deg past a HOLD (PID move settled after 0.36 s: -0.4 deg to go (+ = short), peak overshoot 0.9 deg, travelled 9 deg), firm
+E,13.520,TR 1 . 211 422 367 35 8.26 359.6
+E,13.560,TR 2 . 220 409 371 126 5.8 359.6
+R,13.600,1515,1515,1503,true,HOLD,359.6,0,0.26,IN,stowed,0,....,idle,0,-,ok,0.70,3.27,-,0.00,2.00,,,,,,3,,0,3,,N,N,,,firm,-,NONE,0,-,-,idle,0,,,0,0,0,0,0,0,0.00,0.50
+H,13.600,intake 1.00  fly 0.70 (1503 t/s)  gate 0.00 (359.6 deg)  ramp 1.00/0.00  fly_pos 0.30  feed -0.50  beam clear  elements x x x
+E,13.600,TR 3 . 230 428 343 153 4.1 359.6
+E,13.640,TR 4 . 248 415 337 128 4.53 359.6
+E,13.680,TR 1 . 211 422 367 35 8.26 359.6
+E,13.720,TR 2 . 220 409 371 126 5.8 359.6
+E,13.760,TR 3 . 230 428 343 153 4.1 359.6
+R,13.800,1515,1515,1522,true,HOLD,359.6,0,0.00,IN,stowed,0,....,idle,0,-,ok,0.54,4.22,-,0.00,2.00,,,,,,3,,0,3,,N,N,,,firm,-,NONE,0,-,-,idle,0,,,0,0,0,0,0,0,0.00,0.50
+H,13.800,intake 1.00  fly 0.54 (1522 t/s)  gate 0.00 (359.6 deg)  ramp 1.00/0.00  fly_pos 0.30  feed -0.50  beam clear  elements x x x
+E,13.800,TR 4 . 248 415 337 128 4.53 359.6
+E,13.840,TR 1 . 211 422 367 35 8.26 359.6
+E,13.880,TR 2 . 220 409 371 126 5.8 359.6
+E,13.920,TR 3 . 230 428 343 153 4.1 359.6
+E,13.960,TR 4 . 248 415 337 128 4.53 359.6
+R,14.000,1515,1515,1503,true,HOLD,359.6,0,0.00,IN,stowed,0,....,idle,0,-,ok,0.70,3.27,-,0.00,2.00,,,,,,3,,0,3,,N,N,,,firm,-,NONE,0,-,-,idle,0,,,0,0,0,0,0,0,0.00,0.50
+H,14.000,intake 1.00  fly 0.70 (1503 t/s)  gate 0.00 (359.6 deg)  ramp 1.00/0.00  fly_pos 0.30  feed -0.50  beam clear  elements x x x
+E,14.000,TR 1 . 211 422 367 35 8.26 359.6
+E,14.040,TR 2 . 220 409 371 126 5.8 359.6
+E,14.080,TR 3 . 230 428 343 153 4.1 359.6
+E,14.080,COUNTER EMPTY shift 0.000 0.000 0.001 0.000 | alpha 0.035 0.126 0.153 0.128 | dist 8.3 5.8 4.1 4.5 | arm near CS4
+E,14.120,TR 4 . 248 415 337 128 4.53 359.6
+E,14.160,TR 1 . 211 422 367 35 8.26 359.6
+R,14.200,1515,1515,1522,true,HOLD,359.6,0,0.00,IN,stowed,0,....,idle,0,-,ok,0.54,3.27,-,0.00,2.00,,,,,,3,,0,3,,N,N,,,firm,-,NONE,0,-,-,idle,0,,,0,0,0,0,0,0,0.00,0.50
+H,14.200,intake 1.00  fly 0.54 (1522 t/s)  gate 0.00 (359.6 deg)  ramp 1.00/0.00  fly_pos 0.30  feed -0.50  beam clear  elements x x x
+E,14.200,TR 2 . 220 409 371 126 5.8 359.6
+E,14.240,TR 3 . 230 428 343 153 4.1 359.6
+E,14.280,TR 4 . 248 415 337 128 4.53 359.6
+E,14.320,TR 1 . 211 422 367 35 8.26 359.6
+E,14.360,TR 2 . 220 409 371 126 5.8 359.6
+R,14.400,1515,1515,1503,true,HOLD,359.6,0,0.00,IN,stowed,0,....,idle,0,-,ok,0.70,4.22,-,0.00,2.00,,,,,,3,,0,3,,N,N,,,firm,-,NONE,0,-,-,idle,0,,,0,0,0,0,0,0,0.00,0.50
+H,14.400,intake 1.00  fly 0.70 (1503 t/s)  gate 0.00 (359.6 deg)  ramp 1.00/0.00  fly_pos 0.30  feed -0.50  beam clear  elements x x x
+E,14.400,TR 3 . 230 428 343 153 4.1 359.6
+E,14.440,TR 4 . 248 415 337 128 4.53 359.6
+E,14.480,TR 1 . 211 422 367 35 8.26 359.6
+E,14.520,TR 2 . 220 409 371 126 5.8 359.6
+E,14.560,TR 3 . 230 428 343 153 4.1 359.6

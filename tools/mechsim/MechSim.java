@@ -225,6 +225,8 @@ public class MechSim {
         Pose2d pose = new Pose2d(56.0, 36.0, Math.toRadians(135.0));
         double t = 0.0;
         int loop = 0;
+        /** The arm cannot go forward until this time (a scenario's jam). */
+        double gateJammedUntil = -1.0;
         final List<String> trace = new ArrayList<>();
 
         Rig() {
@@ -321,9 +323,11 @@ public class MechSim {
             // the pusher: a fixed speed per unit of power above a dead band (320 deg/s at 0.30 power, the 2026-11 sweep), the encoder sign of the robot
             double p = gate.power, dead = 0.04;
             double degPerSec = Math.abs(p) > dead ? Math.signum(p) * (Math.abs(p) - dead) * (320.0 / (0.30 - dead)) : 0.0;
+            boolean jammed = t < gateJammedUntil && p > dead;   // a jam: the arm cannot go forward (a pollen across its path); backward it is free
+            if (jammed) degPerSec = 0.0;
             gate.vel = Pusher.ENCODER_SIGN * degPerSec * Pusher.TICKS_PER_REV / 360.0;
             gate.ticks += gate.vel * DT;
-            gate.amps = Math.abs(p) * 4.0;
+            gate.amps = jammed ? 3.0 : Math.abs(p) * 4.0;   // a stalled motor draws well over JAM_AMPS (1.2)
             // the flywheel: the power map of the 2026-12-05 run (235.2 ticks/s per volt above 1.56 V), first order, 0.5 s
             double volts = RunLog.volts;
             double target = Math.max(0.0, 235.2 * (Math.max(0.0, fly.power) * volts - 1.56));
@@ -409,8 +413,107 @@ public class MechSim {
         }
     }
 
+    /**
+     * The common shape of the scenarios that follow: elements enter one by one (a spec of {enter time, kind, resting sensor}), the driver (the script) does one thing at {@code actAt}, and the run ends a few
+     * seconds after the code says {@code doneText} in an event (the elements are then taken off the track: the salvo launched them). {@link #each} is called every loop for what a scenario does besides.
+     */
+    abstract static class Loaded implements Scenario {
+        private final String name, about, doneText;
+        private final double actAt, tail, maxT;
+        private final Object[][] load;
+        private boolean acted = false;
+        private double doneAt = -1.0;
+
+        Loaded(String name, String about, Object[][] load, double actAt, String doneText, double tail, double maxT) {
+            this.name = name;
+            this.about = about;
+            this.load = load;
+            this.actAt = actAt;
+            this.doneText = doneText;
+            this.tail = tail;
+            this.maxT = maxT;
+        }
+
+        /** The driver's action, once, at {@code actAt}. */
+        abstract void act(Rig r);
+
+        /** Called every loop (the plant's jam, for instance). */
+        void each(Rig r) {
+        }
+
+        public String name() { return name; }
+
+        public String about() { return about; }
+
+        public boolean script(Rig r) {
+            if (r.loop == 0) for (Object[] e : load) r.elements.add(new Element((Double) e[0], (Kind) e[1], (Integer) e[2]));
+            if (!acted && r.t >= actAt) {
+                acted = true;
+                act(r);
+            }
+            each(r);
+            if (acted && doneAt < 0.0) {
+                for (String l : RunLog.LINES) if (l.contains(doneText)) doneAt = r.t;
+                if (doneAt >= 0.0) for (Element e : r.elements) e.gone = true;   // launched
+            }
+            if (doneAt >= 0.0 && r.t - doneAt > tail) return false;
+            return r.t < maxT;
+        }
+    }
+
+    static final Kind P = Kind.POLLEN, N = Kind.NECTAR;
+
+    /** Pollen, nectar, pollen, pollen: the track reads a mixed load and the driver's launch becomes a salvo element by element (MixedSalvo). */
+    static final class MixedLoadFire extends Loaded {
+        MixedLoadFire() {
+            super("mixed-fire", "pollen, nectar, pollen, pollen enter one by one (the track reads a mixed load), the driver asks for a launch: the mixed salvo, element by element; 45 s at most",
+                    new Object[][]{{3.0, P, 3}, {4.5, N, 2}, {6.0, P, 1}, {7.5, P, 0}}, 12.0, "SALVO done", 3.0, 45.0);
+        }
+
+        void act(Rig r) {
+            RunLog.event("SCRIPT driver presses launch");
+            r.mech.requestLaunch();
+        }
+    }
+
+    /** As load4-fire, but the arm cannot go forward for 0.8 s once it is 200 deg past the HOLD, in the salvo: the jam resolution (back off, run up again). */
+    static final class JamInSalvo extends Loaded {
+        private boolean jammed = false;
+
+        JamInSalvo() {
+            super("jam-salvo", "four pollen, a launch; the arm is blocked for 0.8 s at about 200 deg past the HOLD, 60 deg into the sweep from the pre-ready angle (a pollen across its path): the automatic jam resolution; 45 s at most",
+                    new Object[][]{{3.0, P, 3}, {4.5, P, 2}, {6.0, P, 1}, {7.5, P, 0}}, 12.0, "SALVO done", 3.0, 45.0);
+        }
+
+        void act(Rig r) {
+            RunLog.event("SCRIPT driver presses launch");
+            r.mech.requestLaunch();
+        }
+
+        void each(Rig r) {
+            if (!jammed && r.t > 12.0 && r.armDeg() >= 200.0 && r.armDeg() < 300.0) {
+                jammed = true;
+                r.gateJammedUntil = r.t + 0.8;
+                RunLog.event("SCRIPT the arm is blocked for 0.8 s at " + String.format(Locale.US, "%.0f", r.armDeg()) + " deg");
+            }
+        }
+    }
+
+    /** The operator's EJECT (gamepad 2 LB + A): one full sweep at the nectar position and speed, empties a track the robot cannot read as a launchable load (here a pollen, a nectar and a pollen). */
+    static final class EjectLoad extends Loaded {
+        EjectLoad() {
+            super("eject", "pollen, nectar, pollen enter; the operator ejects: one full sweep at the nectar servo position and speed; 45 s at most",
+                    new Object[][]{{3.0, P, 3}, {4.5, N, 2}, {6.0, P, 1}}, 10.0, "SALVO done", 3.0, 45.0);
+        }
+
+        void act(Rig r) {
+            RunLog.event("SCRIPT operator presses eject");
+            r.mech.requestEject();
+        }
+    }
+
     static List<Scenario> scenarios() {
-        return Arrays.<Scenario>asList(new LoadFourAndFire());
+        return Arrays.<Scenario>asList(new LoadFourAndFire(), new MixedLoadFire(), new JamInSalvo(), new EjectLoad());
     }
 
     // ------------------------------------------------------------------------------------------------ run, record, check
