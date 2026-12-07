@@ -43,7 +43,7 @@ Sensor physics and measured signatures: [robot_design/sensors.md](../robot_desig
 
 ### 1.1 Reading
 
-- **One sensor is read every 40 ms**, in rotation, and never more than one per loop. A full refresh of the three takes about 120 ms. (Each read blocks about 13 ms and the sensors only produce a new value every 100 ms.)
+- **One sensor is read every 40 ms**, in rotation, and never more than one per loop. A full refresh of the four takes about 160 ms, and more when the loop itself is longer than 40 ms (three sensors and about 120 ms while CS2 was on the feed ramp, 2026-11-18 to 2026-12-05). (Each read blocks about 13 ms and the sensors only produce a new value every 100 ms.)
 - The counter is **valid** only while every sensor has been read within the last 1 s. Callers must not act on it otherwise.
 - The four track sensors CS1 to CS4 must be configured, or the counter does not exist (CS2 is needed again since 2026-12-05).
 

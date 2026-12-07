@@ -143,7 +143,7 @@ Field data is also spread out, and some of it is repeated:
 *Design.*
 
 - One **field model**, pure data with no robot dependencies, holds sections 1 to 4 of this page: the frame and walls, the hive cells and supports, the flower stands, the garden and loading zone, the start poses, the launch spots, the park corners and the route points. It also holds the rotation for red.
-- A position used by more than one feature has one name and one value. Where two features need different points on purpose, both are named and the reason is stated: the Park Dash corner and the autos' park pose differ by 6.9 in because the autos stop with the front edge 8 in from the wall.
+- A position used by more than one feature has one name and one value. Where two features need different points on purpose, both are named and the reason is stated: the Park Dash corner and the autos' park pose differ by 4.9 in in y because the autos stop with the front edge 6 in from the wall (6.9 in and 8 in until 2026-11-20, when the autos' park went from y 53.1 to 55.1); on the hive side they also differ by 4 in in x, (26, 60) against (22, 55.1).
 - Each auto's poses are data in a form the PC checks compile directly. The duo path check keeps no copies, of poses or of the footprint.
 - Positions stay tunable values where they are today, so a spot can still be moved from the Dashboard. The grid route tables already refuse to run when a goal they were built for has moved; that rule covers every generated table.
 

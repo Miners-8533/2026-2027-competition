@@ -90,7 +90,7 @@ In the TeleOp the opmode owns the loop. In an auto the action runner owns it: on
 
 ### 3.1 The hub I/O budget
 
-Every read or write of a hub is a blocking round trip of a few milliseconds. This is the dominant constraint on the whole design. The loop runs about 26 to 32 ms in the TeleOp and about 20 ms in an auto, and almost all of it is hub traffic.
+Every read or write of a hub is a blocking round trip of a few milliseconds. This is the dominant constraint on the whole design. The loop runs about 33 to 38 ms in the TeleOp logs of 2026-12-05 and 45 ms in the one of 2026-12-06 (24 to 30 ms in the logs of 2026-11-21 to 2026-12-01; the figures by section are in [logging.md](logging.md), Reference figures) and about 20 ms in an auto, and almost all of it is hub traffic.
 
 Design rules that follow from it:
 

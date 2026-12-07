@@ -197,7 +197,7 @@ A section that runs only on some loops is averaged over all loops, so its longes
 
 **Sections in use.** `pose` (the Pinpoint read), `drive_write`, `drive_amps`, `mechanisms` with `mech.counter`, `mech.intake`, `mech.flywheel` and `mech.pusher` inside it, `telemetry`, `park_dash`, `hive_dash`, `target_lock`, `hold`; in an auto `action`, `dash_packet` and `floor_map` (the floor mapper, from 2026-12-06).
 
-**Reference figures.** The competition TeleOp loop averages about 26 to 32 ms with roughly a tenth to a fifth of loops over 40 ms. The largest items are the color sensor read, the Pinpoint read and the pusher. Autos run about 20 to 22 ms.
+**Reference figures.** The competition TeleOp loop averaged 24 to 30 ms in the logs of 2026-11-21 to 2026-12-01, with 5 to 18 percent of loops over 40 ms. It is longer since: 33 to 38 ms in the five TeleOp logs of 2026-12-05 (29 to 46 percent of loops over 40 ms) and 45 ms in the one of 2026-12-06 01:00 (70 percent over 40 ms). The growth is in the mechanisms section: 13 ms a loop on 2026-11-21 and 2026-12-01, 20 to 24 ms on 2026-12-05, 29 ms on 2026-12-06, of which the counter 6.5, about 10 and 12.7 ms, the pusher 4.1, 5 to 6 and 6.4 ms, and the part the profile does not itemize under 1, 4 to 5 and 5.6 ms. Which change costs what has not been looked into. The largest items are the color sensor read, the Pinpoint read and the pusher. Autos run about 20 to 22 ms.
 
 ## 4. Build stamp
 

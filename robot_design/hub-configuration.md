@@ -145,7 +145,7 @@ The active configuration is named `ROBOT_1` on the hub. **NOT RECORDED:** no cop
 
 ## Bus load (why the wiring matters to the software)
 
-Each hub read or write is a blocking round trip of a few milliseconds, and commands to the Expansion Hub pass through the Control Hub. The whole control loop runs about 26 to 32 ms in the TeleOp. Measured costs:
+Each hub read or write is a blocking round trip of a few milliseconds, and commands to the Expansion Hub pass through the Control Hub. The whole control loop runs about 33 to 38 ms in the TeleOp logs of 2026-12-05 and 45 ms in the one of 2026-12-06 (24 to 30 ms in the logs of 2026-11-21 to 2026-12-01; the figures by section are in [logging.md](../specs/logging.md), Reference figures). Measured costs:
 
 | Operation | Cost |
 |---|---|

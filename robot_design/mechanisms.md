@@ -72,14 +72,14 @@ One arm, with some thickness, that rotates around the curved track and pushes th
 |---|---|---|
 | HOLD | 0 deg | the back of the arm limits the track to 4 elements; the arm must be here at power-up |
 | Lock | 90 deg | the arm lies across the intake entrance: nothing rolls out and a fifth element cannot enter (the autos' preload position) |
-| Launch ready | 141 deg (2026-11-19: 156 moved back 15 deg by the user, to be farther from the flywheel; it landed at 152 to 160 deg) | the TeleOp's lock position: behind the stack with the first pollen at the bottom of the feed ramp. The first pollen is in front of CS2 (top of the feed ramp) after 171 deg of arm travel, the next three at 226, 288 and 328 deg (192 salvos, 2026-11-18) |
+| Launch ready | 141 deg (2026-11-19: 156 moved back 15 deg by the user, to be farther from the flywheel; it landed at 152 to 160 deg) | the lock position of a target lock or dash, asked for by the autos only since 2026-11-21 (the competition TeleOp starts every salvo from HOLD): behind the stack with the first pollen at the bottom of the feed ramp. The first pollen is in front of CS2 (top of the feed ramp) after 171 deg of arm travel, the next three at 226, 288 and 328 deg (192 salvos, 2026-11-18) |
 | Center of CS4's view of the arm | 326.7 deg (33 deg behind HOLD) | where the arm is parked to check its position |
 | Rest after a salvo | 40 to 60 deg | a salvo turns the arm a full turn and 40 deg more |
 
 - The arm sweeps the whole track, through the feed ramp, so it reaches the last element.
 - **Where the held elements sit (the user, 2026-12-07).** Only the third and the fourth element are touched by the feed wheel. While the wheel spins forward it presses them, and the elements ahead of them, against the back of the arm or the feed ramp. With one or two elements in the track nothing holds them: they can roll anywhere between the entrance and the arm.
 - **An element that arrives while the arm is at a ready position (behind the stack, near the entrance) ends up behind the arm** (the user, 2026-12-07) and does not go with that salvo.
-- A full salvo from HOLD is 400 deg of travel; from the lock position it is 310 deg.
+- A full salvo from HOLD is 400 deg of travel; from the lock position (90 deg) it is 310 deg, from launch ready (141 deg) 259 deg.
 - HOLD placed by eye varies by about 5 deg.
 
 **The encoder is the only position reference.** There is no home switch. The software assumes the arm is at HOLD when the robot is initialized, and CS4 seeing the arm is the only way to detect and correct a wrong zero or a skipped belt tooth.
