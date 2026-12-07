@@ -219,7 +219,7 @@ No behavior the drivers can see changes.
 | CS5 held count carried between opmodes; an auto starts at 4 | built 2026-11-17; ran while CS5 was on: 13 TeleOp starts took a saved count over (2026-11-17 to 2026-11-19, five of them a count above 0) and eight auto runs started at 4 (2026-11-19 and 2026-11-20). Nothing is carried while CS5 is off (since 2026-12-06) |
 | The entry count alone for full and the tally (jostle end, warning, intake stop) | built 2026-11-17; on; not run |
 | Autos: one aim trim per launch, no far-cell extra | built 2026-11-17; same aim by PC check; in every auto at the Novi Qualifier |
-| Remembered aims kept through a TeleOp restart; aim trims on the match screen | built 2026-11-17; not run |
+| Remembered aims kept through a TeleOp restart; aim trims on the match screen | built 2026-11-17; the aims were continued at 20 TeleOp starts, 2026-11-17 to 2026-12-01 (two with values that were not zero); the screen line is in every TeleOp build since (the logs do not show the screen) |
 | Autos stop all mechanisms at their end | built 2026-11-17; in every auto at the Novi Qualifier |
 | Drive Acceptance opmode; overshoot in the drive log line; tuners write a log | built 2026-11-17; not run |
 

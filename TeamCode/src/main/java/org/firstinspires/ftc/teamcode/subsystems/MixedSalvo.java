@@ -68,7 +68,7 @@ public class MixedSalvo {
     /** The wait after the servo's travel time before the arm moves. */
     public static double SERVO_WAIT_SEC = 0.05;
     /**
-     * RAW SPEED GATE (2026-12-06; in the builds of the Mixed Salvo Test run of 00:53 and of the TeleOp of 01:00 that night, hub clock; the log has no line of its own for the gate): a group starts only when the flywheel's latest RAW speed reading is at least RAW_START_FRACTION of the group's speed, as well as the filtered speed being in the launch band. The band test
+     * RAW SPEED GATE (2026-12-06; ran in the Mixed Salvo Test run of 00:53 and in the TeleOp of 01:00 that night, hub clock; the log has no line of its own for the gate, but all 24 group starts of those two runs (9 and 15) had the raw speed within 0.98 to 1.02 of the group's speed, where the 00:38 run, built without the gate, started 5 of 19 outside that, two of them at 1300 of 1450): a group starts only when the flywheel's latest RAW speed reading is at least RAW_START_FRACTION of the group's speed, as well as the filtered speed being in the launch band. The band test
      * uses the mean of the last 5 readings, which still reads in-band while the wheel is falling after an element: in the 00:38 run (NPNN) the arm moved on with the wheel at 1300 of 1450, and the pollen met the wheel at 1392 and 1372
      * (-58 and -78 ticks/s). Not used while the speed sensor is overridden or lost. The BAND_TIMEOUT_SEC below still ends the wait. RAW_GATE_ENABLED false: the band alone.
      */

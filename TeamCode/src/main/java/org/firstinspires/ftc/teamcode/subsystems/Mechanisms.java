@@ -102,7 +102,8 @@ public class Mechanisms {
     public static boolean PRE_READY_ON_AIM_LOCK = false;
     public static double PRE_READY_TOL_DEG = 4.0;
     public static double PRE_READY_RELEASE_SEC = 0.6;
-    /** After a flywheel jam is freed (FLY_JAM_*), the elements the salvo did not launch are ejected by an automatic eject (requestEject). The operator's launch, if one is queued, goes instead. */
+    /** After a flywheel jam is freed (FLY_JAM_*), the elements the salvo did not launch are ejected by an automatic eject (requestEject). The operator's launch, if one is queued, goes instead.
+     *  Ran twice in the TeleOp of 2026-12-05 21:29 (hub clock), after a jam freed at the first try: the eject's sweep ran to its end with 2 and 3 elements held. */
     public static boolean FLY_JAM_AUTO_EJECT = true;
     /**
      * The EJECT (gamepad 2 LB + A, requestEject) is never held back by the flywheel: with the flywheel lost, in open loop or given up on a jam it goes at once, and otherwise it waits for the band at most
