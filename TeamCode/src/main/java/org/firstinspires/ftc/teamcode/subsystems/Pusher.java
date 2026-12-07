@@ -9,6 +9,7 @@ import com.qualcomm.robotcore.util.ElapsedTime;
 
 import org.firstinspires.ftc.robotcore.external.Telemetry;
 import org.firstinspires.ftc.robotcore.external.navigation.CurrentUnit;
+import org.firstinspires.ftc.teamcode.util.Clock;
 import org.firstinspires.ftc.teamcode.drive.ChassisProfile;
 import org.firstinspires.ftc.teamcode.motion.Action;
 import org.firstinspires.ftc.teamcode.motion.InstantAction;
@@ -599,7 +600,7 @@ public class Pusher {
         pidArrived = false;
         pidInTol = false;
         pidInClose = false;
-        pidLastNs = System.nanoTime();
+        pidLastNs = Clock.nanoTime();
         pidPrevTicks = getUnwrappedTicks();
         pidVelMeasTicks = getVelocityTicksPerSec();
         pidBoost = 0.0;
@@ -1034,7 +1035,7 @@ public class Pusher {
 
     /** One loop of a position move: the trapezoid profile, the feed-forward and the PID (see PID_*). */
     private void runPositionControl(double unwrapped, double ticksPerDeg) {
-        long now = System.nanoTime();
+        long now = Clock.nanoTime();
         double dt = Math.min(0.1, Math.max(0.001, (now - pidLastNs) * 1e-9));
         pidLastNs = now;
         double vMax = moveMaxSpeedDegS * ticksPerDeg;

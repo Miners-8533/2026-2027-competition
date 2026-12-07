@@ -4,6 +4,7 @@ import com.acmerobotics.dashboard.config.Config;
 import com.qualcomm.robotcore.hardware.DigitalChannel;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 
+import org.firstinspires.ftc.teamcode.util.Clock;
 import org.firstinspires.ftc.teamcode.util.RunLog;
 
 import java.util.Locale;
@@ -65,7 +66,7 @@ public final class BeamBreak {
     /** Call once per loop: reads the beam and counts each time it goes from clear to blocked. */
     public void update() {
         boolean b = channel.getState() == BLOCKED_IS_HIGH;
-        long now = System.nanoTime();
+        long now = Clock.nanoTime();
         if (!initialized) {
             initialized = true;
             blocked = b;

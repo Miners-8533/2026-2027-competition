@@ -7,6 +7,7 @@ import com.qualcomm.robotcore.hardware.HardwareMap;
 
 import org.firstinspires.ftc.robotcore.external.Telemetry;
 import org.firstinspires.ftc.robotcore.external.navigation.CurrentUnit;
+import org.firstinspires.ftc.teamcode.util.Clock;
 import org.firstinspires.ftc.teamcode.drive.ChassisProfile;
 import org.firstinspires.ftc.teamcode.motion.Action;
 import org.firstinspires.ftc.teamcode.motion.InstantAction;
@@ -111,7 +112,7 @@ public class Intake {
     }
 
     private void refreshCurrentAndWatch() {
-        long now = System.nanoTime();
+        long now = Clock.nanoTime();
         if (mode == Mode.OFF) {
             currentA = 0.0;   // no read while it is off
             currentAtNs = now;

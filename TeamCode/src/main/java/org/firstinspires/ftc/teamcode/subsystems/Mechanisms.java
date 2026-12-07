@@ -8,6 +8,7 @@ import com.qualcomm.robotcore.hardware.Servo;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
 import org.firstinspires.ftc.robotcore.external.Telemetry;
+import org.firstinspires.ftc.teamcode.util.Clock;
 import org.firstinspires.ftc.teamcode.drive.LaunchGridMap;
 import org.firstinspires.ftc.teamcode.math.Pose2d;
 import org.firstinspires.ftc.teamcode.util.LoopProfiler;
@@ -477,7 +478,7 @@ public class Mechanisms {
     private long entriesAtLastSalvo = 0L;           // CS5 entries when the last salvo started
     private boolean entriesStartLogged = false, entriesBaselineLogged = false, entriesHealthy = true;
     private String entriesNoteLogged = "";
-    private final java.util.ArrayDeque<long[]> intakeOutIntervals = new java.util.ArrayDeque<>();   // recent stretches with the intake OUT: {start, end} in System.nanoTime(), for judging an entry by the time of its PEAK
+    private final java.util.ArrayDeque<long[]> intakeOutIntervals = new java.util.ArrayDeque<>();   // recent stretches with the intake OUT: {start, end} in Clock.nanoTime(), for judging an entry by the time of its PEAK
     private long intakeOutStartNs = 0L;
     private String lockRefusalLogged = "";
     private String wantedRefusalLogged = "";   // the last refusal logged for a target-lock / Hive Dash request, so a refusal is logged once per reason
@@ -972,7 +973,7 @@ public class Mechanisms {
             return;
         }
         double v = flywheel.getVelocity();
-        double now = System.nanoTime() * 1e-9;
+        double now = Clock.nanoTime() * 1e-9;
         if (v > FLY_JAM_UP_SPEED) flyJamUpT = now;
         switch (flyJam) {
             case RELEASING:
@@ -1683,7 +1684,7 @@ public class Mechanisms {
             boolean trackerFrozen = (launchQueued && !gatePending) || preReadyMoving || salvoActive || rejectActive || manualCalibration || counterOverride || firmHold || readyMoving || rehoming || manualOuttake || lockState != LockState.NONE
                     || (pusherCheck != null && pusherCheck.isActive()) || keeper.isArmBusy() || (pusher != null && !pusher.isStopped());
             trackerFrozenNow = trackerFrozen;
-            tracker.update(counter, System.nanoTime() * 1e-9, trackerFrozen);
+            tracker.update(counter, Clock.nanoTime() * 1e-9, trackerFrozen);
             if (!launchQueued && !salvoActive && tracker.isSteady()) steadyLetters = tracker.decided();
         } else if (!launchQueued && !salvoActive && counter != null && counter.isValid()) {
             String now = counter.sensedLetters();
@@ -2037,7 +2038,7 @@ public class Mechanisms {
                 }
                 boolean gateHold = false;
                 if (gatePending) {
-                    double gateNow = System.nanoTime() * 1e-9;
+                    double gateNow = Clock.nanoTime() * 1e-9;
                     if (!Double.isNaN(gateLastT) && !trackerFrozenNow) gateActiveSec += Math.min(0.2, gateNow - gateLastT);
                     gateLastT = gateNow;
                     boolean firmNow = tracker.isFirmForLaunch();
@@ -2226,7 +2227,7 @@ public class Mechanisms {
             intake.setMode(mode);
             if (mode != prevIntakeMode) {
                 RunLog.event("INTAKE mode " + prevIntakeMode + " -> " + mode);
-                long nowNs = System.nanoTime();
+                long nowNs = Clock.nanoTime();
                 if (mode == Intake.Mode.OUT) intakeOutStartNs = nowNs;
                 else if (prevIntakeMode == Intake.Mode.OUT) {
                     intakeOutIntervals.addLast(new long[]{intakeOutStartNs, nowNs});
@@ -2311,7 +2312,7 @@ public class Mechanisms {
         }
         EntryCounter.Entry e;
         while ((e = entries.pollEntry()) != null) {
-            double agoMs = (System.nanoTime() - e.peakNanos) / 1e6;
+            double agoMs = (Clock.nanoTime() - e.peakNanos) / 1e6;
             boolean outNow = intakeWasOutAt(e.peakNanos);   // an element going OUT past the sensor is not an entry; judged by when the PEAK happened (an entry is confirmed up to 1.5 s later)
             counterZeroClock.reset();   // an element has just come in: the counter cannot have seen it yet, so its 0 means nothing for ENTRY_ZERO_RESET_SEC
             if (!outNow) {
@@ -2346,7 +2347,7 @@ public class Mechanisms {
         boolean fullGuardOk = !counterReads || ENTRY_FULL_MIN_COUNTER <= 0 || counter.count() >= ENTRY_FULL_MIN_COUNTER;
         if (!entryFull && heldByEntries >= ENTRY_CAPACITY && fullGuardOk) {
             entryFull = true;
-            entryFullStartNs = System.nanoTime();
+            entryFullStartNs = Clock.nanoTime();
             lockRefusalLogged = "";
             RunLog.event(String.format(Locale.US, "ENTRY FULL: %d elements have entered since the track was last emptied (%s): %s", heldByEntries, heldText(),
                     ENTRY_FULL_ACTIONS && entryFullActionsAllowed ? "the intake runs on " + FULL_IN_HOLD_SEC + " s, reverses " + FULL_PRE_OUT_SEC + " s, stops, the pusher locks, then the intake runs OUT; the auto-launch is armed until the next salvo" : "COUNT ONLY: nothing acts on this CS5 FULL (this opmode does not ask for the FULL actions, or ENTRY_FULL_ACTIONS is off); a stop of the intake on a full track is the load keeper's, from CS1 to CS4"));
@@ -2368,7 +2369,7 @@ public class Mechanisms {
         }
     }
 
-    /** True when the intake was running OUT at that System.nanoTime() (or within 0.4 s after: elements are still leaving past the sensor). */
+    /** True when the intake was running OUT at that Clock.nanoTime() (or within 0.4 s after: elements are still leaving past the sensor). */
     private boolean intakeWasOutAt(long ns) {
         final long grace = 400_000_000L;
         if (prevIntakeMode == Intake.Mode.OUT && ns >= intakeOutStartNs) return true;
@@ -2450,12 +2451,12 @@ public class Mechanisms {
 
     /** The intake has run on for FULL_IN_HOLD_SEC since FULL was declared. */
     private boolean fullInHoldDone() {
-        return entryFullStartNs != 0L && (System.nanoTime() - entryFullStartNs) / 1e9 >= FULL_IN_HOLD_SEC;
+        return entryFullStartNs != 0L && (Clock.nanoTime() - entryFullStartNs) / 1e9 >= FULL_IN_HOLD_SEC;
     }
 
     /** The short OUT of the FULL sequence is over (FULL_IN_HOLD_SEC + FULL_PRE_OUT_SEC since FULL was declared): the pusher may move to the lock now. */
     private boolean fullPreOutDone() {
-        return entryFullStartNs != 0L && (System.nanoTime() - entryFullStartNs) / 1e9 >= FULL_IN_HOLD_SEC + FULL_PRE_OUT_SEC;
+        return entryFullStartNs != 0L && (Clock.nanoTime() - entryFullStartNs) / 1e9 >= FULL_IN_HOLD_SEC + FULL_PRE_OUT_SEC;
     }
 
     /** For the screen: where the FULL sequence is ("" when not FULL). */
@@ -2475,7 +2476,7 @@ public class Mechanisms {
     private void startClearingFifth(String why) {
         if (clearingFifth) return;
         clearingFifth = true;
-        fifthClearStartNs = System.nanoTime();
+        fifthClearStartNs = Clock.nanoTime();
         fifthClearOkStartNs = 0L;
         fifthDwellStartNs = 0L;
         RunLog.event("ENTRY FIFTH: " + why + ": the intake runs OUT until the sensor reads empty again");
@@ -2483,7 +2484,7 @@ public class Mechanisms {
 
     /** FULL and the intake stopped: an element under CS5 (a fifth one) sends the intake OUT until the proximity is back at the empty level. */
     private void updateFifth() {
-        long now = System.nanoTime();
+        long now = Clock.nanoTime();
         if (!isEntryFull() || !FULL_CLEARS_FIFTH || FULL_LOCKED_INTAKE_OUT || manualIntake || (FULL_LOCKS_PUSHER && lockState != LockState.LOCKED)) {
             if (!isEntryFull()) fifthArmed = false;
             fifthArmEmptyStartNs = 0L;

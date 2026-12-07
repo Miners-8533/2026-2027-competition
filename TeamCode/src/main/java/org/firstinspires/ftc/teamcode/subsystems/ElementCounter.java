@@ -1,5 +1,6 @@
 package org.firstinspires.ftc.teamcode.subsystems;
 
+import org.firstinspires.ftc.teamcode.util.Clock;
 import com.acmerobotics.dashboard.config.Config;
 import com.qualcomm.hardware.broadcom.BroadcomColorSensor;
 import com.qualcomm.hardware.broadcom.BroadcomColorSensorImpl;
@@ -280,7 +281,7 @@ public class ElementCounter {
 
     /** Call once per loop. Reads at most one sensor, and only every READ_PERIOD_MS. */
     public void update() {
-        long now = System.nanoTime();
+        long now = Clock.nanoTime();
         if ((now - lastReadNs) / 1e6 >= (sweep ? SWEEP_READ_PERIOD_MS : READ_PERIOD_MS)) {
             lastReadNs = now;
             int i;
@@ -401,7 +402,7 @@ public class ElementCounter {
     }
 
     private boolean isElement(int i) {
-        if (allCountIgnored || System.nanoTime() < countIgnoredUntilNs) return false;
+        if (allCountIgnored || Clock.nanoTime() < countIgnoredUntilNs) return false;
         if (i == ARM_SENSOR && armCountIgnored) return false;
         if (i == ARM_SENSOR && armNear && slot[i] == Slot.OTHER) return false;   // the edge of the arm in CS4's view, not an element
         if (otherIsNotElement(i)) return false;   // a nectar's edge, or a lone OTHER at CS3
@@ -449,7 +450,7 @@ public class ElementCounter {
 
     /** Keeps all sensors out of the count for this many seconds from now (the arm's last readings as it leaves their view). */
     public void ignoreCountFor(double seconds) {
-        countIgnoredUntilNs = System.nanoTime() + (long) (seconds * 1e9);
+        countIgnoredUntilNs = Clock.nanoTime() + (long) (seconds * 1e9);
     }
 
     private boolean frozen = false;
@@ -471,7 +472,7 @@ public class ElementCounter {
         frozen = on;
         if (!on) {
             rawCount = elementsSeen();
-            rawSinceNs = System.nanoTime();
+            rawSinceNs = Clock.nanoTime();
             if (requalifyFull && stableCount >= CAPACITY && rawCount >= CAPACITY) stableCount = CAPACITY - 1;
         }
     }
@@ -502,7 +503,7 @@ public class ElementCounter {
 
     /** True once every sensor has been read recently. Do not act on the counter while this is false. */
     public boolean isValid() {
-        long now = System.nanoTime();
+        long now = Clock.nanoTime();
         for (int i = 0; i < N; i++) {
             if (readAtNs[i] == 0L || (now - readAtNs[i]) / 1e6 > STALE_MS) return false;
         }
