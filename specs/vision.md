@@ -1,6 +1,6 @@
 # Pollen vision (prototype)
 
-**Status: a prototype, started 2026-12-03. No match opmode uses any of it. The Limelight 3A is on the robot since 2026-12-03, but its mount numbers are NOT RECORDED, so `PollenCamera.LIMELIGHT_PRESENT` stays false (the user: until the mount numbers are given), and nothing here has run on the robot.** The geometry, the calibration plan and the fit are checked on a PC ([tools.md](tools.md) section 7).
+**Status: a prototype, started 2026-12-03. Nothing it finds changes what the robot does. The Limelight 3A is on the robot and switched on in the code since 2026-12-06 (`PollenCamera.LIMELIGHT_PRESENT` true); its mount values are FITTED from calibration runs, not measured. The calibration has run on the robot (2026-12-06). The floor map of section 7 is built (2026-12-06) and logs in every auto; it has NOT run on the robot.** The geometry, the calibration plan, the fit and the floor map are checked on a PC ([tools.md](tools.md) section 7).
 
 ## 1. The aim
 
@@ -10,7 +10,7 @@ Find loose yellow pollen on the tiles during the autonomous period with a camera
 - **Map first, track last.** A sighting is turned into a field position and kept in a map; the existing drive-to-pose goes there. Following the pollen in the picture is for the last foot only, where the pollen is about to leave the picture.
 - Only our own half is used in autonomous (rule G402), so a sighting that lands on the other half or outside the walls is dropped.
 
-**Built so far:** the camera's geometry, the way to calibrate it, and the opmode that records the calibration data. **Not built:** the Limelight pipeline itself (it is set up in the camera's web interface once the camera is here), the map, any driving to a pollen, any use in an auto.
+**Built so far:** the camera's geometry, the way to calibrate it, the opmode that records the calibration data, the three pipelines in the camera's web interface (0 yellow pollen, 1 red nectar, 2 blue nectar), and the floor map, which only logs (section 7). **Not built:** any driving to a pollen, any use of the map by an auto.
 
 ## 2. The camera
 
@@ -32,9 +32,9 @@ What the code relies on, from Limelight's documentation (read 2026-12-03):
 
 **The wrapper** (`PollenCamera`) is the only code that talks to the Limelight. With the switch off, or with no device of that name, it does not exist and nothing talks to the camera. It never waits for the camera (the SDK polls it on its own thread at 100 Hz) and never throws: a camera that stops answering gives an invalid frame. A frame holds whether it is valid, when it reached the hub, the four latencies, the pipeline it came from, and the blobs (angles from the picture's center, the size, and the pixel width and height when sent).
 
-**The mount values are placeholders** (the camera is on the robot since 2026-12-03, but where is NOT RECORDED): lens 3 in ahead of the robot's origin, 0 in to the left, 16 in up; pitched 25 deg down, yaw 0, roll 0. The lens position is to come from CAD or a tape, the three angles from the calibration.
+**The mount values are FITTED, not measured** (2026-12-06, from the calibration run of 01:36 with three known pollen; residual 0.52 deg rms): lens 2.15 in ahead of the robot's origin, 4.19 in to the left, 11.51 in up; pitched 22.03 deg down, yaw -3.21, roll -1.84. With them the top of the picture is 1 deg below the horizon (nothing above the lens' height is ever seen) and the bottom meets the floor about 11 in ahead of the lens. Height and pitch are 0.9 alike in the fit; a tape on the lens would settle them.
 
-**How far down it must look** (lens 16 in up, 3 in ahead of the origin; a pollen straight ahead, at least 4 deg inside the picture):
+**How far down it must look** (the table from before the camera was mounted: lens 16 in up, 3 in ahead of the origin; a pollen straight ahead, at least 4 deg inside the picture):
 
 | Tilt down | Usable from | to |
 |---|---|---|
@@ -104,20 +104,95 @@ With the assumed 25 deg tilt, 25 of the 30 looks have the pollen at least 4 deg 
 
 | Name | Value |
 |---|---|
-| Camera switch | off |
-| Device name / pipeline / poll rate | `limelight` / 0 / 100 Hz |
-| ty positive up | true (to be confirmed by the first calibration) |
-| Lens forward / left / height (placeholders) | 3.0 / 0.0 / 16.0 in |
-| Pitch down / yaw / roll (placeholders) | 25 / 0 / 0 deg |
+| Camera switch | on (2026-12-06) |
+| Device name / poll rate | `limelight` / 100 Hz |
+| Pipelines | 0 yellow pollen, 1 red nectar, 2 blue nectar |
+| ty positive up | true (the fit of 2026-12-06 kept this sign) |
+| Lens forward / left / height (fitted) | 2.15 / 4.19 / 11.51 in |
+| Pitch down / yaw / roll (fitted) | 22.03 / -3.21 / -1.84 deg |
 | Picture | 54.5 x 42 deg |
-| Pollen diameter | 2.8 in |
+| Pollen / nectar diameter | 2.8 / 3.6 in |
+| Floor map switch / nectar too | on / off (pollen only) |
+| Floor map: with nectar on, pollen dwell / nectar pictures / give up | 400 ms / 2 / 300 ms |
+| Floor map: report every | 5 s |
+| Floor map: the map's own numbers | section 7.2 (`FloorMap.Settings`) |
 
 ## 6. What comes next
 
-1. The camera is mounted (2026-12-03); record the lens position (NOT RECORDED) in [robot_design/](../robot_design/README.md); set up the yellow color pipeline in the web interface (fixed exposure; hue for the pollen's yellow; fullness and aspect ratio of a ball; "Send Raw Corners" on).
-2. Run the calibration opmode once without the camera (it drives and logs the predicted picture), then with it; enter the three angles.
-3. The map: sightings into field positions, merged, aged out, dropped outside our half. Logged only at first.
-4. Drive to the nearest mapped pollen in a test opmode.
+1. Done: the camera is mounted and its pipelines are set up; the calibration has run and the fitted mount is entered. Still open: the lens position measured with a tape (NOT RECORDED) in [robot_design/](../robot_design/README.md).
+2. Done (built, not run): the floor map, log only (section 7).
+3. Run an auto, photograph the field when it ends, and hold the photo against the picture `map-log.cmd` draws from the log. Refine the map's numbers on the PC from the logged pictures.
+4. Drive to the best mapped cluster in a test opmode, re-aiming from the live picture on the way.
 5. A use in an auto. Every auto that finished at the Novi Qualifier took 26.9 to 29.1 s, so this replaces a step or rescues a short one; it is not extra time.
 
-**Open:** where the lens is; whether the Control Hub's USB 3.0 port is free; whether touching pollen (one merged blob) need more than the blob's size to count; what the pipeline does with yellow that is not pollen.
+**Open:** the lens position by tape; what the pipeline does with yellow that is not pollen; the open points of the floor map (section 7.6).
+
+## 7. The floor map (log only)
+
+**Status: built 2026-12-06, the app builds, the PC self test passes, NOT run on the robot. It only logs: nothing it finds changes what an auto does.**
+
+### 7.1 The aim and the user's rulings (2026-12-06)
+
+- The field's state is not known ahead and changes during the auto: elements are picked up, others fall from the hive. So the map is built **online, on the robot, in the autonomous period**.
+- **Passive.** While an auto drives its known pickups, the camera maps whatever it passes. The map is for later in the same auto, when a few extra elements are wanted for one more tip.
+- **No fading with time.** A place keeps what was seen there until the camera looks at it again; when the robot drives to a cluster the camera points at it, and the new picture says whether it is still there.
+- **Clusters, not single balls.** Touching pollen merge into one blob, and that is fine: a dense cluster is a good thing to gather in one pass. The map says where the clusters are, about how many elements each holds, and which way each is long.
+- **First step: log only.** Every auto maps and logs; after the auto the logged map is held against a photo of the field, and the mapping is refined on a PC from the logged pictures, without the robot.
+
+### 7.2 The map
+
+`FloorMap`, pure maths, one per kind; `FloorMaps` holds them (the pollen only by default; red and blue nectar too with `FloorMapper.NECTAR` on).
+
+- **A grid** of 3 in cells over the field. Each cell holds *evidence* that an element lies in it.
+- **A sighting adds.** A blob is placed on the floor with the robot's pose at the moment the picture was TAKEN (the pose history, section 7.3). How well it is placed is worked out per blob: along the line of sight the error is the camera's pitch doubt times a factor that grows with the square of the distance (0.7 deg is about 1.7 in at 36 in, 4.5 in at 60 in, 11 in at 96 in); across it, the bearing doubt times the distance; both grow with the robot's speed and turn rate. The evidence of one sighting is spread over the cells the element may be in, so a near sighting adds a sharp peak and a far one a faint streak. A sighting placed worse than 3 in counts in proportion.
+- **A clear view of empty floor subtracts.** A cell well inside the picture (3 deg from its edge), near enough (fully out to 36 in, not at all beyond 72 in), and outside every blob's possible area, loses evidence. This removes an element that was taken, and cuts a far sighting's streak down to the element once the robot is closer. Not applied inside the hive's supports (they hide the floor), nor from a picture with 30 or more blobs (the camera may have left some out).
+- **Unseen floor keeps its value.**
+- **The floor under the robot is empty** (its rectangle plus 2 in): what was there was taken in or pushed away.
+- **Only a new viewpoint counts:** a picture is used when the robot has moved 1.5 in or turned 3 deg since the last one used, or 0.5 s has passed. Pictures from the same place repeat the same error.
+- **A picture taken in a turn faster than 200 deg/s is not used.**
+- **A blob is not placed** when it is at the picture's edge (cut off; it still keeps its floor from counting as empty), above the horizon, farther than 96 in, more than 2 in outside the walls, or smaller than 0.3 of one ball at its distance (specks). One bigger than 25 balls is something big and near: not placed, and the floor behind it does not count as empty.
+- **How many elements:** a blob's size against the size of one ball at its distance (a lone pollen measures 0.62 of the full disc: the calibration run of 2026-12-06 01:36, 92 blobs from 18 to 95 in). Each cell keeps an average, over about 8 pictures, of how many elements the pictures put in it; it starts again when something appears on floor that was empty.
+
+**A cluster** is a patch of neighbouring cells with evidence of 0.4 or more. It has a center (weighted by evidence), a length and a width along its long axis, the axis' direction, an element count (the sum of its cells' averages), the number of pictures, and how far apart the robot's viewpoints were. It is **confirmed** with a total evidence of 2.5 and 3 pictures in one cell; only sightings placed within 4.5 in (out to about 58 in) count as pictures, so a cluster seen only from afar is never confirmed.
+
+**Something above the floor** (an element in another robot, in a flower) is placed too far away, and its place moves when the robot moves. The map cannot reject it from one viewpoint: such a cluster shows a small viewpoint spread (under 12 in is marked "one viewpoint" in the picture).
+
+### 7.3 On the robot
+
+`FloorMapper` (subsystems), created in INIT by both auto bases (`AutonSolo`, `AutonDuoBase`), so every auto has it.
+
+- **Nothing here may slow or stop an auto.** Starting the camera, switching its pipeline and stopping it are HTTP requests the SDK waits on (up to 15 s when the camera hangs): they run on the mapper's own thread. The auto's loop only reads the result the SDK last received. An error in the mapper switches it off for the run and is logged. Its time is the `floor_map` section of the loop profile.
+- **Off** with `FloorMapper.ENABLED` false, with the camera switch off, or with no camera configured: then nothing talks to the camera.
+- **The pose history** (`PoseHistory`) keeps the last 64 loop poses. A picture's pose is the one at now minus its age (capture + targeting + parse + staleness, about 58 ms; the turning test measured 53 ms), interpolated, with the speed and turn rate there.
+- **The pipelines.** The camera runs one at a time: 0 pollen, 1 red nectar, 2 blue nectar. **Only the pollen is mapped** (the user, 2026-12-06: only pollen matters for now; `FloorMapper.NECTAR` false): the camera stays on pipeline 0, every picture goes into the pollen map, and the reports hold the pollen only. With `NECTAR` true the mapper stays on the pollen for 400 ms, takes 2 pictures of one nectar color, returns to the pollen, and takes the other color next time; every result names its pipeline, so no picture goes into the wrong map, and a nectar color gets one look in about 1.2 s.
+- **From Start** (pictures taken before are dropped) until the opmode ends, also while the robot stands after its actions.
+- **The INIT screen** has one line: whether the camera is sending pictures.
+
+**Log lines** (events):
+
+| Line | Holds |
+|---|---|
+| `MAPSETUP name=value ...` | the camera's mount, the pipelines and ball diameters, every setting of the map |
+| `MAPF,...` | one picture, at most one per loop (the camera sends 53 a second, an auto loops about 45 to 50 times a second, so an auto's log about doubles in size): seq, pipeline, t since Start, the picture's age, the pose at the picture, the pose when read, the speed and turn rate, then each blob's tx, ty, size (millionths of the picture), pixel width and height |
+| `MAP <label> at <t> s \| ...` | a report in words, one line per kind: clusters, pictures used and not, blobs placed and dropped by reason, the share of the floor seen |
+| `MAPC,<label>,...` | one cluster of a report: kind, rank, C or u, x, y, elements, evidence, cells, length, width, axis, pictures, viewpoint spread, first seen, last sighted, last looked at, place |
+| `FLOOR MAP ...` | on / off, done (pictures per kind, pipeline switches), errors |
+
+Reports are written every 5 s (`periodic`), when the auto's actions finish (`actions finished`) and when the opmode ends (`final`). The robot builds its map from each picture's numbers as the log line has them, so the PC tool gets the robot's own map from the log.
+
+### 7.4 On the PC
+
+`tools/vision/map-log.cmd <auto log>` ([tools.md](tools.md) section 7): builds the map again from the `MAPF` lines with the same classes, prints the clusters, checks them against the robot's own final `MAPC` lines, and draws the field with the map (grey = floor never looked at; colored cells = evidence; outlines = clusters; the robot's path) to hold against a photo. Any setting of the map or value of the mount can be changed by name for a replay, and `--at <seconds>` gives the map at an earlier moment.
+
+### 7.5 Checks
+
+- **Self test** (`map-log.cmd --selftest`), a made-up field and drive with the robot's pipeline timing, 0.2 to 0.3 deg of noise and a camera 0.3 deg off: a lone pollen within 2.5 in as one element; three touching pollen as one cluster of about three; a pollen that falls onto floor already seen empty; a pollen driven over is gone; a pollen taken while the robot looked away is gone after the next look; yellow 5 in above the floor gives only a "one viewpoint" cluster; the map from the log lines equals the map built directly.
+- **Real blobs:** the calibration run of 2026-12-06 01:36 (30 looks, robot standing) fed in as pictures gives exactly three clusters of one element each, at (0.0, 48.0), (23.0, 59.9) and (32.9, 36.0), for pollen at (0, 48), (23.9, 59.1) and about (36, 36) (the last placed by eye and seen only from 50 in or more).
+
+### 7.6 Open
+
+- Nothing has run with the robot moving: the pose at the picture, the pitch of a braking robot and the rolling shutter are untested.
+- Whether the camera sees parts of the robot or elements in its own intake (they would be mapped just ahead of the robot; the PC tool notes blobs that sit at one place in the picture).
+- The cost in loop time of the camera's polling thread and of the mapper (read `floor_map` and the loop times of the first run).
+- Nectar is not mapped for now. If it is wanted later: one look in 1.2 s is too few to confirm a nectar the robot drives past; the size of a lone nectar's blob is not measured; what the red pipeline does with pollen. One pipeline that finds all three colors (a Python pipeline on the camera) would remove the switching.
+- Every number of section 7.2 is a first guess, except the size of a lone pollen's blob.

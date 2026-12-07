@@ -106,6 +106,23 @@ public final class PollenCameraModel {
         return new Picture(Math.toDegrees(Math.atan2(-cl, cf)), Math.toDegrees(Math.atan2(cu, cf)), true);
     }
 
+    /**
+     * As {@link #project}, without the trigonometry: the TANGENTS of tx and ty into {@code out} ({tan tx, tan ty}); false for a point behind the camera. For code that tests many floor points against the
+     * picture's edges (the floor map): compare with the tangent of the half angle of view.
+     */
+    public boolean pictureTan(double fwdIn, double leftIn, double[] out) {
+        double vx = fwdIn - mount.fwdIn, vy = leftIn - mount.leftIn, vz = targetHeightIn - mount.heightIn;
+        double cf = vx * f[0] + vy * f[1] + vz * f[2];
+        if (cf <= 1e-9) return false;
+        out[0] = -(vx * l[0] + vy * l[1] + vz * l[2]) / cf;
+        out[1] = (vx * u[0] + vy * u[1] + vz * u[2]) / cf;
+        return true;
+    }
+
+    public double targetHeightIn() {
+        return targetHeightIn;
+    }
+
     /** Where on the tiles (robot frame, at the target height) a point of the picture is. */
     public Floor floor(double txDeg, double tyDeg) {
         double a = -Math.tan(Math.toRadians(txDeg)), b = Math.tan(Math.toRadians(tyDeg));

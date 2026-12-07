@@ -138,6 +138,7 @@ These prefixes are relied on by the analysis tools, so they are part of the inte
 | `SALVO started` | the number of salvos |
 | `BEAM BREAK` (`first reading`, `blocked #n`, `clear after`, `SWITCHED OFF`, `not in the hub configuration`) | the beam break in the reworked intake ([element-counting.md](element-counting.md) section 2.9); the `SALVO started` line ends with its count since the last salvo |
 | `MARK <n>`, `CHECK <n>` | the Auto Waypoint Marker's marks |
+| `MAPSETUP`, `MAPF,`, `MAP <label> at`, `MAPC,`, `FLOOR MAP` | the floor map of an auto, read by `tools/vision/map-log.cmd`; the forms are in [vision.md](vision.md) section 7.3. `MAPF` is one line per camera picture, at most one per loop (up to about 50 a second) |
 | `PUSHER CHECK` with `started`, `SEEK` or `OK` | the number of pusher checks |
 | `WARNING` without `cleared` | the number of warnings |
 | `SLOW LOOP` | the number of slow loops |
@@ -190,7 +191,7 @@ A line gives: the window length and number of loops; how many loops exceeded 40,
 
 A section that runs only on some loops is averaged over all loops, so its longest call is the figure to read.
 
-**Sections in use.** `pose` (the Pinpoint read), `drive_write`, `drive_amps`, `mechanisms` with `mech.counter`, `mech.intake`, `mech.flywheel` and `mech.pusher` inside it, `telemetry`, `park_dash`, `hive_dash`, `target_lock`, `hold`; in an auto `action` and `dash_packet`.
+**Sections in use.** `pose` (the Pinpoint read), `drive_write`, `drive_amps`, `mechanisms` with `mech.counter`, `mech.intake`, `mech.flywheel` and `mech.pusher` inside it, `telemetry`, `park_dash`, `hive_dash`, `target_lock`, `hold`; in an auto `action`, `dash_packet` and `floor_map` (the floor mapper, from 2026-12-06).
 
 **Reference figures.** The competition TeleOp loop averages about 26 to 32 ms with roughly a tenth to a fifth of loops over 40 ms. The largest items are the color sensor read, the Pinpoint read and the pusher. Autos run about 20 to 22 ms.
 

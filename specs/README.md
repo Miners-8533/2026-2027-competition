@@ -27,7 +27,7 @@ Start with [architecture.md](architecture.md). It explains the layers, the contr
 | [support-opmodes.md](support-opmodes.md) | Pit Check, tuners, studies, build aids |
 | [logging.md](logging.md) | run log, settings dump, loop profiler, build stamp |
 | [tools.md](tools.md) | PC tools the robot code depends on |
-| [vision.md](vision.md) | a prototype, not in any match opmode: the pollen camera (a Limelight 3A), its geometry and its calibration |
+| [vision.md](vision.md) | a prototype that changes nothing the robot does: the pollen camera (a Limelight 3A), its geometry and calibration, and the floor map every auto logs |
 | [idea-queue.md](idea-queue.md) | ideas agreed to keep but not built, and what was decided against. Not a description of the code |
 
 The physical robot (devices, wiring, dimensions, measured constants) is in [robot_design/](../robot_design/README.md). Rules, strategy and scouting are in the team's separate BIOBUZZ knowledge repo.

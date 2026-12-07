@@ -67,6 +67,8 @@ public final class PollenCamera {
     public static final class Frame {
         /** False when the camera sent nothing yet, or a result with no target. */
         public boolean valid;
+        /** True when the camera sent a result at all (with or without a target): a result without a target is a picture of floor with nothing on it. */
+        public boolean received;
         /** When the result reached the hub (the hub's clock, ns): a new value means a new picture. */
         public long hubNanos;
         /** Milliseconds: exposure to the start of the camera's processing, the processing, the hub's parsing, and since the result arrived. Their sum is about the age of the picture. */
@@ -160,12 +162,27 @@ public final class PollenCamera {
         }
     }
 
+    /**
+     * As {@link #latest()}, but null when the camera's latest result is still the one that reached the hub at {@code lastHubNanos} (or there is none): the blobs of a result are only read out once.
+     * For code that looks every loop (the floor map): the camera sends about 53 results a second, the loop runs faster than that at times.
+     */
+    public Frame latestIfNew(long lastHubNanos) {
+        try {
+            LLResult r = limelight.getLatestResult();
+            if (r == null || r.getControlHubTimeStampNanos() == lastHubNanos) return null;
+        } catch (RuntimeException e) {
+            return null;
+        }
+        return latest();
+    }
+
     /** The camera's latest result. It does not wait: the SDK polls the camera on its own thread, and this reads what it last got. Never throws, never null. */
     public Frame latest() {
         Frame f = new Frame();
         try {
             LLResult r = limelight.getLatestResult();
             if (r == null) return f;
+            f.received = true;
             f.hubNanos = r.getControlHubTimeStampNanos();
             f.captureMs = r.getCaptureLatency();
             f.targetingMs = r.getTargetingLatency();

@@ -75,7 +75,7 @@ Match video analysis: align the robot log, the broadcast video and the official 
 
 ## 7. Vision tools
 
-For the pollen camera prototype ([vision.md](vision.md)). Both need only a JDK; neither needs the robot or the camera.
+For the pollen camera prototype ([vision.md](vision.md)). All need only a JDK; none needs the robot or the camera.
 
 | Tool | Does |
 |---|---|
@@ -83,3 +83,5 @@ For the pollen camera prototype ([vision.md](vision.md)). Both need only a JDK; 
 | Calibration report (`tools/vision/fit-log.cmd <bringup log>`) | from a Pollen Camera Calibration log: the three angles to enter and where the pollen really was, every look's error after the fit in the picture and on the floor, the pollen's reported size against how wide it should look, and from the turning test the camera's delay against the latency the camera reports. It runs the same fit class as the robot |
 
 The report also prints the OTHER POLLEN IN VIEW (from the `CALBLOB` lines of 2026-12-06: field positions of every pollen the camera saw besides the calibration pollen). The report reads the log lines `CALMOUNT`, `CALDATA`, `CALBLOB` and the sample rows by their column names ([support-opmodes.md](support-opmodes.md) section 1.3): renaming one breaks it.
+
+**Floor map from a log** (`tools/vision/map-log.cmd <auto log>`, 2026-12-06; [vision.md](vision.md) section 7.4): builds an auto's floor map again from the `MAPSETUP` and `MAPF` lines with the robot's own classes, prints the clusters (kind, position, about how many elements, size, long axis, pictures, viewpoint spread, times, place), checks them against the robot's own final `MAPC` lines, notes blobs that sit at one place in the picture whatever the robot does (parts of the robot), and draws the map on the field to `robot-logs/plots/floor-map/<day>_<log>.png`. `name=value` after the log changes a setting of the map or a value of the mount for that replay; `--at <seconds>` stops the replay there; `--out <file>` names the picture. `map-log.cmd --selftest` checks the map on a made-up field and drive and draws `build/visioncheck/floor-map-selftest.png`.

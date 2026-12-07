@@ -9,13 +9,13 @@ Everything the software can measure. The wiring is in [hub-configuration.md](hub
 | `CS2` (a REV Color Sensor V3 again since 2026-12-05, user; it was a V2 from 2026-12-03) | color and distance; **back in its original place on the track, the second place along it, since 2026-12-05 (user)**; it was at the top of the feed ramp from 2026-11-18 to 2026-12-05; the code reads it as a slot again (built 2026-12-05, not run); its stored baseline is the old one and needs a re-measure | with the others, counts the elements in the track (four sensors again); the idea of counting launches with it (T11) is withdrawn and the launch sensor deleted |
 | `CS5` (REV Color Sensor V3) | proximity in the intake's singulated second stage (a NEW sensor, 2026-12-03; it was at the intake entrance) | counting elements as they enter (switched off in the code 2026-11-20 to 2026-12-03, on again since; counts on the summed color since 2026-12-03; its empty levels at the new place: proximity 95, color sum about 7700, from the Intake Count Study) |
 | `beamBreak` (digital beam break) | whether an element is in the beam of the intake's second stage | counting the elements that go through that stage: read, counted and logged next to CS5's entry count; nothing in the match code acts on it yet (added 2026-12-03) |
-| `limelight` (Limelight 3A) | pollen position in a picture | a prototype, on the robot since 2026-12-03 and switched off until its mount numbers are measured; no match code uses it |
+| `limelight` (Limelight 3A) | pollen position in a picture | a prototype, on the robot since 2026-12-03 and switched on in the code since 2026-12-06 (mount values fitted, not measured); from 2026-12-06 every auto reads it for a floor map that is only logged (built, not run); nothing the robot does depends on it |
 | Pusher motor encoder | arm angle and speed | every pusher move |
 | Flywheel motor encoder | wheel speed | launch readiness |
 | Motor currents (pusher, flywheel, intake, each drive wheel) | amps | jam detection, fault diagnosis, broken-belt detection |
 | Hub battery voltage | volts | logging and diagnosis |
 
-No camera is in use by any match code (the Limelight is on the robot but switched off), there is no limit or home switch, and no encoder on the drive wheels. The servos have no feedback.
+No camera changes what any match code does (the Limelight is read by the autos for a logged floor map only), there is no limit or home switch, and no encoder on the drive wheels. The servos have no feedback.
 
 ## The reworked intake (2026-12-03, user)
 

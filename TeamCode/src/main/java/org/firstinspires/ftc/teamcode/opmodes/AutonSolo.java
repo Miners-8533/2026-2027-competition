@@ -14,6 +14,7 @@ import org.firstinspires.ftc.teamcode.drive.LaunchGridMap;
 import org.firstinspires.ftc.teamcode.drive.MecanumDrive;
 import org.firstinspires.ftc.teamcode.drive.PinpointLocalizer;
 import org.firstinspires.ftc.teamcode.drive.PoseStorage;
+import org.firstinspires.ftc.teamcode.subsystems.FloorMapper;
 import org.firstinspires.ftc.teamcode.drive.TargetLock;
 import org.firstinspires.ftc.teamcode.math.Pose2d;
 import org.firstinspires.ftc.teamcode.math.PoseVelocity2d;
@@ -581,6 +582,9 @@ public class AutonSolo extends LinearOpMode {
         });
     }
 
+    /** The floor map of this run (2026-12-06, log only: nothing it finds changes the auto), or null without the camera. */
+    private FloorMapper floorMapper;
+
     @Override
     public void runOpMode() {
         RunLog.open(RunLog.Kind.AUTO, autoName(), hardwareMap);
@@ -590,6 +594,7 @@ public class AutonSolo extends LinearOpMode {
             RunLog.crash(t);
             throw t;
         } finally {
+            if (floorMapper != null) floorMapper.finish();   // the final floor map into the log, and the camera stopped, on every way out
             RunLog.close();
         }
     }
@@ -605,6 +610,7 @@ public class AutonSolo extends LinearOpMode {
         MecanumDrive drive = new MecanumDrive(hardwareMap, start);
         PinpointLocalizer loc = (PinpointLocalizer) drive.localizer;
         Mechanisms mechanisms = Mechanisms.fromHardware(hardwareMap, Pusher.Reference.ASSUME_AT_HOLD);
+        floorMapper = FloorMapper.tryCreate(hardwareMap, profile);   // starts the camera on its own thread; null without one
 
         while (!isStarted() && !isStopRequested()) {
             if (gamepad1.dpad_right) blue = true;
@@ -627,6 +633,7 @@ public class AutonSolo extends LinearOpMode {
             telemetry.addData("Pinpoint pose (in, in, deg)", "%.2f, %.2f, %.1f", p.position.x, p.position.y, p.heading.toDegrees());
             telemetry.addData("Expected start pose", "%.2f, %.2f, %.1f", start.position.x, start.position.y, start.heading.toDegrees());
             telemetry.addData("Mechanisms present", mechanisms.describe());
+            telemetry.addData("Floor map (log only)", floorMapper == null ? "off (no camera, or switched off)" : floorMapper.initText());
             telemetry.addData("Preload", mechanisms.counter == null ? "no element counter"
                     : mechanisms.counter.isValid() ? mechanisms.counter.count() + " elements seen (expect 4)   " + mechanisms.counter.stackString()
                     : "counter NOT READING");
@@ -637,6 +644,7 @@ public class AutonSolo extends LinearOpMode {
         if (isStopRequested()) return;
         RunLog.started();
         autoClock.reset();
+        if (floorMapper != null) floorMapper.begin();
         RunLog.event(String.format(Locale.US, "PINPOINT START mode %s, seedConfirmed %s, bring-up %.0f ms: %s", loc.startMode, loc.seedConfirmed, loc.bringUpMs, loc.startNote));
 
         // the path for this alliance
@@ -848,9 +856,11 @@ public class AutonSolo extends LinearOpMode {
 
         Actions.runBlocking(this, auto, () -> {
             mechanisms.update(drive.getPose());
+            if (floorMapper != null) floorMapper.update(drive.getPose());   // the camera's newest picture into the floor map and the log; it waits for nothing
             PoseStorage.saveHeld(mechanisms.getHeldForHandOver(), mechanisms.getLoadOrder());   // every loop, so a stopped or crashed auto still hands its count to the TeleOp
         });
         RunLog.event(isStopRequested() ? "AUTO stopped before it finished" : "AUTO actions finished");
+        if (floorMapper != null) floorMapper.report("actions finished");
         RunLog.event(String.format(Locale.US, "AUTO TIMING total %.2f s into the auto; steps (s): %s", autoClock.seconds(), String.join("; ", timings)));
 
         // hand the final pose (and the alliance) to the TeleOp, whether the auto finished or was stopped
@@ -864,6 +874,7 @@ public class AutonSolo extends LinearOpMode {
             Pose2d p = drive.getPose();
             PoseStorage.save(p, isBlue);
             mechanisms.update(p);
+            if (floorMapper != null) floorMapper.update(p);
             PoseStorage.saveHeld(mechanisms.getHeldForHandOver(), mechanisms.getLoadOrder());
             RunLog.tick();
             telemetry.addLine("Auto complete.");

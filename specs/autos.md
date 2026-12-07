@@ -30,6 +30,7 @@ Every path is written for blue. Red is the same path rotated 180 degrees about t
 - Gamepad 1 D-pad right / left chooses BLUE / RED; a change re-seeds the pose.
 - Nothing moves. The slot count is read.
 - The INIT screen shows where to place the robot, whether the pose is OK (seed confirmed, and within 1.5 in and 3 deg of the start), which mechanisms were found, and how many elements the slot count sees (4 are expected).
+- The floor mapper is created and starts the pollen camera on its own thread (built 2026-12-06, not run; [vision.md](vision.md) section 7). The INIT screen says whether the camera is sending pictures. Without a camera, or with `FloorMapper.ENABLED` false, there is none.
 
 ### 1.3 At Start
 
@@ -51,7 +52,7 @@ Every path is written for blue. Red is the same path rotated 180 degrees about t
 
 ### 1.5 Logging
 
-Kind AUTO. Each step writes an `AUTO TIMING` line with its duration and its start and end in seconds since Start; a final line lists every step. Each leg logs its start and whether it `settled` or `TIMED OUT`. Waits log `AUTO WAIT`, skipped steps `AUTO SKIP`. Sample rows carry the pose, the last drive command, the coordinator's columns and the wheel currents.
+Kind AUTO. From Start to the end of the opmode the floor mapper logs every camera picture and reports of its map (`MAPF`, `MAP`, `MAPC` lines; log only: nothing it finds changes the auto; [vision.md](vision.md) section 7). Each step writes an `AUTO TIMING` line with its duration and its start and end in seconds since Start; a final line lists every step. Each leg logs its start and whether it `settled` or `TIMED OUT`. Waits log `AUTO WAIT`, skipped steps `AUTO SKIP`. Sample rows carry the pose, the last drive command, the coordinator's columns and the wheel currents.
 
 ## 2. Pieces
 
