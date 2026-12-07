@@ -203,6 +203,10 @@ public final class PollenCameraFitFromLog {
         if (seen == 0) {
             System.out.println("A run without the camera: nothing to fit. Where the pollen should have been in the picture (the assumed mount):");
             for (Look k : looks) System.out.println(String.format(Locale.US, "  %2d %-22s %5.1f in   tx %+6.1f  ty %+6.1f", k.number, k.label, Math.hypot(k.relFwd, k.relLeft), k.predTx, k.predTy));
+            // no pollen seen on pipeline 0, but the other pipelines of the nectar scan may have seen things: list them with the assumed mount
+            otherPollen(log, looks, new PollenCameraModel(mount, radius), tySign.contains("down") ? -1.0 : 1.0, pollenX, pollenY, "OTHER POLLEN IN VIEW", "CALBLOB", -1);
+            otherPollen(log, looks, new PollenCameraModel(mount, 1.8), 1.0, Double.NaN, Double.NaN, "RED NECTAR IN VIEW (pipeline 1)", "CALNECTAR", 1);
+            otherPollen(log, looks, new PollenCameraModel(mount, 1.8), 1.0, Double.NaN, Double.NaN, "BLUE NECTAR IN VIEW (pipeline 2)", "CALNECTAR", 2);
             return null;
         }
 
