@@ -89,6 +89,17 @@ public final class PinpointLocalizer implements Localizer {
     private Pose2d pose;
     private PoseVelocity2d velocity = PoseVelocity2d.zero();
 
+    /**
+     * The device's own state for the sample rows (2026-12-07, user: "build the pinpoint"): the status, the field velocity the device reports (in/s and deg/s), the two pod encoder tick counts, the device's loop time
+     * (us) and its frequency, then, over the updates since the last row, the longest loop time and how many updates found the device not READY, and how many updates there were. All of them come with the one
+     * I2C read that {@link #update} already makes (the driver's getters return what that read brought), so this adds no hub traffic. A run of NOT READY updates shows before the PINPOINT fault line (which waits
+     * 0.5 s); the two tick counts tell a pod that slips from an IMU that drifts.
+     */
+    public static final String SAMPLE_COLUMNS = "pp_status,pp_vx,pp_vy,pp_w_dps,pp_enc_x,pp_enc_y,pp_loop_us,pp_hz,pp_loop_us_max,pp_notready,pp_updates";
+    private GoBildaPinpointDriver.DeviceStatus rawStatus = null;
+    private int rawEncX, rawEncY, rawLoopUs, maxLoopUs, notReady, updates;
+    private double rawHz;
+
     /** Reset the device and seed it with the pose: the autos. The robot must be still. */
     public PinpointLocalizer(HardwareMap hardwareMap, Pose2d initialPose) {
         this(hardwareMap, initialPose, false);
@@ -257,7 +268,25 @@ public final class PinpointLocalizer implements Localizer {
                         pinpoint.getVelY(DistanceUnit.INCH)),
                 pinpoint.getHeadingVelocity(UnnormalizedAngleUnit.RADIANS));
 
+        rawStatus = pinpoint.getDeviceStatus();
+        rawEncX = pinpoint.getEncoderX();
+        rawEncY = pinpoint.getEncoderY();
+        rawLoopUs = pinpoint.getLoopTime();
+        rawHz = pinpoint.getFrequency();
+        maxLoopUs = Math.max(maxLoopUs, rawLoopUs);
+        if (rawStatus != GoBildaPinpointDriver.DeviceStatus.READY) notReady++;
+        updates++;
         return velocity;
+    }
+
+    /** One sample row of {@link #SAMPLE_COLUMNS}; the three counts over the updates since the last row start again from this call (so one reader only: the run log's sampler). */
+    public String sampleRow() {
+        String row = String.format(Locale.US, "%s,%.2f,%.2f,%.1f,%d,%d,%d,%.0f,%d,%d,%d", rawStatus == null ? "-" : rawStatus.name(), velocity.linearVel.x, velocity.linearVel.y,
+                Math.toDegrees(velocity.angVel), rawEncX, rawEncY, rawLoopUs, rawHz, maxLoopUs, notReady, updates);
+        maxLoopUs = 0;
+        notReady = 0;
+        updates = 0;
+        return row;
     }
 
     /** Raw Pinpoint device status - useful for telemetry / fault detection. */

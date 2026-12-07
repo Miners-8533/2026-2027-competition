@@ -165,6 +165,11 @@ public final class MecanumDrive {
         return String.format(Locale.US, "%.2f,%.2f,%.2f,%.2f", wheelAmps[0], wheelAmps[1], wheelAmps[2], wheelAmps[3]);
     }
 
+    /** The Pinpoint's own state for the run log ({@link PinpointLocalizer#SAMPLE_COLUMNS}); empty values when the localizer is something else. Read by the run log's sampler only. */
+    public String pinpointRow() {
+        return localizer instanceof PinpointLocalizer ? ((PinpointLocalizer) localizer).sampleRow() : ",,,,,,,,,,";
+    }
+
     private final double[] sentPower = new double[4];   // the last power actually sent to each motor
     private final long[] sentAtNs = new long[4];         // 0 = nothing sent yet
 

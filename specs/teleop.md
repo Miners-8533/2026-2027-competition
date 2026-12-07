@@ -244,7 +244,7 @@ On stop: stop the drive, then stop all mechanisms (not a final mechanisms update
 
 ## 13. Logging
 
-Kind TELEOP ([logging.md](logging.md)). Sample columns: pose; the driver's stick; the drive command; drive mode (field, robot or backup); lock error; the coordinator's columns; the four wheel currents; the launch grid's zone, speed and residual. A crash is written to the log before it is re-thrown.
+Kind TELEOP ([logging.md](logging.md)). Sample columns: pose; the driver's stick; the drive command; drive mode (field, robot or backup); lock error; the coordinator's columns; the four wheel currents; the launch grid's zone, speed and residual; the Pinpoint's own state (`pp_*`, [logging.md](logging.md) section 1.5, from 2026-12-07, not run). A crash is written to the log before it is re-thrown.
 
 ## 14. Parameters
 

@@ -78,8 +78,8 @@ Plain text, one record per line. The first field says what it is.
 
 | Opmode | Columns after the common four |
 |---|---|
-| Competition TeleOp | pose (x, y, heading); the driver's stick (up, right); the drive command (forward, left, turn); drive mode; lock error; the coordinator's columns; four wheel currents; launch grid zone, speed and residual |
-| Autonomous programs | pose; the last drive command; the coordinator's columns; four wheel currents |
+| Competition TeleOp | pose (x, y, heading); the driver's stick (up, right); the drive command (forward, left, turn); drive mode; lock error; the coordinator's columns; four wheel currents; launch grid zone, speed and residual; the Pinpoint's own state (from 2026-12-07, built, not run on the robot) |
+| Autonomous programs | pose; the last drive command; the coordinator's columns; four wheel currents; the Pinpoint's own state (from 2026-12-07, built, not run on the robot) |
 | Drive Characterization (opmode deleted 2026-12-07; old logs keep this format) | every loop: pose, field velocity, the command, the four wheel powers sent, the battery every loop, one motor current per loop in turn, and the test, segment and phase |
 
 The coordinator's columns are listed in [mechanisms.md](mechanisms.md). Study opmodes define their own rows.
@@ -94,9 +94,10 @@ The coordinator's columns are listed in [mechanisms.md](mechanisms.md). Study op
 | Drive mode, lock error | `drive_mode`, `lock_err_deg` |
 | The four wheel currents | `a_lf`, `a_lb`, `a_rb`, `a_rf` |
 | Launch grid | `grid_zone`, `grid_speed`, `grid_resid_deg` |
+| The Pinpoint's own state (2026-12-07, user; the last columns of the row, in the TeleOp after the launch grid's) | `pp_status` (the device's status: READY, NOT_READY, FAULT_BAD_READ and so on), `pp_vx`, `pp_vy` (in/s) and `pp_w_dps` (deg/s) as the device reports them, `pp_enc_x`, `pp_enc_y` (the two pods' tick counts), `pp_loop_us` and `pp_hz` (the device's own loop time and rate), then over the updates since the previous row `pp_loop_us_max` (the longest loop time), `pp_notready` (updates that found the device not READY) and `pp_updates` (how many updates there were). They come with the one I2C read each update already makes: no extra hub traffic |
 | Drive Characterization (opmode deleted 2026-12-07; old logs keep this format) | `x`, `y`, `hdg_deg`, `vx`, `vy`, `w_dps`, `cmd_fwd`, `cmd_left`, `cmd_turn`, `p_lf`, `p_lb`, `p_rb`, `p_rf`, `vbat`, `a_lf`, `a_lb`, `a_rb`, `a_rf`, `test`, `seg`, `phase` |
 
-The competition TeleOp's row is, in order: the pose, the stick, the drive command, `drive_mode`, `lock_err_deg`, the coordinator's columns, the wheel currents, the launch grid columns. An auto's row is: the pose, the drive command, the coordinator's columns, the wheel currents.
+The competition TeleOp's row is, in order: the pose, the stick, the drive command, `drive_mode`, `lock_err_deg`, the coordinator's columns, the wheel currents, the launch grid columns, the Pinpoint columns. An auto's row is: the pose, the drive command, the coordinator's columns, the wheel currents, the Pinpoint columns.
 
 ### 1.6 Event families
 

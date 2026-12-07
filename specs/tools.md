@@ -66,6 +66,7 @@ Other tools in the same folder fit the drive model from logs and report a Drive 
 | Launcher offset | the launcher's sideways offset from marked launches |
 | CS5 counting | replays entry counting on a logged run |
 | Cycle times | splits each TeleOp cycle into salvo, collect, transit and lock; pollen per minute |
+| Pusher zero | `tools/logs/pusher_zero.py` (2026-12-07): the belt-skip report, from the pusher check's own lines (no new logging): per log the checks' error to the expected 326.7 deg when CS4 saw the arm, each zero correction (in degrees and in belt teeth of 18 deg) and the running total since the last assumed zero; corrections of 10 deg or more are marked; `--since DATE`, `--quiet`. A big correction is a slipped belt, an arm moved by hand or a bad sweep: the opmode is shown beside each log |
 | Load fit | replays a log through the load fit: which loads can explain the four track sensors' readings, given where the sensors and the arm are (section 4.1). A design check; nothing of it is on the robot |
 
 The log's event prefixes and column names are these tools' input format ([logging.md](logging.md)); renaming one breaks the tools that read it.
