@@ -151,11 +151,12 @@ Not chosen at INIT any more (removed 2026-11-18, user): the TeleOp always runs C
 | | FULL AUTO | COUNT ONLY |
 |---|---|---|
 | Entry count shown and logged | yes | yes |
-| FULL sequence (intake, pusher lock) | yes ([mechanisms.md](mechanisms.md)) | no; the intake stays IN |
+| FULL sequence (intake, pusher lock) | yes ([mechanisms.md](mechanisms.md)) | no; the CS5 FULL does not touch the intake |
+| Intake stop while the track is full by CS1 to CS4 (the load keeper, since 2026-12-05; [load.md](load.md)) | yes | yes |
 | Auto-launch armed by FULL | yes | no |
 | Operator's own auto-launch toggle | works | works |
 
-COUNT ONLY reproduces how the robot behaved at Hartland.
+COUNT ONLY reproduced how the robot behaved at Hartland until 2026-12-05. Since then the load keeper stops the intake while the track is full, in either mode, so the intake is no longer IN the whole time. The INIT screen, the `SETUP CS5 FULL mode` log line and the screen's small `COUNT ONLY (no CS5 FULL sequence)` line say so (worded 2026-12-07; before, they read "nothing acts on FULL"); the INIT screen and the log line also say whether the stop on a full track is switched on (`LoadKeeper.ENABLED` and `CAPACITY_STOP_ENABLED`).
 
 ## 8. Automatic motion control around a salvo
 

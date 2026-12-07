@@ -254,7 +254,7 @@ Every corner of the full grid is visited, and every spot left out lies between t
 
 **Log lines.**
 
-- `FIRE spot <n> salvo <k>: pose (<x>, <y>, <deg> deg), aim heading <deg> deg (trim <t>), <d> in from <cell>, setpoint <s> (map <m>, trim <t>)`
+- `FIRE spot <n> salvo <k>: pose (<x>, <y>, <deg> deg), aim heading <deg> deg (trim <t>), <d> in from <cell>, setpoint <s> (map <m>, trim <t>) | the slot counter holds <c>`, then `, the CS5 entry count <e>`, or `, CS5 is switched off (no entry count)` while `EntryCounter.CS5_PRESENT` is false (worded 2026-12-07; before, the tail named a `CS2 LAUNCH SENSOR` line that no longer exists since 2026-12-05)
 - `GRID POINT <n> of <N>: spot (<x>, <y>)[ slid], <d> in, GOOD: speed <s> ticks/s (map <m> <t> trim), aim heading <deg> deg (geometric <g> <t> trim), <k> salvo(s) fired[ (UNVERIFIED)], pose (...)`, or with `NO SHOT possible` in place of the `GOOD: ...` part
 - `GRID TABLE (x, y, distance in, speed ticks/s, angle trim deg, status G good / N no shot / - not done, salvos fired): {<x>, <y>, <d>, <speed>, <trim>, '<status>', <k>}, ...`
 - `TRIM spot <n>: angle <t> deg, speed <t> ticks/s (aim heading <deg> deg)` at every trim

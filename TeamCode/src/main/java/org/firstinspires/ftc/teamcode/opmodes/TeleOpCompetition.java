@@ -27,6 +27,7 @@ import org.firstinspires.ftc.teamcode.math.Rotation2d;
 import org.firstinspires.ftc.teamcode.math.Vector2d;
 import org.firstinspires.ftc.teamcode.subsystems.HiveTarget;
 import org.firstinspires.ftc.teamcode.subsystems.LaunchMap;
+import org.firstinspires.ftc.teamcode.subsystems.LoadKeeper;
 import org.firstinspires.ftc.teamcode.subsystems.Mechanisms;
 import org.firstinspires.ftc.teamcode.subsystems.Pusher;
 import org.firstinspires.ftc.teamcode.util.LoopProfiler;
@@ -161,7 +162,8 @@ public class TeleOpCompetition extends LinearOpMode {
     public static boolean LAUNCH_READY_IN_TELEOP = false;
     /**
      * (2026-11-18, user) The CS5 FULL actions, off by default and no longer chosen at INIT (the INIT switch was removed): true = FULL AUTO (a CS5 FULL stops the intake, locks the pusher, runs the intake OUT and arms the auto-launch: the Mechanisms FULL_* settings and
-     * AUTO_LAUNCH_WHEN_FULL); false = COUNT ONLY (the count is shown and logged, nothing acts on it: the intake is always IN, no lock on FULL, no auto-launch from FULL, as at Hartland). Changed only in the code or on the Dashboard before Start.
+     * AUTO_LAUNCH_WHEN_FULL); false = COUNT ONLY (the count is shown and logged, nothing acts on the CS5 FULL: no lock on FULL, no auto-launch from FULL, as at Hartland. The intake is IN, and since 2026-12-05 the load keeper
+     * stops it while the track is full by the track sensors, which is a different full: specs/load.md). Changed only in the code or on the Dashboard before Start.
      */
     public static boolean FULL_AUTO = false;
     /**
@@ -421,7 +423,8 @@ public class TeleOpCompetition extends LinearOpMode {
             telemetry.addData("Mechanisms present", mechanisms.describe());
             if (mechanisms.rampPositionUnknown()) telemetry.addData("Ramp", "position unknown: not commanded in INIT, it stows when you press Start");
             telemetry.addData("CS5 FULL", FULL_AUTO ? "FULL AUTO (set in the code): a FULL (4 entered) stops the intake, locks the pusher, runs the intake OUT and arms the auto-launch"
-                    : "COUNT ONLY: the count is shown, nothing acts on FULL (intake always IN, as at Hartland)");
+                    : "COUNT ONLY: no CS5 FULL sequence (no pusher lock, no auto-launch on FULL). The intake runs IN"
+                            + (LoadKeeper.ENABLED && LoadKeeper.CAPACITY_STOP_ENABLED ? " and stops by itself while the track is full (CS1 to CS4)" : " the whole time (the stop on a full track is switched off)"));
             telemetry.addData("Launch speed and aim", "2-D launch grid (the 1-D launch map and the formula aim where the grid has no data)");
             if (aimsRestored) {
                 telemetry.addData("Remembered aim", "continued from the last TeleOp: rear %+.0f, audience %+.0f deg (D-pad up discards it with the pose)",
@@ -472,7 +475,8 @@ public class TeleOpCompetition extends LinearOpMode {
         mechanisms.setSpinRequested(true);         // ... from Start until the opmode ends (no control stops it)
         mechanisms.setLaunchGrid(true, "TeleOp - Competition at Start");   // the speed and the aim of every launch: the 2-D launch grid where it has data, else the 1-D launch map and the formula aim
 
-        RunLog.event("SETUP CS5 FULL mode: " + (FULL_AUTO ? "FULL AUTO (the intake / lock / auto-launch act on FULL)" : "COUNT ONLY (the count is shown and logged, nothing acts on FULL)"));
+        RunLog.event("SETUP CS5 FULL mode: " + (FULL_AUTO ? "FULL AUTO (the intake / lock / auto-launch act on FULL)" : "COUNT ONLY (no CS5 FULL sequence: no pusher lock and no auto-launch on FULL; the stop of the intake on a full track is the load keeper's, from CS1 to CS4, "
+                + (LoadKeeper.ENABLED && LoadKeeper.CAPACITY_STOP_ENABLED ? "on" : "switched off") + ")"));
         RunLog.event(String.format("SETUP profile %s, alliance %s, start pose %s (%.1f, %.1f, %.1f deg), driver forward %.0f deg; %s",
                 profile.name, blue ? "BLUE" : "RED", useAutoPose ? "from the AUTO" : "default",   // (pull_logs.py parses this; the PINPOINT lines say whether the device was adopted)
                 startPose.position.x, startPose.position.y, startPose.heading.toDegrees(), Math.toDegrees(driverForwardRad),

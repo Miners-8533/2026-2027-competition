@@ -2347,7 +2347,7 @@ public class Mechanisms {
             entryFullStartNs = System.nanoTime();
             lockRefusalLogged = "";
             RunLog.event(String.format(Locale.US, "ENTRY FULL: %d elements have entered since the track was last emptied (%s): %s", heldByEntries, heldText(),
-                    ENTRY_FULL_ACTIONS && entryFullActionsAllowed ? "the intake runs on " + FULL_IN_HOLD_SEC + " s, reverses " + FULL_PRE_OUT_SEC + " s, stops, the pusher locks, then the intake runs OUT; the auto-launch is armed until the next salvo" : "COUNT ONLY: nothing acts on it (this opmode does not ask for the FULL actions, or ENTRY_FULL_ACTIONS is off)"));
+                    ENTRY_FULL_ACTIONS && entryFullActionsAllowed ? "the intake runs on " + FULL_IN_HOLD_SEC + " s, reverses " + FULL_PRE_OUT_SEC + " s, stops, the pusher locks, then the intake runs OUT; the auto-launch is armed until the next salvo" : "COUNT ONLY: nothing acts on this CS5 FULL (this opmode does not ask for the FULL actions, or ENTRY_FULL_ACTIONS is off); a stop of the intake on a full track is the load keeper's, from CS1 to CS4"));
         }
         updateFifth();
         if (entriesStatsTimer.seconds() >= EntryCounter.STATS_SEC) {
@@ -2427,7 +2427,7 @@ public class Mechanisms {
     }
 
     /** True while the robot is FULL by the CS5 entry count and this opmode acts on it (for the screen, the auto-launch and the pusher lock). */
-    /** True when the FULL actions are on for this opmode (FULL AUTO): the master switch ENTRY_FULL_ACTIONS and the opmode's choice. False: COUNT ONLY, the count is shown and logged, nothing acts on it. */
+    /** True when the FULL actions are on for this opmode (FULL AUTO): the master switch ENTRY_FULL_ACTIONS and the opmode's choice. False: COUNT ONLY, the count is shown and logged, nothing acts on the CS5 FULL (the load keeper's stop of the intake on a full track, from CS1 to CS4, is separate and acts either way). */
     public boolean isEntryFullActionsOn() {
         return ENTRY_FULL_ACTIONS && entryFullActionsAllowed;
     }

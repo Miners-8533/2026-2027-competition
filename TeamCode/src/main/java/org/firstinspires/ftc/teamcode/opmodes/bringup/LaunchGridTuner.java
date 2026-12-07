@@ -19,6 +19,7 @@ import org.firstinspires.ftc.teamcode.math.PoseVelocity2d;
 import org.firstinspires.ftc.teamcode.math.Rotation2d;
 import org.firstinspires.ftc.teamcode.math.Vector2d;
 import org.firstinspires.ftc.teamcode.motion.DriveToPose;
+import org.firstinspires.ftc.teamcode.subsystems.EntryCounter;
 import org.firstinspires.ftc.teamcode.subsystems.FlywheelPosition;
 import org.firstinspires.ftc.teamcode.subsystems.HiveTarget;
 import org.firstinspires.ftc.teamcode.subsystems.LaunchMap;
@@ -76,7 +77,7 @@ import java.util.Locale;
  * The pusher is assumed to be where the last opmode left it (the saved zero).
  *
  * DATA (2026-11-18; NO LONGER SO: the CS2 launch sensor was deleted on 2026-12-05, when CS2 went back into the track, and CS5 is switched off since 2026-12-06, so there is no cs2f stream and no CS2 LAUNCH SENSOR line,
- * the cs5 columns are empty, the FIRE line's CS5 count means nothing and cs5_vs_cs2.py only reads the logs from before): the log carried the CS5 entry count and the CS2 launch sensor for every salvo, as in the TeleOp: the sample rows have the cs5_* columns, the 25 ms CS5 stream (cs5f) and the 12.5 ms CS2 stream
+ * the cs5 columns are empty, the FIRE line gives the slot counter's count and says that CS5 is switched off, and cs5_vs_cs2.py only reads the logs from before): the log carried the CS5 entry count and the CS2 launch sensor for every salvo, as in the TeleOp: the sample rows have the cs5_* columns, the 25 ms CS5 stream (cs5f) and the 12.5 ms CS2 stream
  * (cs2f) around each salvo, and each FIRE line says how many elements the CS5 entry count and the slot counter hold. The CS5 and CS2 threads start with the first update after Start (CS5 takes its empty level from the
  * first second: keep the intake empty then). Score a run with `python tools/logs/cs5_vs_cs2.py <log>`: CS2's count of the elements that LEFT is the label for what CS5 counted going in, and each salvo is listed with its spot.
  */
@@ -620,7 +621,8 @@ public class LaunchGridTuner extends LinearOpMode {
                         no(idx), salvoNo, nectarMode ? " NECTAR (nectar salvo " + nectarSalvos[idx] + ", delta " + String.format(Locale.US, "%+.0f", nectarDelta[idx]) + ")" : "", pose.position.x, pose.position.y, pose.heading.toDegrees(),
                         Math.toDegrees(pt.headingRad) + angleTrim[idx], angleTrim[idx],
                         cell.distanceFrom(pose), cell, mapSpeed(pt.distanceIn) + speedTrim[idx] + (nectarMode ? nectarDelta[idx] : 0.0), mapSpeed(pt.distanceIn), speedTrim[idx])
-                        + String.format(Locale.US, " | CS5 entry count holds %d, the slot counter %d (the CS2 launch count follows in the CS2 LAUNCH SENSOR line)", mechanisms.getHeldByEntries(), mechanisms.getHeldCount()));
+                        + String.format(Locale.US, " | the slot counter holds %d", mechanisms.getHeldCount())
+                        + (EntryCounter.CS5_PRESENT ? String.format(Locale.US, ", the CS5 entry count %d", mechanisms.getHeldByEntries()) : ", CS5 is switched off (no entry count)"));   // the CS2 launch sensor, whose line used to follow, was deleted 2026-12-05
                 mechanisms.requestLaunch();
             }
 

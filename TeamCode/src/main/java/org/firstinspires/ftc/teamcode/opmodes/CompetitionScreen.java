@@ -36,7 +36,7 @@ public final class CompetitionScreen {
         double x, y, headingDeg;
         boolean pusherLocked = false;
         boolean noShot = false;       // the robot stands in a no-shot zone of the launch grid: a launch is refused (2026-11-19)
-        boolean countOnly = false;    // the CS5 FULL actions are off (COUNT ONLY): the count is shown, nothing acts on FULL
+        boolean countOnly = false;    // the CS5 FULL actions are off (COUNT ONLY): the count is shown, nothing acts on the CS5 FULL (the load keeper's intake stop on a full track is not part of this)
         double speedTrim = 0.0;
         double aimRearDeg = 0.0, aimAudienceDeg = 0.0;   // the operator's remembered aim of the alliance's two cells, degrees (+ = counterclockwise); shown while either is not zero
         int shot = 0;                 // elements launched since Start (the entry count / the counter at each salvo)
@@ -93,7 +93,7 @@ public final class CompetitionScreen {
         if (s.shot > 0) t.addLine("<small>" + s.shot + " SHOT</small>");
         // small and conditional
         if (s.pusherLocked) t.addLine("<small>" + colored(YELLOW, "PUSHER LOCKED") + "</small>");
-        if (s.countOnly) t.addLine("<small>" + colored(YELLOW, "COUNT ONLY") + " (no automatic FULL actions)</small>");
+        if (s.countOnly) t.addLine("<small>" + colored(YELLOW, "COUNT ONLY") + " (no CS5 FULL sequence)</small>");
         if (Math.abs(s.speedTrim) > 0.5) t.addLine(String.format(Locale.US, "<small>speed trim %+.0f</small>", s.speedTrim));
         if (Math.abs(s.aimRearDeg) > 0.05 || Math.abs(s.aimAudienceDeg) > 0.05) {
             t.addLine(String.format(Locale.US, "<small>aim REAR %+.0f  AUD %+.0f deg</small>", s.aimRearDeg, s.aimAudienceDeg));
