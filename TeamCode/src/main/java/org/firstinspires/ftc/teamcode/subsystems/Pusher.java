@@ -143,6 +143,15 @@ public class Pusher {
     // the profile of the move running now (startPositionMove sets them: the PID_* values, or the caller's own)
     private double moveMaxSpeedDegS = 400.0, moveMaxAccelDegS2 = 400.0, movePowerCap = 0.45, moveTolDeg = 1.0, moveDoneSpeedDegS = 25.0;
     public static double PID_TOL_DEG = 1.0, PID_DONE_SPEED_DEG_S = 25.0, PID_SETTLE_SEC = 0.06, PID_SETTLE_TIMEOUT_S = 0.6;
+    /**
+     * ENDED CLOSE (2026-12-06, user; built, NOT run on the robot): a move also ends when, after its profile has arrived, the arm has stayed within PID_CLOSE_TOL_DEG of the target (or the move's own tolerance, if that is wider)
+     * for PID_CLOSE_SEC, whatever its speed. Why: with elements in the track the arm does not come to rest inside PID_TOL_DEG, it swings about 3 deg either side of the target (the 01:00 TeleOp of 2026-12-06: a nectar
+     * wait at 30 deg read 31.7, 30.7, 31.7, 28.3, 31.7, 26.9, 32.7 at up to 200 deg/s), never holds the tolerance and waits out PID_SETTLE_TIMEOUT_S: 1.12 s against 0.67 s for the nectar wait (2 of 7 moves), 1.71 s against
+     * 1.14 s for the pre-ready move (2 of 5), 5 of 7 nectar waits in the 00:38 Mixed Salvo Test, and the launch gate waits behind the move. The time-out ended those moves 0.6 to 3.7 deg off, so ending at 4 deg loses no
+     * accuracy, and the active hold takes over at the target as it does after a time-out. 0.25 s, not less: a move that is settling normally holds its tolerance about 0.1 s after the profile arrives, and this must not end
+     * it first. So a move that would have timed out ends about 0.35 s sooner. PID_CLOSE_SEC 0 turns it off (the moves end as before).
+     */
+    public static double PID_CLOSE_TOL_DEG = 4.0, PID_CLOSE_SEC = 0.25;
     /** The integral only runs within this many degrees of the target, and its power is at most PID_I_MAX_POWER. */
     public static double PID_I_ZONE_DEG = 6.0, PID_I_MAX_POWER = 0.12;
     /** The battery voltage the feed-forward values were measured at; the feed-forward is scaled by this over the voltage given to {@link #setBatteryVolts}. */
@@ -254,11 +263,11 @@ public class Pusher {
     private long pidLastNs = 0L;
     private double pidPrevTicks = 0.0, pidVelMeasTicks = 0.0, pidBoost = 0.0;
     private boolean pidHolding = false;   // the active hold is holding the target of a position move (PID_HOLD_AFTER)
-    private boolean pidArrived = false, pidInTol = false;
-    private final ElapsedTime pidArrivedClock = new ElapsedTime(), pidTolClock = new ElapsedTime();
+    private boolean pidArrived = false, pidInTol = false, pidInClose = false;
+    private final ElapsedTime pidArrivedClock = new ElapsedTime(), pidTolClock = new ElapsedTime(), pidCloseClock = new ElapsedTime();
     private double batteryVolts = 12.0;
     private double pidLastFinalErrDeg = Double.NaN, pidLastOvershootDeg = Double.NaN, pidLastSeconds = Double.NaN;
-    private boolean pidLastTimedOut = false;
+    private boolean pidLastTimedOut = false, pidLastEndedClose = false;
     private boolean lockSeek = false;   // the SEEK in progress is the lock (startLock): the only seek the jam resolution backs off
     private boolean gaveUp = false;   // the last move timed out (MOVE_TIMEOUT_S): the arm stays where it is until the next move is commanded
     private String faultReason = "";
@@ -579,6 +588,7 @@ public class Pusher {
         pidPeakOvershootDeg = 0.0;
         pidArrived = false;
         pidInTol = false;
+        pidInClose = false;
         pidLastNs = System.nanoTime();
         pidPrevTicks = getUnwrappedTicks();
         pidVelMeasTicks = getVelocityTicksPerSec();
@@ -608,9 +618,14 @@ public class Pusher {
         return pidLastSeconds;
     }
 
-    /** True when the last position move ended on PID_SETTLE_TIMEOUT_S (it never held the tolerance) rather than by settling. */
+    /** True when the last position move ended on PID_SETTLE_TIMEOUT_S (it never held the tolerance and never stayed close) rather than by settling or ending close. */
     public boolean getPidLastTimedOut() {
         return pidLastTimedOut;
+    }
+
+    /** True when the last position move ended CLOSE (PID_CLOSE_TOL_DEG for PID_CLOSE_SEC) without holding its tolerance. */
+    public boolean getPidLastEndedClose() {
+        return pidLastEndedClose;
     }
 
     /** The profile's position in degrees past the nearest-HOLD zero (unwrapped), while a position move runs (for the log); NaN otherwise. */
@@ -1076,14 +1091,21 @@ public class Pusher {
         if (inTol && !pidInTol) pidTolClock.reset();
         pidInTol = inTol;
         boolean settled = inTol && pidTolClock.seconds() >= PID_SETTLE_SEC;
+        double closeTolDeg = Math.max(moveTolDeg, PID_CLOSE_TOL_DEG);
+        boolean inClose = arrived && PID_CLOSE_SEC > 0.0 && Math.abs(finalErrDeg) <= closeTolDeg;   // near the target, at any speed (see PID_CLOSE_TOL_DEG)
+        if (inClose && !pidInClose) pidCloseClock.reset();
+        pidInClose = inClose;
+        boolean close = inClose && pidCloseClock.seconds() >= PID_CLOSE_SEC;
         boolean timedOut = arrived && pidArrivedClock.seconds() >= PID_SETTLE_TIMEOUT_S;
-        if (settled || timedOut) {
+        if (settled || close || timedOut) {
             pidLastFinalErrDeg = moveDir * finalErrDeg;
             pidLastOvershootDeg = pidPeakOvershootDeg;
             pidLastSeconds = moveTimer.seconds();
-            pidLastTimedOut = !settled;
+            pidLastTimedOut = !settled && !close;
+            pidLastEndedClose = !settled && close;
             lastResult = String.format(java.util.Locale.US, "PID move %s after %.2f s: %.1f deg to go (+ = short), peak overshoot %.1f deg, travelled %.0f deg",
-                    settled ? "settled" : "TIMED OUT (never held the tolerance)", pidLastSeconds, pidLastFinalErrDeg, pidLastOvershootDeg, Math.abs(unwrapped - moveStartTicks) / ticksPerDeg);
+                    settled ? "settled" : close ? String.format(java.util.Locale.US, "ended CLOSE (within %.1f deg for %.2f s, the tolerance not held)", closeTolDeg, PID_CLOSE_SEC) : "TIMED OUT (never held the tolerance)",
+                    pidLastSeconds, pidLastFinalErrDeg, pidLastOvershootDeg, Math.abs(unwrapped - moveStartTicks) / ticksPerDeg);
             lastSettle = lastResult;
             double endTarget = targetTicks;
             stopHere();
