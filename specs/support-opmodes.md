@@ -2,25 +2,26 @@
 
 Opmodes that are not run in matches: checks, tuners, studies and build aids. Each exists to produce a number, a table or a verdict that goes back into the code or into [robot_design/](../robot_design/README.md). They are specified by purpose, procedure and output, not control by control.
 
-**Visibility.** An opmode can be hidden from the Driver Station list without removing its code. Hidden opmodes are brought back by removing one marker line and reinstalling. The list is kept short for competition.
+**Visibility.** An opmode can be hidden from the Driver Station list without removing its code. Hidden opmodes are brought back by removing one marker line and reinstalling. The list is kept short for competition. Since 2026-12-07 (the user) the support opmodes shown are Pit Check, Launch Grid Tuner, Mixed Salvo Test, Pollen Camera Calibration and Track Sensor Position Study; the study opmodes and the component checks were hidden that day.
 
 | Opmode | Group | Shown | Log kind |
 |---|---|---|---|
 | Pit Check (robot on blocks) | Bring-up | yes | pitcheck |
 | Launch Tuner | Bring-up | hidden | bringup |
 | Launch Grid Tuner | Bring-up | yes (again from 2026-12-04, for the retune after the launch angle changed) | bringup |
-| Intake Count Study (the CS Pass Study, renamed 2026-12-03) | Bring-up | yes | bringup |
+| Intake Count Study (the CS Pass Study, renamed 2026-12-03) | Bring-up | hidden (2026-12-07) | bringup |
 | Flywheel Step Study | Bring-up | hidden | bringup |
 | Color Sensor Study | Bring-up | hidden | bringup |
 | Color Sensors Test (CS1-CS4) | Bring-up | hidden | none (device log) |
 | Pusher Calibration Test | Bring-up | hidden for now (2026-11-21) | bringup |
-| Ramp Test | Bring-up | yes | bringup |
-| Flywheel Position Test (restored 2026-12-04) | Bring-up | yes | bringup |
-| Launch Trim (2026-12-05) | Bring-up | yes | bringup |
-| Mixed Launch Study (restored 2026-12-04) | Bring-up | yes | bringup |
+| Ramp Test | Bring-up | hidden (2026-12-07) | bringup |
+| Flywheel Position Test (restored 2026-12-04) | Bring-up | hidden (2026-12-07) | bringup |
+| Launch Trim (2026-12-05) | Bring-up | hidden (2026-12-07, its job is done) | bringup |
+| Mixed Launch Study (restored 2026-12-04) | Bring-up | hidden (2026-12-07) | bringup |
 | Mixed Salvo Test (2026-12-05) | Bring-up | yes | bringup |
-| Pusher Index Test (restored 2026-12-04) | Bring-up | yes | bringup |
-| Pusher Open Loop Study (2026-12-05; ran four times that evening, from 22:20; since the same day also constant-power sweeps and a start-angle zone pass, each with the feed wheel off and on, to find the friction zones: the ramp and the feed wheel) | Bring-up | yes | bringup |
+| Shot Consistency Test (2026-12-05; section 7) | Bring-up | hidden (2026-12-07) | bringup |
+| Pusher Index Test (restored 2026-12-04) | Bring-up | hidden (2026-12-07) | bringup |
+| Pusher Open Loop Study (2026-12-05; ran four times that evening, from 22:20; since the same day also constant-power sweeps and a start-angle zone pass, each with the feed wheel off and on, to find the friction zones: the ramp and the feed wheel) | Bring-up | hidden (2026-12-07) | bringup |
 | Pollen Camera Calibration (a prototype, 2026-12-03) | Bring-up | yes | bringup |
 | Track Sensor Position Study (2026-12-07, built, not run) | Bring-up | yes | bringup |
 | Launcher Offset Finder | Bring-up | hidden | bringup |

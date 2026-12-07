@@ -141,7 +141,7 @@ public class AutonSolo extends LinearOpMode {
      */
     public static boolean GARDEN_ONE_LEG = true;
     /**
-     * THE SQUARING AFTER THE GARDEN, OFF (2026-11-19, user: get rid of it). It was the approach to (-61.2, 58.5) at heading 90 and the two wall pushes (side wall about 0.5 s, front wall about 0.5 s): about 1.2 s
+     * THE SQUARING AFTER THE GARDEN: ON again since 2026-11-20 with the limit GARDEN_SQUARING_MAX_SEC (it was OFF for one day, 2026-11-19, user: get rid of it; what follows is that day's reasoning). It was the approach to (-61.2, 58.5) at heading 90 and the two wall pushes (side wall about 0.5 s, front wall about 0.5 s): about 1.2 s
      * (0.14 + 1.02 in the 22:34 run). It never reseeded the pose, so what is lost is the robot standing flush for the helper leg, and the time the intake kept running at the wall: the 4th pollen came in
      * about 0.7 s into the squaring in that run, so the stragglers now come in during the helper leg, which keeps the intake ON. True: the squaring as before.
      */

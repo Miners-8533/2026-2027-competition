@@ -150,12 +150,12 @@ public class Mechanisms {
     public static double HEALTH_LOG_SEC = 1.0;
     /**
      * PUSHER LOCK (2026-11-04, changed 2026-11-05): while the opmode REQUESTS it ({@link #setPusherLockWanted}: the TeleOp asks during a target lock or a Hive Dash, never because of a count or
-     * FULL, and whatever the count says, even 0) and the arm is at HOLD, move the arm Pusher.LAUNCH_READY_DEG (156, a first guess: right behind the stack at the feed ramp; 90 until 2026-11-19) forward so the pollen cannot roll back out; the element count
+     * FULL, and whatever the count says, even 0) and the arm is at HOLD, move the arm Pusher.LAUNCH_READY_DEG (141; 156 as a first guess on 2026-11-19, moved back 15 deg the same day; 90 until 2026-11-19: right behind the stack at the feed ramp) forward so the pollen cannot roll back out; the element count
      * is frozen and the intake is OFF while locked (it used to run OUT). A launch goes from the lock (400 less the ready angle), a reject unlocks first, and the operator forcing the intake IN (right trigger) unlocks it.
      * When the request has ended for LOCK_RELEASE_DELAY_SEC the arm goes back to HOLD. The autos never request it. False turns the whole lock off.
      */
     /** FALSE since 2026-11-06 (user): the intake is always IN now, so the arm must not lock across the entrance; the lock stays off until the element sensors are more reliable. True brings it back. */
-    public static boolean PUSHER_LOCK_ENABLED = true;   // TRUE again 2026-11-19 (user): the lock now parks the arm at the LAUNCH-READY position (Pusher.LAUNCH_READY_DEG, 156), right behind the stack at the feed ramp; first run on the robot to come
+    public static boolean PUSHER_LOCK_ENABLED = true;   // TRUE again 2026-11-19 (user): the lock now parks the arm at the LAUNCH-READY position (Pusher.LAUNCH_READY_DEG, 141), right behind the stack at the feed ramp; it ran in the autos at the Novi Qualifier, and the TeleOp does not ask for it since 2026-11-21 (TeleOpCompetition.LAUNCH_READY_IN_TELEOP false)
     /**
      * AUTOS (2026-11-05, user): the flower gather keeps the intake running IN, whatever the count says, from the ram until the flower salvo is done ({@link #forceIntakeIn}), so pollen still
      * coming off the ramp keep coming in while the robot backs off, turns and aims. False: the old behavior (the intake is requested at the ram and the automatic stop at 4 can end it).

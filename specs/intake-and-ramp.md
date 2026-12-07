@@ -48,6 +48,6 @@ Hardware: [robot_design/mechanisms.md](../robot_design/mechanisms.md).
 |---|---|
 | Travel time | 0.8 s |
 | Clear distance | 24 in (a placeholder; the real ramp reach was never measured) |
-| Flower centers used by the check | (-68.6, -24.0), (-24.0, 68.6), (24.0, -68.6), (68.6, 24.0) |
+| Flower centers used by the check | (-68.45, -23.4), (-23.4, 68.45), (23.4, -68.45), (68.45, 23.4): the route planner's values since 2026-11-17 ([field.md](field.md); the manual's figures, 68.6 and 24.0, before) |
 
 These flower centers were read from the manual's figures and differ by a fraction of an inch from the CAD values the route planner uses ([field.md](field.md)).

@@ -291,10 +291,10 @@ These exist in the coordinator but no control reaches them in the competition op
 | Arm near CS4: behind HOLD / ahead of HOLD | 70 deg / 70 deg |
 | Entry capacity | 4 |
 | Held count an auto starts with | 4 |
-| Count by entries (full, the Full warning, the intake stop, the tally) | on |
+| Count by entries (full, the Full warning, the intake stop, the tally) | off since 2026-12-06: these come from the slot count (on from 2026-11-17 to 2026-12-06) |
 | FULL: intake runs on / reverses | 0.1 s / 0.1 s |
 | Lock: release delay / maximum tries | 0.5 s / 2 |
-| Lock for a target lock or dash | off |
+| Lock for a target lock or dash (`PUSHER_LOCK_ENABLED`) | on since 2026-11-19, as the launch-ready position; the autos ask for it, the TeleOp does not since 2026-11-21 (`LAUNCH_READY_IN_TELEOP` false, section 7) |
 | Fifth watch (variant, off): arm after / dwell / clear | 0.5 s / 8 counts for 0.3 s / 3 counts for 0.3 s |
 | Fifth watch: minimum out / give up / retry after | 0.6 s / 3 s / 2 s |
 | Manual setpoint (unused) | 1350 ticks/s |
@@ -317,7 +317,7 @@ Not in the code. See "As built and target" in the [README](README.md).
 
 ### 16.1 The weakness
 
-One class holds every rule of this page, about 1,700 lines, with live rules, switched-off variants and unreachable features side by side. None of it can be exercised without the robot, unlike the dashes and the counting rule, so every change to a rule is first tested in a practice session.
+One class holds every rule of this page, about 1,700 lines on 2026-11-17 and about 2,760 on 2026-12-07, with live rules, switched-off variants and unreachable features side by side. None of it can be exercised without the robot, unlike the dashes and the counting rule, so every change to a rule is first tested in a practice session.
 
 ### 16.2 Requirement
 
@@ -384,7 +384,7 @@ The coordinator itself keeps five jobs: build the actuators that exist; read the
 | Peak counting ([element-counting.md](element-counting.md)) | edge counting has run in a match |
 | The fifth-element watch | the FULL sequence with the intake OUT has run in a match |
 | The non-always-on intake rules | no opmode uses them; today some support opmodes do |
-| Lock for a target lock or a dash | **kept for now** (team decision, 2026-11-17). It was built and never run, and the always-on intake works against it; it stays switched off and is carried into the lock part of section 16.3 until the team decides otherwise |
+| Lock for a target lock or a dash | **kept for now** (team decision, 2026-11-17). It was built and never run, and the always-on intake works against it; it stays switched off and is carried into the lock part of section 16.3 until the team decides otherwise. As built since then: switched on again on 2026-11-19 as the launch-ready position, run in the autos at the Novi Qualifier, and not asked for by the TeleOp since 2026-11-21 (section 7) |
 
 ### 16.5 Waits on
 

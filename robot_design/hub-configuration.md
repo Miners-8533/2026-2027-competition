@@ -80,7 +80,7 @@ All five color sensors have the same address, so each must be alone on its bus. 
 | `intake`, `fly_motor_enc`, `gate` | that mechanism is silently left out; everything else runs |
 | `depolLeft`, `depolRight` | the ramp is left out unless both are present |
 | `CS1` to `CS4` | the element counter is left out unless all four are present (CS2 was not needed from 2026-11-18 to 2026-12-05, while it was on the feed ramp; it is needed again) |
-| `CS5` | no entry count: the robot never declares itself full and the screen shows `? HELD`. (CS5 was off in the code from 2026-11-20 to 2026-12-03; since then `EntryCounter.CS5_PRESENT` is true and the count is by color, so a robot without CS5 configured runs with this row's effects again) |
+| `CS5` | no entry count: the robot never declares itself full and the screen shows `? HELD`. (This row applies only while `EntryCounter.CS5_PRESENT` is true. It is false since 2026-12-06: the count comes from the track sensors CS1 to CS4 and a missing CS5 changes nothing. CS5 was also off in the code from 2026-11-20 to 2026-12-03, and on, with the count by color, from 2026-12-03 to 2026-12-06) |
 | `beamBreak` | no beam-break count: nothing else depends on it (it is read, counted and logged only; added 2026-12-03). A robot configured under another name (the first Intake Count Study run, 2026-12-03, ran with the device not configured under this name) runs without it and the log says `BEAM BREAK not in the hub configuration` |
 | `feedWheel` | no feed wheel: the robot runs without it (a prototype driven only by the Intake Count Study, added 2026-12-04; `FeedWheel.DEVICE_NAME`, switch `FeedWheel.FEED_WHEEL_PRESENT`) |
 | `fly_pos` | the flywheel position is not commanded |

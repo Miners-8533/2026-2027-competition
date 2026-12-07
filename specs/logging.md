@@ -161,7 +161,7 @@ Team vocabulary is fixed: logs say launch, launcher, pusher and ramp. Logs from 
 
 The list of classes is maintained by hand, and a PC tool reports any tunable class missing from it.
 
-**Known gap.** The list holds the classes of the match code and Drive Acceptance. It does not include the tunable values of the other support opmodes (the studies, Pit Check, Drive Characterization, the Launch Tuner and the others). Until 2026-11-17 it also missed the entry counter, the flywheel position servo and the drive wheel check.
+**Known gap.** The list holds the classes of the match code, Drive Acceptance and, from 2026-12-07, Drive Characterization with the drive tests' settings. It does not include the tunable values of the other support opmodes (the studies, Pit Check, the Launch Tuner and the others). Until 2026-11-17 it also missed the entry counter, the flywheel position servo and the drive wheel check. Until 2026-12-07 it missed the beam break, the feed wheel, the load keeper, the load tracker, the mixed salvo and the smooth path follower, so the logs from their first builds (2026-11-17 for the smooth paths, 2026-12-03 to 12-06 for the others) to that day do not hold their values (added 2026-12-07; built, not run on the robot).
 
 ### 2.1 Target T8: the dump finds its own classes
 

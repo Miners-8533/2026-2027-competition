@@ -6,7 +6,7 @@ Building blocks: [motion.md](motion.md), [mechanisms.md](mechanisms.md), [aiming
 
 | Program | Start wall | Shown on the Driver Station | Intended use |
 |---|---|---|---|
-| Auton - Solo | rear | yes | the partner only parks; since 2026-11-19 the preload takes only its flywheel speed from the 2-D launch grid (`PRELOAD_GRID_SPEED`: 1394 ticks/s at the start wall, extrapolated, against the map's 1350; the position and the aim are unchanged); every salvo runs from the LAUNCH-READY pusher position (`Mechanisms.requestLaunchReady`, requested on the last leg to each launch spot, forward only to the launch-ready angle, 141 deg, dropped when the salvo starts); the launch-spot legs end within 3 in and 12 deg (the grid's speed and aim are looked up at the pose the robot is really at; not run); since 2026-11-19 there is no squaring after the garden since 2026-11-19 (`GARDEN_SQUARING` false); the audience launch spot, one for all three salvos, is blue (56, 36) / red (-56, -36) (8 in toward the flower wall from (48, 36), 2026-11-19; a first move to (44, 36) went the wrong way for red) with the 2-D launch grid's speed and aim; also from 2026-11-19 (user) the garden in one leg from the start to the end of the angled pickup (last 12.5 in at 0.5 power) and a THIRD garden salvo of the wall flower's pollen into the same cell from that same spot (56, 36), then the park is tried even if time runs out (not run since) |
+| Auton - Solo | rear | yes | the partner only parks; since 2026-11-19 the preload takes only its flywheel speed from the 2-D launch grid (`PRELOAD_GRID_SPEED`: 1394 ticks/s at the start wall, extrapolated, against the map's 1350; the position and the aim are unchanged); every salvo runs from the LAUNCH-READY pusher position (`Mechanisms.requestLaunchReady`, requested on the last leg to each launch spot, forward only to the launch-ready angle, 141 deg, dropped when the salvo starts); the launch-spot legs end within 3 in and 12 deg (the grid's speed and aim are looked up at the pose the robot is really at; not run); the squaring after the garden, taken out on 2026-11-19, is back since 2026-11-20 with a limit of 0.8 s for the two walls together (`GARDEN_SQUARING` true, `GARDEN_SQUARING_MAX_SEC`; 0.84 s in a Solo auto at the Novi Qualifier, 2026-11-21); the audience launch spot, one for all three salvos, is blue (56, 36) / red (-56, -36) (8 in toward the flower wall from (48, 36), 2026-11-19; a first move to (44, 36) went the wrong way for red) with the 2-D launch grid's speed and aim; also from 2026-11-19 (user) the garden in one leg from the start to the end of the angled pickup (last 12.5 in at 0.5 power) and a THIRD garden salvo of the wall flower's pollen into the same cell from that same spot (56, 36), then the park is tried even if time runs out (not run since) |
 | Auton - Boomerang | rear | yes | (2026-11-21; ran in five playoff matches at the Novi Qualifier with the last salvo from blue (-55.6, 26.2): it finished and parked every time, in 26.9 to 28.5 s) Solo up to the Blue Wall flower's back-out; then the last salvo into the first (preload's) cell from blue (-57.6, 26.2) (its own spot from the evening of 2026-11-21, 2 in nearer the wall than the Triple Tip's (-55.6, 26.2); not run) instead of into the second cell from (56, 36), and the park through (-20, 44) (section 3) |
 | Auton - Triple Tip | rear | yes | (2026-11-20, built, not run) Solo up to the first flower gather, the partner launches with our garden salvo; then around the outside of the hive to the first cell's side, two salvos into the first cell from blue (-55.6, 26.2) with the alliance-wall flower between them, and the park through (-20, 44) |
 | Auton - Blaser's Gambit | audience | yes | (2026-11-21; run three times that day outside a match, none finished its actions) a triple tip from the audience wall: the preload after a 7 s wait and the audience flower into the audience cell, the Blue Wall flower and the garden into the rear cell from the Triple Tip's launch spot; the salvos come before the park, which is tried last |
@@ -64,7 +64,7 @@ All are *drive to pose* with different options.
 |---|---|---|---|
 | Ordinary | the leg power | 1 in, 2 deg, after 0.2 s | from distance |
 | Pass-through | the leg power | 3 in, 10 deg, at once | from distance |
-| Launch spot | the leg power | 2.5 in, 6 deg | from distance |
+| Launch spot | the leg power | 3 in, 12 deg (Solo from 2026-11-19, the duo programs from 2026-11-20; 2.5 in, 6 deg before) | from distance |
 | Cross-field | the cross power | as pass-through or launch spot | from distance |
 | Slow (garden pickup) | 0.35 | 3 in, 10 deg | from distance at a slow speed |
 | Back-out | the leg power | 1.5 in (2.5 in at a wall flower), 10 deg | from distance |
@@ -97,6 +97,8 @@ Aim at the cell (with the launch's aim trim), then launch one salvo and wait for
 3. **Square approach:** turn to heading 90 deg, 3 in off the rear wall.
 4. **Square on the wall:** the side wall, then the front wall ([motion.md](motion.md)).
 
+**In one leg.** Solo, with Boomerang and Triple Tip which are built on it (since 2026-11-19, `GARDEN_ONE_LEG`), and Garden Side and Blaser's Gambit (since 2026-11-21) run steps 1 and 2 as a single leg to the end of the pickup, (-59.8, 58.5) at 105 deg, the last 12.5 in at power 0.5, and limit the squaring to 0.8 s for the two walls together. Daryl, and the hidden Cybugs and Primary, run the four steps as listed, without the 0.8 s limit.
+
 ### 2.4 Flower gather
 
 1. Deploy the ramp on the way.
@@ -125,10 +127,10 @@ Full power to the park pose, facing the Blue Wall, then make sure the ramp is st
 
 | Corner | Pose |
 |---|---|
-| Hive side | (26, 53.1, 90 deg); Auton - Solo parks at (22, 55.1, 90 deg) since 2026-11-20 (4 in nearer the center in x, 2 in farther in y, the user) |
-| Audience side | (40, 53.1, 90 deg) |
+| Hive side | (22, 55.1) in every shown program that parks there, since 2026-11-20 (4 in nearer the center in x, 2 in farther in y, the user). Solo arrives from the audience side and parks at 90 deg. Daryl, Boomerang, Triple Tip, Garden Side and Blaser's Gambit (2026-11-21) arrive from the rear side through the via point (-20, 44) and park at heading 30 deg. The hidden Cybugs and Primary keep (26, 53.1, 90 deg) |
+| Audience side | (40, 55.1, 90 deg) since 2026-11-21 (Flower Side; y was 53.1) |
 
-The robot's front edge ends 8 in from the wall and about 4 in inside the loading zone.
+At y 55.1 the robot's front edge ends 6 in from the wall and about 6 in inside the loading zone (8 in and about 4 in at the older y 53.1).
 
 ### 2.7 Route points
 
@@ -136,8 +138,8 @@ The robot's front edge ends 8 in from the wall and about 4 in inside the loading
 |---|---|
 | East helper (36, 40) | around the outside of the hive on the audience side |
 | West helper (-36, 40) | the same on the rear side |
-| Audience launch spot (50, 26.3) | launches at the audience cell; on the line of the audience flower, 31.6 in from the cell |
-| Rear launch spot (-50, 26.3) | its mirror, for the rear cell |
+| Audience launch spot (50, 26.3) | launches at the audience cell; on the line of the audience flower, 31.6 in from the cell. Only the hidden Cybugs and Primary still use it: the shown programs launch at the audience cell from the grid spot (56, 36) (Solo from 2026-11-19, Daryl from 2026-11-20) |
+| Rear launch spot (-50, 26.3) | its mirror, for the rear cell. Only the hidden Primary still uses it: the shown programs launch at the rear cell from (-55.6, 26.2), Boomerang from (-57.6, 26.2) |
 | Rear spot at the start wall (-61.5, 15.25) | launches at the rear cell from beside the start |
 | Audience spot at the wall (61.5, 7.5) | launches at the audience cell from the audience-wall start |
 
@@ -157,15 +159,16 @@ Start: rear wall, (-63.4, 16.0, 0 deg). Cells: rear, then audience.
 
 1. Launch the preload at the **rear** cell.
 2. Garden pickup.
-3. Set the target to the **audience** cell. Cross-field to the east helper, then to the audience launch spot.
-4. Launch the garden pollen (trim -2.5 deg).
+3. Set the target to the **audience** cell. Cross-field to the east helper, then to the audience launch spot, blue (56, 36) since 2026-11-19 (one spot for all three audience-cell salvos), the pusher going to launch-ready on the last leg.
+4. Launch the garden pollen with the 2-D grid's speed and aim, looked up at the pose the robot is really at (trim 0 since 2026-11-19; -2.5 deg with the formula aim before).
 5. Audience-wall flower gather; jostle deadline 23 s.
 6. Back out, then to the audience launch spot, the ramp stowing during the turn.
-7. Launch the flower pollen (trim -2.5 deg).
-8. **Final gather:** deploy the ramp, cross to the east helper, gather the Blue Wall flower with jostle deadline 26.5 s, back out, stow.
-9. Park in the hive-side corner. The pollen from the final gather stay in the robot for the TeleOp.
+7. Launch the flower pollen the same way (trim 0).
+8. **Final gather:** deploy the ramp, cross to the east helper, gather the Blue Wall flower with jostle deadline 24.0 s (26.5 s when the third salvo is switched off), back out, stow.
+9. **Third salvo (since 2026-11-19, `THIRD_SALVO_ENABLED`):** back to the same launch spot, the pusher going to launch-ready, and launch the Blue Wall flower's pollen at the **audience** cell.
+10. Park in the hive-side corner, (22, 55.1, 90 deg). The park is tried even when little time is left; the auto ends at 30 s. With the third salvo switched off the robot parks straight after the final gather and its pollen stay in the robot for the TeleOp.
 
-Nominal duration about 29 s. A switch can replace steps 8 and 9 with a plain park at (51.1, 54.0, 180 deg).
+In its six matches at the Novi Qualifier it finished three times, in 27.6 to 29.1 s, and was cut off by the 30 s three times (section 9). A switch (`FINAL_FLOWER_ENABLED` false) replaces steps 8 to 10 with a plain park at (51.1, 54.0, 180 deg).
 
 **Auton - Boomerang** (2026-11-21, the user: Solo, but the last salvo into the other hive cell, then park; ran in five playoff matches at the Novi Qualifier) is the Solo program up to and including the Blue Wall flower's back-out at (-26.3, 46.3) (`AutonBoomerang extends AutonSolo`, the hook `lastSalvoIntoFirstCell()`; every number is the Solo's). Then, where the Solo drives 81 in back to (56, 36) for a third salvo into the audience cell:
 
@@ -257,28 +260,30 @@ With the garden it ran past 30 s and lost its park, hence the skip.
 |---|---|
 | Rear-wall start y / audience-wall start y | 16.0 / 7.5 in |
 | Garden: pre-position / end / heading | (-59.8, 46.0) / (-59.8, 58.5) / 105 deg |
-| Garden pickup power limit | 0.35 |
+| Garden pickup power limit (the two-leg form) | 0.35 |
+| Garden in one leg: slow zone / power / squaring limit | 12.5 in / 0.5 / 0.8 s |
 | Square gap from the wall | 3.0 in |
 | Flower ram: power / beyond the flower / time | 0.6 / 12 in / 0.6 s |
 | Flower back-out | 9 in |
 | Ramp stows after turning | 45 deg |
 | Jostle time limit: Solo / duo programs | 9 s / 12 s |
 | Park: power / tolerance / time cap | 1.0 / 2.5 in, 5 deg / 3.0 s |
-| Solo: jostle deadline / final jostle deadline | 23.0 s / 26.5 s |
-| Solo: garden and flower aim trims | -2.5 deg / -2.5 deg |
+| Solo: jostle deadline / final jostle deadline with the third salvo / without it | 23.0 s / 24.0 s / 26.5 s |
+| Solo: garden, flower and third-salvo aim trims | 0 / 0 / 0 deg (with the grid's aim since 2026-11-19; -2.5 deg with the formula aim before) |
 | Daryl: wall jostle deadline | 19.0 s |
 | Blaser's Gambit: first launch not before / audience jostle deadline / wall jostle deadline | 7.0 s / 16.0 s / 24.0 s |
 | Blaser's Gambit: long-leg power / squaring limit | 1.0 / 0.8 s |
 | Daryl: last salvo not before (from 2026-11-21) | 23.8 s |
 | Daryl: rear launch spot / park via point / park heading (from 2026-11-21) | (-55.6, 26.2) / (-20, 44) / 30 deg |
-| Daryl, Cybugs and Primary: audience-cell trims | -2.5 deg |
+| Daryl: every aim trim | 0 deg (the grid's aim since 2026-11-20) |
+| Cybugs and Primary (both hidden): audience-cell trims | -2.5 deg |
 | Cybugs: wait before the last salvo / rear trim | 1.0 s / 0 deg |
 | Garden Side: second launch not before / last launch not before / jostle deadline | 19.3 s / 24.8 s / 20.0 s |
 | Flower Side: first launch not before / jostle deadline | 9.0 s / 18.0 s |
 | Primary: wall jostle / audience jostle deadlines | 12.0 s / 21.0 s |
 | Primary: garden latest start / audience flower latest start | 18.0 s / never skipped |
 
-The -2.5 deg trims are the net of two older allowances at the far cell from (50, 26.3): a -8.0 deg trim, added because launches kept landing left, and the far-cell extra, which turned the robot about 5.5 deg the other way at that spot. Both are symptoms of the odometry drift described in [robot_design/chassis.md](../robot_design/chassis.md). The aim is the same as before at the spot itself (checked with the robot's own aiming code: 0.01 deg), and up to about half a degree different when a leg ends 2.5 in nearer to or further from the cell, because the extra's angle depended on the distance. Built 2026-11-17, not run on the robot.
+The -2.5 deg trims, left only in the hidden Cybugs and Primary, are the net of two older allowances at the far cell from (50, 26.3): a -8.0 deg trim, added because launches kept landing left, and the far-cell extra, which turned the robot about 5.5 deg the other way at that spot. Both are symptoms of the odometry drift described in [robot_design/chassis.md](../robot_design/chassis.md). The aim is the same as before at the spot itself (checked with the robot's own aiming code: 0.01 deg), and up to about half a degree different when a leg ends 2.5 in nearer to or further from the cell, because the extra's angle depended on the distance. Built 2026-11-17, not run on the robot.
 
 ## 9. Status
 

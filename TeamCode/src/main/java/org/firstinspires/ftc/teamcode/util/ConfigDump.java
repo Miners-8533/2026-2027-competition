@@ -2,6 +2,7 @@ package org.firstinspires.ftc.teamcode.util;
 
 import org.firstinspires.ftc.teamcode.drive.AutoLaunch;
 import org.firstinspires.ftc.teamcode.drive.DriveHealth;
+import org.firstinspires.ftc.teamcode.drive.DriveTestRoutine;
 import org.firstinspires.ftc.teamcode.drive.FieldGeometry;
 import org.firstinspires.ftc.teamcode.drive.GridDash;
 import org.firstinspires.ftc.teamcode.drive.GridFollower;
@@ -10,6 +11,7 @@ import org.firstinspires.ftc.teamcode.drive.HoldPosition;
 import org.firstinspires.ftc.teamcode.drive.MecanumDrive;
 import org.firstinspires.ftc.teamcode.drive.ParkDash;
 import org.firstinspires.ftc.teamcode.drive.PinpointLocalizer;
+import org.firstinspires.ftc.teamcode.drive.SmoothFollower;
 import org.firstinspires.ftc.teamcode.drive.TargetLock;
 import org.firstinspires.ftc.teamcode.motion.AimAtCell;
 import org.firstinspires.ftc.teamcode.motion.DriveToPose;
@@ -20,12 +22,18 @@ import org.firstinspires.ftc.teamcode.opmodes.DuoAutos;
 import org.firstinspires.ftc.teamcode.opmodes.TeleOpCompetition;
 import org.firstinspires.ftc.teamcode.opmodes.bringup.PollenCameraCalibration;
 import org.firstinspires.ftc.teamcode.opmodes.tuning.DriveAcceptance;
+import org.firstinspires.ftc.teamcode.opmodes.tuning.DriveCharacterization;
+import org.firstinspires.ftc.teamcode.subsystems.BeamBreak;
 import org.firstinspires.ftc.teamcode.subsystems.ElementCounter;
 import org.firstinspires.ftc.teamcode.subsystems.EntryCounter;
+import org.firstinspires.ftc.teamcode.subsystems.FeedWheel;
 import org.firstinspires.ftc.teamcode.subsystems.Flywheel;
 import org.firstinspires.ftc.teamcode.subsystems.FlywheelPosition;
 import org.firstinspires.ftc.teamcode.subsystems.Intake;
+import org.firstinspires.ftc.teamcode.subsystems.LoadKeeper;
+import org.firstinspires.ftc.teamcode.subsystems.LoadTracker;
 import org.firstinspires.ftc.teamcode.subsystems.Mechanisms;
+import org.firstinspires.ftc.teamcode.subsystems.MixedSalvo;
 import org.firstinspires.ftc.teamcode.subsystems.FloorMapper;
 import org.firstinspires.ftc.teamcode.subsystems.PollenCamera;
 import org.firstinspires.ftc.teamcode.subsystems.Pusher;
@@ -43,15 +51,15 @@ import java.util.Map;
  * a log does not say which trim, speed or tolerance was in force. One {@code CONFIG <class> name=value, ...} event per class, then {@code CONFIG CHANGED} lines for every value
  * that differs from the previous run in this app process (the edits made between the two runs). tools/logs/config_changes.py reads them across runs.
  *
- * The class list is written by hand: add a new {@code @Config} class here (tools/logs/check_config_list.py lists the ones that are missing). Bring-up, verify and auto-build opmodes are left out, except Drive Acceptance, whose limits are what its verdicts are judged against. (2026-11-17: DriveHealth, EntryCounter and FlywheelPosition had been missing.)
+ * The class list is written by hand: add a new {@code @Config} class here (tools/logs/check_config_list.py lists the ones that are missing). Bring-up, verify and auto-build opmodes are left out; the drive tuning's Drive Acceptance and Drive Characterization (with DriveTestRoutine) are in (Drive Acceptance's limits are what its verdicts are judged against). (2026-11-17: DriveHealth, EntryCounter and FlywheelPosition had been missing. 2026-12-07: BeamBreak, FeedWheel, LoadKeeper, LoadTracker, MixedSalvo, SmoothFollower, DriveCharacterization and DriveTestRoutine had been missing.)
  */
 public final class ConfigDump {
 
     private static final Class<?>[] CLASSES = {
-            AutoLaunch.class, DriveHealth.class, FieldGeometry.class, GridDash.class, GridFollower.class, HiveDash.class, HoldPosition.class, ParkDash.class, MecanumDrive.class, PinpointLocalizer.class, TargetLock.class,
+            AutoLaunch.class, DriveHealth.class, DriveTestRoutine.class, FieldGeometry.class, GridDash.class, GridFollower.class, HiveDash.class, HoldPosition.class, ParkDash.class, MecanumDrive.class, PinpointLocalizer.class, SmoothFollower.class, TargetLock.class,
             AimAtCell.class, DriveToPose.class, Jostle.class, SquareOnWall.class,
-            AutonSolo.class, DuoAutos.class, TeleOpCompetition.class, DriveAcceptance.class,
-            ElementCounter.class, EntryCounter.class, FloorMapper.class, Flywheel.class, FlywheelPosition.class, Intake.class, Mechanisms.class, PollenCamera.class, Pusher.class, PusherCheck.class, Ramp.class,
+            AutonSolo.class, DuoAutos.class, TeleOpCompetition.class, DriveAcceptance.class, DriveCharacterization.class,
+            BeamBreak.class, ElementCounter.class, EntryCounter.class, FeedWheel.class, FloorMapper.class, Flywheel.class, FlywheelPosition.class, Intake.class, LoadKeeper.class, LoadTracker.class, Mechanisms.class, MixedSalvo.class, PollenCamera.class, Pusher.class, PusherCheck.class, Ramp.class,
             PollenCameraCalibration.class,
             LoopProfiler.class};
 
