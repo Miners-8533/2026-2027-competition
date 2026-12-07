@@ -519,6 +519,27 @@ public class ElementCounter {
         return lastShares[i][channel];
     }
 
+    /** True while sensor i's presence test says something is there (before the kind, and before the rules that read an OTHER as empty). */
+    public boolean isPresent(int i) {
+        return present[i];
+    }
+
+    /** True when a sensor reads OTHER, or is present but shown as empty (an OTHER with the empty track's colour): the cases the TRACK RAW log line follows. */
+    public boolean hasUnclearReading() {
+        for (int i = 0; i < N; i++) if (slot[i] == Slot.OTHER || (present[i] && slot[i] == Slot.EMPTY)) return true;
+        return false;
+    }
+
+    /** One text with every sensor's latest reading, for the log: its letter, colour shift, alpha, distance, shares, and "lit" while its presence test is on (a lit sensor shown as "." is an OTHER read as empty). */
+    public String rawDetail() {
+        StringBuilder s = new StringBuilder();
+        for (int i = 0; i < N; i++) {
+            s.append(String.format(java.util.Locale.US, "%s%s %s shift %.3f alpha %.3f dist %.1f shares %.3f/%.3f/%.3f%s", i > 0 ? " | " : "", NAMES[i], symbol(slot[i]), colorShift(i), lastAlpha[i], lastDist[i],
+                    lastShares[i][0], lastShares[i][1], lastShares[i][2], present[i] ? " lit" : ""));
+        }
+        return s.toString();
+    }
+
     /** How far sensor i's latest color shares are from its own empty baseline (the presence rule's first test). */
     public double colorShift(int i) {
         return Math.sqrt(Math.pow(lastShares[i][0] - BASE_SHARES[i][0], 2) + Math.pow(lastShares[i][1] - BASE_SHARES[i][1], 2)

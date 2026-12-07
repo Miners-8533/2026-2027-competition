@@ -298,6 +298,14 @@ public class Mechanisms {
      * the answer settles with time (taken back later: 9 % held 0.25 s, 5 % held 0.5 s, 1 of 70 held 1.0 s, none of 51 held 1.5 s), so the wait is right but it has to start after the move. false: as before.
      */
     public static boolean FULL_RECONFIRM_AFTER_ARM_MOVE = true;
+    /**
+     * TRACK RAW log lines (2026-12-07, user: "we need the raw data to make determinations"; built, NOT run on the robot): in every opmode with the track sensors, one line at every change of the slot text and one every
+     * TRACK_RAW_STANDING_SEC while a sensor reads OTHER or is lit but shown empty, with each sensor's letter, colour shift, alpha, distance, colour shares and "lit" (ElementCounter.rawDetail), the load string and the
+     * arm angle. Before, a TeleOp log held only the letters, and the shift, alpha and distance of an EMPTY track once a second (COUNTER EMPTY): nothing about an occupied sensor. One sensor is read per 40 ms, so there are
+     * at most about 25 lines a second, during a salvo. Logged only; false turns it off.
+     */
+    public static boolean TRACK_RAW_LOG = true;
+    public static double TRACK_RAW_STANDING_SEC = 1.0;
     public static double BEAM_THREAD_POLL_MS = 15.0;
     public static boolean BEAM_THREAD_PAUSE_IN_SALVO = true;
     public static double BEAM_THREAD_STATS_SEC = 30.0;
@@ -425,6 +433,8 @@ public class Mechanisms {
     // for the run log
     private final List<String> prevWarnings = new ArrayList<>();
     private int prevCount = -1;
+    private String trackRawLast = "";
+    private final ElapsedTime trackRawClock = new ElapsedTime();
     private Pusher.State prevPusherState = null;
     private Intake.Mode prevIntakeMode = null;
     private boolean prevManualOuttake = false;
@@ -1588,6 +1598,17 @@ public class Mechanisms {
         if (counter != null && counter.isValid() && counter.count() != prevCount) {
             if (prevCount >= 0) RunLog.event("ELEMENTS " + prevCount + " -> " + counter.count() + "  stack " + counter.slotsCompact() + " (CS1..CS4)");
             prevCount = counter.count();
+        }
+        // TRACK RAW: the raw readings behind the slot text, at every change of it and once a second while a reading is unclear
+        if (TRACK_RAW_LOG && counter != null && counter.isValid()) {
+            String slotsNow = counter.slotsCompact();
+            boolean changed = !slotsNow.equals(trackRawLast);
+            if (changed || (counter.hasUnclearReading() && trackRawClock.seconds() >= TRACK_RAW_STANDING_SEC)) {
+                RunLog.event(String.format(Locale.US, "TRACK RAW %s (load %s, arm %.0f deg past the HOLD%s) | %s", changed ? (trackRawLast.isEmpty() ? "-" : trackRawLast) + " -> " + slotsNow : slotsNow + " standing",
+                        counter.sensedLetters().isEmpty() ? "-" : counter.sensedLetters(), pusher != null && pusher.isCalibrated() ? pusher.getAnglePastHoldDeg() : Double.NaN, salvoActive ? ", salvo" : "", counter.rawDetail()));
+                trackRawLast = slotsNow;
+                trackRawClock.reset();
+            }
         }
 
         if (autoTarget && fixedDistanceIn <= 0.0) {
