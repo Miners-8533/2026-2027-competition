@@ -85,16 +85,7 @@ public class AutonSolo extends LinearOpMode {
     }
 
     /**
-     * False: the Solo auto. True ({@link AutonBoomerang}, 2026-11-21, user: Solo, but the last salvo into the other hive cell, then park): the same up to and including the wall flower's back-out, then the
-     * wall flower's pollen go into the FIRST cell (the one the preload went into: blue the rear cell, red the audience cell) from REAR_LAUNCH, 35 in from the back-out, instead of into the second cell from
-     * the Solo launch spot 81 in away; then the park through REAR_PARK_VIA at REAR_PARK_HEADING_DEG, as the Triple Tip's and the Daryl's. Only with THIRD_SALVO_ENABLED (without it there is no last salvo to move).
-     */
-    protected boolean lastSalvoIntoFirstCell() {
-        return false;
-    }
-
-    /**
-     * THE REAR FINISH (Auton - Triple Tip, 2026-11-20, the user's design; the Triple Tip itself has not run on the robot, its rear launch spot and its park ran in the Daryl and the Boomerang on 2026-11-21). The partner waits and launches with our garden salvo, so the second cell tips and the FIRST cell (the one the
+     * THE REAR FINISH (Auton - Triple Tip, 2026-11-20, the user's design; the Triple Tip itself has not run on the robot, its rear launch spot and its park ran in the Daryl and the Boomerang (deleted 2026-12-07) on 2026-11-21). The partner waits and launches with our garden salvo, so the second cell tips and the FIRST cell (the one the
      * preload went into: blue the rear cell, red the audience cell) faces up again. After the first flower gather the robot goes around the OUTSIDE of the hive on its own half (the east helper, then the west helper
      * (WEST_HELPER_X / Y): never under the hive, whose lane is the field's center line) to REAR_LAUNCH (first blue (-50, 24), 30.6 in from the cell; see the note at the value for the spot in use: the 2-D grid's good zone for that cell, 22 deg off its axis), launches the flower pollen into the first cell, gathers the alliance-wall flower (27 in away), launches from the same spot again (8 pollen: the third tip), and parks at FINAL_PARK through
      * REAR_PARK_VIA (a straight run from the launch spot to the park passes within an inch of the hive's foot bar; through the via point the footprint keeps 4.4 in at any heading) at REAR_PARK_HEADING_DEG
@@ -103,12 +94,6 @@ public class AutonSolo extends LinearOpMode {
     // (-55.6, 26.2) from 2026-11-20 (user: (-50, 24) was too close to the cell, back away 6 in): 6 in farther along the line from the cell through the old spot, so the same 22 deg off the cell's axis; 36.7 in from
     // the cell, the grid's good zone (speed 1386, aim residual +9.8 deg, heading -11.7 deg blue); the robot's back corner is 5 to 6 in from the rear wall there.
     public static double REAR_LAUNCH_X = -55.6, REAR_LAUNCH_Y = 26.2, REAR_AIM_TRIM_DEG = 0.0;
-    /**
-     * Auton - Boomerang's own launch spot for its last salvo, from 2026-11-21 (user: closer to the wall; 4 in was asked, 2 in chosen): blue (-57.6, 26.2) / red (57.6, -26.2), 2 in nearer the rear wall (red: the
-     * audience wall) than REAR_LAUNCH, which the Triple Tip keeps. Still inside the 2-D grid's measured zone for the first cell (speed 1402, aim residual +11.1 deg, heading -9.4 deg blue, 38.5 in from the cell);
-     * the robot's back corner is 4.8 in from the wall there. 4 in ((-59.6, 26.2)) would have left the measured zone (speed and aim estimated) and 2.8 in to the wall, less than the launch leg's 3 in tolerance.
-     */
-    public static double BOOMERANG_LAUNCH_X = -57.6, BOOMERANG_LAUNCH_Y = 26.2;
     public static double WEST_HELPER_X = -36.0, WEST_HELPER_Y = 40.0;
     public static double REAR_WALL_JOSTLE_DEADLINE_SEC = 23.5;
     public static double REAR_PARK_VIA_X = -20.0, REAR_PARK_VIA_Y = 44.0, REAR_PARK_HEADING_DEG = 30.0;
@@ -696,8 +681,7 @@ public class AutonSolo extends LinearOpMode {
         RunLog.event("AUTO third launch spot " + THIRD_LAUNCH_X + ", " + THIRD_LAUNCH_Y + " (blue frame) " + (THIRD_SALVO_ENABLED ? "ON" : "OFF (the park runs)") + " in the grid: " + gridThird.describe());
         Pose2d finalPark = forAlliance(pose(FINAL_PARK_X, FINAL_PARK_Y + FINAL_PARK_OVERSHOOT_IN, FINAL_PARK_HEADING_DEG), isBlue);
         // the rear finish (Auton - Triple Tip): the first cell's launch spot with the grid's aim, the west helper at that heading, and the park through its via point
-        final boolean switchCell = lastSalvoIntoFirstCell() && THIRD_SALVO_ENABLED;   // Auton - Boomerang: the last salvo into the first cell from its own rear launch spot, then the park through the via point
-        final double rearLaunchX = switchCell ? BOOMERANG_LAUNCH_X : REAR_LAUNCH_X, rearLaunchY = switchCell ? BOOMERANG_LAUNCH_Y : REAR_LAUNCH_Y;   // the Triple Tip's spot, or the Boomerang's own (2026-11-21)
+        final double rearLaunchX = REAR_LAUNCH_X, rearLaunchY = REAR_LAUNCH_Y;
         Pose2d rearXY = forAlliance(pose(rearLaunchX, rearLaunchY, 0.0), isBlue);
         LaunchGridMap.Result gridRear = LaunchGridMap.lookup(firstCell, rearXY.position.x, rearXY.position.y);
         double rearHeading = (gridRear.hasValues()
@@ -708,7 +692,7 @@ public class AutonSolo extends LinearOpMode {
         Pose2d westHelper = new Pose2d(westXY.position.x, westXY.position.y, rearHeading);   // arrives turned to the launch heading, as the first crossing does
         Pose2d rearParkVia = forAlliance(pose(REAR_PARK_VIA_X, REAR_PARK_VIA_Y, REAR_PARK_HEADING_DEG), isBlue);
         Pose2d rearPark = forAlliance(pose(FINAL_PARK_X, FINAL_PARK_Y + FINAL_PARK_OVERSHOOT_IN, REAR_PARK_HEADING_DEG), isBlue);
-        if (rearFinish() || switchCell) RunLog.event("AUTO rear launch spot " + rearLaunchX + ", " + rearLaunchY + " (blue frame) for " + firstCell + " in the grid: " + gridRear.describe());
+        if (rearFinish()) RunLog.event("AUTO rear launch spot " + rearLaunchX + ", " + rearLaunchY + " (blue frame) for " + firstCell + " in the grid: " + gridRear.describe());
 
         RunLog.event("AUTO launch spot " + LAUNCH_X + ", " + LAUNCH_Y + " (blue frame) in the grid: " + gridAtSpot.describe());
         RunLog.event(String.format(Locale.US, "SETUP profile %s, alliance %s, start pose (%.1f, %.1f, %.1f deg), cells %s then %s, launch spot (%.1f, %.1f, %.1f deg), %s",
@@ -826,17 +810,7 @@ public class AutonSolo extends LinearOpMode {
                                         flowerHold("wall flower jostle", drive, mechanisms, THIRD_SALVO_ENABLED ? THIRD_JOSTLE_DEADLINE_SEC : FINAL_JOSTLE_DEADLINE_SEC),
                                         backOutLeg("wall flower back-out (straight)", drive, wallBack, WALL_BACKOUT_TOL_IN),
                                         new InstantAction(mechanisms::requestStowNow),   // clear of the flower: the ramp stows on the way to the corner (or to the third launch spot)
-                                        switchCell
-                                                ? new SequentialAction(
-                                                        note("Last salvo into the OTHER cell (the preload's): the rear launch spot, then the park through the via point"),
-                                                        new InstantAction(() -> mechanisms.setOpenCell(firstCell)),   // the flywheel follows the first cell's distance from here
-                                                        new InstantAction(mechanisms::requestLaunchReady),   // the arm goes to the launch-ready position on this leg
-                                                        launchLeg("rear launch spot", drive, rearSpot),
-                                                        timed("ramp stow (wait)", rampTo(mechanisms, false)),
-                                                        launch(drive, mechanisms, firstCell, isBlue, "wall flower pollen (first cell)", REAR_AIM_TRIM_DEG, true),
-                                                        note("Park through the via point (clear of the hive's foot bar)"),
-                                                        crossLeg("park via point", drive, rearParkVia, CROSS_FIELD_MAX_POWER, true))
-                                        : THIRD_SALVO_ENABLED
+                                        THIRD_SALVO_ENABLED
                                                 ? new SequentialAction(
                                                         note("Third garden salvo: the wall flower's pollen into the same cell, then the park is tried"),
                                                         new InstantAction(mechanisms::requestLaunchReady),   // the arm goes to the launch-ready position on the way
@@ -844,7 +818,7 @@ public class AutonSolo extends LinearOpMode {
                                                         timed("ramp stow (wait)", rampTo(mechanisms, false)),
                                                         launch(drive, mechanisms, thirdCell, isBlue, "wall flower pollen", THIRD_AIM_TRIM_DEG, true))
                                                 : new InstantAction(() -> { }),
-                                        parkLeg("park (hive-side corner, full power)", drive, switchCell ? rearPark : finalPark),   // tried even when little time is left: the auto ends at 30 s (Boomerang arrives from the rear side: the same corner at REAR_PARK_HEADING_DEG)
+                                        parkLeg("park (hive-side corner, full power)", drive, finalPark),   // tried even when little time is left: the auto ends at 30 s (the deleted Boomerang arrived from the rear side: the same corner at REAR_PARK_HEADING_DEG)
                                         timed("ramp stow (wait)", rampTo(mechanisms, false))
                                         ),
                                 new SequentialAction(

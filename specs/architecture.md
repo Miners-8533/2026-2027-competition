@@ -201,7 +201,7 @@ No behavior the drivers can see changes.
 | Hive Dash and Park Dash (hand-placed route points) | in the tested build; judged too slow to use as they are, and known to cut clearances fine at present speeds |
 | Solo, Daryl, Cybugs (deleted 2026-12-07) autos, as at Hartland | in the tested build |
 | Solo with the launch grid, the launch-ready pusher and one launch spot (2026-11-19, 20) | ran in six matches at the Novi Qualifier |
-| Boomerang (2026-11-21) | ran in five playoff matches at the Novi Qualifier and finished every time; its launch spot moved 2 in afterwards, not run |
+| Boomerang (2026-11-21; deleted 2026-12-07) | ran in five playoff matches at the Novi Qualifier and finished every time |
 | Daryl's new finish; Blaser's Gambit (2026-11-21) | each run three times on 2026-11-21 outside a match; Daryl finished once, Blaser's Gambit has not finished its actions |
 | Triple Tip (2026-11-20); Flower Side and Garden Side as rebuilt 2026-11-21 (both deleted 2026-12-07) | built; not run |
 | CS5 entry count, FULL sequence, COUNT ONLY choice | added later; ran in practice to 2026-11-19; CS5 was switched off from 2026-11-20 to 2026-12-03 (no held count, nothing ever FULL, as at the Novi Qualifier) was ON again from 2026-12-03 to 2026-12-06, counting by color (run on the robot, not in a match), and is OFF since 2026-12-06 ([element-counting.md](element-counting.md)). CS2's recording is deleted (2026-12-05) |

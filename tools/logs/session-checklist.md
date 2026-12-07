@@ -52,7 +52,7 @@ Drive by hand to the place, hold the left bumper, press A; then the usual work (
 
 | Cell (tuner run) | Place | Why |
 |---|---|---|
-| NEAR | the rear-wall start pose (-63.4, 16.0) | the preload of Solo, Boomerang, Triple Tip (Run B, first) |
+| NEAR | the rear-wall start pose (-63.4, 16.0) | the preload of Solo, Triple Tip (Run B, first) |
 | FAR | the audience-wall start pose (63.4, 7.5, 180 deg): drive there by hand, lined up the way the team lines up for that auto | the preload of Blaser's Gambit (and the deleted Flower Side); the table is outside every triangle there (the mirror says 1410 ticks/s, +3.4 deg) |
 | either | your own: __________ | |
 | either | your own: __________ | |
@@ -72,6 +72,6 @@ A marked point is numbered from its place, so measuring the same place again rep
      - **Keep it** if `spot-audit.cmd` reads MIRRORED (or MEASURED after run C) and its neighbours are good. The nearest no-shot spot is 14.7 in away, which is comfortable.
      - **Move it** only if run C shows the mirror is off by more than a step or two (about 20 ticks/s, 0.5 deg) at spot 23. Then choose a measured good spot that has all three triangle corners measured and good, is farthest from a no-shot spot (the pose is 2 to 3 in off after a drive), and has the shortest leg from the audience flower's back-out. Check the legs against the supports and flower stands before any change goes in.
      - A moved spot is a number change in Solo (`AutonSolo.LAUNCH_X / Y`; `THIRD_LAUNCH_X / Y` follows it). Daryl (`DuoAutos.D_LAUNCH_X / Y`) and Blaser's Gambit (`DuoAutos.B_AUD_LAUNCH_X / Y`) have their own values for the same point, so change them together or say why not.
-   - **Not touched:** the park, the helper points and the flower poses are not launch spots; Boomerang's (-57.6, 26.2) and the Triple Tip's (-55.6, 26.2) rear spots are already measured.
+   - **Not touched:** the park, the helper points and the flower poses are not launch spots; the Triple Tip's (-55.6, 26.2) rear spot is already measured.
    - Any change to a launch spot goes in `specs/autos.md` (the program's section) and `specs/auto-pieces.md` section 1 with the audit's numbers beside it.
 6. [ ] After the table is regenerated, **one more Solo run** is the first on the new table: it is a different baseline from step 5 of Part 1 and is reported on its own.

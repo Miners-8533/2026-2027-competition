@@ -10,7 +10,7 @@ All poses are in the blue frame (x toward the audience, y toward the Blue Wall; 
 
 ## 1. Places
 
-Grid status is `spot-audit.cmd` on the table of 2026-12-07 (before the tuner runs of the session checklist): MEASURED = three measured corners; MIRRORED = the audience cell is the rear cell mirrored since 2026-12-07 (the audience table still reads SEEDED until the next `make_table.py` run writes the mirror); SEEDED = a corner is from the old launch angle or estimated, a guess; OUTSIDE = outside every triangle, the grid holds its nearest edge; NO SHOT = in a triangle with a no-shot corner. Speeds in ticks/s, aim residual in degrees. Programs deleted on 2026-12-07 (Cybugs, Primary, Garden Side, Flower Side) are named in the tables as they were.
+Grid status is `spot-audit.cmd` on the table of 2026-12-07 (before the tuner runs of the session checklist): MEASURED = three measured corners; MIRRORED = the audience cell is the rear cell mirrored since 2026-12-07 (the audience table still reads SEEDED until the next `make_table.py` run writes the mirror); SEEDED = a corner is from the old launch angle or estimated, a guess; OUTSIDE = outside every triangle, the grid holds its nearest edge; NO SHOT = in a triangle with a no-shot corner. Speeds in ticks/s, aim residual in degrees. Programs deleted on 2026-12-07 (Cybugs, Primary, Garden Side, Flower Side, Boomerang) are named in the tables as they were.
 
 | Place | Pose | Used by | Origin | Grid status (speed, residual) |
 |---|---|---|---|---|
@@ -330,10 +330,45 @@ Changed 2026-11-21 to follow Solo, Daryl and Triple Tip (built, not run; this pr
 - The park straight from (56, 36) to (40, 55.1, 90 deg) needs no via point; before, it went through (46, 32) to (40, 53.1).
 - The Dashboard values were `F_*` in `DuoAutos` (first launch not before 9.0 s, jostle deadline 18.0 s, trims 0); they went with the program.
 
+### 6.5 Boomerang (`AutonBoomerang.java`, deleted 2026-12-07)
+
+The one retired program that ran in matches. The user's design of 2026-11-21: Solo, but the last salvo into the other hive cell, then park. A three-line subclass of `AutonSolo` (the hook `lastSalvoIntoFirstCell()`); the branch it switched on in `AutonSolo` (the rear launch spot, the launch into the first cell, the park through the via point) and its own launch spot constants were removed with it. The Triple Tip's rear finish, which shares the rear launch spot and the park path, stays.
+
+**Auton - Boomerang** (2026-11-21, the user: Solo, but the last salvo into the other hive cell, then park; ran in five playoff matches at the Novi Qualifier) is the Solo program up to and including the Blue Wall flower's back-out at (-26.3, 46.3) (`AutonBoomerang extends AutonSolo`, the hook `lastSalvoIntoFirstCell()`; every number is the Solo's). Then, where the Solo drives 81 in back to (56, 36) for a third salvo into the audience cell:
+
+**Boomerang's launch spot from 2026-11-21 (the user: closer to the wall):** blue (-57.6, 26.2) / red (57.6, -26.2) (`AutonSolo.BOOMERANG_LAUNCH_X / Y`), 2 in nearer the rear wall than the Triple Tip's (-55.6, 26.2), which is unchanged. Inside the grid's measured zone: speed 1402 ticks/s, aim residual +11.1 deg, heading -9.4 deg (blue), 38.5 in from the cell, the robot's back corner 4.8 in from the wall. The user first asked for 4 in; (-59.6, 26.2) is outside the measured zone and leaves 2.8 in to the wall, under the launch leg's 3 in tolerance, so 2 in was chosen. Built, not run on the robot.
+
+1. Set the target to the **rear** cell (the one the preload went into). Straight to the Boomerang's launch spot, blue (-57.6, 26.2) (37 in away; in its matches at the Novi Qualifier it was the Triple Tip's (-55.6, 26.2), 35 in away), the ramp stowing and the pusher going to launch-ready.
+2. Launch the Blue Wall flower's pollen at the rear cell with the grid's speed and aim (trim `REAR_AIM_TRIM_DEG`, 0).
+3. Park at (22, 55.1) through the via point (-20, 44) at heading 30 deg, as the Triple Tip and the Daryl do.
+
+It applies only while `THIRD_SALVO_ENABLED` is true. Controller simulation (not a robot run): the last salvo starts at about 23.8 s and the park ends at about 27.3 s, against 25.1 s and 27.8 s for the Solo (the leg to the launch spot takes 1.4 s instead of 2.7 s, the park from the rear side 2.5 s instead of 1.8 s).
+
+**Ran:** six times on 2026-11-21 at the Novi Qualifier (the first, a practice run at 16:46, stopped at 13.6 s; five playoff matches after it). The five matches finished and parked every time, the last timed step ending 26.8 to 28.5 s. **All six used the Triple Tip's spot (-55.6, 26.2)**: the moved spot (-57.6, 26.2) was set that evening and never ran.
+
+Steps of the last two matches (the 18:13 red run, 28.5 s, and the 19:33 blue run, 26.8 s), from the Blue Wall flower's jostle on:
+
+| Step | 18:13 | 19:33 |
+|---|---|---|
+| wall flower jostle | 1.38 | 1.37 |
+| back-out | 0.69 | 0.69 |
+| rear launch spot (35 in) | 1.39 | 1.29 |
+| aim + salvo into the first cell | 0.17 + 0.94 | 0.20 + 0.93 |
+| park via point | 1.12 | 1.11 |
+| park | 1.19 | 1.17 |
+
+**Why retired:** the user chose to retire it with the other programs not in the lineup. What it proved stays in Daryl and the Triple Tip, which share its rear spot and park path.
+
+**What it knew:**
+- The last salvo from the rear launch spot instead of the Solo's third salvo across the field saves about 1.1 s on the leg (1.34 s against 2.45 s) and costs about 0.6 s on the park from the rear side (1.11 + 1.19 = 2.3 s against 1.73 s): net, the salvo starts about 1.1 s sooner and the park ends about 0.5 s sooner than Solo's, and it finished all five matches against Solo's three of six.
+- The rear spot (-55.6, 26.2) is 35 in from the back-out, 36.7 in from the cell, in the grid's measured zone (1403 ticks/s, +5.4 deg on the 2026-12-07 table); the robot's back corner is 5 to 6 in from the wall there. The user asked for 4 in nearer the wall; (-59.6, 26.2) is outside the measured zone and leaves 2.8 in to the wall, under the launch leg's 3 in tolerance, so (-57.6, 26.2) was chosen (back corner 4.8 in from the wall, 1407 ticks/s, +5.3 deg). Not run.
+- In its first match (M7) the garden gather came up short (two held, the squaring ended 1.8 in from the wall) and the second cell was not tipped in the auto.
+- It works only with `THIRD_SALVO_ENABLED`; without that salvo there is no last salvo to move.
+
 ## 7. Before deleting a program
 
 1. Tag the commit that still has it, so it can be read again (`git tag autos-before-delete-YYYY-MM-DD <commit>`, then push the tag). Done for Cybugs and Primary: `autos-before-delete-2026-12-07`.
 2. Check the program's section here has its sequence, places, costs and the lessons; check that nothing else in `TeamCode` calls it (`DuoAutos.P_*` and `DuoKit` are used by the shown programs).
 3. Remove its row from [autos.md](autos.md) and move its section to section 6 of this page if it still has something to say.
 
-Garden Side (section 6.3) and Flower Side (section 6.4) were retired the same day.
+Garden Side (section 6.3), Flower Side (section 6.4) and Boomerang (section 6.5) were retired the same day.
