@@ -39,7 +39,9 @@ import java.util.Locale;
  * coordinator's sample columns and one of what was sent to the hardware. A trace that is kept as the GOLDEN one is the record of today's behavior; after a refactor `check` runs the same scenarios and says
  * where a trace differs. A difference is a change of behavior: fix the edit, or say the change was meant and `record` the new golden trace.
  *
- *   run &lt;scenario&gt;       print the trace          record [scenario]   write the golden trace(s)          check [scenario]   compare with the golden trace(s); exit code 1 on a difference          list
+ *   list      run &lt;scenario&gt;   print the trace
+ *   check [scenario] [--structural]   compare with the golden trace(s): SAME, VALUES (the same decisions, other values or timings) or DECISIONS DIFFER; exit code 1 unless SAME (--structural accepts VALUES)
+ *   record [scenario] --note "why"   write the golden trace again (only when a change of behavior is MEANT); the reason and how far the trace moved go to golden/CHANGES.md
  *
  * THE PLANT is deliberately simple and deterministic: the pusher turns at a fixed speed per unit of power above a dead band, the flywheel follows the power map of the 2026-12-05 power run with a lag,
  * the elements ride a track whose four sensors read the empty baseline or a pollen/nectar colour. It has to be good enough that the code goes through its states without a fault, not to be the robot.
@@ -438,9 +440,66 @@ public class MechSim {
         return Paths.get("tools", "mechsim", "golden", s.name() + ".trace");
     }
 
+    static final Path CHANGES = Paths.get("tools", "mechsim", "golden", "CHANGES.md");
+
+    /**
+     * The STRUCTURAL form of a trace: the decisions without the values. The event lines only (not the R and H rows, the TR read lines, the TRACK RAW and COUNTER EMPTY health lines), each without its time and with
+     * every number replaced by #. Two traces with the same structural form made the same decisions in the same order; they may differ in the values (a tuned speed or power, a timing). A different structural form is
+     * a different decision: an event that appeared, vanished or moved.
+     */
+    static List<String> structural(List<String> trace) {
+        List<String> out = new ArrayList<>();
+        for (String l : trace) {
+            if (!l.startsWith("E,")) continue;
+            int second = l.indexOf(',', 2);
+            if (second < 0) continue;
+            String text = l.substring(second + 1);
+            if (text.startsWith("TR ") || text.startsWith("TRACK RAW") || text.startsWith("COUNTER EMPTY")) continue;
+            out.add(text.replaceAll("-?\\d+(\\.\\d+)?", "#"));
+        }
+        return out;
+    }
+
+    /** A line diff by the longest common subsequence: lines only in a (golden) are "-", only in b (now) "+". */
+    static List<String> lineDiff(List<String> a, List<String> b) {
+        int n = a.size(), m = b.size();
+        int[][] lcs = new int[n + 1][m + 1];
+        for (int i = n - 1; i >= 0; i--)
+            for (int j = m - 1; j >= 0; j--)
+                lcs[i][j] = a.get(i).equals(b.get(j)) ? lcs[i + 1][j + 1] + 1 : Math.max(lcs[i + 1][j], lcs[i][j + 1]);
+        List<String> out = new ArrayList<>();
+        int i = 0, j = 0;
+        while (i < n || j < m) {
+            if (i < n && j < m && a.get(i).equals(b.get(j))) {
+                i++;
+                j++;
+            } else if (j < m && (i == n || lcs[i][j + 1] >= lcs[i + 1][j])) {
+                out.add("+ " + b.get(j++));
+            } else {
+                out.add("- " + a.get(i++));
+            }
+        }
+        return out;
+    }
+
+    static int exactDiffs(List<String> gold, List<String> now) {
+        int diffs = 0;
+        for (int i = 0; i < Math.max(now.size(), gold.size()); i++) {
+            String a = i < gold.size() ? gold.get(i) : "(none)", b = i < now.size() ? now.get(i) : "(none)";
+            if (!a.equals(b)) diffs++;
+        }
+        return diffs;
+    }
+
     public static void main(String[] args) throws IOException {
         String mode = args.length > 0 ? args[0] : "list";
-        String only = args.length > 1 ? args[1] : null;
+        String only = null, note = null;
+        boolean structuralOnly = false;
+        for (int k = 1; k < args.length; k++) {
+            if (args[k].equals("--structural")) structuralOnly = true;
+            else if (args[k].equals("--note") && k + 1 < args.length) note = args[++k];
+            else if (only == null) only = args[k];
+        }
         List<Scenario> all = scenarios();
         int bad = 0;
         for (Scenario s : all) {
@@ -454,9 +513,35 @@ public class MechSim {
                     break;
                 case "record": {
                     List<String> t = run(s);
-                    Files.createDirectories(goldenPath(s).getParent());
-                    Files.write(goldenPath(s), t, StandardCharsets.UTF_8);
-                    System.out.println("recorded " + goldenPath(s) + " (" + t.size() + " lines)");
+                    Path g = goldenPath(s);
+                    String change;
+                    String why = note;
+                    if (Files.exists(g)) {
+                        if (why == null || why.trim().isEmpty()) {
+                            System.out.println("NOT RECORDED " + s.name() + ": a golden trace exists, so say why it changes: record " + s.name() + " --note \"what changed and why\"");
+                            bad++;
+                            break;
+                        }
+                        List<String> old = Files.readAllLines(g, StandardCharsets.UTF_8);
+                        int exact = exactDiffs(old, t), struct = lineDiff(structural(old), structural(t)).size();
+                        if (exact == 0) {
+                            System.out.println("UNCHANGED " + s.name() + ": the new trace equals the golden one, nothing to record");
+                            break;
+                        }
+                        change = String.format(Locale.US, "%d lines differ from the previous trace; the decisions: %s", exact, struct == 0 ? "the same, only values and timings moved" : struct + " event lines differ");
+                    } else {
+                        why = why == null ? "first recording" : why;
+                        change = "first recording, " + t.size() + " lines";
+                    }
+                    Files.createDirectories(g.getParent());
+                    Files.write(g, t, StandardCharsets.UTF_8);
+                    String entry = "- " + java.time.LocalDate.now() + " | " + s.name() + " | " + why.trim() + " | " + change + "\n";
+                    if (!Files.exists(CHANGES)) {
+                        Files.write(CHANGES, ("# Changes to the golden traces\n\nOne line each time a golden trace was recorded again: the date, the scenario, the reason given, and how far the new trace is from the old one"
+                                + " (exact lines, and the decisions without their values). The diff of the `.trace` file in the same commit shows the rest.\n\n").getBytes(StandardCharsets.UTF_8));
+                    }
+                    Files.write(CHANGES, entry.getBytes(StandardCharsets.UTF_8), java.nio.file.StandardOpenOption.APPEND);
+                    System.out.println("recorded " + g + " (" + t.size() + " lines): " + change);
                     break;
                 }
                 case "check": {
@@ -468,20 +553,34 @@ public class MechSim {
                         break;
                     }
                     List<String> gold = Files.readAllLines(g, StandardCharsets.UTF_8);
-                    int diffs = 0;
-                    for (int i = 0; i < Math.max(now.size(), gold.size()); i++) {
-                        String a = i < gold.size() ? gold.get(i) : "(none)", b = i < now.size() ? now.get(i) : "(none)";
-                        if (!a.equals(b)) {
-                            if (diffs < 8) System.out.println("  line " + (i + 1) + "\n    golden: " + a + "\n    now:    " + b);
-                            diffs++;
-                        }
+                    int exact = exactDiffs(gold, now);
+                    List<String> sd = lineDiff(structural(gold), structural(now));
+                    if (exact == 0) {
+                        System.out.println("SAME    " + s.name());
+                        break;
                     }
-                    System.out.println((diffs == 0 ? "SAME   " : "DIFFERS") + " " + s.name() + (diffs == 0 ? "" : " (" + diffs + " lines differ)"));
-                    if (diffs > 0) bad++;
+                    if (sd.isEmpty()) {
+                        System.out.println("VALUES  " + s.name() + ": the same decisions in the same order, " + exact + " lines differ in values or timing" + (structuralOnly ? " (accepted: --structural)" : ""));
+                        int shown = 0;
+                        for (int i = 0; i < Math.max(now.size(), gold.size()) && shown < 4; i++) {
+                            String a = i < gold.size() ? gold.get(i) : "(none)", b = i < now.size() ? now.get(i) : "(none)";
+                            if (!a.equals(b)) {
+                                System.out.println("  line " + (i + 1) + "\n    golden: " + a + "\n    now:    " + b);
+                                shown++;
+                            }
+                        }
+                        if (!structuralOnly) bad++;
+                    } else {
+                        System.out.println("DECISIONS DIFFER " + s.name() + ": " + sd.size() + " event lines appeared, vanished or moved (numbers shown as #; - golden only, + now only):");
+                        for (int i = 0; i < Math.min(sd.size(), 14); i++) System.out.println("  " + sd.get(i));
+                        if (sd.size() > 14) System.out.println("  ... " + (sd.size() - 14) + " more");
+                        System.out.println("  (" + exact + " lines differ in all, values and timings included)");
+                        bad++;
+                    }
                     break;
                 }
                 default:
-                    System.out.println("modes: list | run <scenario> | record [scenario] | check [scenario]");
+                    System.out.println("modes: list | run <scenario> | record [scenario] --note \"why\" | check [scenario] [--structural]");
             }
         }
         if (bad > 0) System.exit(1);
