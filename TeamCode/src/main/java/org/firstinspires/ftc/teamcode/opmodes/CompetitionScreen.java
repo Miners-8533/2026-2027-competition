@@ -10,12 +10,12 @@ import java.util.Locale;
 
 /**
  * The competition TeleOp's Driver Station screen (robot_design/driver-station-screen.md, 2026-11-06): a few big, colored lines for both drivers, written in the HTML display format (the only format that
- * formats, measured from the photos of the Telemetry Font Test). From the top: the alerts (only when something is wrong), the alliance as the largest text, the flywheel state and the
+ * formats, measured from the photos of the Telemetry Font Test, deleted 2026-12-07, git history). From the top: the alerts (only when something is wrong), the alliance as the largest text, the flywheel state and the
  * element count, what the robot is doing, the target cell and its distance, the pose, and two small conditional lines. Everything fits the roughly 15 lines of about 36 characters the screen
  * shows, and no line should wrap. The tags used are only the ones the photos showed working: big, small, bold, font color, br-free lines. No ramp and no voltage (both are visible elsewhere).
  * The old detailed screen stays behind TeleOpCompetition.TELEMETRY_VERBOSE.
  *
- * {@link State} holds plain facts so the Telemetry Font Test can draw sample screens without a robot.
+ * {@link State} holds plain facts, so a screen can be drawn without a robot (the Telemetry Font Test did, with sample screens; both deleted 2026-12-07, git history).
  */
 public final class CompetitionScreen {
 
@@ -154,55 +154,5 @@ public final class CompetitionScreen {
         }
         String notice = m.getNotice();
         if (!notice.isEmpty()) s.alert(YELLOW, notice.length() > 26 ? notice.substring(0, 26) : notice);
-    }
-
-    // ---- sample screens for the Telemetry Font Test ----
-
-    /** 0: normal driving; 1: a dash in progress with a warning; 2: faults; 3: standing in a no-shot zone. */
-    public static State sample(int variant) {
-        State s = new State();
-        s.blue = variant != 2;
-        s.x = 12.3;
-        s.y = -45.6;
-        s.headingDeg = 90;
-        s.target = "REAR 36 in";
-        switch (variant) {
-            case 0:
-                s.count = 4;
-                s.full = true;
-                s.flywheel = "READY";
-                s.flywheelColor = GREEN;
-                s.activity = "LOCK ALIGNED";
-                s.activityColor = GREEN;
-                break;
-            case 1:
-                s.count = 2;
-                s.flywheel = "SPIN UP";
-                s.flywheelColor = YELLOW;
-                s.activity = "DASH: AUDIENCE";
-                s.target = "AUDIENCE 34 in";
-                s.pusherLocked = true;
-                s.speedTrim = 10;
-                s.alert(YELLOW, "OPPONENT NECTAR: REJECT");
-                break;
-            case 3:
-                s.count = 4;
-                s.full = true;
-                s.flywheel = "READY";
-                s.flywheelColor = GREEN;
-                s.noShot = true;
-                break;
-            default:
-                s.count = -1;
-                s.flywheel = "SLOWING";
-                s.flywheelColor = YELLOW;
-                s.target = "FIXED 42 in";
-                s.alert(RED, "BACKUP MODE");
-                s.alert(RED, "FLYWHEEL LOST");
-                s.alert(YELLOW, "COUNTER NOT READING");
-                s.alert(YELLOW, "PUSHER ZERO?");
-                break;
-        }
-        return s;
     }
 }

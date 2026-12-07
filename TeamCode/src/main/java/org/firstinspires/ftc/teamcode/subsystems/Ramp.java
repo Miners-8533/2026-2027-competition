@@ -18,7 +18,7 @@ import org.firstinspires.ftc.teamcode.math.Pose2d;
  * Deliberately plain, like last year's hood and stop servos: each command sets both servos straight to
  * their position (the plain Servo interface, no slew, no pulse range). Each servo has its own stowed and
  * deployed position (0 to 1) in {@link ChassisProfile}; they are NaN until measured, and until they are
- * filled in the ramp will not move (set from the Ramp Test). With no position feedback,
+ * filled in the ramp will not move (set from the Ramp Test, deleted 2026-12-07, git history). With no position feedback,
  * "settled" simply means TRAVEL_SEC has passed since the last command, so TRAVEL_SEC is measured once.
  *
  * The robot starts STOWED (it must fit the 18 in starting cube), so the constructor commands the stowed

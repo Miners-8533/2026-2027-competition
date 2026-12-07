@@ -9,7 +9,7 @@
 | **The beam break** (section 2.9) | a beam across the second stage | **logged only**, read on its own thread in the competition TeleOp |
 | **The CS1 full flag** (section 2.9a) | CS1 with the feed wheel | **logged only** in the competition TeleOp |
 
-**From 2026-12-06 the SLOT count is the count again, and CS5 is dropped as a count** (the user, after the log review below; `Mechanisms.COUNT_BY_ENTRIES` false; built, not run on the robot). Full (`isFull`: the autos' jostle end, the "Full" warning, the non-always-on intake stop), the driver screen's `N HELD` and the launched tally come from the counter on CS1 to CS4. **CS5 is also switched OFF from the same day** (the user; `EntryCounter.CS5_PRESENT` false): nothing reads it, its thread is not started, its columns are empty and there are no `CS5 ENTRY` or `CS5 KIND` lines, no held count or load order is saved or handed from an auto to the TeleOp, and no FULL by entries exists (so the TeleOp's auto-launch when FULL and the lock when FULL have no source). Why: its reads cost loop time for a count nothing uses (a CS5 thread at 20 ms took the TeleOp loop from 26 to 40 ms in the study of 2026-11, section 2). The Pusher Calibration Test and the Intake Count Study still turn it on for themselves. The paragraphs below this one describe the entry count as it was built and are kept for the record.
+**From 2026-12-06 the SLOT count is the count again, and CS5 is dropped as a count** (the user, after the log review below; `Mechanisms.COUNT_BY_ENTRIES` false; built, not run on the robot). Full (`isFull`: the autos' jostle end, the "Full" warning, the non-always-on intake stop), the driver screen's `N HELD` and the launched tally come from the counter on CS1 to CS4. **CS5 is also switched OFF from the same day** (the user; `EntryCounter.CS5_PRESENT` false): nothing reads it, its thread is not started, its columns are empty and there are no `CS5 ENTRY` or `CS5 KIND` lines, no held count or load order is saved or handed from an auto to the TeleOp, and no FULL by entries exists (so the TeleOp's auto-launch when FULL and the lock when FULL have no source). Why: its reads cost loop time for a count nothing uses (a CS5 thread at 20 ms took the TeleOp loop from 26 to 40 ms in the study of 2026-11, section 2). The Intake Count Study still turns it on for itself (the Pusher Calibration Test did too; the opmode was deleted 2026-12-07; it is in git history). The paragraphs below this one describe the entry count as it was built and are kept for the record.
 
 **Why (the logs of 2026-12-05 and 12-06, after the intake rework of 2026-12-03).** CS5 misses elements at its new place:
 
@@ -31,7 +31,7 @@ There is no count truth in those runs: the slot sensors are a lower bound. The s
 - **There is no held count in use.** "Count by entries" is still on, so nothing falls back to the slot count: the match screen shows `? HELD`, the robot is never FULL (no FULL sequence, no "Full" warning), a flower jostle in an auto ends on its cycle limit or its deadline, no count is handed from the auto to the TeleOp, and the launched tally stays 0.
 - **The slot count still runs** on CS1, CS3 and CS4 for its own jobs: the pusher check's "the track reads empty", seeing the pusher arm, the opponent-nectar warning, and the `N held (slots)` text of the log lines with the `count` and `slots` columns. That number is the slot count's, with its known undercount, and nothing acts on it.
 - **CS2 is not recorded:** its log columns and the launch summary are empty.
-- The Pusher Calibration Test switches both on while it runs and restores them when it ends. Pit Check reports each switch and whether its sensor is configured.
+- The Pusher Calibration Test switched both on while it ran and restored them when it ended (the opmode was deleted 2026-12-07; it is in git history). Pit Check reports each switch and whether its sensor is configured.
 
 The Novi Qualifier of 2026-11-21 was played this way. Sections 2, 5 and 6 describe the code as it runs with the switches on; none of it was removed.
 
@@ -67,7 +67,7 @@ Each sensor reports one of: EMPTY, POLLEN, RED NECTAR, BLUE NECTAR, OTHER, PUSHE
 
 A new presence state must persist 150 ms before it is reported.
 
-**CS3 does not use the distance test** (`ElementCounter.CS3_PRESENCE_BY_DISTANCE` false, 2026-12-07, the user; built, not run on the robot). Its empty distance wanders (section 1.6) and the distance does no work there: all 340 pollen and nectar readings at CS3 in the Mixed Salvo Test logs of 2026-12-05 and 12-06 were present by colour, and a pollen at CS3 is only about 1.0 cm nearer than the empty view, under the 1.5 cm that turns a sensor on. Color Sensors Test and Pit Check judge CS3 the same way.
+**CS3 does not use the distance test** (`ElementCounter.CS3_PRESENCE_BY_DISTANCE` false, 2026-12-07, the user; built, not run on the robot). Its empty distance wanders (section 1.6) and the distance does no work there: all 340 pollen and nectar readings at CS3 in the Mixed Salvo Test logs of 2026-12-05 and 12-06 were present by colour, and a pollen at CS3 is only about 1.0 cm nearer than the empty view, under the 1.5 cm that turns a sensor on. Pit Check judges CS3 the same way (so did Color Sensors Test, deleted 2026-12-07).
 
 **Kind** (what a present object is), tested in this order on the color shares:
 
@@ -149,7 +149,7 @@ To catch a stale baseline, while the track reads empty the coordinator logs the 
 
 ### 1.8 CS2 is no longer in the track (2026-11-18)
 
-**REVERTED 2026-12-05 (user): CS2 is back in its original place between CS1 and CS3, as a REV Color Sensor V3 again (it was a V2 for a while), and the launch sensor (`LaunchSensor`) is deleted. The counter reads it again and the slot count is four sensors, built 2026-12-05 and run since that day; its stored empty baseline is PROVISIONAL (2026-12-05, from the empty-track rows of the 12:10 Intake Count Study run: alpha 0.126, 5.80 cm; the values from before the move read as "other" with the track empty) and NEEDS A PROPER RE-MEASURE with Color Sensors Test ([robot_design/sensors.md](../robot_design/sensors.md)). What follows in this section describes 2026-11-18 to 2026-12-05.**
+**REVERTED 2026-12-05 (user): CS2 is back in its original place between CS1 and CS3, as a REV Color Sensor V3 again (it was a V2 for a while), and the launch sensor (`LaunchSensor`) is deleted. The counter reads it again and the slot count is four sensors, built 2026-12-05 and run since that day; its stored empty baseline is PROVISIONAL (2026-12-05, from the empty-track rows of the 12:10 Intake Count Study run: alpha 0.126, 5.80 cm; the values from before the move read as "other" with the track empty) and NEEDS A PROPER RE-MEASURE (Color Sensors Test was deleted 2026-12-07 and is in git history; Pit Check reads and compares the track sensors' baselines) ([robot_design/sensors.md](../robot_design/sensors.md)). What follows in this section describes 2026-11-18 to 2026-12-05.**
 
 **CS2 was moved to the top of the feed ramp, past the HOLD position** (team, 2026-11-18), to count launches. Its hub, bus and name are unchanged. The runs of 2026-11-17 still had it in its old place.
 
@@ -158,7 +158,7 @@ To catch a stale baseline, while the track reads empty the coordinator logs the 
 - CS2 is not read by the slot count, is never an element, has no empty reading, and is not needed for the counter to exist or to be valid. Its numbers in the log's `COUNTER EMPTY` lines are 0.
 - The read rotation is CS1, CS3, CS4.
 - The gap flag takes CS1 and CS3 as neighbours.
-- The Pit Check asks only that CS2 answers. The Color Sensor Study measures no baseline for it.
+- The Pit Check asks only that CS2 answers. The Color Sensor Study (deleted 2026-12-07) measured no baseline for it.
 - CS2 is read by its own reader instead (section 6.1).
 
 **What follows from three sensors:**

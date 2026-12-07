@@ -40,7 +40,7 @@ import java.util.Map;
  * passes and how far it recovers before the next one. The real intake, ramp, pusher and salvo run as in the TeleOp ({@link Mechanisms}), so a launch is the real thing. You judge where the shots land
  * by eye; the log records the wheel's speed for every element. Load a group of ONE kind (all pollen or all nectar; B sets the flywheel servo to match), spin up, wait for STEADY, fire.
  *
- * DRIVING: field-oriented as in the TeleOp (BLUE assumed, the usual start against the rear wall, as in the Launch Tuner). The cell is the closer of blue's two, from the pose; the TARGET LOCK (right bumper
+ * DRIVING: field-oriented as in the TeleOp (BLUE assumed, the usual start against the rear wall, as in the Launch Grid Tuner). The cell is the closer of blue's two, from the pose; the TARGET LOCK (right bumper
  * on the driver's pad) turns the robot to it with the 2-D launch grid's aim where the grid has data (else the formula), exactly as the TeleOp's lock does. The screen shows the distance, the grid's saved
  * speed and aim for the spot, for reference: the wheel itself runs at the power you set.
  *
@@ -77,7 +77,7 @@ public class ShotConsistencyTest extends LinearOpMode {
     public static double RAMP_PER_SEC = 1.0;
     /** In VOLTS mode the set power is the power at this battery voltage. */
     public static double REFERENCE_VOLTS = 12.0;
-    /** The usual blue start: against the rear wall facing the audience wall (the Launch Tuner's). */
+    /** The usual blue start: against the rear wall facing the audience wall (the Launch Grid Tuner's). */
     public static double START_X_IN = -63.4, START_Y_IN = 16.5, START_HEADING_DEG = 0.0;
     public static double LAUNCH_ALIGN_WAIT_SEC = 1.5;
     public static double RESEED_HOLD_SEC = 1.0;

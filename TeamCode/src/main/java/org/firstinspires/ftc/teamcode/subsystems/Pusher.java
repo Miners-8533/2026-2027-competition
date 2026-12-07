@@ -35,7 +35,7 @@ import org.firstinspires.ftc.teamcode.motion.InstantAction;
  * (ENCODER_SIGN), and the motor runs WITHOUT the hub's closed-loop encoder modes.
  *
  * Landing accuracy depends on calibrating SWEEP_POWER, APPROACH_POWER and STOP_EARLY_DEG on the real pusher
- * (the Launch Tuner or the TeleOp); the reading to watch is the error to the nearest HOLD. Since 2026-11-05 an ACTIVE HOLD
+ * (the Launch Grid Tuner or the TeleOp); the reading to watch is the error to the nearest HOLD. Since 2026-11-05 an ACTIVE HOLD
  * (HOLD_SERVO_ENABLED) latches the angle where the arm comes to rest and pushes it back when it drifts, besides the small nudge forward if it comes to rest a little short.
  * Call {@link #update()} once per loop.
  */

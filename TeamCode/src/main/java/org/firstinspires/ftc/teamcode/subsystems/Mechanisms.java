@@ -434,7 +434,7 @@ public class Mechanisms {
     private int mixedSalvos = 0;
     private boolean forcedNectar = false;      // the eject (requestEject): the next salvo is launched as a nectar load, one sweep, whatever the sensors read
     private boolean nectarLoad = false;        // the load decided by the counter while idle: true = nectar (position and speed delta)
-    private boolean speedSetByOpMode = false;   // the Launch Tuner works the speed out itself: no "launch map empty" warning
+    private boolean speedSetByOpMode = false;   // an opmode like the Launch Grid Tuner works the speed out itself: no "launch map empty" warning
     private double manualSetpoint = 1350.0;   // ticks/s; used while the launch map is empty, tuned with the operator's D-pad
     private double speedTrim = 0.0;            // ticks/s added to the launch map's speed, nudged with the operator's D-pad
     private HiveTarget openCell = HiveTarget.BLUE_REAR;
@@ -1271,7 +1271,7 @@ public class Mechanisms {
         useLaunchMap = use;
     }
 
-    /** True: the opmode sets the flywheel speed itself (the Launch Tuner), so the "Launch map empty: using the manual setpoint" warning is not shown. */
+    /** True: the opmode sets the flywheel speed itself (the Launch Grid Tuner), so the "Launch map empty: using the manual setpoint" warning is not shown. */
     public void setSpeedSetByOpMode(boolean byOpMode) {
         speedSetByOpMode = byOpMode;
     }
@@ -1398,7 +1398,7 @@ public class Mechanisms {
         return speedTrim;
     }
 
-    /** True from the start of a salvo (the pusher turning) to its end (the Launch Tuner's per-salvo log reads it). */
+    /** True from the start of a salvo (the pusher turning) to its end (a tuner's per-salvo log reads it). */
     public boolean isSalvoActive() {
         return salvoActive;
     }

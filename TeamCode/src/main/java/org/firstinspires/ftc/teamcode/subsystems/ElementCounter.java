@@ -20,7 +20,7 @@ import java.util.Arrays;
  * track: intake -> CS1 -> CS2 -> CS3 -> CS4 -> flywheel (CS4 is deepest, nearest the flywheel and the pusher arm). CS2 was on the feed ramp
  * from 2026-11-18 to 2026-12-05 (read by a LaunchSensor, since deleted, and not here); it is back between CS1 and CS3 and counts again, so the
  * count is 4 at most and {@link #isFull()} can be true. Its empty baseline was re-measured on 2026-12-05 (the table below; the one from before the move read as OTHER with the track empty) and still wants a check with
- * Color Sensors Test (the sensor was a V2 for a while and is a V3 again). From 2026-12-06 this is the robot's own count again (Mechanisms.COUNT_BY_ENTRIES false: the user dropped CS5 as a count); from 2026-11-17 until then it was the CS5 entry count. The count
+ * Color Sensors Test, which was deleted 2026-12-07, see git history (the sensor was a V2 for a while and is a V3 again). From 2026-12-06 this is the robot's own count again (Mechanisms.COUNT_BY_ENTRIES false: the user dropped CS5 as a count); from 2026-11-17 until then it was the CS5 entry count. The count
  * is the number of sensors that see an element. The stack fills from the CS4 end, so the run of elements in a row from
  * CS4 is a check: an element seen without a neighbor toward the flywheel is still moving (or a misread) and sets
  * {@link #hasGap()}, but it still counts as held.
@@ -29,7 +29,7 @@ import java.util.Arrays;
  * element). Presence is decided by how far the color shares move from the sensor's own EMPTY readings (the empty views
  * differ from sensor to sensor and brightness contrast against a near wall is small), then the alpha ratio and a nearer
  * distance, with separate on and off thresholds and a debounce so a pollen near a threshold does not flicker. The kind
- * comes from the color shares. The thresholds were measured on the robot (see ColorSensorsTest, which scores them against
+ * comes from the color shares. The thresholds were measured on the robot (the Color Sensors Test, deleted 2026-12-07 (git history), scored them against
  * labels and shares these same settings) and are in the FTC Dashboard.
  *
  * Reading: each sensor read is two blocking I2C transactions (about 13 ms) and the sensors only refresh every 100 ms, so
@@ -41,7 +41,7 @@ import java.util.Arrays;
  * In a SWEEP ({@link #setSweep}, 2026-12-07: a salvo, a reject, the arm's ready move) the order changes: one read on every loop, CS4 on every second one, and CS4 measures its colour every 25 ms.
  *
  * The EMPTY baseline is the table below (first measured 2026-10-31 with the track empty; each sensor re-measured since, the last on 2026-12-05: the dates are at the table). Lighting changes the empty readings,
- * so re-measure it in the pit with ColorSensorsTest (A, with the track empty) and copy the BASELINE line into the table.
+ * so re-measure it in the pit (the Pit Check reads the baselines; the Color Sensors Test that measured them was deleted 2026-12-07, git history) and copy the BASELINE line into the table.
  * It cannot be captured automatically at the start of a match, because the robot may already hold elements.
  */
 @Config
@@ -151,7 +151,7 @@ public class ElementCounter {
     public static double ARM_MAX_BLUE = 0.42;
     public static double ARM_MAX_RED = 0.28;
     public static double ARM_MAX_GREEN_BLUE_GAP = 0.10;
-    /** The arm is only expected at CS4; ColorSensorsTest turns this on to hold it in front of any sensor. */
+    /** The arm is only expected at CS4; the Color Sensors Test (deleted 2026-12-07) turned this on to hold it in front of any sensor. */
     public static boolean ARM_ANY_SENSOR = false;
     public static boolean ARM_REQUIRE_DISTANCE = false;   // FALSE 2026-11-19: the arm now reads 2.5 to 3.0 cm, as near as pollen (3.0), so the color alone says arm: pollen's blue is 0.18 to 0.27, nectar's 0.44 and up
     /**
@@ -184,14 +184,14 @@ public class ElementCounter {
     // showed OTHER whenever nothing was in front of it and counted as one element all day: every pusher check was skipped ("the robot did not read empty") and the held count read up to one too high.
     // CS2 re-measured 2026-12-05 (user: it is a V3 again, back between CS1 and CS3; the old values 0.109, 5.20 cm, 0.220/0.448/0.332 read as OTHER with the track empty, shift 0.055 over the 0.05 ON threshold).
     // PROVISIONAL, from the Intake Count Study run of 12:10:53 (robot-logs/2026-12-05/121053_bringup.log: 108 rows of an empty track, alpha 0.125 to 0.130, 5.7 to 6.1 cm); the shares are not in that log, they are the
-    // ones that give its shift of 0.055 against the old values, with red at 0.22 as the four Pit Check readings of that morning (0.22/0.41/0.36 to 0.37). Measure it properly with Color Sensors Test.
+    // ones that give its shift of 0.055 against the old values, with red at 0.22 as the four Pit Check readings of that morning (0.22/0.41/0.36 to 0.37). Measure it properly (the Color Sensors Test is deleted, 2026-12-07).
     // CS1 re-measured 2026-12-05 (user: update the baseline), from the Feed Wheel Assessment of 12:57 (robot-logs/2026-12-05/125718_bringup.log, the track empty, the wheel stopped at 12 positions and running at three powers,
     // the clearest 40% of 901 stopped readings, none of the 2292 readings read as an element): alpha 0.035, 8.26 cm, 0.211/0.422/0.367. The stored values (0.209, 3.60 cm, 0.238/0.410/0.352) were from before CS1's view
     // changed: against them the empty CS1 sat at a shift of about 0.033, over the 0.03 OFF threshold, so once anything had lit CS1 it never read empty again (93% of the 611 CS1-occupied readings with nothing in the track
     // of the 12:58 run were this empty view). The feed wheel is NOT seen by CS1.
     // CS3 alpha and distance re-measured 2026-12-05 (user), PROVISIONAL, from the 12:58 Intake Count Study run (robot-logs/2026-12-05/125822_bringup.log): the 2451 readings at which CS3's slot read clear give alpha 0.153
     // (10th to 90th percentile 0.148 to 0.155), 4.1 cm (4.0 to 4.2) and a colour shift of 0.005 against the shares below, which stay. The stored alpha 0.575 and 3.51 cm were far above and nearer than the real empty view, so
-    // alpha and distance could never show a dim element at CS3 (colour alone did). Measure it properly with Color Sensors Test.
+    // alpha and distance could never show a dim element at CS3 (colour alone did). Measure it properly (the Color Sensors Test is deleted, 2026-12-07).
     private static final double[] BASE_ALPHA = {0.035, 0.126, 0.153, 0.128};
     private static final double[] BASE_DIST = {8.26, 5.80, 4.10, 4.53};
     private static final double[][] BASE_SHARES = {{0.211, 0.422, 0.367}, {0.220, 0.409, 0.371}, {0.230, 0.428, 0.343}, {0.248, 0.415, 0.337}};
@@ -241,7 +241,7 @@ public class ElementCounter {
         return new ElementCounter(hardwareMap);
     }
 
-    // ---- classification, shared with ColorSensorsTest so the two cannot drift apart ----
+    // ---- classification (the Color Sensors Test, deleted 2026-12-07, shared it so the two could not drift apart) ----
 
     /** Whether something is present at a sensor, given its readings, its empty baseline, and whether it was present. Thresholds with hysteresis, no debounce. */
     public static boolean presenceNext(boolean wasPresent, double shareR, double shareG, double shareB, double alpha, double dist,
@@ -600,7 +600,7 @@ public class ElementCounter {
         return nectarSensors() > 0;
     }
 
-    // ---- raw readings, for the Color Sensor Study log ----
+    // ---- raw readings (the Color Sensor Study that logged them was deleted 2026-12-07) ----
 
     /** Alpha (total light) of sensor i's latest read. */
     public double lastAlpha(int i) {

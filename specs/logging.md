@@ -15,7 +15,7 @@ Logs live in a `runlogs` folder under the FTC SDK's data folder on the Control H
 | pitcheck | `pitcheck.log` | Pit Check |
 | bringup | `bringup.log` | the tuning and study opmodes |
 | waypoints | `waypoints.log` | the Auto Waypoint Marker |
-| drivetest | `drivetest.log` | Drive Characterization |
+| drivetest | `drivetest.log` | Drive Characterization (opmode deleted 2026-12-07; old logs keep this kind) |
 
 **Rotation.** Opening a log of a kind shifts that kind's earlier runs back one place (`teleop.log` to `teleop_prev.log`, then `teleop_prev2.log` and so on) and drops the oldest. The last **10** runs of each kind are kept. Kinds never touch each other's files, so an auto and the TeleOp that follows it are both kept.
 
@@ -80,7 +80,7 @@ Plain text, one record per line. The first field says what it is.
 |---|---|
 | Competition TeleOp | pose (x, y, heading); the driver's stick (up, right); the drive command (forward, left, turn); drive mode; lock error; the coordinator's columns; four wheel currents; launch grid zone, speed and residual |
 | Autonomous programs | pose; the last drive command; the coordinator's columns; four wheel currents |
-| Drive Characterization | every loop: pose, field velocity, the command, the four wheel powers sent, the battery every loop, one motor current per loop in turn, and the test, segment and phase |
+| Drive Characterization (opmode deleted 2026-12-07; old logs keep this format) | every loop: pose, field velocity, the command, the four wheel powers sent, the battery every loop, one motor current per loop in turn, and the test, segment and phase |
 
 The coordinator's columns are listed in [mechanisms.md](mechanisms.md). Study opmodes define their own rows.
 
@@ -94,7 +94,7 @@ The coordinator's columns are listed in [mechanisms.md](mechanisms.md). Study op
 | Drive mode, lock error | `drive_mode`, `lock_err_deg` |
 | The four wheel currents | `a_lf`, `a_lb`, `a_rb`, `a_rf` |
 | Launch grid | `grid_zone`, `grid_speed`, `grid_resid_deg` |
-| Drive Characterization | `x`, `y`, `hdg_deg`, `vx`, `vy`, `w_dps`, `cmd_fwd`, `cmd_left`, `cmd_turn`, `p_lf`, `p_lb`, `p_rb`, `p_rf`, `vbat`, `a_lf`, `a_lb`, `a_rb`, `a_rf`, `test`, `seg`, `phase` |
+| Drive Characterization (opmode deleted 2026-12-07; old logs keep this format) | `x`, `y`, `hdg_deg`, `vx`, `vy`, `w_dps`, `cmd_fwd`, `cmd_left`, `cmd_turn`, `p_lf`, `p_lb`, `p_rb`, `p_rf`, `vbat`, `a_lf`, `a_lb`, `a_rb`, `a_rf`, `test`, `seg`, `phase` |
 
 The competition TeleOp's row is, in order: the pose, the stick, the drive command, `drive_mode`, `lock_err_deg`, the coordinator's columns, the wheel currents, the launch grid columns. An auto's row is: the pose, the drive command, the coordinator's columns, the wheel currents.
 
@@ -126,7 +126,7 @@ These prefixes are relied on by the analysis tools, so they are part of the inte
 | `ENTRY COUNT` | the held count's start value (with the load order it starts with) and its resets |
 | `AUTO ...` | notes, `AUTO TIMING`, `AUTO WAIT`, `AUTO SKIP`, `AUTO SQUARE`, `AUTO JOSTLE` |
 | `DRIVE start`, `DRIVE settled / TIMED OUT`, `AIM` | each closed-loop leg and aim |
-| `ACCEPT run`, `ACCEPT TEST`, `ACCEPT RESULT`, `ACCEPT GAINS` | the Drive Acceptance opmode ([support-opmodes.md](support-opmodes.md)) |
+| `ACCEPT run`, `ACCEPT TEST`, `ACCEPT RESULT`, `ACCEPT GAINS` | the Drive Acceptance opmode (deleted 2026-12-07; old logs keep these lines; [support-opmodes.md](support-opmodes.md) section 7) |
 | `TUNE gains` | the gains in force in a tuner, at its start and when a Dashboard edit changes them |
 | `DRIVE WHEEL` | a wheel drawing too little current, and its recovery |
 | `LOOP PROFILE` | section 3 |
@@ -162,7 +162,7 @@ Team vocabulary is fixed: logs say launch, launcher, pusher and ramp. Logs from 
 
 The list of classes is maintained by hand, and a PC tool reports any tunable class missing from it.
 
-**Known gap.** The list holds the classes of the match code, Drive Acceptance and, from 2026-12-07, Drive Characterization with the drive tests' settings. It does not include the tunable values of the other support opmodes (the studies, Pit Check, the Launch Tuner and the others). Until 2026-11-17 it also missed the entry counter, the flywheel position servo and the drive wheel check. Until 2026-12-07 it missed the beam break, the feed wheel, the load keeper, the load tracker, the mixed salvo and the smooth path follower, so the logs from their first builds (2026-11-17 for the smooth paths, 2026-12-03 to 12-06 for the others) to that day do not hold their values (added 2026-12-07; built, not run on the robot).
+**Known gap.** The list holds the classes of the match code, Drive Acceptance and, from 2026-12-07, Drive Characterization with the drive tests' settings (both opmodes were deleted 2026-12-07; the drive tests' settings class stays). It does not include the tunable values of the other support opmodes (the studies, Pit Check, the Launch Tuner (deleted 2026-12-07) and the others). Until 2026-11-17 it also missed the entry counter, the flywheel position servo and the drive wheel check. Until 2026-12-07 it missed the beam break, the feed wheel, the load keeper, the load tracker, the mixed salvo and the smooth path follower, so the logs from their first builds (2026-11-17 for the smooth paths, 2026-12-03 to 12-06 for the others) to that day do not hold their values (added 2026-12-07; built, not run on the robot).
 
 ### 2.1 Target T8: the dump finds its own classes
 
@@ -238,7 +238,7 @@ robot-logs/                    (not in git)
 - The date and time of a run are the hub's clock, which can be wrong: at the Novi Qualifier it ran about 60 minutes ahead.
 - After a crash, the first `#` line of the next log of that kind says how the previous run ended.
 
-**Without the tool:** `adb pull /sdcard/FIRST/runlogs runlogs` copies the folder as it is. Two check opmodes also write to the robot's system log: `adb logcat -d -s PitCheck` (Pit Check's results) and `adb logcat -d -s ColorSensors` (the Color Sensors Test).
+**Without the tool:** `adb pull /sdcard/FIRST/runlogs runlogs` copies the folder as it is. Pit Check also writes to the robot's system log: `adb logcat -d -s PitCheck` (its results). The Color Sensors Test wrote `adb logcat -d -s ColorSensors` too (the opmode was deleted 2026-12-07).
 
 ### 5.2 Event day
 

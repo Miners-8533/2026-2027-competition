@@ -307,7 +307,7 @@ tools\dash\run-sim.cmd checktables      about a second; add "full" to build the 
 
 | What changed | Stale | Found by |
 |---|---|---|
-| The drive (a refit of the simulator's drive models after a Drive Characterization run) | route trees, then plan tables | `checktables` only. The robot has no drive model and cannot tell |
+| The drive (a refit of the simulator's drive models after a Drive Characterization run; the opmode was deleted 2026-12-07, restore it from git history) | route trees, then plan tables | `checktables` only. The robot has no drive model and cannot tell |
 | A support or flower stand (the dimensions in `HiveRoute`), the robot height | route trees, plan tables, clearance map | `checktables`; on the robot the plan tables and the map by their recorded inputs |
 | The robot's footprint (`RouteGen` and the defaults of `HiveRoute.Params`: both must be changed) | route trees, plan tables | `checktables`; on the robot the plan tables |
 | A launch spot or a park corner moved | route trees, plan tables | on the robot: the dash says the goal has no table and uses the planner of section 1; `checktables` |
@@ -358,7 +358,7 @@ Not in the code. See "As built and target" in the [README](README.md).
 - **One follower contract** for both dashes: the speed for every corner from the corner speed table, a stop on a speed profile, arrival only below a speed. The Park Dash is no longer a special case.
 - **The speed gate.** The baseline is the drivers' own transit time, from the cycle times tool ([tools.md](tools.md)) over the logged matches, per trip (which side of the field to which launch spot or park corner). The simulator's survey gives the dash's time for the same trips. The dash must not be slower.
 - **The safety gate.** The same survey, run with the pose shifted by the accepted drift in each direction, must show no contact. The 3 in flower clearance of the planner is smaller than that drift, which is one reason the present dashes touch.
-- **The model is kept true.** It is re-fitted from a Drive Characterization run after any change to the drive, the tables are regenerated, and both gates are run again.
+- **The model is kept true.** It is re-fitted from a Drive Characterization run (the opmode was deleted 2026-12-07; restore it from git history) after any change to the drive, the tables are regenerated, and both gates are run again.
 - The simulator reproduces about 70 percent of logged dashes within its limits today. A clean survey therefore ranks options and does not prove a small clearance: the first robot runs of a new route source are a dry run, then low power, then full power, and the robot's logged times replace the simulated ones in the speed gate.
 
 **What would behave differently.** Both dashes take momentum-aware routes at the speeds the robot can hold. The Park Dash brakes for corners. The dashes come back to the drivers only when they pass both gates.

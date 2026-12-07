@@ -93,7 +93,7 @@ public final class DriveToPose implements Action {
     private final ElapsedTime timeout = new ElapsedTime();
     private final ElapsedTime settle = new ElapsedTime();
     private boolean initialized = false;
-    // what the leg did, for the end-of-leg log line and for an opmode that judges it (opmodes/tuning/DriveAcceptance): see the getters at the end
+    // what the leg did, for the end-of-leg log line and for an opmode that judges it (the Drive Acceptance opmode was deleted 2026-12-07, see git history): see the getters at the end
     private double travelUx = 0.0, travelUy = 0.0;   // the unit vector of the leg's line of travel, start to target (0, 0 for a turn in place)
     private double turnSign = 0.0;                   // the direction the leg turns (0: no turn to speak of)
     private double overshootIn = 0.0, overshootDeg = 0.0;
@@ -328,7 +328,7 @@ public final class DriveToPose implements Action {
         return overshootDeg;
     }
 
-    /** The gains and limits in force, as one line ready to paste into this class (the tuners and Drive Acceptance log it: a Dashboard edit is lost when the app restarts). */
+    /** The gains and limits in force, as one line ready to paste into this class (the tuners log it: a Dashboard edit is lost when the app restarts). */
     public static String gainsText() {
         return String.format(java.util.Locale.US, "AXIAL_kP = %s, AXIAL_kI = %s, AXIAL_kD = %s; LATERAL_kP = %s, LATERAL_kI = %s, LATERAL_kD = %s; HEADING_kP = %s, HEADING_kI = %s, HEADING_kD = %s; "
                         + "MAX_OUTPUT = %s; KS_FORWARD = %s, KS_STRAFE = %s, KS_TURN = %s; KS_FORWARD_START = %s, KS_STRAFE_START = %s, KS_TURN_START = %s; "

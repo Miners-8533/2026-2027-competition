@@ -21,8 +21,6 @@ import org.firstinspires.ftc.teamcode.opmodes.AutonSolo;
 import org.firstinspires.ftc.teamcode.opmodes.DuoAutos;
 import org.firstinspires.ftc.teamcode.opmodes.TeleOpCompetition;
 import org.firstinspires.ftc.teamcode.opmodes.bringup.PollenCameraCalibration;
-import org.firstinspires.ftc.teamcode.opmodes.tuning.DriveAcceptance;
-import org.firstinspires.ftc.teamcode.opmodes.tuning.DriveCharacterization;
 import org.firstinspires.ftc.teamcode.subsystems.BeamBreak;
 import org.firstinspires.ftc.teamcode.subsystems.ElementCounter;
 import org.firstinspires.ftc.teamcode.subsystems.EntryCounter;
@@ -51,14 +49,14 @@ import java.util.Map;
  * a log does not say which trim, speed or tolerance was in force. One {@code CONFIG <class> name=value, ...} event per class, then {@code CONFIG CHANGED} lines for every value
  * that differs from the previous run in this app process (the edits made between the two runs). tools/logs/config_changes.py reads them across runs.
  *
- * The class list is written by hand: add a new {@code @Config} class here (tools/logs/check_config_list.py lists the ones that are missing). Bring-up, verify and auto-build opmodes are left out; the drive tuning's Drive Acceptance and Drive Characterization (with DriveTestRoutine) are in (Drive Acceptance's limits are what its verdicts are judged against). (2026-11-17: DriveHealth, EntryCounter and FlywheelPosition had been missing. 2026-12-07: BeamBreak, FeedWheel, LoadKeeper, LoadTracker, MixedSalvo, SmoothFollower, DriveCharacterization and DriveTestRoutine had been missing.)
+ * The class list is written by hand: add a new {@code @Config} class here (tools/logs/check_config_list.py lists the ones that are missing). Bring-up, verify and auto-build opmodes are left out; DriveTestRoutine is in (the dash simulator runs it; the Drive Acceptance and Drive Characterization opmodes were deleted 2026-12-07, see git history). (2026-11-17: DriveHealth, EntryCounter and FlywheelPosition had been missing. 2026-12-07: BeamBreak, FeedWheel, LoadKeeper, LoadTracker, MixedSalvo, SmoothFollower, DriveCharacterization and DriveTestRoutine had been missing.)
  */
 public final class ConfigDump {
 
     private static final Class<?>[] CLASSES = {
             AutoLaunch.class, DriveHealth.class, DriveTestRoutine.class, FieldGeometry.class, GridDash.class, GridFollower.class, HiveDash.class, HoldPosition.class, ParkDash.class, MecanumDrive.class, PinpointLocalizer.class, SmoothFollower.class, TargetLock.class,
             AimAtCell.class, DriveToPose.class, Jostle.class, SquareOnWall.class,
-            AutonSolo.class, DuoAutos.class, TeleOpCompetition.class, DriveAcceptance.class, DriveCharacterization.class,
+            AutonSolo.class, DuoAutos.class, TeleOpCompetition.class,
             BeamBreak.class, ElementCounter.class, EntryCounter.class, FeedWheel.class, FloorMapper.class, Flywheel.class, FlywheelPosition.class, Intake.class, LoadKeeper.class, LoadTracker.class, Mechanisms.class, MixedSalvo.class, PollenCamera.class, Pusher.class, PusherCheck.class, Ramp.class,
             PollenCameraCalibration.class,
             LoopProfiler.class};

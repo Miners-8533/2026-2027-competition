@@ -42,7 +42,7 @@ The building blocks the autos (and a few TeleOp features) use to move the chassi
 | Slow zone | within a given distance of the target the translation power magnitude is limited to a given value |
 | Stiction | adds the static friction term below |
 
-**Static friction term (opt-in, added after Hartland; ran in the Drive Acceptance of 2026-11-19).** Without it a small error commands a power below the drive's dead zone and the robot does not move. When on, per robot axis and only while that axis is still outside tolerance (position error on that axis at least 0.3 in), a constant is added in the direction of the command: a *start* value while the axis is nearly still, a smaller *running* value once it moves. A zero command stays zero.
+**Static friction term (opt-in, added after Hartland; ran in the Drive Acceptance of 2026-11-19; the opmode was deleted 2026-12-07).** Without it a small error commands a power below the drive's dead zone and the robot does not move. When on, per robot axis and only while that axis is still outside tolerance (position error on that axis at least 0.3 in), a constant is added in the direction of the command: a *start* value while the axis is nearly still, a smaller *running* value once it moves. A zero command stays zero.
 
 **Parameters.**
 
@@ -69,16 +69,16 @@ Not in the code. See "As built and target" in the [README](README.md).
 
 **The weakness.** Every auto leg is a drive to pose, and drive to pose does not reach its targets on this robot. The autos hide that with coarse tolerances and by letting legs run to their time caps, so their timing and their positions both depend on how a leg happens to stall.
 
-**What has been measured.** On the morning of the Hartland Qualifier (2026-11-07) the team ran Drive Characterization, not the tuners. That run measured the drive itself: speeds, braking, coasting and dead zones ([robot_design/chassis.md](../robot_design/chassis.md)). The simulator, the grid routes and the static friction values are built on it. The gains in the parameter table above are still the starting values of 2026-09-14. Until 2026-11-17 the tuning opmodes wrote no log, so no tuning session could have left a record.
+**What has been measured.** On the morning of the Hartland Qualifier (2026-11-07) the team ran Drive Characterization, not the tuners. That run measured the drive itself: speeds, braking, coasting and dead zones ([robot_design/chassis.md](../robot_design/chassis.md)). The simulator, the grid routes and the static friction values are built on it. The gains in the parameter table above are still the starting values of 2026-09-14. Until 2026-11-17 the tuning opmodes wrote no log, so no tuning session could have left a record. (The Tune - Axial, Lateral and Heading opmodes were deleted 2026-12-07; they are in git history.)
 
 **Requirement.**
 
 1. A leg that is meant to settle does settle. The time cap is a safety net.
 2. The control law in use is the one that was tuned: the static friction term is part of it, not an option.
 3. A tuned value is in the code, with the date and the log it came from.
-4. Every number in the acceptance test is measured and reported by the opmode that runs it. Nobody works them out by hand. **Built 2026-11-17, run 2026-11-19:** the Drive Acceptance opmode ([support-opmodes.md](support-opmodes.md) section 4.2.1).
+4. Every number in the acceptance test is measured and reported by the opmode that runs it. Nobody works them out by hand. **Built 2026-11-17, run 2026-11-19:** the Drive Acceptance opmode (deleted 2026-12-07; it is in git history, [support-opmodes.md](support-opmodes.md) section 7).
 
-**Acceptance test** (on `ROBOT_1`, run by the Drive Acceptance opmode, [support-opmodes.md](support-opmodes.md) section 4.2.1, with the battery at least 12.0 V at rest). The values are proposed and are to be fixed at the tuning session.
+**Acceptance test** (on `ROBOT_1`, run by the Drive Acceptance opmode, deleted 2026-12-07 (restore it from git history, [support-opmodes.md](support-opmodes.md) section 7), with the battery at least 12.0 V at rest). The values are proposed and are to be fixed at the tuning session.
 
 | Test, 10 runs each | Pass |
 |---|---|

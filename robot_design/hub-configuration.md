@@ -50,7 +50,7 @@ Every motor is run as a plain duty cycle (the hubs' closed-loop encoder modes ar
 |---|---|---|---|---|
 | `pinpoint` | goBILDA Pinpoint odometry computer | Control | 1 | 0x31 |
 | `CS1` | REV Color Sensor V3, nearest the intake of the four | Expansion | 1 | 0x52 |
-| `CS2` | **REV Color Sensor V3 again since 2026-12-05** (user; a V2 from 2026-12-03), **back in its original place on the track** (it was at the top of the feed ramp from 2026-11-18 to 2026-12-05); the same hub, bus and name. The code reads it as a track sensor again (since 2026-12-05, and run since that day); its stored baseline is provisional (2026-12-05) and needs a proper re-measure with Color Sensors Test | Expansion | 2 | 0x52 |
+| `CS2` | **REV Color Sensor V3 again since 2026-12-05** (user; a V2 from 2026-12-03), **back in its original place on the track** (it was at the top of the feed ramp from 2026-11-18 to 2026-12-05); the same hub, bus and name. The code reads it as a track sensor again (since 2026-12-05, and run since that day); its stored baseline is provisional (2026-12-05) and needs a proper re-measure (Color Sensors Test was deleted 2026-12-07 and is in git history; Pit Check reads and compares the track sensors' baselines) | Expansion | 2 | 0x52 |
 | `CS3` | REV Color Sensor V3 | Expansion | 3 | 0x52 |
 | `CS4` | REV Color Sensor V3, nearest the flywheel | Control | 3 | 0x52 |
 | `CS5` | REV Color Sensor V3, a NEW sensor in the reworked intake's singulated second stage (2026-12-03, user; it was at the intake entrance before) | Control | 2 (read from the Pit Check of 2026-12-03: module 173, bus 2) | 0x52 |

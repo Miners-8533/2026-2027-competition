@@ -13,8 +13,8 @@ import java.util.List;
  * operator's manual setpoint (Mechanisms.manualSetpoint, 1350 ticks/s). With points in the table the D-pad speed keys add a TRIM
  * to the table's speed instead (Mechanisms.speedTrim), so the speed can still be nudged live.
  *
- * (The Launch Map Tuner was the opmode of that day; its successor is the Launch Tuner. Since 2026-11-18 the competition TeleOp takes its speed from the 2-D launch grid, drive/LaunchGridMap;
- * this table is the speed the Launch Tuner and the Launch Grid Tuner start from, and the fallback where the grid has no data.)
+ * (The Launch Map Tuner was the opmode of that day; its successor was the Launch Tuner, deleted 2026-12-07 (git history). Since 2026-11-18 the competition TeleOp takes its speed from the 2-D launch grid, drive/LaunchGridMap;
+ * this table is the speed the Launch Grid Tuner starts from, and the fallback where the grid has no data.)
  */
 public final class LaunchMap {
 

@@ -37,7 +37,7 @@ The route planner, the dashes, the leg and grid followers, the target lock math,
 **Purpose.** Run the real dash code against a model of the robot, to judge routes and speeds without risking the robot.
 
 - **The loop** reproduces the TeleOp's order for a dash: Park Dash, Hive Dash, the translation, the lock's turn when the dash wants the lock, a salvo of fixed length on a launch request, hold position.
-- **The plant** is a per-wheel model fitted from the Drive Characterization log: a speed curve per power, separate limits for speeding up and slowing down, braking at zero power, coasting on part power, per-axis dead zones, a strafe ratio, and battery sag. An earlier, simpler plant fitted from TeleOp logs is kept for comparison.
+- **The plant** is a per-wheel model fitted from the Drive Characterization log (the opmode was deleted 2026-12-07; old logs keep the format): a speed curve per power, separate limits for speeding up and slowing down, braking at zero power, coasting on part power, per-axis dead zones, a strafe ratio, and battery sag. An earlier, simpler plant fitted from TeleOp logs is kept for comparison.
 - **The collision model** tests the robot's real footprint against the supports, flower stands and walls every 10 ms.
 - **Replay** runs every dash recorded in the TeleOp logs from its logged start, with that run's own settings, and compares the simulated track with the logged one. About 70 percent of logged dashes are reproduced within the acceptance limits; the stated target is all of them, so the simulator ranks routes and speeds but does not prove small clearances.
 - **Surveys** drive the dashes from a grid of starts to every goal and report times and contacts. **Calibration** finds the corner speeds. **Table generation** writes the route tables and then the smooth plan tables (section 1).
@@ -49,7 +49,7 @@ The route planner, the dashes, the leg and grid followers, the target lock math,
   - A trial option builds the four trees in memory with another drift margin and runs either gate on them, without writing the robot's tables.
   - Both gates run on any of the route sources above (the earlier planner, the grid routes leg by leg, the smooth paths). The Park Dash is in the safety gate only: the logs hold no baseline for a drive to a park corner.
 
-Other tools in the same folder fit the drive model from logs and report a Drive Characterization run segment by segment.
+Other tools in the same folder fit the drive model from logs and report a Drive Characterization run segment by segment (the opmode was deleted 2026-12-07; the tools read the old logs).
 
 ## 4. Log tools
 
@@ -61,7 +61,7 @@ Other tools in the same folder fit the drive model from logs and report a Drive 
 | Config changes | which settings changed between runs; the history of one setting |
 | Check config list | lists tunable classes missing from the settings dump. Not needed once target T8 ([logging.md](logging.md) section 2.1) is done |
 | Baseline health | per color sensor, whether its stored empty reading still fits the logged empty-track readings |
-| Sensor study | prints the Color Sensor Study's steps and the baseline lines to paste |
+| Sensor study | prints the Color Sensor Study's steps and the baseline lines to paste (the opmode was deleted 2026-12-07; the tool reads old logs) |
 | Launch stability | flywheel speed at the start of every salvo; the source of the launch band |
 | Launcher offset | the launcher's sideways offset from marked launches |
 | CS5 counting | replays entry counting on a logged run |
@@ -82,7 +82,7 @@ The log's event prefixes and column names are these tools' input format ([loggin
 | `explain <letters> <arm deg>` | one reading (CS1 first): every load's cost |
 | `reads <log>` | the `TR` lines of a run (one per track sensor read, from 2026-12-07; [logging.md](logging.md) section 1.6): how often each sensor was read outside and inside a sweep, how far the arm travelled between two reads of CS4, and how many of CS4's sweep reads were at its 25 ms rate. `--csv <file>` writes them as a table |
 | `sweep <log>` | each launch of a run (a TeleOp or a Mixed Salvo Test): what slid past CS4 during the sweep, beside the load the robot had, or the typed label (see "The sweep read-out" below). `--detail` lists the runs and CS4's letter by arm angle for every launch, `--trace` every CS4 reading with its raw values |
-| `positions <log>` | a Track Sensor Position Study run ([support-opmodes.md](support-opmodes.md) section 3.2): each pass's edges, the GAP and the angles of CS1 to CS3, the median over the passes and how far the passes differ. `--from-raw` judges "sees the pollen" from the logged raw values instead of the robot's own flags |
+| `positions <log>` | a Track Sensor Position Study run ([support-opmodes.md](support-opmodes.md) section 3.2): each pass's edges, the GAP and the angles of CS1 to CS3, the median over the passes and how far the passes differ. `--from-raw` judges "sees the pollen" from the logged raw values instead of the robot's own flags. The same log carries a TR line per read (since 2026-12-07), so `reads` and `sweep` take it too |
 
 **The model.** Arm degrees; a place is the arm angle at which the arm's centre is there.
 

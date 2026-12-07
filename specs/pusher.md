@@ -178,4 +178,4 @@ Restored from the deleted flywheel-servo-prototype branch (written 2026-11-15, c
 - **Results** of the last move: `getPidLastFinalErrDeg` (+ = short), `getPidLastOvershootDeg`, `getPidLastSeconds`, `getPidLastTimedOut`; `getPidProfileDeg` and `getAppliedPower` for the log.
 - **Measured** (the Pusher Auto Tune of 2026-11-15, a 40 ms loop; the values above are its best): a final check on 8 other moves gave the worst rest error 1.46 deg, the worst overshoot 3.2 deg, no timeouts; steps of 15 deg loaded landed within 0.6 deg. Not re-measured with the reworked intake, or with the pusher's lock and jam changes since.
 - **Also added:** `stopNow()` (stops the arm and takes the power off, for an opmode's end).
-- **Callers:** the Pusher Index Test and the Mixed Launch Study ([support-opmodes.md](support-opmodes.md)). The Pusher Auto Tune opmode that found the values is not restored; its commit is `ad39e14`.
+- **Callers:** the Mixed Launch Study ([support-opmodes.md](support-opmodes.md)); the Pusher Index Test was one too (deleted 2026-12-07; it is in git history). The Pusher Auto Tune opmode that found the values is not restored; its commit is `ad39e14`.
