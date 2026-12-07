@@ -9,7 +9,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * PROTOTYPE (2026-11-17, simulation only, behind {@link GridDash#SMOOTH}, never run on the robot): a grid route driven as ONE SMOOTH PATH instead of leg by leg.
+ * PROTOTYPE (2026-11-17, built in simulation, behind {@link GridDash#SMOOTH}; on the robot since 2026-11-18: Hive Dashes in the TeleOps of 2026-11-18 21:44 and 2026-12-05 20:13, hub clock): a grid route driven as ONE SMOOTH PATH instead of leg by leg.
  *
  * What it changes against {@link GridFollower}, which lost about a second per trip to its corners, its body turns and its last leg (specs/dashes.md section 6.2):
  * - the route's points are cut down to the fewest that keep the path clear (a straight line where one is clear), so the lattice's small corners go;

@@ -13,7 +13,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * The BEAM THREAD of the Intake Count Study (2026-12-05), as a class of its own so the Mixed Salvo Test reads the beam break the same way (written 2026-12-05; builds, NOT run on the robot): it reads the beam break's digital input every pollMs on its own thread and
+ * The BEAM THREAD of the Intake Count Study (2026-12-05), as a class of its own so the Mixed Salvo Test reads the beam break the same way (written 2026-12-05; in the Mixed Salvo Test runs from 20:03 that evening, hub clock): it reads the beam break's digital input every pollMs on its own thread and
  * keeps each change of state (with the time of the read) in a ring that the main loop drains into the log as `BEAM THREAD blocked #n at clock ...` and `BEAM THREAD clear after ... ms` lines. It sends the hub's single digital-input command itself
  * (LynxGetSingleDIOInputCommand to the module and pin named in the channel's connection info), so it never touches the bulk cache the main loop's reads share and every read is a fresh one; if that cannot be set up it falls back to channel.getState(), which
  * the bulk cache answers, and says so. The once-per-loop {@link BeamBreak} keeps counting beside it, so the two can be compared. The study's own copy (IntakeCountStudy.BeamThread) is unchanged.

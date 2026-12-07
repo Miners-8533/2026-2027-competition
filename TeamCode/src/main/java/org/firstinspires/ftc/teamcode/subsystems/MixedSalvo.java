@@ -10,11 +10,11 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * A salvo for a load of mixed pollen and nectar (written 2026-12-05; builds, NOT run on the robot): the arm goes forward in one piece per run of one type and stops ONLY where the type changes, where the flywheel position servo and the
+ * A salvo for a load of mixed pollen and nectar (written 2026-12-05; in the Mixed Salvo Test from 17:00 and in the TeleOp from 20:13 that day, hub clock): the arm goes forward in one piece per run of one type and stops ONLY where the type changes, where the flywheel position servo and the
  * flywheel speed are changed before the arm goes on. A pollen launched from the nectar position is no good and a nectar at the pollen position jams (user, 2026-12-05), so every element is launched with the servo and the speed of its own type.
  *
  * The plan: the load (first out first) is cut into groups of one type. Group g is a move of the arm, with the servo and the speed set for its type and the flywheel inside its band, to (the predicted exit of its LAST element + MARGIN_DEG),
- * or, for the last group, to FINISH_DEG (400 = what a pollen salvo does: the HOLD behind the arm plus 400, so the arm rests about 40 deg past a HOLD). Everything is measured from the HOLD nearest the arm when the salvo starts.
+ * or, for the last group, to FINISH_DEG (380 as set; 400 = what a pollen salvo does: the HOLD behind the arm plus 400, so the arm rests about 40 deg past a HOLD). Everything is measured from the HOLD nearest the arm when the salvo starts.
  *
  * The predicted exits are the arc-length model of the Mixed Launch Study (tools/logs/arc_length_fit.py, model B) plus OFFSET_DEG. The 2026-12-05 study logs (16:40, 750 ticks/s) put the exits within 0 to 4 deg of it for most elements and up to 12 deg early for an
  * element that sat close behind the one in front of it (the exits then came only 45 to 49 deg apart, against 56 to 65 predicted); the closest next exit seen was 40 deg after the previous one. MARGIN_DEG 15 puts a stop past the last exit of a group (late by up to 8)
@@ -35,7 +35,7 @@ public class MixedSalvo {
     /** The last group's move ends this far past the HOLD the salvo started from (400 = a pollen salvo). */
     public static double FINISH_DEG = 380.0;
     /**
-     * FAST MOVES (2026-12-05, built, not run): the 21:29 TeleOp run's group moves took 0.9 to 1.6 s for 45 to 208 deg because the arm's profile was limited by its ACCELERATION (400 deg/s2: a 160 deg move is a triangle
+     * FAST MOVES (2026-12-05; in the runs from 21:57 that evening, hub clock): the 21:29 TeleOp run's group moves took 0.9 to 1.6 s for 45 to 208 deg because the arm's profile was limited by its ACCELERATION (400 deg/s2: a 160 deg move is a triangle
      * that peaks at about 250 deg/s, under the 400 cap), with only 0.3 to 0.5 A drawn. These replace PID_MAX_SPEED_DEG_S, PID_MAX_ACCEL_DEG_S2 and PID_MAX_POWER for the salvo's moves only (the feed-forward at 500 deg/s is
      * about 0.43 of power at 11 V, so the cap of 0.45 left no room for the feedback). FAST_MOVES false returns to the plain profile. The one-sweep salvos already ran 316 to 580 deg/s.
      */
@@ -44,14 +44,14 @@ public class MixedSalvo {
     /** The LAST move ends loosely (the arm only has to be clear of the last element; the return to the HOLD follows): arrived within this many degrees and slower than this, no waiting to settle at 1 deg. */
     public static double TAIL_TOL_DEG = 6.0, TAIL_DONE_SPEED_DEG_S = 120.0;
     /**
-     * LOOSE STOPS (2026-12-05, built, not run): the stop between two groups also ends loosely. The stop is the last exit + MARGIN 15 and the next element's exit is 50 deg or more beyond it, so the arm does not have to
+     * LOOSE STOPS (2026-12-05; in the runs from 2026-12-06 00:38, hub clock): the stop between two groups also ends loosely. The stop is the last exit + MARGIN 15 and the next element's exit is 50 deg or more beyond it, so the arm does not have to
      * settle at 1 deg: in the 22:00 log group 1 took 0.97 s for 44 deg (the profile needs about 0.45 s) because the arm overshot 5.7 deg and came back to the 1 deg band. The move ends within STOP_TOL_DEG and slower than
      * STOP_DONE_SPEED_DEG_S (the next move starts with the arm's own speed). The next group still waits for the servo and the flywheel's band, so the gain is the part of the settle they do not already cover. LOOSE_STOPS false: 1 deg.
      */
     public static boolean LOOSE_STOPS = true;
     public static double STOP_TOL_DEG = 5.0, STOP_DONE_SPEED_DEG_S = 100.0;
     /**
-     * EARLY FLIP (2026-12-05, built, not run): at a type change the servo and the flywheel's new speed used to be commanded only after the arm had stopped and settled (0.2 to 0.3 s in the 21:29 log), and then the salvo
+     * EARLY FLIP (2026-12-05; in the runs from 2026-12-06 00:38, hub clock): at a type change the servo and the flywheel's new speed used to be commanded only after the arm had stopped and settled (0.2 to 0.3 s in the 21:29 log), and then the salvo
      * waited 0.3 to 0.7 s for the servo's travel and for the flywheel to reach its band (nectar to pollen: the wheel has to coast down 100 ticks/s). Now both are commanded together when the arm comes within
      * EARLY_FLIP_DEG of the group's stop (the last exit + MARGIN, so at least 11 deg past the predicted exit with the default), while it is still decelerating; the next group starts as soon as the move has settled and
      * the servo and the band are ready. EARLY_FLIP false returns to commanding both after the settle.
@@ -68,7 +68,7 @@ public class MixedSalvo {
     /** The wait after the servo's travel time before the arm moves. */
     public static double SERVO_WAIT_SEC = 0.05;
     /**
-     * RAW SPEED GATE (2026-12-06, built, not run): a group starts only when the flywheel's latest RAW speed reading is at least RAW_START_FRACTION of the group's speed, as well as the filtered speed being in the launch band. The band test
+     * RAW SPEED GATE (2026-12-06; in the builds of the Mixed Salvo Test run of 00:53 and of the TeleOp of 01:00 that night, hub clock; the log has no line of its own for the gate): a group starts only when the flywheel's latest RAW speed reading is at least RAW_START_FRACTION of the group's speed, as well as the filtered speed being in the launch band. The band test
      * uses the mean of the last 5 readings, which still reads in-band while the wheel is falling after an element: in the 00:38 run (NPNN) the arm moved on with the wheel at 1300 of 1450, and the pollen met the wheel at 1392 and 1372
      * (-58 and -78 ticks/s). Not used while the speed sensor is overridden or lost. The BAND_TIMEOUT_SEC below still ends the wait. RAW_GATE_ENABLED false: the band alone.
      */
@@ -92,8 +92,8 @@ public class MixedSalvo {
     public static double STALL_FRACTION = 0.5, STALL_SEC = 0.12;
 
     /**
-     * ELEMENT BOOST (2026-12-06, built, not run): while the arm moves, the flywheel's boost ({@link Flywheel#setBoost}, which only does anything in the SEEDED BAND control law) is on from BOOST_PRE before an element's
-     * predicted exit to BOOST_POST after it, with that element's own margin (the values the 2026-12-06 pollen and nectar runs of the Shot Consistency Test settled on: the dip of an element bottoms out 20 to 45 deg AFTER its
+     * ELEMENT BOOST (2026-12-06; ran in the Mixed Salvo Test runs of 00:38 and 00:53 and in the TeleOp of 01:00 that night, hub clock: "boost on" in their MIXED SALVO elements lines): while the arm moves, the flywheel's boost ({@link Flywheel#setBoost}, which only does anything in the SEEDED BAND control law) is on from BOOST_PRE_*_DEG (of the element's kind) before an element's
+     * predicted exit to BOOST_POST_*_DEG after it, with that element's own margin (the values the 2026-12-06 pollen and nectar runs of the Shot Consistency Test settled on: the dip of an element bottoms out 20 to 45 deg AFTER its
      * exit). The windows follow the arm's angle, so the pauses between groups do not move them; in a WAIT the boost is off (the wheel is recovering to its band anyway). BOOST_ENABLED false: no boost.
      */
     public static boolean BOOST_ENABLED = true;

@@ -25,7 +25,7 @@ import java.util.Locale;
  * Pusher Index Test (PROTOTYPE, branch flywheel-servo-prototype, 2026-11-15): turns the pusher a few degrees at a time with the flywheel spinning, to find WHERE EACH ELEMENT LEAVES, how far the pusher must turn
  * per element, and how the flywheel dips and recovers for one element at a time. The existing salvo logs cannot show it (one 400 deg sweep, the flywheel speed reads in 20 ticks/s steps, one element's dip is only
  * 20 to 60 ticks/s over about 60 ms). It is the measurement behind launching ONE element at a time (the user: the pusher can pause, the first element in is the first to launch), so the flywheel servo can take the
- * position of each element's type between them (design/flywheel-position.md).
+ * position of each element's type between them (specs/flywheel.md; MixedSalvo is what came of it).
  *
  * Procedure: load the track with the elements you want (the intake, RT toggles it; take the intake OFF before stepping), spin the flywheel (LB), and with the arm at HOLD (Y goes there and starts a new run) press A to
  * turn it STEP_DEG (15) at a time, or RB for AUTO RUN (a step every AUTO_PAUSE_SEC, only when the flywheel is back in its band, until the arm has turned AUTO_END_DEG). Each step logs the angle turned since the run's

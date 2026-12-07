@@ -37,8 +37,8 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * SOLO AUTO ON THE 2-D LAUNCH GRID (2026-11-19, the user's decision; not run on the robot). Until then the audience-cell launch spot (for the garden pollen and the flower pollen) was (50.0, 26.3), which the
- * grid measured as a NO SHOT zone (the nearest measured spot, (48, 24), could not score). It is now (48.0, 36.0), the grid's measured spot 18 of the far cell (GOOD, 35.3 in from the cell, 12 in from the
+ * SOLO AUTO ON THE 2-D LAUNCH GRID (2026-11-19, the user's decision; run on the robot from that evening and in six matches at the Novi Qualifier, 2026-11-21). Until then the audience-cell launch spot (for the garden pollen and the flower pollen) was (50.0, 26.3), which the
+ * grid measured as a NO SHOT zone (the nearest measured spot, (48, 24), could not score). It was first (48.0, 36.0) and is (56, 36) since the same day (LAUNCH_X / LAUNCH_Y below, with the reason); (48, 36) is the grid's measured spot 18 of the far cell (GOOD, 35.3 in from the cell, 12 in from the
  * nearest no-shot spot, 12 in from the flower pose and 12.6 in from the helper point). From there the flywheel speed and the aim come from the grid (the grid is switched on after the preload, which keeps the
  * launch map and its trim from the start wall, where the grid only extrapolates), and the aim is the grid's: the bearing plus the spot's residual, with no trim (the old -2.5 deg trims were for the
  * formula aim at the old spot). The legs, the flower, the final gather and the park are unchanged. The earlier version is in the git history (before the commit that made this change).
@@ -51,7 +51,7 @@ import java.util.Locale;
  * Start and the launch map follows the distance to the open cell, so it is already up to speed when the robot gets to a launch spot.
  *
  *   1. Start (the TeleOp's start pose: back against the wall, y 16): turn onto the rear cell and launch the preload.
- *   2. Garden pre-position (heading 90, facing the Blue Wall), then the garden pickup with the intake running, driving along the rear wall.
+ *   2. Garden pre-position (heading 90, facing the Blue Wall), then the garden pickup with the intake running, driving along the rear wall. (Since 2026-11-19 in ONE leg at the angled heading, GARDEN_ONE_LEG; since 2026-11-20 with the squaring on the walls after it, at most GARDEN_SQUARING_MAX_SEC.)
  *   3. Around the outside of the hive's support rails via a helper point (HELPER_X, HELPER_Y), then to the launch spot (on the flower's line, LAUNCH_X, LAUNCH_Y) for the audience cell (the open cell
  *      after the first tip), with the intake still running so every element gets in (it stops by itself at 4, and is switched off on arrival); aim, launch.
  *   4. Deploy the ramp (after the salvo, or during it with RAMP_DEPLOY_DURING_LAUNCH) while backing to the flower pre-position and turning to heading 0, wait for it to settle;
@@ -60,7 +60,7 @@ import java.util.Locale;
  *   6. FINAL GATHER (2026-11-05, FINAL_FLOWER_ENABLED, always runs when enabled): around the outside of the hive via the helper point to the flower on the robot's own
  *      alliance wall (the Blue Wall flower for blue), ram, a one-cycle jostle (ends by FINAL_JOSTLE_DEADLINE_SEC), back out, the ramp stows, and park in the hive-side corner of the loading zone
  *      (FINAL_PARK_X / Y); the intake is held IN from the ram to the park and the pollen stay for the TeleOp. THIRD GARDEN SALVO (2026-11-19, user, THIRD_SALVO_ENABLED): before that park the robot drives to the
- *      grid's BLUE_AUDIENCE spot 2 (36.3, 47.7) and launches what it holds into the same cell as the garden and flower salvos; the jostle ends by THIRD_JOSTLE_DEADLINE_SEC; the park is tried after it. Otherwise: the old park (straight from the launch spot; PARK_VIA_POINT can add a point level with it).
+ *      same launch spot again (LAUNCH_X / LAUNCH_Y; at first it was the grid's BLUE_AUDIENCE spot 2 at (36.3, 47.7)) and launches what it holds into the same cell as the garden and flower salvos; the jostle ends by THIRD_JOSTLE_DEADLINE_SEC; the park is tried after it. Otherwise: the old park (straight from the launch spot; PARK_VIA_POINT can add a point level with it).
  *
  * The launch spot's heading is not snapped: it is the heading that points the launcher's line at the cell from there ({@link TargetLock#aimHeadingRad},
  * with the launcher offset; the far-cell extra is not used in the autos from 2026-11-17, each launch's trim holds its whole allowance), and {@link AimAtCell} takes out what is left before each launch. The straight run from the garden
@@ -94,7 +94,7 @@ public class AutonSolo extends LinearOpMode {
     }
 
     /**
-     * THE REAR FINISH (Auton - Triple Tip, 2026-11-20, the user's design; built, not run on the robot). The partner waits and launches with our garden salvo, so the second cell tips and the FIRST cell (the one the
+     * THE REAR FINISH (Auton - Triple Tip, 2026-11-20, the user's design; the Triple Tip itself has not run on the robot, its rear launch spot and its park ran in the Daryl and the Boomerang on 2026-11-21). The partner waits and launches with our garden salvo, so the second cell tips and the FIRST cell (the one the
      * preload went into: blue the rear cell, red the audience cell) faces up again. After the first flower gather the robot goes around the OUTSIDE of the hive on its own half (the east helper, then the west helper
      * (WEST_HELPER_X / Y): never under the hive, whose lane is the field's center line) to REAR_LAUNCH (first blue (-50, 24), 30.6 in from the cell; see the note at the value for the spot in use: the 2-D grid's good zone for that cell, 22 deg off its axis), launches the flower pollen into the first cell, gathers the alliance-wall flower (27 in away), launches from the same spot again (8 pollen: the third tip), and parks at FINAL_PARK through
      * REAR_PARK_VIA (a straight run from the launch spot to the park passes within an inch of the hive's foot bar; through the via point the footprint keeps 4.4 in at any heading) at REAR_PARK_HEADING_DEG
@@ -137,7 +137,7 @@ public class AutonSolo extends LinearOpMode {
      * GARDEN_SLOW_ZONE_IN inches limited to GARDEN_SLOW_POWER (12.5 in: four pollen of about 2.8 in end to end plus margin), then the squaring approach and the squaring as before. It replaces the angled
      * pre-position leg and the slow pickup leg (about 1.9 s together on the 2026-11-07 Solo runs). The first idea, the garden of Duo Daryl's first version (one leg to the squaring pose at heading 90), ended 2.9 to
      * 3.5 in off the wall on 2026-11-07: the side squaring was 'stopped by the wall' with the pose still 2.9 in from the flush x (the angled garden's runs ended 0.6 in off), probably pollen pinched between the
-     * side and the wall; the angled approach (the mouth turned toward the wall) keeps them in front of the mouth, so this version keeps the angle. Not run. False: the pre-position and the pickup as two legs.
+     * side and the wall; the angled approach (the mouth turned toward the wall) keeps them in front of the mouth, so this version keeps the angle. In every Solo run since 2026-11-19, the Novi Qualifier's included. False: the pre-position and the pickup as two legs.
      */
     public static boolean GARDEN_ONE_LEG = true;
     /**
@@ -158,7 +158,7 @@ public class AutonSolo extends LinearOpMode {
     /**
      * KEEP DRIVING DEEPER AFTER THE PICKUP LEG (2026-11-19, user: 'the garden gather is close, we just need to keep driving at the wall 4 more inches deeper'). In the runs without the squaring the garden salvo launched
      * 4, then 3, then 2 pollen, against 4 every time with it; the squaring's front-wall push moved the robot 4.4 in on (y 56.2 to 60.6 in the 22:34 run) with the intake running, and the pickup leg itself ends about 1.7 in
-     * short of its target (y 56.8 against 58.5). So after the leg the robot drives GARDEN_DEEPER_IN further along the same line (the target is that far past the end), at GARDEN_DEEPER_POWER, for at most GARDEN_DEEPER_SEC (0.35 s; it was 0.7 s for a moment).
+     * short of its target (y 56.8 against 58.5). So after the leg the robot drives GARDEN_DEEPER_IN further along the same line (the target is that far past the end), at GARDEN_DEEPER_POWER, for at most GARDEN_DEEPER_SEC (0.8 s as set; it has been 0.35 s and 0.7 s).
      * At the 105 deg heading the front corner is 11.3 in ahead of the origin in y, so the Blue Wall (y 71) stops the robot at about y 59.7 whatever the target: the push ends against the wall or at the time limit. 0 = no push.
      */
     /**
@@ -253,7 +253,7 @@ public class AutonSolo extends LinearOpMode {
      */
     public static boolean FINAL_FLOWER_ENABLED = true;
     public static double FINAL_JOSTLE_DEADLINE_SEC = 26.5;
-    /** FINAL_PARK_Y 53.1 (2026-11-07, user): the front edge (9.88 in ahead of the origin) ends 8 in from the wall (it was 60, 1.1 in from it) and still 3.9 in inside the loading zone (it starts at y 59.1). */
+    /** FINAL_PARK_Y 55.1 with FINAL_PARK_X 22 (2026-11-20, user): the front edge (9.88 in ahead of the origin) ends 6 in from the wall and 5.9 in inside the loading zone (it starts at y 59.1). It was 53.1 from 2026-11-07 (8 in from the wall, 3.9 in inside the zone) and 60 before that (1.1 in from the wall). */
     public static double FINAL_PARK_X = 22.0, FINAL_PARK_Y = 55.1, FINAL_PARK_HEADING_DEG = 90.0, FINAL_PARK_OVERSHOOT_IN = 0.0;
     /** The helper point outside the support rails for the trip back across, and the heading it is taken at (along the leg, toward -X). Nudge of the wall flower poses (blue frame, before the alliance turn). */
     public static double FINAL_HELPER_HEADING_DEG = 180.0;

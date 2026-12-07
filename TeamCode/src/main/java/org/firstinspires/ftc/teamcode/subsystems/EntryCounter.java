@@ -29,7 +29,7 @@ import java.util.concurrent.locks.LockSupport;
  *
  * The main loop reads {@link #entries()} and drains {@link #pollEntry()} for the log (the log is not written from the thread).
  *
- * THE KIND OF EACH ENTRY (2026-11-17, not run on the robot; {@link EntryClassifier}, CLASSIFY): while an element is in front of the sensor the thread's read is the 15-byte BURST from MAIN_STATUS
+ * THE KIND OF EACH ENTRY (2026-11-17; in the robot's logs from 2026-11-18, while CS5 was on; {@link EntryClassifier}, CLASSIFY): while an element is in front of the sensor the thread's read is the 15-byte BURST from MAIN_STATUS
  * (status, proximity, IR, green, blue, red in one transaction, the CS Pass Study's read: 6.8 ms against the 2-byte read's 5.6 to 6.4 ms in the 2026-11-14 logs) in place of the 2-byte one, so the
  * count gets the same proximity value and no transaction is added. With nothing in front, one read in IDLE_COLOR_EVERY is a burst (the empty color level the rise is measured from) and every read
  * of the first BASELINE_SEC is. The sensor's color is put on 25 ms / 16-bit when this is built; if that fails, or three bursts in a row fail, the color is off for the run, the thread reads the
@@ -59,7 +59,7 @@ public final class EntryCounter {
      * EDGE counting (2026-11-15, the user's idea; replaces the peaks): an entry is the RISE of the proximity to EDGE_HI counts above the empty level (held for EDGE_CONFIRM samples), counted at the rise (about 50 ms after, not 0.5 s as the peaks),
      * and the next one needs the signal back at EDGE_LO or lower. A persistent element, its wiggles and its ringing are one entry. USE_EDGE false goes back to the peaks (PROMINENCE, MERGE_*, VALLEY_MAX). Read when the thread starts.
      *
-     * EDGE_HI 7, EDGE_LO 5 and EDGE_CONFIRM 1 since 2026-11-19 (6, 4 and 2 before; not run on the robot with these). History: 6 / 2 / 2 undercounted in its first robot runs (2026-11-17: a
+     * EDGE_HI 7, EDGE_LO 5 and EDGE_CONFIRM 1 since 2026-11-19 (6, 4 and 2 before; in the runs with CS5 on from 2026-11-19). History: 6 / 2 / 2 undercounted in its first robot runs (2026-11-17: a
      * driven load comes in as one burst whose dips stay at +3 to +5), so the re-arm went to 4 on 2026-11-18. The runs of 2026-11-18 then gave a true number for every load: CS2, at the top of the feed
      * ramp, sees each element a salvo launches. 208 loads (186 of them 4), the count capped at the capacity as the robot uses it: 6 / 4 / 2 was right at 198, low at 8, high at 2; a re-arm at 5 is right
      * at 204, low at 2, high at 2, whatever the rise (the Launch Grid Tuner's 140 loads all right), tuned on the TeleOps and tested on the tuner runs or the other way round. The rise is 7 on ONE
@@ -103,7 +103,7 @@ public final class EntryCounter {
     public static double COLOR_EDGE_HI = 60.0;
     public static double COLOR_EDGE_LO = 30.0;
     /**
-     * (2026-11-17, not run on the robot) True: the thread reads CS5's color while an element passes and says what each entry is (EntryClassifier). False: the 2-byte proximity read only, exactly as before,
+     * (2026-11-17; ran from 2026-11-18) True: the thread reads CS5's color while an element passes and says what each entry is (EntryClassifier). False: the 2-byte proximity read only, exactly as before,
      * and every kind is UNKNOWN. Read live.
      */
     public static boolean CLASSIFY = true;
@@ -196,7 +196,7 @@ public final class EntryCounter {
     private long originNs;
     private EntryPipeline pipe;           // used only by the counter thread (one at a time: restart() waits for the old one to end)
     private volatile int restarts = 0;
-    // thread-side interval statistics, copied out by statsLine()
+    // thread-side interval statistics, copied out by windowStats() and runStats()
     private final Object statLock = new Object();
     private long winN = 0L, winOver = 0L;
     private double winSumMs = 0.0, winMaxMs = 0.0, winReadMs = 0.0, winReadMax = 0.0;

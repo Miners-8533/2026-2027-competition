@@ -130,7 +130,7 @@ public final class DuoAutos {
     /**
      * The DARYL auto's last salvo starts as LATE as the park allows (user, 2026-11-21: make the park with a 2 s buffer): the robot aims at the rear launch spot at once and rests aimed, and the salvo is not before
      * this many seconds into the auto. 23.8 = 30 s - 2.0 s buffer - 3.2 s of park (the via point about 1.5 s for 40 in, the park leg about 1.7 s for 43 in) - 1.0 s of salvo from launch-ready. The 3.2 s and the
-     * 1.0 s are ESTIMATES (these legs have not run on the robot): read the AUTO TIMING lines of the first run ("park via point", "park (full power)", "launch (wait + salvo)") and set this to 28.0 less their sum.
+     * 1.0 s are ESTIMATES (written before the legs had run; they ran three times on 2026-11-21 outside a match and the value has not been set from those runs): read the AUTO TIMING lines of the first run ("park via point", "park (full power)", "launch (wait + salvo)") and set this to 28.0 less their sum.
      * A robot that reaches the spot later than this launches at once.
      */
     public static double D_LAST_SALVO_NOT_BEFORE_SEC = 23.8;
@@ -139,7 +139,7 @@ public final class DuoAutos {
     /** The Blue Wall flower's jostle ends by this many seconds into the auto at the latest; the audience flower's likewise, and the audience flower is skipped when it would start later than the latest start (so the park keeps its time). */
     public static double D_WALL_JOSTLE_DEADLINE_SEC = 19.0, D_AUD_JOSTLE_DEADLINE_SEC = 26.0, D_AUD_FLOWER_LATEST_START_SEC = 22.5;
 
-    // ---- Auton - Blaser's Gambit (2026-11-21, the user's design; specs/autos.md): the audience-wall start, a triple tip; built, not run on the robot ----
+    // ---- Auton - Blaser's Gambit (2026-11-21, the user's design; specs/autos.md): the audience-wall start, a triple tip; run three times on 2026-11-21, none finished its actions ----
     /** The start, as the Flower Side's: back flush to the audience wall at this y (blue frame), heading 180. */
     public static double B_START_Y_IN = 7.5;
     /** The preload is not before this (the user, 2026-11-21: 7 s; the partner's preload salvo and the tip). The robot aims before the wait (DuoKit.aimWaitLaunch), so the salvo starts when it passes. Every second here comes off the end of the auto. */

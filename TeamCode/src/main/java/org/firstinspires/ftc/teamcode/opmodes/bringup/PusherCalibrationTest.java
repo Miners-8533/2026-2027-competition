@@ -20,7 +20,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * PUSHER CALIBRATION TEST (2026-11-19, the user's request, after the pusher check stopped finding the arm at CS4; built, not yet run on the robot): turns the pusher slowly through its travel with NO ELEMENTS
+ * PUSHER CALIBRATION TEST (2026-11-19, the user's request, after the pusher check stopped finding the arm at CS4; ran three times, 2026-11-19 22:12 to 2026-11-21 09:35, hub clock): turns the pusher slowly through its travel with NO ELEMENTS
  * in the robot and records what the arm looks like to EACH color sensor, CS1 to CS5, at every pusher angle.
  *
  *   1. BASELINE   the track empty, the pusher at HOLD, the robot still for STILL_SEC: the empty reading of every sensor (CS1 to CS4: distance, alpha and color shares through the counter; CS5: the

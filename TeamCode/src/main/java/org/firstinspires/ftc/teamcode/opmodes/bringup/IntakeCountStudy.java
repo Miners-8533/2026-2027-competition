@@ -57,7 +57,7 @@ import java.util.regex.Pattern;
  * telemetry and the run log, padded to LOOP_TARGET_MS per loop (the TeleOp's 28 to 30 ms; 0 runs flat out). The main loop does NOT read CS5 at all, and does not read CS4 on its own either:
  * CS4's data is the counter's (the cs4_ columns repeat the counter's last read of each of CS1 to CS4).
  *
- * CS5 has its own THREAD (2026-11-14), paced at CS5_PERIOD_MS (10 ms, a Dashboard value read live; 0 or less runs flat out): each cycle is ONE I2C transaction, a 15-byte burst read from
+ * CS5 has its own THREAD (2026-11-14), paced at CS5_PERIOD_MS (20 ms as set, 10 ms at first; a Dashboard value read live; 0 or less runs flat out): each cycle is ONE I2C transaction, a 15-byte burst read from
  * MAIN_STATUS that returns the status flags, the proximity count, and the IR, green, blue and red channels together (the SDK's own color + distance read is three transactions, 9.8 ms
  * with nothing else on the hub in the 2026-11-12 runs; the 2026-11-13 flat-out proximity thread took the hub for the whole run and the main loop went from 58 ms to 129 ms). Reading the status
  * register also clears the "new data" flags, so every sample says whether the proximity and the color are NEW since the previous sample (the color updates every 25 ms, the proximity every 6.25 ms).

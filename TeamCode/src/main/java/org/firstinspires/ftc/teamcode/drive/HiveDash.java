@@ -89,13 +89,13 @@ public final class HiveDash {
     /**
      * True: the GRID PLANNER (specs/dashes.md: the precomputed route trees of GridRoutes, driven by GridFollower with its own speeds and corner limits, and the
      * off-route guard of GridDash) instead of HiveRoute and the follower above. The arrival, the aim and the launch are the same. ON since 2026-11-18 (the team's
-     * decision, with GridDash.SMOOTH), in simulation only: NOT YET RUN ON THE ROBOT. When the tables cannot be used (see the log) the dash falls back to the earlier
+     * decision, with GridDash.SMOOTH), in simulation only at first; Hive Dashes ran on it in the TeleOps of 2026-11-18 21:44 and 2026-12-05 20:13 (hub clock). When the tables cannot be used (see the log) the dash falls back to the earlier
      * planner; false here brings that planner back for every dash.
      */
     public static boolean GRID_ROUTES = true;
     /**
      * A grid dash that has arrived brakes against its remaining velocity: drive power per in/s, its limit, and the speed (in/s) below which it stops (the Pinpoint's
-     * velocity is noise there). 0 gain turns it off (the robot coasts to rest, as today's route does). Not run on the robot (2026-11-17): watch for a
+     * velocity is noise there). 0 gain turns it off (the robot coasts to rest, as today's route does). In the grid dashes of 2026-11-18 and 2026-12-05 at 0.04: watch for a
      * buzz or a rocking stop there, and lower the gain if so.
      */
     public static double ARRIVE_BRAKE_GAIN = 0.04, ARRIVE_BRAKE_MAX = 0.35, ARRIVE_BRAKE_OFF_IN_PER_S = 1.5;

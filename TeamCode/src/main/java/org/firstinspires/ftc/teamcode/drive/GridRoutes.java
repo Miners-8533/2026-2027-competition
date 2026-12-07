@@ -376,7 +376,7 @@ public final class GridRoutes {
 
     /**
      * The route from the robot's pose (blue frame) along t's tree, or null when no node near the robot can reach the goal. The start state minimizes the hop to the
-     * node (distance at HOP_SPEED, plus the body turn to the state's direction) plus the state's time to the goal.
+     * node (distance at HOP_SPEED_IN_PER_S, plus the body turn to the state's direction) plus the state's time to the goal.
      */
     public static Route pick(Table t, double x, double y, double heading) {
         Route r = pick(t, x, y, heading, PICK_RADIUS_IN);

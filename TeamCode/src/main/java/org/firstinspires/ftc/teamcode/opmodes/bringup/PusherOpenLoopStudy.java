@@ -16,7 +16,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * PUSHER OPEN LOOP STUDY (2026-12-05, the user's idea; built, NOT run on the robot): how far does the pusher arm turn when it is given a plain power for a whole number of fixed-length loops?
+ * PUSHER OPEN LOOP STUDY (2026-12-05, the user's idea; ran five times on 2026-12-05, 22:16 to 22:44 hub clock): how far does the pusher arm turn when it is given a plain power for a whole number of fixed-length loops?
  * Everything runs by itself once Start is pressed; nothing needs a button.
  *
  * The loop is PACED to LOOP_MS (50 ms): each tick reads the arm, writes one power, and waits for the next tick, so every power lasts one exact window (the real period of each tick is logged, dt_ms).

@@ -11,9 +11,9 @@ import org.firstinspires.ftc.teamcode.util.RunLog;
 import java.util.Locale;
 
 /**
- * The servo that moves the FLYWHEEL between two positions, one for launching POLLEN and one for launching NECTAR. On this branch (integration, 2026-11-16, user) it only HOLDS THE POLLEN position: the launch map
- * was tuned there, a nectar jams at the pollen position and a pollen misses from the nectar one, so nothing here switches it. The switch between the two is the prototype on the branch flywheel-servo-prototype
- * (with its design notes, design/flywheel-position.md, and the Flywheel Position Test that measured the positions; neither is on this branch).
+ * The servo that moves the FLYWHEEL between two positions, one for launching POLLEN and one for launching NECTAR. Until 2026-12-05 the code on integration only HELD THE POLLEN position (2026-11-16, user): the launch map
+ * was tuned there, a nectar jams at the pollen position and a pollen misses from the nectar one, so nothing switched it. Since 2026-12-05 Mechanisms switches it: to NECTAR for a load read as nectar (the nectar mode) and at every change of type in a mixed salvo (MixedSalvo). The switch began as the prototype on the branch flywheel-servo-prototype
+ * (the Flywheel Position Test that measured the positions is on integration since 2026-12-04; the notes are now specs/flywheel.md and robot_design/mechanisms.md).
  *
  * Deliberately plain, like the {@link Ramp}: a position servo set straight to one of two positions (0 to 1), no slew, no feedback. The positions are NaN until they are measured (Flywheel Position Test),
  * and until both are set nothing moves (set on 2026-11-15: pollen 0.45, nectar 0.30). With no position feedback "settled" means the travel time of the last command (250 ms to nectar, 100 ms to pollen) since the command, so a launch waits for it (Mechanisms holds a launch while the servo is moving).

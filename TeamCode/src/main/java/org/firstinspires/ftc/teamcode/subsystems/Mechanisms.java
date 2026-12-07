@@ -57,13 +57,13 @@ public class Mechanisms {
      */
     public static boolean NECTAR_MODE = true;
     /**
-     * MIXED SALVO (2026-12-05, written; builds, NOT run on the robot): a load that the track sensors CS1 to CS4 read as BOTH pollen and nectar, steady for MIXED_STEADY_SEC, is launched by {@link MixedSalvo}: the arm stops where the type changes, and the flywheel
+     * MIXED SALVO (2026-12-05; in the TeleOp from the 20:13 run that evening, hub clock): a load that the track sensors CS1 to CS4 read as BOTH pollen and nectar, steady for MIXED_STEADY_SEC, is launched by {@link MixedSalvo}: the arm stops where the type changes, and the flywheel
      * position servo and the speed (pollen, or pollen + NECTAR_SPEED_DELTA) follow each element's type. Before this a mixed load was launched in one sweep at the nectar position and speed, which put the pollen in it at the wrong position. Any other load, and any
      * mixed load the salvo refuses to start, is launched as before. Only an opmode that calls {@link #setMixedSalvoAllowed} (the competition TeleOp) gets it; the autos and the tuners do not. Needs NECTAR_MODE, the launch map or grid, and the position servo.
      */
     public static boolean MIXED_SALVO_ENABLED = true;
     /**
-     * SEEDED BAND IN THE TELEOP (2026-12-06, built, NOT run on the robot): an opmode that calls {@link #setSeededBandAllowed} (the competition TeleOp) runs the flywheel in the SEEDED BAND control law
+     * SEEDED BAND IN THE TELEOP (2026-12-06; ran once, in the TeleOp of 2026-12-06 01:00, hub clock): an opmode that calls {@link #setSeededBandAllowed} (the competition TeleOp) runs the flywheel in the SEEDED BAND control law
      * ({@link Flywheel}: a power from the target and the battery, a trim that learns, a boost while an element leaves) instead of bang-bang. The element boost windows and the per-element speed log
      * ({@link ElementTracker}) run for every salvo then: in a mixed salvo MixedSalvo drives them, in a one-sweep salvo of one type this class does. False: bang-bang as before. The autos and the tuners
      * never call the setter, so they keep their own law (a tuner may select one itself).
@@ -72,7 +72,7 @@ public class Mechanisms {
     /** The track sensors' load string must read the same this long before it counts (CS2 and CS3 flicker). */
     public static double MIXED_STEADY_SEC = 0.25;
     /**
-     * LAUNCH-READY MOVE for a mixed load (2026-12-05, ported from the Mixed Salvo Test; builds, NOT run on the robot): while the launch waits for the flywheel, the arm goes forward to MixedSalvo.launchReadyDeg of the load (the first element's
+     * LAUNCH-READY MOVE for a mixed load (2026-12-05, ported from the Mixed Salvo Test; in the TeleOp builds from the 21:29 run that evening, hub clock; the log has no line of its own for the move): while the launch waits for the flywheel, the arm goes forward to MixedSalvo.launchReadyDeg of the load (the first element's
      * predicted exit less READY_MARGIN_DEG 30, at most Pusher.LAUNCH_READY_DEG, never backward) so the salvo starts with the first element nearly at the flywheel. Only for a mixed load; every other salvo starts from the HOLD as before.
      */
     /**
@@ -2291,7 +2291,7 @@ public class Mechanisms {
             RunLog.event(String.format(Locale.US, "CS5 ENTRY %d: a peak of +%.0f counts (prox %d) at %.2f s of the thread, %.0f ms before this line%s | %s | held by the entry count: %d%s", e.number, e.height, e.proxAtPeak, e.timeSec, agoMs,
                     e.merged() ? " | MERGED " + e.peaks + " peaks: " + e.detail : "", heldText(), heldByEntries, outNow ? " (the intake was OUT at its peak: not counted)" : ""));
         }
-        // the kind of an entry (2026-11-17, not run on the robot): it comes after the entry, when the element has passed CS5, and is written into the load order at that entry's place
+        // the kind of an entry (2026-11-17; ran from 2026-11-18, while CS5 was on): it comes after the entry, when the element has passed CS5, and is written into the load order at that entry's place
         EntryClassifier.Result k;
         while ((k = entries.pollKind()) != null) {
             boolean placed = false;
@@ -2360,7 +2360,7 @@ public class Mechanisms {
     }
 
     /**
-     * THE LOAD ORDER (2026-11-17, not run on the robot; specs/element-counting.md section 2.8): one letter per element counted into the held count, in the order they came in, so the FIRST letter is the
+     * THE LOAD ORDER (2026-11-17; ran from 2026-11-18, while CS5 was on; specs/element-counting.md section 2.8): one letter per element counted into the held count, in the order they came in, so the FIRST letter is the
      * element nearest the flywheel, which a salvo launches first: P pollen, R red nectar, B blue nectar, ? not known (its kind has not come yet, the color could not name it, or CS5 did not see it come in
      * in this opmode: a preload). "" when nothing is held. Nothing acts on it yet: it is logged and shown on the verbose screen.
      */

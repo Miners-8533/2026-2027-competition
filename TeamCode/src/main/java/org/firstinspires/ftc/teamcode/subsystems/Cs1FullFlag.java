@@ -5,7 +5,7 @@ import org.firstinspires.ftc.teamcode.util.RunLog;
 import java.util.Locale;
 
 /**
- * The CS1 FULL FLAG of the Intake Count Study (2026-12-04 hypothesis, the user), as a class of its own so the Mixed Salvo Test logs it the same way (written 2026-12-05; builds, NOT run on the robot): with the feed wheel running, CS1's slot reading an
+ * The CS1 FULL FLAG of the Intake Count Study (2026-12-04 hypothesis, the user), as a class of its own so the Mixed Salvo Test logs it the same way (written 2026-12-05; in the Mixed Salvo Test runs of that evening and night): with the feed wheel running, CS1's slot reading an
  * element (not the pusher arm) for DWELL_SEC without one clear reading in between means the track is FULL. Three flags are kept and logged side by side so they can be compared with the truth afterwards:
  * RAW (CS1 alone), GATED (CS1 and every sensor in GATE_MASK also read an element for the dwell: the wheel can fool CS1 alone, 2026-12-05) and CONF (CS1 only, the dwell starts at the first pollen / red / blue read of the stretch).
  * The truth is NOT passed in: the labels of a hand-labelled test come a long time after the elements, so a flag is judged per load by {@link #judgeLoad}, which the opmode calls with the number of labels when it launches.

@@ -423,7 +423,7 @@ public class Flywheel {
 
     /**
      * Frees an element wedged in the wheel: no power for JAM_COAST_SEC, then reversePower (negative = backward) for reverseSec, then the normal control again. The stall of a jam is also what the
-     * encoder-lost detector looks for, and this ends the full power before it can say so. Built 2026-12-05, not run on the robot.
+     * encoder-lost detector looks for, and this ends the full power before it can say so. Built 2026-12-05; its first release on the robot was in the TeleOp of 2026-12-05 21:29 (hub clock).
      */
     public void startJamRelease(double reversePower, double reverseSec) {
         jamPhase = 1;

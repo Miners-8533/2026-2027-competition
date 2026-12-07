@@ -264,7 +264,7 @@ public class ElementCounter {
             nextSensor = (nextSensor + 1) % N;
         }
         if (frozen) return;   // the pusher lock: the sensors are still read (and logged) but the count stays where it was
-        // the count changes only after the raw count has been steady for COUNT_STABLE_MS
+        // the count changes only after the raw count has been steady for the COUNT_RISE / FULL / FALL_STABLE_MS of its direction
         int raw = elementsSeen();
         if (raw != rawCount) {
             rawCount = raw;

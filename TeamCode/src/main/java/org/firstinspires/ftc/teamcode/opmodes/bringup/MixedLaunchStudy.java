@@ -22,7 +22,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Mixed Launch Study (written 2026-11-16 on the deleted branch flywheel-servo-prototype; RESTORED 2026-12-04 onto integration with the pusher position control merged into Pusher; compiles, NOT run on the robot; the test sheet is specs/mixed-launch-study.md): ONE opmode for a known, hand-loaded mix of pollen and nectar, at a real launch speed. It has two ways to move the arm, on the same typed load:
+ * Mixed Launch Study (written 2026-11-16 on the deleted branch flywheel-servo-prototype; RESTORED 2026-12-04 onto integration with the pusher position control merged into Pusher; ran six times on 2026-12-05, 16:05 to 16:40 hub clock; the test sheet is specs/mixed-launch-study.md): ONE opmode for a known, hand-loaded mix of pollen and nectar, at a real launch speed. It has two ways to move the arm, on the same typed load:
  *
  * STEP (A): the arm goes in small steps (5 deg; the first A of a load brings it to APPROACH_BEFORE_DEG short of the first predicted exit in one move) and the user marks what happens. The servo NEVER moves by itself here (D-pad up toggles it), so after an element
  * has left the user can keep stepping at the OLD gap until the next element of the other type touches the wheel: the degrees between are the WINDOW, the room a stop has at that boundary. It measures, per load: where each element leaves (with its type typed

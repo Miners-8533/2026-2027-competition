@@ -12,7 +12,7 @@ import org.firstinspires.ftc.teamcode.subsystems.HiveTarget;
  * A zone is a circle of ZONE_RADIUS_IN around a good launch spot for the cell, about 34 in out along the cell's axis (inside the launch map's flat part,
  * 32 to 42 in; the spots were 40 in out, 2 in from the wall, until 2026-11-06, when the user moved them to 8 in from the wall: x +-55.4 = 71 - 8 - 7.6, so a pollen on the floor by the wall
  * is not pinned and the dash can always reach its spot, and the routes no longer hug the wall past a flower) with the launcher's line on that axis: ROBOT_1's launcher sits 2.5 in right of the centerline, so the rear cell's spot is at
- * y = 12.75 + 2.5 = 15.25 (heading 0), and the audience cell's at y = 12.75 - 2.5 - TargetLock.FAR_CELL_EXTRA = 7.5 (heading 180). The red zones are the
+ * y = 12.75 + 2.5 = 15.25 (heading 0), and the audience cell's at y = 7.5 (heading 180): 12.75 - 2.5 less an allowance for the far cell (the 7.5 leaves 2.75; TargetLock.FAR_CELL_EXTRA_LEFT_IN is 3.0 in size). The red zones are the
  * blue ones turned 180 deg about the field center. Chosen 2026-11-03 from the marked launches of 2026-11-02; the audience zone is from the geometry
  * (the marks there do not separate yet), so re-check it with marks.
  */

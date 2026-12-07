@@ -31,7 +31,7 @@ import org.firstinspires.ftc.teamcode.subsystems.Mechanisms;
  * THE LAST TWO SALVOS ARE AS LATE AS THE PARK ALLOWS with a 1 s buffer (user, 2026-11-21): the last one at 24.8 s (30 - 1.0 buffer - 3.2 park - 1.0 salvo) and the one before it at 19.3 s (5.5 s earlier: its own
  * 1.0 s, then the garden, the squaring, the leg back and the aim, about 4.5 s). Both are ESTIMATES until this has run: see DuoAutos.G_LAST_LAUNCH_NOT_BEFORE_SEC.
  *
- * 2026-11-21 (user: the learnings of the other autos; the app builds, NOT RUN on the robot, and this auto has never run): the launch-ready pusher for every salvo (it was the 90 deg lock for the preload only), the
+ * 2026-11-21 (user: the learnings of the other autos; the app builds, NOT RUN on the robot; the auto's only run, 2026-11-05, was before these changes): the launch-ready pusher for every salvo (it was the 90 deg lock for the preload only), the
  * grid's flywheel speed from Start, the two later salvos from the Triple Tip's rear launch spot with the grid's speed and aim (they were from (-61.5, 15.25) at the start wall with the formula aim), the Solo's
  * one-leg garden with the 0.8 s squaring (it was the three-step garden with the full squaring), legs at 0.85 power (they were 0.6), the park at (22, 55.1) through (-20, 44) (it was (26, 53.1) through (-36, 40)),
  * and the two waits above (it was one wait, until 25 s, before the flower salvo, which could not fit the 30 s). Shown on the Driver Station again.

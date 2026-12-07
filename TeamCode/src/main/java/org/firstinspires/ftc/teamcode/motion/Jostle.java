@@ -45,7 +45,7 @@ public final class Jostle implements Action {
     public static int MIN_COUNT_TO_STOP = 5;
     public static double QUIET_SEC = 0.8;
     /**
-     * THE STROKES BY TIME (2026-11-19 night, user): the back stroke is BACK_SEC (0.2 s) at BACK_POWER (0.3) and the push is PUSH_TIMED_SEC (0.4 s) at POWER (0.5), then the press (PRESS_HOLD_SEC) is the wait. The
+     * THE STROKES BY TIME (2026-11-19 night, user): the back stroke is BACK_SEC (0.1 s; 0.2 s until 2026-11-20) at BACK_POWER (0.3) and the push is PUSH_TIMED_SEC (0.2 s; 0.4 s until 2026-11-20) at POWER (0.5), then the press (PRESS_HOLD_SEC) is the wait. The
      * distance rules below (BACK_IN, CONTACT_TOL_IN, PUSH_SEC, PUSH_MAX_SEC) are used only when the flags are false. Why: the 0.5 in distance cut left the robot braking on to 1.5 to 2 in behind the contact point.
      */
     public static boolean BACK_BY_TIME = true, PUSH_BY_TIME = true;

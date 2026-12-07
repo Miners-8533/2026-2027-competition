@@ -9,7 +9,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Keeps a MIXED load of pollen and nectar in order on the track, for the competition TeleOp (written 2026-12-05, ported from the Mixed Salvo Test; builds, NOT run on the robot). Three jobs, all from the track sensors CS1 to CS4 (CS5 is not used):
+ * Keeps a MIXED load of pollen and nectar in order on the track, for the competition TeleOp (written 2026-12-05, ported from the Mixed Salvo Test; in the TeleOp from the 20:13 run that evening, hub clock). Three jobs, all from the track sensors CS1 to CS4 (CS5 is not used):
  *
  * 1. NECTAR WAIT POSITION. A nectar firmly seen (a sensor reads red or blue nectar for NECTAR_WAIT_CONFIRM_SEC, OTHER does not count) moves the arm NECTAR_WAIT_DEG (30) forward of the HOLD so the track is longer and the last element is
  *    not forced out into the intake. The arm goes back to the HOLD when the track reads empty again. The move starts from the HOLD or from up to NECTAR_WAIT_BEYOND_DEG past the wait angle; an arm pushed more than NECTAR_WAIT_DRIFT_DEG off it goes back.

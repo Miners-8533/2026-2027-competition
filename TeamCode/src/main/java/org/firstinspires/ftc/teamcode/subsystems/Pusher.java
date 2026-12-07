@@ -107,7 +107,7 @@ public class Pusher {
      */
     public static double LOCK_DEG = 90.0;
     /**
-     * The LAUNCH-READY position (2026-11-19, user): where the TeleOp's pusher lock (Mechanisms.PUSHER_LOCK_ENABLED, on a target lock or a Hive Dash) parks the arm: right behind the stack, with the first pollen pushed up
+     * The LAUNCH-READY position (2026-11-19, user): where the pusher lock of a target lock or a Hive Dash (Mechanisms.PUSHER_LOCK_ENABLED; asked for by the autos only since 2026-11-21, TeleOpCompetition.LAUNCH_READY_IN_TELEOP false) parks the arm: right behind the stack, with the first pollen pushed up
      * to the bottom of the feed ramp, so a salvo from here has less to turn (SALVO_DEG less this) and the first element is in the flywheel at once. A FIRST GUESS, to be confirmed on the robot: in 192 four-pollen salvos of
      * 2026-11-18 the first pollen was in front of CS2 (the top of the feed ramp) after 171 deg of arm travel from the salvo start (the pollen after it at 226, 288 and 328 deg, a pitch of about 55 deg); this is 171 less 15. The
      * autos' preload position (startLock(), LOCK_DEG) is not changed. Keep it under 180: past that the nearest HOLD is the next one and a salvo would turn a full revolution more.
@@ -125,7 +125,7 @@ public class Pusher {
     public static double LOCK_OVERSHOOT_DEG = 9.0, LOCK_STAY_AHEAD_DEG = 25.0;
 
     /**
-     * POSITION CONTROL (2026-11-15, user: a real PID; branch flywheel-servo-prototype, NOT yet run on the robot). {@link #startPositionMove} drives the arm to a target with a motion profile (a trapezoid: PID_MAX_SPEED_DEG_S, PID_MAX_ACCEL_DEG_S2)
+     * POSITION CONTROL (2026-11-15, user: a real PID; written on the branch flywheel-servo-prototype, on integration since 2026-12-04; the mixed launch and mixed salvo opmodes and the TeleOp's mixed salvos run on it since 2026-12-05). {@link #startPositionMove} drives the arm to a target with a motion profile (a trapezoid: PID_MAX_SPEED_DEG_S, PID_MAX_ACCEL_DEG_S2)
      * and, each loop, power = (kS sign + kV profile speed + kA profile acceleration) x (12 V / battery volts) + kP error + kI integral + kD (profile speed - speed). The error is the profile's position less the arm's, in degrees.
      * The move ends when the profile has arrived and the arm is within PID_TOL_DEG, slower than PID_DONE_SPEED_DEG_S, for PID_SETTLE_SEC (or PID_SETTLE_TIMEOUT_S after the profile arrived), and the active hold latches there.
      * The values are measured by the Pusher Auto Tune opmode (it leaves the best ones in these statics until the app restarts; copy them here). Units: power per degree, per degree/s, per degree/s2.

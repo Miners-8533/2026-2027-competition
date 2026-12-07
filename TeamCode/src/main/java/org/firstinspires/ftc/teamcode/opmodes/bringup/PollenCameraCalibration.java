@@ -41,7 +41,7 @@ import java.util.Locale;
  * so the pollen appears at five places across the picture, waits until it is still (the camera has a rolling shutter), and averages FRAMES camera frames. Then the TURNING TEST: at 36 in it swings left and
  * right at two speeds while the camera watches, which gives the camera's delay. Last it drives home and backs gently onto the wall: how far the pose is then off the start is the drift in the run.
  *
- * WITHOUT THE CAMERA (PollenCamera.LIMELIGHT_PRESENT false, as it is until the camera is mounted) the whole run is driven and logged just the same, with where the pollen SHOULD appear for the assumed mount
+ * WITHOUT THE CAMERA (PollenCamera.LIMELIGHT_PRESENT false, as it was until 2026-12-06, when the camera was switched on) the whole run is driven and logged just the same, with where the pollen SHOULD appear for the assumed mount
  * in place of what the camera saw. That proves the driving, the timing and the plan before the camera arrives.
  *
  * Gamepad 1:
@@ -81,7 +81,7 @@ public class PollenCameraCalibration extends LinearOpMode {
     public static int FRAMES = 10;
     public static double LOOK_TIMEOUT_SEC = 2.0;
     /**
-     * NECTAR SCAN (2026-12-06, built, not run): after the pollen look at every stop the camera is switched to the red nectar pipeline (PollenCamera.PIPELINE_RED_NECTAR) and then the blue one, the robot
+     * NECTAR SCAN (2026-12-06; ran in the 01:57 and 01:59 runs, hub clock): after the pollen look at every stop the camera is switched to the red nectar pipeline (PollenCamera.PIPELINE_RED_NECTAR) and then the blue one, the robot
      * still, and NECTAR_FRAMES frames of each are read (at most NECTAR_STAGE_TIMEOUT_SEC each, the switch included); the pollen pipeline is selected again for the next look. The calibration fit
      * only uses the pollen. CALNECTAR lines (a pipeline, a look, a blob group) and CALSCAN lines (how long the switch took) go to the log; the PC tool lists where the nectar are.
      */

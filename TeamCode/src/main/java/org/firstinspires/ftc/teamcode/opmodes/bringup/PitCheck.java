@@ -184,7 +184,7 @@ public class PitCheck extends LinearOpMode {
         expected.add(FlywheelPosition.SERVO_NAME);   // the flywheel position servo (pollen / nectar), optional
         expected.add(FeedWheel.DEVICE_NAME);   // the feed wheel under CS1, a continuous-rotation servo (FeedWheel.FEED_WHEEL_PRESENT), optional
         expected.add(BeamBreak.DEVICE_NAME);   // the beam break in the intake's second stage (BeamBreak.BEAM_BREAK_PRESENT)
-        expected.add(PollenCamera.DEVICE_NAME);   // the pollen camera, a Limelight 3A (PollenCamera.LIMELIGHT_PRESENT, OFF by default): used by the code when its switch is on, not stale when it is off
+        expected.add(PollenCamera.DEVICE_NAME);   // the pollen camera, a Limelight 3A (PollenCamera.LIMELIGHT_PRESENT, ON since 2026-12-06): used by the code when its switch is on, not stale when it is off
         expected.add("pinpoint");
         StringBuilder ports = new StringBuilder();
         for (String name : expected) {

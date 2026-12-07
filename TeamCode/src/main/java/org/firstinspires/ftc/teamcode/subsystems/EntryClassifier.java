@@ -5,7 +5,7 @@ import java.util.Locale;
 
 /**
  * Says WHAT each element counted by CS5 is (pollen, red nectar, blue nectar), from CS5's color channels while the element passes the sensor (2026-11-17, the user: "start implementing the
- * classification with CS5 so it makes a load order"; not run on the robot). A pure class (no FTC classes): EntryCounter's thread feeds it every sample, and tools/entry/EntryClassifierCheck.java
+ * classification with CS5 so it makes a load order"; in the robot's logs from 2026-11-18, CS5 KIND lines, while CS5 was on). A pure class (no FTC classes): EntryCounter's thread feeds it every sample, and tools/entry/EntryClassifierCheck.java
  * replays a recorded run through THE SAME code.
  *
  * WHAT IT MEASURES. The sensor's green, blue and red counts rise while an element is in front of it. The rise over the level just before the element came (the REFERENCE: the median of the last

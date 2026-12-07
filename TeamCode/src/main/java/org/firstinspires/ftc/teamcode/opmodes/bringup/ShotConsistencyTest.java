@@ -34,7 +34,7 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Shot Consistency Test (2026-12-05, built, not run): how alike are the ELEMENTS of one salvo when the flywheel runs OPEN LOOP at a power set by hand? The flywheel gets no speed control at all
+ * Shot Consistency Test (2026-12-05; ran eight times, 2026-12-05 23:14 to 2026-12-06 00:26, hub clock): how alike are the ELEMENTS of one salvo when the flywheel runs OPEN LOOP at a power set by hand? The flywheel gets no speed control at all
  * ({@link Flywheel#setManualPower}: the power you set is the power written, the encoder is only read and logged; the wheel counts as STEADY when the power has not changed for
  * Flywheel.MANUAL_STEADY_SEC, 2.5 s), so any element-to-element spread is the wheel's own: the dip as each element
  * passes and how far it recovers before the next one. The real intake, ramp, pusher and salvo run as in the TeleOp ({@link Mechanisms}), so a launch is the real thing. You judge where the shots land
@@ -90,7 +90,7 @@ public class ShotConsistencyTest extends LinearOpMode {
     public static double SAMPLE_MS = 200.0;
     /** CLOSED-LOOP modes (Y cycles OPEN / BANG-BANG / SEEDED BAND; the right trigger toggles the element boost): the target speed, and the D-pad steps on it (up/down coarse, right/left fine). */
     public static double START_TARGET_SPEED = 1500.0, TARGET_COARSE = 50.0, TARGET_FINE = 10.0, MAX_TARGET_SPEED = 2100.0;
-    /** SEEDED BAND only: the upper command is raised to center + Flywheel.BOOST_MARGIN from BOOST_PRE_DEG before each element's predicted exit to BOOST_POST_DEG after it. */
+    /** SEEDED BAND only: the upper command is raised to center + the margin of the element's kind from BOOST_PRE_*_DEG before each element's predicted exit to BOOST_POST_*_DEG after it (the values per kind are below). */
     public static boolean BOOST_ENABLED = true;
     /** Per kind (2026-12-06, from the 00:00 and 00:13 runs: the last element's dip bottoms out 20 to 45 deg AFTER its exit, so the 10 deg window ended too soon; the boosted command was 0.93): the margin over the center, and the window from PRE before an element's predicted exit to POST after it. */
     public static double BOOST_MARGIN_POLLEN = 0.35, BOOST_PRE_POLLEN_DEG = 25.0, BOOST_POST_POLLEN_DEG = 40.0;

@@ -399,7 +399,7 @@ Two further guards exist and are switched off: requiring the slot count to agree
 - Entry count: added after Hartland. Peak counting and a first version of the FULL actions ran in practice on 2026-11-14. Edge counting, the count as the robot's only count, the count carried between opmodes and the FULL sequence ran in ten practice TeleOps on 2026-11-17 (six in count-only mode, four acting on FULL), with the re-arm at 2. The re-arm at 4 ran in thirteen logs on 2026-11-18. Rise 7 on one sample with the re-arm at 5 (2026-11-19) ran in four Solo autos that night and has not been examined. **Switched off since 2026-11-20** (the top of this page): not used at the Novi Qualifier. What the FULL sequence did in those runs has not been examined beyond the count.
 - Counting by color: built 2026-12-03 (section 2.10); CS5 switched on again; not run in a match.
 - Beam break: built 2026-12-03 with the reworked intake (section 2.9); read, counted and logged only; ran in the Intake Count Study from 2026-12-03.
-- Kinds and the load order: built 2026-11-17 from the one recorded run that holds CS5's color (31 pollen). Not run on the robot, and never tried on nectar.
+- Kinds and the load order: built 2026-11-17 from the one recorded run that holds CS5's color (31 pollen). The kinds were logged on the robot from 2026-11-18 while CS5 was on (`CS5 KIND` lines in 54 logs, the last 2026-12-06 01:00); how often they were right has not been worked out, and CS5 is off since 2026-12-06.
 
 ## 4. Verification by replay
 

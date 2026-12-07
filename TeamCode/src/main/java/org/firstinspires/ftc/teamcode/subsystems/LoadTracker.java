@@ -9,7 +9,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Knows what the track holds, in order, from CS1 to CS4 only (written 2026-12-05; builds, NOT run on the robot). The sensors flicker (CS2 and CS3 read a nectar as OTHER for a moment while the robot drives, which sent a load
+ * Knows what the track holds, in order, from CS1 to CS4 only (written 2026-12-05; in the TeleOp since that evening: the launch summaries of the 21:29 run, hub clock, give its kinds). The sensors flicker (CS2 and CS3 read a nectar as OTHER for a moment while the robot drives, which sent a load
  * with a nectar in the middle out as a plain pollen salvo and jammed the flywheel in the 20:13 TeleOp run), but the ORDER of the elements cannot change, so each element keeps a CONFIDENCE:
  *
  * - There is one record per element, first out first, with a signed score: a pollen read adds the elapsed time, a nectar read subtracts it, the score is clamped to +/- CAP_SEC. A read of the other kind pulls the old

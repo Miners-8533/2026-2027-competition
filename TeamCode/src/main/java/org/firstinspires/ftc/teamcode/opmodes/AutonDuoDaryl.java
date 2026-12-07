@@ -23,14 +23,14 @@ import org.firstinspires.ftc.teamcode.subsystems.Mechanisms;
  *      310 deg instead of 400). Launch the preload into the REAR cell.
  *   2. (2026-11-07: the solo auto's garden instead, angled pre-position, slow pickup, squaring approach, then the squaring; the one-leg version ended too far from the wall, D_GARDEN_SLOW_* and DuoKit.gardenLeg are unused for now.) Before: the garden in ONE leg from the start straight to the wall squaring pose, the last D_GARDEN_SLOW_ZONE_IN (12.5 in: four pollen of about 2.8 in end to end plus margin) limited to D_GARDEN_SLOW_POWER
  *      (0.5), then square on the wall (side wall, then front wall).
- *   3. Around the outside of the hive via the east helper to the audience launch spot (50, 26.3); launch into the AUDIENCE cell (the far cell: the aim takes the far-cell extra).
+ *   3. Around the outside of the hive via the east helper to the audience launch spot, blue (56, 36) since 2026-11-20 (DuoAutos.D_LAUNCH_X / Y; it was (50, 26.3)); launch into the AUDIENCE cell with the 2-D grid's speed and aim.
  *   4. The Blue Wall flower (the audience flower's poses turned 90 deg): ram, one-cycle jostle, back out; the ramp stows.
  *   5. (2026-11-21, the user) The Blue Wall flower's pollen go into the ORIGINAL cell, the one the preload went into (blue the rear cell, red the audience cell): from the back-out straight to the rear launch
  *      spot, blue (-55.6, 26.2) (the Triple Tip auto's, 35 in away, on the same side of the hive), the ramp stowing and the pusher going to launch-ready on the way, then the 2-D grid's speed and aim.
  *      The robot aims at once and rests aimed; the salvo starts as LATE as the park allows, not before D_LAST_SALVO_NOT_BEFORE_SEC (23.8 s: the park then ends about 2 s before the 30 s; user, 2026-11-21).
  *   6. Park in the hive-side corner of the loading zone, (22, 55.1), through the via point (-20, 44) (clear of the hive's foot bar) at heading 30 deg, as the Triple Tip auto does; ramp stowed.
  * Before 2026-11-21 steps 5 to 8 were: the partner's window (not back at the audience spot before 18 s), a second salvo into the AUDIENCE cell from (56, 36), the audience-wall flower (skipped when late, its
- * pollen kept for the TeleOp) and the park at heading 90. Those are gone: no wait, no second trip around the hive, no audience flower. Built 2026-11-21, not run on the robot.
+ * pollen kept for the TeleOp) and the park at heading 90. Those are gone: no wait, no second trip around the hive, no audience flower. Built 2026-11-21; run three times that day outside a match (one finished, in 27.0 s).
  * Faster legs than the other duo autos (the solo auto's, DuoAutos.P_*); always launches every salvo (the autos never skip on an empty count). The estimate (specs/autos.md): the robot is at the rear launch spot at about 17.8 s, waits to 23.8 s, and is parked at about 28 s.
  */
 @Autonomous(name = "Auton - Duo Daryl", group = "Auto")

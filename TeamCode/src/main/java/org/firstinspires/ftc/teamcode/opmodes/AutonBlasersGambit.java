@@ -17,7 +17,7 @@ import org.firstinspires.ftc.teamcode.subsystems.HiveTarget;
 import org.firstinspires.ftc.teamcode.subsystems.Mechanisms;
 
 /**
- * AUTON - BLASER'S GAMBIT (2026-11-21, the user's design; the app builds, NOT RUN on the robot): a triple tip from the AUDIENCE wall, the wall we do not normally start at. Every piece is one an enabled auto
+ * AUTON - BLASER'S GAMBIT (2026-11-21, the user's design; run three times that day outside a match, none finished its actions): a triple tip from the AUDIENCE wall, the wall we do not normally start at. Every piece is one an enabled auto
  * already has (the Flower Side's start, the Solo's flower and garden, the Daryl's and the Triple Tip's rear launch spot and park); the values are in DuoAutos (B_* and the shared ones). Blue frame; red is
  * turned 180 deg about the center. The partner starts at the rear wall and tips the hive with its preload (tip 1).
  *

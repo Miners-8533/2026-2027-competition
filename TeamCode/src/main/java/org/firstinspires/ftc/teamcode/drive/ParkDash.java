@@ -17,7 +17,7 @@ import java.util.Locale;
  *
  * It plans and follows the route the same way the Hive Dash does ({@link HiveRoute}: a straight line when clear, otherwise through the helper corners and the lane gates under the
  * hive; each long leg driven aligned with the wheels, front or rear leading), but it has no cell: the heading is the leg's heading, and the robot does not turn on a short leg.
- * It is its own small class so the (untested) Hive Dash is not touched. The hold at the corner is {@link HoldPosition}, which the TeleOp asks for while {@link #holdWanted()}.
+ * It is its own small class so the Hive Dash (untested when this was written) is not touched. The hold at the corner is {@link HoldPosition}, which the TeleOp asks for while {@link #holdWanted()}.
  *
  * The corners (blue frame, the loading zone is x 23.9 to 46.6, y 59.1 to 70.1; red is the same turned 180 degrees) are the duo autos' park poses: the audience-side corner
  * (40, 60) is on the driver's left for either alliance, the hive-side corner (26, 60) on the right. Only a little of the robot has to be in the zone to count.
@@ -42,7 +42,7 @@ public final class ParkDash {
     public static double REFUSED_SHOWN_SEC = 3.0;
     /** True: plan and log but do not drive. */
     public static boolean DRY_RUN = false;
-    /** True: the GRID PLANNER (see HiveDash.GRID_ROUTES; its own switch so the two can be tried apart). ON since 2026-11-18, in simulation only: NOT YET RUN ON THE ROBOT. */
+    /** True: the GRID PLANNER (see HiveDash.GRID_ROUTES; its own switch so the two can be tried apart). ON since 2026-11-18. On the robot a Park Dash on a grid route has only been started and let go (twice in the TeleOp of 2026-12-05 20:13, hub clock, the D-pad released after 0.1 s): none has been driven to its corner. */
     public static boolean GRID_ROUTES = true;
 
     public enum Corner { NONE, LEFT, RIGHT }

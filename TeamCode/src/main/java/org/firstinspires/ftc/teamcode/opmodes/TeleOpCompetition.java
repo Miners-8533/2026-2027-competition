@@ -75,7 +75,7 @@ import java.util.Locale;
  *   D-pad left / right   (HOLD) HIVE DASH: the robot drives to the launch spot of a cell, target locks and launches when ALIGNED. Left = the cell on the driver's LEFT, right = the
  *                        cell on the driver's RIGHT as seen from behind the alliance wall (blue: left = audience cell, right = rear cell; red the other way round). Releasing
  *                        the D-pad cancels at once (the sticks drive again); a salvo already launched always finishes. Refused, with no movement (the screen says DASH REFUSED), in backup mode, with a
- *                        Pinpoint fault, when the robot reads empty (the CS5 entry count and the counter on CS1 to CS4 both hold nothing), or when the robot is touching a hive support. See {@link HiveDash} and specs/dashes.md.
+ *                        Pinpoint fault, when the robot reads empty (the CS5 entry count and the counter on CS1 to CS4 both hold nothing; with CS5 off since 2026-12-06 that is the counter alone), or when the robot is touching a hive support. See {@link HiveDash} and specs/dashes.md.
  *   D-pad up / down      (HOLD) PARK DASH: the robot drives to a park corner of its own loading zone and stays there while the D-pad is held. Up = the corner on the driver's LEFT
  *                        (the audience-side corner for blue), down = the corner on the driver's RIGHT (the hive-side corner). The ramp is stowed when it starts. Releasing the D-pad
  *                        cancels at once. Refused, with no movement (the screen says PARK DASH REFUSED), in backup mode, with a Pinpoint fault, with an unseeded pose, while the Hive Dash runs, or when the
@@ -87,13 +87,13 @@ import java.util.Locale;
  *   left bumper + right trigger  (hold 1 s) reseed the pose to the default start pose (held, so it cannot happen by accident; it was left + right bumper until 2026-11-05, when the right bumper became the target lock)
  *
  * Gamepad 2 (operator):
- *   (the intake has no toggle: since 2026-11-06 it is ALWAYS IN, whatever the count and the pusher lock say, except while the left trigger or a reject runs it OUT)
+ *   (the intake has no toggle: since 2026-11-06 it is ALWAYS IN, whatever the count and the pusher lock say, except while the left trigger or a reject runs it OUT; since 2026-12-05 the load keeper (LoadKeeper) also stops it while the track is full by width and runs it OUT for a moment to clear a fourth element that does not fit)
  *   right trigger (hold) unlock a locked pusher (the intake is IN anyway)
  *   left trigger (hold)  force the intake OUT
  *   hold left bumper + B reject (pusher reverse + outtake); also the way out of a jam: it cancels a running salvo or a queued launch
  *   hold left bumper + A EJECT: one full sweep at the nectar servo position and the nectar speed from the launch map, whatever the sensors read; empties the track without driving backwards
  *   X / Y                deploy / stow the ramp (manual, no limits: the stow does not wait for the pose or a flower)
- *   (the pusher has no control for its LAUNCH-READY position, and since 2026-11-21 the TeleOp does not use it: LAUNCH_READY_IN_TELEOP is false, the arm stays at HOLD and every salvo starts from HOLD.
+ *   (the pusher has no control for its LAUNCH-READY position, and since 2026-11-21 the TeleOp does not use it: LAUNCH_READY_IN_TELEOP is false, so a target lock or a Hive Dash does not move the arm. Since 2026-12-05 the arm leaves the HOLD by itself in two other cases: the nectar wait position (LoadKeeper.NECTAR_WAIT_DEG, 30 deg forward, while a nectar is seen) and the pre-ready move of a full track with a confident load (Mechanisms.PRE_READY_ENABLED); a mixed load is launched element by element (MixedSalvo).
  *                        With the switch true, while a target lock or a Hive Dash is on, whatever is held, the arm moves forward to Pusher.LAUNCH_READY_DEG (141 deg past HOLD) by itself, the count on CS1 to CS4
  *                        is frozen while it is there, a launch goes from it, a reject or the right trigger unlocks it, and the arm goes back to HOLD 0.5 s after the lock or dash ends without a launch.
  *                        The robot being full never locks the pusher. The autos ask for the same position before each salvo (Mechanisms.requestLaunchReady).)
@@ -469,7 +469,7 @@ public class TeleOpCompetition extends LinearOpMode {
         mechanisms.setMixedSalvoAllowed(true);   // a load the track sensors read as mixed pollen and nectar is launched element by element (Mechanisms.MIXED_SALVO_ENABLED), 2026-12-05
         mechanisms.setSeededBandAllowed(true);   // the flywheel runs the seeded band law with the element boost and the per-element speed log (Mechanisms.SEEDED_BAND_IN_TELEOP), 2026-12-06
         mechanisms.setAutoStopAfterSalvo(false);   // the flywheel runs the whole time ...
-        mechanisms.setSpinRequested(true);         // ... from the start, until the operator stops it (left bumper)
+        mechanisms.setSpinRequested(true);         // ... from Start until the opmode ends (no control stops it)
         mechanisms.setLaunchGrid(true, "TeleOp - Competition at Start");   // the speed and the aim of every launch: the 2-D launch grid where it has data, else the 1-D launch map and the formula aim
 
         RunLog.event("SETUP CS5 FULL mode: " + (FULL_AUTO ? "FULL AUTO (the intake / lock / auto-launch act on FULL)" : "COUNT ONLY (the count is shown and logged, nothing acts on FULL)"));

@@ -26,7 +26,7 @@ public final class GridDash {
     /**
      * True drives the grid route as one smooth path ({@link SmoothFollower}: the fewest points, arcs at the corners, one turn to the goal heading, one speed
      * profile) when such a path is clear, and leg by leg with GridFollower when it is not. ON since 2026-11-18 for both dashes (the team's decision), in simulation
-     * only: NOT YET RUN ON THE ROBOT. False drives every grid route leg by leg.
+     * only at first; Hive Dashes ran on the smooth path in the TeleOps of 2026-11-18 21:44 and 2026-12-05 20:13 (hub clock). False drives every grid route leg by leg.
      */
     public static boolean SMOOTH = true;
     /** The smooth path is taken when its predicted time is no more than this (s) over the leg-by-leg route's. */
