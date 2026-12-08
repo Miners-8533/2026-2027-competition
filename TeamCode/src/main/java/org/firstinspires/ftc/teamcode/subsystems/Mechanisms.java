@@ -124,6 +124,25 @@ public class Mechanisms {
      */
     public static boolean FEED_WHEEL_STOPS_WHEN_FULL = true;
     public static double FEED_WHEEL_FULL_RELEASE_SEC = 1.0;
+    /**
+     * THE FIFTH ELEMENT (2026-12-07, user; built, NOT run): with the track full, an element that blocks the beam break is a fifth one the robot would carry or jam with. The intake runs OUT until the beam has been clear
+     * BEAM_FIFTH_CLEAR_SEC (at least BEAM_FIFTH_MIN_OUT_SEC, at most BEAM_FIFTH_MAX_OUT_SEC), and the feed wheel STANDS STILL the whole time (it would pull the load out with it). Only in the TeleOp (the load keeper's opmode), with the
+     * track full for BEAM_FIFTH_SETTLE_SEC already (so the fourth element passing the beam as the track fills is not taken for a fifth), no salvo, launch, reject or clear running, and not while the operator holds the
+     * intake IN. A block counts when the beam thread's merged count rises (a pass of 30 to 45 ms) or the beam stays blocked BEAM_FIFTH_BLOCK_MS. BEAM_FIFTH_OUTTAKE_ENABLED false: nothing of this.
+     */
+    public static boolean BEAM_FIFTH_OUTTAKE_ENABLED = true;
+    public static double BEAM_FIFTH_SETTLE_SEC = 0.6;
+    public static double BEAM_FIFTH_BLOCK_MS = 150.0;
+    public static double BEAM_FIFTH_MIN_OUT_SEC = 0.5;
+    public static double BEAM_FIFTH_CLEAR_SEC = 0.25;
+    public static double BEAM_FIFTH_MAX_OUT_SEC = 1.5;
+    public static double BEAM_FIFTH_COOLDOWN_SEC = 0.5;
+    /**
+     * THE DRIVER'S COUNT (2026-12-07, user; built, NOT run): the number on the competition screen is the length of the load the tracker holds (its P/N/u letters), not the raw CS1 to CS4 sensor count that read 4
+     * elements as 1 to 3 in the TeleOp of 2026-12-07 22:52. It is firm while the tracker is steady and firm; "~" and yellow while the tracker is frozen by a salvo, a reject or longer than DRIVER_COUNT_STALE_SEC, or
+     * is still settling. Without the tracker the sensor letters are shown as "~".
+     */
+    public static double DRIVER_COUNT_STALE_SEC = 4.0;
     public static double FLY_JAM_SPEED = 150.0;
     public static double FLY_JAM_DETECT_SEC = 0.30;
     /**
@@ -146,7 +165,8 @@ public class Mechanisms {
     /** The arm is only backed off when it is at least this many degrees past the HOLD (an arm at the hold has nothing pressing). */
     public static double FLY_JAM_ARM_BACKOFF_MIN_DEG = 20.0;
     public static double FLY_JAM_COAST_SEC = 0.8;
-    public static double FLY_JAM_VERIFY_SEC = 0.9;
+    /** How long after a release the speed must be back to half the setpoint. 2.5 s since 2026-12-07 (0.9 before): in the 22:52 run the wheel was freed by the first reverse but was still at 480 to 660 ticks/s 0.9 s after (it spins up from a negative speed), so two tries and "not cleared" were declared on a free wheel; the next launch at 78 s reached the speed. */
+    public static double FLY_JAM_VERIFY_SEC = 2.5;
     public static int FLY_JAM_MAX_TRIES = 2;
     /**
      * LAUNCH-READY MOVE for a mixed load (2026-12-05, ported from the Mixed Salvo Test; in the TeleOp builds from the 21:29 run that evening, hub clock; the log has no line of its own for the move): while the launch waits for the flywheel, the arm goes forward to MixedSalvo.launchReadyDeg of the load (the first element's
@@ -432,6 +452,12 @@ public class Mechanisms {
     private FlyJam flyJam = FlyJam.NONE;
     private double feedWheelFullSeenT = -1e9;
     private boolean feedWheelHeldLogged = false;
+    private boolean fifthOut = false;
+    private double fifthOutStartT, fifthClearSinceT = -1.0, fifthEligibleSinceT = -1.0, fifthEndT = -1e9, fifthBlockedSinceT = -1.0;
+    private int fifthSeenCount = 0, fifthEvents = 0;
+    private String driverLoad = "";
+    private boolean driverFirm = false;
+    private double driverFirmT = -1e9;
     private int flyJamTries = 0;
     private double flyJamUpT = -1e9;
     private final ElapsedTime flyJamClock = new ElapsedTime();
@@ -978,6 +1004,62 @@ public class Mechanisms {
     }
 
     /**
+     * The fifth element (FIFTH_OUTTAKE_ENABLED): true while the intake should run OUT for it. Called every loop from the intake decision.
+     */
+    private boolean updateFifthOuttake() {
+        double now = RunLog.seconds();
+        int beamCount = beamThread != null && beamThreadAllowed && beamThreadAnnounced ? beamThread.mergedCount() : beamBreak != null ? beamBreak.count() : 0;
+        boolean beamBlocked = beamBreak != null && beamBreak.isBlocked();
+        boolean busy = salvoActive || launchQueued || rejectActive || manualIntake || manualOuttake || manualCalibration || (keeperAllowed && keeper.isClearing()) || preReadyMoving || readyMoving || (pusher != null && !pusher.isStopped());
+        boolean full = isFullNow() || (keeperAllowed && keeper.isWidthFull());
+        boolean possible = BEAM_FIFTH_OUTTAKE_ENABLED && keeperAllowed && beamBreak != null && !busy && full;
+        if (!possible && !fifthOut) {
+            fifthEligibleSinceT = -1.0;
+            fifthSeenCount = beamCount;
+            fifthBlockedSinceT = -1.0;
+            return false;
+        }
+        if (beamBlocked) {
+            if (fifthBlockedSinceT < 0.0) fifthBlockedSinceT = now;
+        } else {
+            fifthBlockedSinceT = -1.0;
+        }
+        if (!fifthOut) {
+            if (fifthEligibleSinceT < 0.0) fifthEligibleSinceT = now;
+            if (now - fifthEligibleSinceT < BEAM_FIFTH_SETTLE_SEC || now - fifthEndT < BEAM_FIFTH_COOLDOWN_SEC) {
+                fifthSeenCount = beamCount;   // what passes while the track fills or just after an outtake does not count
+                return false;
+            }
+            boolean newPass = beamCount > fifthSeenCount;
+            boolean held = fifthBlockedSinceT >= 0.0 && (now - fifthBlockedSinceT) * 1000.0 >= BEAM_FIFTH_BLOCK_MS;
+            if (!newPass && !held) return false;
+            fifthOut = true;
+            fifthOutStartT = now;
+            fifthClearSinceT = -1.0;
+            fifthEvents++;
+            RunLog.event(String.format(Locale.US, "FIFTH ELEMENT #%d: the beam break %s with the track full (load %s, %s): the intake runs OUT and the feed wheel stands still", fifthEvents,
+                    newPass ? "saw a pass (count " + fifthSeenCount + " -> " + beamCount + ")" : String.format(Locale.US, "has been blocked %.0f ms", (now - fifthBlockedSinceT) * 1000.0), driverLoad.isEmpty() ? "-" : driverLoad, heldText()));
+            return true;
+        }
+        // running: until the beam has been clear a moment (at least BEAM_FIFTH_MIN_OUT_SEC, at most BEAM_FIFTH_MAX_OUT_SEC), or the situation changed
+        if (beamBlocked) fifthClearSinceT = -1.0;
+        else if (fifthClearSinceT < 0.0) fifthClearSinceT = now;
+        boolean done = now - fifthOutStartT >= BEAM_FIFTH_MAX_OUT_SEC
+                || (now - fifthOutStartT >= BEAM_FIFTH_MIN_OUT_SEC && fifthClearSinceT >= 0.0 && now - fifthClearSinceT >= BEAM_FIFTH_CLEAR_SEC)
+                || busy || !full || !BEAM_FIFTH_OUTTAKE_ENABLED;
+        if (done) {
+            fifthOut = false;
+            fifthEndT = now;
+            fifthSeenCount = beamCount;
+            fifthEligibleSinceT = now - BEAM_FIFTH_SETTLE_SEC;   // the track is still full: the next one counts after the cooldown
+            RunLog.event(String.format(Locale.US, "FIFTH ELEMENT OUT done after %.2f s (%s; beam %s)", now - fifthOutStartT,
+                    busy ? "something else started" : !full ? "the track is no longer full" : now - fifthOutStartT >= BEAM_FIFTH_MAX_OUT_SEC ? "the longest time" : "the beam is clear", beamBlocked ? "still blocked" : "clear"));
+            return false;
+        }
+        return true;
+    }
+
+    /**
      * True while the feed wheel must stand still because the track is full (FEED_WHEEL_STOPS_WHEN_FULL): the one rule for full (isFullNow) or the load keeper's width stop. Latched: it ends only after the track
      * has not been full for FEED_WHEEL_FULL_RELEASE_SEC, so a count that shrinks for a moment (the detection of 4 reading 3) does not start the wheel that squeezes the stack. Never during a salvo's sweep or a reject.
      */
@@ -1101,12 +1183,13 @@ public class Mechanisms {
         }
         double coastSec = Flywheel.JAM_COAST_SEC;
         if (pusher != null && FLY_JAM_ARM_BACKOFF_DEG > 0.0 && pusher.isCalibrated() && !pusher.isStalled()) {
-            double armDeg = pusher.getAnglePastHoldDeg();
-            if (armDeg >= FLY_JAM_ARM_BACKOFF_MIN_DEG) {
-                double back = Math.max(0.0, armDeg - FLY_JAM_ARM_BACKOFF_DEG);
-                pusher.startPositionMove(pusher.getNearestHoldTicks() + back * Pusher.TICKS_PER_REV / 360.0);
+            double armDeg = pusher.getAnglePastHoldDeg();   // from the NEAREST hold: negative past half a turn (229 deg reads -131), so the test and the target use the angle of the turn
+            double armTurnDeg = armDeg < 0.0 ? armDeg + 360.0 : armDeg;
+            if (armTurnDeg >= FLY_JAM_ARM_BACKOFF_MIN_DEG) {
+                double backTurnDeg = Math.max(0.0, armTurnDeg - FLY_JAM_ARM_BACKOFF_DEG);
+                pusher.startPositionMove(pusher.getNearestHoldTicks() + (backTurnDeg - (armDeg < 0.0 ? 360.0 : 0.0)) * Pusher.TICKS_PER_REV / 360.0);
                 coastSec = Math.max(coastSec, FLY_JAM_COAST_SEC);
-                RunLog.event(String.format(Locale.US, "FLYWHEEL JAM: the arm backs off from %.0f to %.0f deg past the HOLD so that it no longer presses the load against the wheel", armDeg, back));
+                RunLog.event(String.format(Locale.US, "FLYWHEEL JAM: the arm backs off from %.0f to %.0f deg past the HOLD so that it no longer presses the load against the wheel", armTurnDeg, backTurnDeg));
             }
         }
         flywheel.startJamRelease(FLY_JAM_REVERSE_POWER, FLY_JAM_REVERSE_SEC, coastSec);
@@ -1743,7 +1826,17 @@ public class Mechanisms {
             trackerFrozenNow = trackerFrozen;
             tracker.update(counter, Clock.nanoTime() * 1e-9, trackerFrozen);
             if (!launchQueued && !salvoActive && tracker.isSteady()) steadyLetters = tracker.decided();
+            double dNow = Clock.nanoTime() * 1e-9;
+            if (!trackerFrozen && tracker.isSteady()) {
+                driverLoad = tracker.kinds().replace('u', '?');
+                driverFirm = tracker.isFirm();
+                if (driverFirm) driverFirmT = dNow;
+            } else if (salvoActive || rejectActive || dNow - driverFirmT > DRIVER_COUNT_STALE_SEC) {
+                driverFirm = false;   // frozen too long or by a salvo: the number is the last one the tracker had
+            }
         } else if (!launchQueued && !salvoActive && counter != null && counter.isValid()) {
+            driverLoad = counter.sensedLetters();   // no tracker: the sensors' letters, never firm
+            driverFirm = false;
             String now = counter.sensedLetters();
             if (!now.equals(pendingLetters)) {
                 pendingLetters = now;
@@ -2282,6 +2375,7 @@ public class Mechanisms {
                 if (keeperMode != null) mode = keeperMode;   // a clear of the fourth element: the intake stops, then runs out a moment
                 else if (keeper.isWidthFull() && !manualIntake && !forcedIntakeIn && mode == Intake.Mode.IN) mode = Intake.Mode.OFF;   // the track is full by width: the last element would be forced out
             }
+            if (updateFifthOuttake() && !rejectActive && !manualOuttake && !manualCalibration) mode = Intake.Mode.OUT;   // a fifth element at the beam with the track full: out, the feed wheel stands still
             intake.setMode(mode);
             if (mode != prevIntakeMode) {
                 RunLog.event("INTAKE mode " + prevIntakeMode + " -> " + mode);
@@ -2295,7 +2389,7 @@ public class Mechanisms {
             }
             double keeperWheel = keeperAllowed ? keeper.feedWheelOverride() : Double.NaN;
             if (feedWheel != null && !Double.isNaN(keeperWheel)) feedWheel.runSigned(keeperWheel);   // a clear: the wheel backward, then stopped
-            else if (feedWheel != null) feedWheel.drive(mode == Intake.Mode.IN, mode == Intake.Mode.OUT, lockState == LockState.LOCKED, feedWheelEnabled, feedWheelHeldForFull());   // the wheel runs all the time toward the hold (reversed while the intake is OUT; it only stops with feedWheelEnabled false or STOP_WHEN_PUSHER_LOCKED)
+            else if (feedWheel != null) feedWheel.drive(mode == Intake.Mode.IN, mode == Intake.Mode.OUT, lockState == LockState.LOCKED, feedWheelEnabled, feedWheelHeldForFull() || fifthOut);   // the wheel runs all the time toward the hold (reversed while the intake is OUT; it only stops with feedWheelEnabled false or STOP_WHEN_PUSHER_LOCKED)
         }
 
         long profiledIntake = LoopProfiler.start();
@@ -2662,6 +2756,22 @@ public class Mechanisms {
     }
 
     /** For example "3 held (.PRB)". */
+    /** The count for the DRIVER SCREEN: the letters of the load the tracker holds (see DRIVER_COUNT_STALE_SEC); -1 when there is no reading at all. */
+    public int getDriverCount() {
+        if (counter == null || !counter.isValid()) return -1;
+        return driverLoad.length();
+    }
+
+    /** True while the driver's count is the tracker's firm answer; false shows it as "~". */
+    public boolean isDriverCountFirm() {
+        return driverFirm;
+    }
+
+    /** The load the driver count comes from, first out first: P, N, or ? (undecided). */
+    public String getDriverLoad() {
+        return driverLoad;
+    }
+
     private String heldText() {
         return counter == null ? "no element counter" : counter.count() + " held (" + counter.slotsCompact() + ")";
     }

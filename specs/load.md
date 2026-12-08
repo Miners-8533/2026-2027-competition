@@ -69,7 +69,7 @@ The ruling of 2026-11-17 that an undercount is the worse error was made for the 
 | A problem load | the automatic clear | the load keeper |
 | The opponent's nectar is aboard | the warning; the operator rejects (rule G408, [field.md](field.md)) | the track sensors |
 | Anything aboard | the dashes and the auto-launch do not start with an empty robot | the track sensors' count |
-| How many | `N HELD` on the screen, the launched tally, the log | the track sensors' count |
+| How many | `N HELD` on the screen (the tracker's load length since 2026-12-07, `~` when not firm), the launched tally, the log | the track sensors' count |
 | Over the limit | nothing yet ([idea-queue.md](idea-queue.md) item 1) | nothing |
 
 ## 5. How it is answered today

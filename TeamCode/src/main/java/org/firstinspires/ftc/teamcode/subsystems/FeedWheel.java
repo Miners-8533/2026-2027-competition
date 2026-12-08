@@ -71,13 +71,13 @@ public final class FeedWheel {
 
     /**
      * The same, with `holdStill` (2026-12-07, user: the track is FULL): the wheel does not run toward the hold. On a full stack of four it squeezed the first element forward, partway up the feed ramp, where it
-     * touched the flywheel and was launched by itself (TeleOp 2026-12-07 22:36 and 23:5x). A reverse while the intake runs OUT still runs.
+     * touched the flywheel and was launched by itself (TeleOp 2026-12-07 22:36 and 23:5x). It stands still while the intake runs OUT too (since 2026-12-07, user): a reversing wheel would pull the load out with the fifth element.
      */
     public void drive(boolean intakeIn, boolean intakeOut, boolean pusherLocked, boolean enabled, boolean holdStill) {
         double p = 0.0;
         if (enabled && !(STOP_WHEN_PUSHER_LOCKED && pusherLocked)) {
-            if (intakeOut) p = -OUT_FRACTION * POWER;
-            else if (holdStill) p = 0.0;
+            if (holdStill) p = 0.0;
+            else if (intakeOut) p = -OUT_FRACTION * POWER;
             else if (intakeIn || RUN_WHEN_INTAKE_STOPPED) p = POWER;
         }
         if (REVERSED) p = -p;

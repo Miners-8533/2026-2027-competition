@@ -27,6 +27,8 @@ public final class CompetitionScreen {
     public static final class State {
         boolean blue = true;
         int count = -1;               // -1: the counter is not reading
+        boolean countFirm = true;     // false: shown as ~N in yellow (the tracker is settling, frozen by a salvo, or there is no tracker)
+        String load = "";             // the letters of the load the count comes from (P, N, ? undecided), first out first
         boolean full = false;
         String flywheel = "READY";
         int flywheelColor = GREEN;
@@ -82,7 +84,9 @@ public final class CompetitionScreen {
         // the alliance, the largest text on the screen
         t.addLine("<big><big><big><b><font color=\"" + (s.blue ? "#3399ff" : "#ff3333") + "\">" + (s.blue ? "BLUE" : "RED") + "</font></b></big></big></big>");
         // the flywheel and the count
-        String count = s.count < 0 ? colored(YELLOW, "? HELD") : (s.full ? colored(GREEN, s.count + " HELD") : s.count + " HELD");
+        String count = s.count < 0 ? colored(YELLOW, "? HELD")
+                : !s.countFirm ? colored(YELLOW, "~" + s.count + " HELD")
+                : (s.full ? colored(GREEN, s.count + " HELD") : s.count + " HELD");
         t.addLine("<big><big><b>" + colored(s.flywheelColor, s.flywheel) + "</b></big></big>  <big><b>" + count + "</b></big>");
         // what the robot is doing
         if (!s.activity.isEmpty()) t.addLine("<big><b>" + colored(s.activityColor, s.activity) + "</b></big>");
@@ -90,6 +94,7 @@ public final class CompetitionScreen {
         if (!s.target.isEmpty()) t.addLine("<big><b>" + s.target + "</b></big>");
         // the pose
         t.addLine(String.format(Locale.US, "%.1f, %.1f, %.0f deg", s.x, s.y, s.headingDeg));
+        if (!s.load.isEmpty()) t.addLine("<small>load " + s.load + "</small>");
         if (s.shot > 0) t.addLine("<small>" + s.shot + " SHOT</small>");
         // small and conditional
         if (s.pusherLocked) t.addLine("<small>" + colored(YELLOW, "PUSHER LOCKED") + "</small>");
@@ -103,7 +108,9 @@ public final class CompetitionScreen {
     /** The robot's own facts: the flywheel, the count, the target cell and the warnings that matter. */
     static void fromMechanisms(State s, Mechanisms m, boolean backupMode, double backupFixedDistanceIn) {
         // the count in use (Mechanisms.COUNT_BY_ENTRIES): from 2026-12-06 the counter on CS1 to CS4 (user: CS5 is dropped as a count); it was CS5's entry count from 2026-11-15. Green when FULL. -1 shows ? HELD.
-        s.count = m.getHeldCount();
+        s.count = m.getDriverCount();   // since 2026-12-07 (user): the length of the load the tracker holds, not the raw CS1 to CS4 sensor count
+        s.countFirm = m.isDriverCountFirm();
+        s.load = m.getDriverLoad();
         s.full = (Mechanisms.FULL_BY_FIT ? m.isFullNow() : m.isFull()) || m.isEntryFull();   // full by fit (one more pollen would not fit), the same answer that stops the intake
         if (Mechanisms.COUNT_BY_ENTRIES && m.isEntryCounterDown()) s.alert(YELLOW, "CS5 NOT ANSWERING");   // only while CS5 is the count
 

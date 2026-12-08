@@ -65,6 +65,12 @@ public class MixedSalvo {
      * (four pollen 125 to 138 at exit 176, PNPP 116 at 149, NPPP 127 at 158, NNNP 73 at 103, NNN 127 at 161, NNP 140 at 188): the arm pushed the stack and a ball went up the feed ramp into the flywheel. 70 leaves at least 19 deg behind the worst contact (51); the cost is about 0.1 s of arm travel. Not run.
      */
     public static double READY_MARGIN_DEG = 70.0;
+    /**
+     * The highest launch-ready angle (2026-12-07, built, NOT run; 0 = no cap). TeleOp 2026-12-07 22:52: every pre-ready move to 77 to 88 deg (three and four-element loads with an early exit) left the stack unchanged, but the
+     * move of the four-pollen load to 106 deg (176 less 70) made the stack read 3 as soon as the arm got there (CS1 went empty at 100 deg, CS1 is at about 106): the arm covers or pushes the CS1 element. So the arm
+     * parks no further than this; the salvo then covers the rest of the way as every salvo does from the HOLD.
+     */
+    public static double READY_MAX_DEG = 85.0;
     /** The salvo is refused when the arm already rests this close to (or beyond) the first element's predicted exit: it would push that element out as it starts. */
     public static double START_MARGIN_DEG = 15.0;
     /** The wait after the servo's travel time before the arm moves. */
@@ -159,7 +165,8 @@ public class MixedSalvo {
      */
     public static double launchReadyDeg(List<FlywheelPosition.Element> order) {
         if (order == null || order.isEmpty()) return Pusher.LAUNCH_READY_DEG;
-        return Math.max(0.0, Math.min(Pusher.LAUNCH_READY_DEG, predictedExitDeg(order, 0) - READY_MARGIN_DEG));
+        double cap = READY_MAX_DEG > 0.0 ? Math.min(Pusher.LAUNCH_READY_DEG, READY_MAX_DEG) : Pusher.LAUNCH_READY_DEG;
+        return Math.max(0.0, Math.min(cap, predictedExitDeg(order, 0) - READY_MARGIN_DEG));
     }
 
     /** The groups of one type of this load, with the angle each move ends at. */

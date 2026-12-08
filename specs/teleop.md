@@ -200,14 +200,14 @@ The match screen uses the Driver Station's HTML display mode, which is the only 
 |---|---|
 | Alerts | at most three, red first. Blank when all is well |
 | Alliance | `BLUE` or `RED`, the largest text, in the alliance color |
-| Flywheel and count | `READY` (green), `SPIN UP` or `SLOWING` (yellow), `NO FLY` (red); then `N HELD`, green when the robot is full (one more pollen would not fit, [load.md](load.md) section 5.4: the same answer that stops the intake, so a load that is full with three elements is green too; from 2026-12-07, built, not run), or `? HELD` in yellow when the count is not reading |
+| Flywheel and count | `READY` (green), `SPIN UP` or `SLOWING` (yellow), `NO FLY` (red); then `N HELD` (since 2026-12-07, built, not run: the length of the load the tracker holds, white when firm; `~N HELD` in yellow while the tracker settles, a salvo runs or it has been frozen over 4 s), green when the robot is full (one more pollen would not fit, [load.md](load.md) section 5.4: the same answer that stops the intake, so a load that is full with three elements is green too; from 2026-12-07, built, not run), or `? HELD` in yellow when the count is not reading |
 | Activity | only when there is one (below) |
 | Target | `REAR 36 in` or `AUDIENCE 34 in`; `FIXED 42 in` in backup mode |
 | Pose | x, y, heading |
 | Small lines | `N SHOT`; `PUSHER LOCKED`; `COUNT ONLY`; the speed trim when not zero; `aim REAR +3  AUD -6 deg`, the remembered aim of each of the alliance's cells, while either is not zero (built 2026-11-17; in every TeleOp build since, the logs do not show the screen) |
 
 - `READY` means the flywheel is in the launch band.
-- `N HELD` is the count in use: the slot count (CS1 to CS4) from 2026-12-06 (the user dropped CS5 as a count; [element-counting.md](element-counting.md)); it was the CS5 entry count from 2026-11-15. Built, not run.
+- `N HELD` is the count in use: from 2026-12-07 (user, built, not run) the number of letters of the load the tracker holds (`Mechanisms.getDriverCount`; a small line `load PNPP` under the pose shows them, `?` for an undecided element), because the raw slot count read a full four as 1 to 3 (TeleOp 2026-12-07 22:52: 42 % right while FULL by fit); before that the slot count (CS1 to CS4) from 2026-12-06 (the user dropped CS5 as a count; [element-counting.md](element-counting.md)); it was the CS5 entry count from 2026-11-15. Built, not run.
 - `DRIVE HELD` during a mixed salvo ends when the last element has left, about a third of a second before the arm ends its travel (2026-12-06, the user; `Mechanisms.DRIVE_HOLD_ENDS_AT_LAST_ELEMENT`; built, not run). A one-sweep salvo is unchanged.
 
 **Activity**, first match wins: `DASH: REAR` / `DASH: AUDIENCE`, `DASH: AIMING`, `DASH: LAUNCHING`; `PARK DASH`, `PARKED`; `LAUNCHING`; `WAITING FOR AIM`; `REJECTING`; `LOCKING`, `LOCK ALIGNED` (green).
