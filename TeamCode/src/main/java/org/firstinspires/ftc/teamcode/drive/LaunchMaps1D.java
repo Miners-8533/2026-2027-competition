@@ -51,7 +51,13 @@ public final class LaunchMaps1D {
 
     // ---- the spots ----
     /** {map angle deg, distance in, aim delta deg (+ = more to the left, added to the residual from the geometric aim), pollen speed delta ticks/s}: from the tuner's MAP SPOT lines. Empty = the two maps alone. */
-    public static final double[][] SPOTS = {};
+    public static final double[][] SPOTS = {
+            // Launch 1D Map Tuner free mode, 2026-12-08 02:41 (robot-logs/2026-12-08/024121_bringup.log), rear cell near the garden, pollen. Only the FIRST THREE of the five points are kept (the user suspects
+            // drift in the last two: in marking order the points needed 0, -3, -2, then -8.5 and -10.5 deg, a jump of 6 deg between points 2.6 to 9 in apart):
+            {128.8, 57.1, +0.00, +20},   // point 201, 2 salvos (speed +20 after the first)
+            {139.4, 52.0, -3.00, +0},    // point 202, 1 salvo at the start aim, then trimmed 3 deg right and taken without another salvo
+            {140.5, 54.4, -2.00, +0},    // point 203, 2.6 in from 202: trimmed 2 deg right first, then 1 salvo there (it confirms 202)
+    };
     /** A spot's correction falls off linearly from full at the spot to nothing at this distance, inches. */
     public static final double SPOT_RADIUS_IN = 12.0;
 
