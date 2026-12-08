@@ -6,11 +6,11 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Checks on a PC that the legs of the three autos that remain (Daryl, Blaser's Gambit and Solo; blue frame, the defaults of DuoAutos and AutonSolo as they stood on 2026-12-07) keep the robot's footprint
+ * Checks on a PC that the legs of the autos (Daryl, Blaser's Gambit, Solo, and from 2026-12-08 the Solo Hat Trick's new legs; blue frame, the defaults of DuoAutos and AutonSolo as they stood on 2026-12-07, the Hat Trick's of 2026-12-08) keep the robot's footprint
  * (17.48 x 13.70 in, the heading turning evenly along each leg) off the hive's support rails, and report the least clearance on each leg. Red is the same turned 180 deg, so blue is enough.
  * Exit code 0 = no leg touches a support (and no leg touches a flower stand it is not meant to touch).
  * Run with tools/hive/run-check.cmd. The numbers below are COPIES of the poses in AutonSolo, AutonDuoDaryl, AutonBlasersGambit and DuoAutos: change both together. The legs are listed auto by auto in main(),
- * 40 in all (Solo 14, Daryl 12, Blaser's Gambit 14). The six autos deleted 2026-12-07 (Garden Side, Flower Side, Primary, Cybugs, Boomerang, Triple Tip; tag autos-before-delete-2026-12-07) are no longer checked.
+ * 48 in all (Solo 14, Daryl 12, Blaser's Gambit 14, Solo Hat Trick 8 new legs). The six autos deleted 2026-12-07 (Garden Side, Flower Side, Primary, Cybugs, Boomerang, Triple Tip; tag autos-before-delete-2026-12-07) are no longer checked.
  *
  * Which clearance is checked against what: a leg is checked against the supports AND the four flower stands grown by 2 in (the stands are 5.8 x 4.8 in; the robot's planned path should keep 2 in off
  * them), except the legs that end in, or start at, a flower on purpose (the rams and the back-outs, and the Gambit's start next to the audience flower), which are checked against the supports only.
@@ -165,8 +165,22 @@ public class DuoPathCheck {
         leg("B rear launch spot -> park via point", rear, via, withFlowers);
         leg("B park via point -> park", via, duoPark, withFlowers);
 
+        // ---- Solo Hat Trick (AutonSolo HT_* defaults, 2026-12-08): Solo up to the audience flower salvo with the quick garden push instead of the squaring, then the seam and the rear cell. Only its NEW legs are
+        // listed: Solo's legs up to launch spot 2, the wall flower ram and back-out, and Daryl's via -> park are the same legs, checked above ----
+        double[] gardenPush = pose(-61.7, 59.7, 105.0);                  // GARDEN_DEEPER_X / GARDEN_DEEPER_END_Y at GARDEN_HEADING_DEEPER_DEG: the quick garden's push end
+        double[] seamPre = pose(0.0, 44.0, 90.0), seamPress = pose(0.0, flushY + 2.0, 90.0), seamFlush = pose(0.0, flushY, 90.0);   // HT_SEAM_X, HT_SEAM_PRE_Y; the press target HT_SEAM_OVERSHOOT_IN past the front-flush pose
+        leg("H garden end -> quick garden push end", gardenEnd, gardenPush, withFlowers);
+        leg("H quick garden push end -> helper (aim heading)", gardenPush, soloHelper, withFlowers);
+        leg("H launch spot 2 -> seam pre-position", aud, seamPre, withFlowers);
+        leg("H seam pickup (pre -> press target)", seamPre, seamPress, withFlowers);
+        double[] htRear = pose(-48.0, 36.0, -30.6);                     // HT_REAR_LAUNCH_X / Y (2026-12-08, user): the grid's rear spot 19; heading from the 1-D maps (bearing -41.3 + residual 10.7)
+        leg("H seam at the wall -> rear launch spot 1", seamFlush, htRear, withFlowers);
+        leg("H rear launch spot 1 -> wall flower pre", htRear, wallPre, withFlowers);
+        leg("H wall flower back-out -> rear launch spot 2", wallBack, htRear, withFlowers);
+        leg("H rear launch spot 2 -> park via point", htRear, via, withFlowers);
+
         System.out.println(fails == 0
-                ? "All " + legs + " Solo, Daryl and Blaser's Gambit legs clear of the supports (" + thin + " with a known thin margin to a flower stand, see the class comment)."
+                ? "All " + legs + " Solo, Daryl, Blaser's Gambit and Solo Hat Trick legs clear of the supports (" + thin + " with a known thin margin to a flower stand, see the class comment)."
                 : fails + " of " + legs + " leg(s) touch a support or a flower stand.");
         System.exit(fails == 0 ? 0 : 1);
     }

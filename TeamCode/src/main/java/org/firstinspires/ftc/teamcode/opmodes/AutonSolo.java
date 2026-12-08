@@ -73,10 +73,43 @@ import java.util.Locale;
 @Autonomous(name = "Auton - Solo", group = "Auto")
 public class AutonSolo extends LinearOpMode {
 
-    /** The Driver Station name, for the log and the INIT screen (a subclass could give its own; none exists since the Boomerang and the Triple Tip were deleted on 2026-12-07). */
+    /** The Driver Station name, for the log and the INIT screen (a subclass gives its own: {@link AutonSoloHatTrick}). */
     protected String autoName() {
         return "Auton - Solo";
     }
+
+    /**
+     * False: the Solo auto. True ({@link AutonSoloHatTrick}, 2026-12-08, user): the same up to and including the audience flower's salvo (tip 2), then the HAT TRICK FINISH below instead of the final gather:
+     * the seam pickup and the Blue Wall flower, both into the FIRST (preload's) cell from the rear launch spot (tip 3), and the park is tried.
+     */
+    protected boolean hatTrickFinish() {
+        return false;
+    }
+
+    /** False: the garden ends with the squaring (GARDEN_SQUARING). True (the Hat Trick): the QUICK GARDEN, a straight push on into the corner (the deeper push) for at most HT_GARDEN_PUSH_SEC instead of the squaring. */
+    protected boolean quickGarden() {
+        return false;
+    }
+
+    /**
+     * THE HAT TRICK (Auton - Solo Hat Trick, 2026-12-08, the user's design; built, NOT run). Blue frame; red is turned 180 deg as everywhere. After Solo's audience flower salvo (8 pollen in the second cell: tip 2, so the first
+     * cell is up again; no partner):
+     *   SEAM: four pollen lie in a line along the CENTER TILE SEAM (x = 0) from our alliance wall inward (blue: the Blue Wall between the Blue Wall flower at x -23.4 and the loading zone from x 23.9; red: the Red Wall,
+     *   turned). The robot goes to (HT_SEAM_X, HT_SEAM_PRE_Y) at heading 90 (the front, the intake mouth, toward the wall; its front edge is then about 6 in short of the line's inner end: four pollen of about 2.8 in
+     *   end to end reach about y 59.8), then drives along the seam INTO THE WALL at HT_SEAM_PICKUP_POWER, the target HT_SEAM_OVERSHOOT_IN past the front-flush pose, so the leg ends by its time limit
+     *   HT_SEAM_PICKUP_SEC pressed on the wall (TIMED OUT is expected, as at the flowers); the wall is the backstop for any pollen pushed ahead. It then waits at the wall, intake on, until full or HT_SEAM_HOLD_MAX_SEC.
+     *   REAR SALVO 1: straight to the rear launch spot (HT_REAR_LAUNCH_X / Y, (-48, 36): the launch grid's rear spot 19; Daryl's (-55.6, 26.2) until the user's change the same day), the arm launch-ready on the way; launch at the first cell.
+     *   WALL FLOWER: the Blue Wall flower as in Solo (pre-position, ram, jostle ending by HT_WALL_JOSTLE_DEADLINE_SEC, back-out); back to the rear spot; launch at the first cell (tip 3).
+     *   PARK: tried last (the user: very unlikely in time), through the via point (HT_PARK_VIA_X / Y) to Solo's park corner at HT_PARK_HEADING_DEG, as Daryl's and Blaser's Gambit's park.
+     * No step is skipped for time: the salvos come before the park.
+     */
+    public static double HT_SEAM_X = 0.0, HT_SEAM_PRE_Y = 44.0, HT_SEAM_PRE_TOL_IN = 2.5, HT_SEAM_PRE_HEADING_TOL_DEG = 5.0;
+    public static double HT_SEAM_PICKUP_POWER = 0.5, HT_SEAM_OVERSHOOT_IN = 2.0, HT_SEAM_PICKUP_SEC = 1.0, HT_SEAM_HOLD_MAX_SEC = 0.5;
+    public static double HT_REAR_LAUNCH_X = -48.0, HT_REAR_LAUNCH_Y = 36.0, HT_REAR_AIM_TRIM_DEG = 0.0;   // (-48, 36) from 2026-12-08 (user; it was (-55.6, 26.2), Daryl's and Blaser's Gambit's spot): the launch grid's rear spot 19, 35.3 in from the cell at 139 deg around it, between the 1-D maps' measured points; the three rear-side legs 100 in instead of 133
+    public static double HT_WALL_JOSTLE_DEADLINE_SEC = 25.5;
+    public static double HT_PARK_VIA_X = -20.0, HT_PARK_VIA_Y = 44.0, HT_PARK_HEADING_DEG = 30.0;
+    /** The quick garden's push into the corner (to GARDEN_DEEPER_X / GARDEN_DEEPER_END_Y at GARDEN_DEEPER_POWER): its time limit. It took 0.37 s and 0.84 s (the x stall, since fixed by GARDEN_DEEPER_X) on 2026-11-19/20; the squaring it replaces took about 1.0 s with its approach. */
+    public static double HT_GARDEN_PUSH_SEC = 0.5;
 
     // ---- the path, BLUE frame: x, y in inches, heading in degrees (the start pose comes from the chassis profile) ----
     // The x values are the waypoint marks of 2026-11-02 + 1.0: those were recorded in a pose frame seeded at x = -64.4 (a 72 in field half-width), and the walls are
@@ -393,8 +426,11 @@ public class AutonSolo extends LinearOpMode {
         return timed("drive: garden deeper (to the wall, y " + GARDEN_DEEPER_END_Y + ")", new DriveToPose(drive, target).withMaxOutput(GARDEN_DEEPER_POWER).withTolerance(1.5, 10.0).withTimeout(GARDEN_DEEPER_SEC));
     }
 
-    /** The squaring after the garden: the approach to the wall squaring pose, then the side wall and the front wall (SquareOnWall). Nothing when GARDEN_SQUARING is false. */
-    private Action squaring(MecanumDrive drive, Pose2d squarePre, double headingRad, double flushX, double flushY) {
+    /** The squaring after the garden: the approach to the wall squaring pose, then the side wall and the front wall (SquareOnWall). Nothing when GARDEN_SQUARING is false. With quickGarden() (the Hat Trick): the push on into the corner instead, at most HT_GARDEN_PUSH_SEC. */
+    private Action squaring(MecanumDrive drive, Pose2d squarePre, double headingRad, double flushX, double flushY, Pose2d deeper) {
+        if (quickGarden()) {
+            return timed("drive: quick garden push (to the wall, y " + GARDEN_DEEPER_END_Y + ")", new DriveToPose(drive, deeper).withMaxOutput(GARDEN_DEEPER_POWER).withTolerance(1.5, 10.0).withTimeout(HT_GARDEN_PUSH_SEC));
+        }
         if (!GARDEN_SQUARING) return new InstantAction(() -> RunLog.event("AUTO garden squaring is OFF (GARDEN_SQUARING false): the helper leg starts from the end of the pickup"));
         return new SequentialAction(
                 note("Square on the wall"),
@@ -540,7 +576,11 @@ public class AutonSolo extends LinearOpMode {
 
     /** Waits until the robot holds 4 elements, or maxSec passes. */
     private Action waitUntilFull(Mechanisms mechanisms, double maxSec) {
-        return timed("flower pause", new Action() {
+        return waitUntilFull("flower pause", mechanisms, maxSec);
+    }
+
+    private Action waitUntilFull(String label, Mechanisms mechanisms, double maxSec) {
+        return timed(label, new Action() {
             private final ElapsedTime timer = new ElapsedTime();
             private boolean started = false;
 
@@ -552,7 +592,7 @@ public class AutonSolo extends LinearOpMode {
                 }
                 boolean done = mechanisms.isFull() || timer.seconds() >= maxSec;
                 if (done) {
-                    RunLog.event(String.format(Locale.US, "AUTO flower pause over after %.2f s, robot %s", timer.seconds(), mechanisms.isFull() ? "full" : "NOT full"));
+                    RunLog.event(String.format(Locale.US, "AUTO %s over after %.2f s, robot %s", label, timer.seconds(), mechanisms.isFull() ? "full" : "NOT full"));
                 }
                 return !done;
             }
@@ -673,6 +713,23 @@ public class AutonSolo extends LinearOpMode {
         Pose2d thirdSpot = new Pose2d(thirdXY.position.x, thirdXY.position.y, thirdHeading + Math.toRadians(THIRD_AIM_TRIM_DEG));
         RunLog.event("AUTO third launch spot " + THIRD_LAUNCH_X + ", " + THIRD_LAUNCH_Y + " (blue frame) " + (THIRD_SALVO_ENABLED ? "ON" : "OFF (the park runs)") + " in the launch data (" + (LAUNCH_MAPS_1D ? "1-D maps" : "2-D grid") + "): " + gridThird.describe());
         Pose2d finalPark = forAlliance(pose(FINAL_PARK_X, FINAL_PARK_Y + FINAL_PARK_OVERSHOOT_IN, FINAL_PARK_HEADING_DEG), isBlue);
+        // the Hat Trick finish (hatTrickFinish()): the seam on the alliance wall, the first cell's rear launch spot with the launch data's aim, and the park through its via point
+        double seamFlushY = FieldGeometry.HALF_IN - profile.originFromFrontIn();   // the front edge on the alliance wall (blue frame)
+        Pose2d seamPre = forAlliance(pose(HT_SEAM_X, HT_SEAM_PRE_Y, 90.0), isBlue);
+        Pose2d seamPress = forAlliance(pose(HT_SEAM_X, seamFlushY + HT_SEAM_OVERSHOOT_IN, 90.0), isBlue);
+        Pose2d htRearXY = forAlliance(pose(HT_REAR_LAUNCH_X, HT_REAR_LAUNCH_Y, 0.0), isBlue);
+        LaunchGridMap.Result dataRear = launchData(firstCell, htRearXY.position.x, htRearXY.position.y, isBlue);
+        double htRearHeading = (dataRear.hasValues()
+                ? Math.atan2(firstCell.y - htRearXY.position.y, firstCell.x - htRearXY.position.x) + Math.toRadians(dataRear.residualDeg)
+                : TargetLock.aimHeadingRad(htRearXY.position.x, htRearXY.position.y, firstCell, 0.0)) + Math.toRadians(HT_REAR_AIM_TRIM_DEG);
+        Pose2d htRearSpot = new Pose2d(htRearXY.position.x, htRearXY.position.y, htRearHeading);
+        Pose2d htParkVia = forAlliance(pose(HT_PARK_VIA_X, HT_PARK_VIA_Y, HT_PARK_HEADING_DEG), isBlue);
+        Pose2d htPark = forAlliance(pose(FINAL_PARK_X, FINAL_PARK_Y + FINAL_PARK_OVERSHOOT_IN, HT_PARK_HEADING_DEG), isBlue);
+        if (hatTrickFinish()) {
+            RunLog.event(String.format(Locale.US, "AUTO HAT TRICK: seam pre-position (%.1f, %.1f), press target (%.1f, %.1f) (blue frame, front flush at y %.2f), quick garden %s; rear launch spot %.1f, %.1f (blue frame) for %s in the launch data (%s): %s",
+                    HT_SEAM_X, HT_SEAM_PRE_Y, HT_SEAM_X, seamFlushY + HT_SEAM_OVERSHOOT_IN, seamFlushY, quickGarden() ? "ON" : "OFF", HT_REAR_LAUNCH_X, HT_REAR_LAUNCH_Y, firstCell,
+                    LAUNCH_MAPS_1D ? "1-D maps" : "2-D grid", dataRear.describe()));
+        }
 
         RunLog.event("AUTO launch spot " + LAUNCH_X + ", " + LAUNCH_Y + " (blue frame) in the launch data (" + (LAUNCH_MAPS_1D ? "1-D maps" : "2-D grid") + "): " + gridAtSpot.describe());
         RunLog.event(String.format(Locale.US, "SETUP profile %s, alliance %s, start pose (%.1f, %.1f, %.1f deg), cells %s then %s, launch spot (%.1f, %.1f, %.1f deg), %s",
@@ -705,7 +762,7 @@ public class AutonSolo extends LinearOpMode {
                                 mechanisms.setIntake(true),
                                 gardenLeg("garden (start to the pickup end)", drive, gardenEnd),
                                 gardenDeeper(drive, gardenDeeper),
-                                squaring(drive, squarePre, squareHeadingRad, squareFlushX, squareFlushY))
+                                squaring(drive, squarePre, squareHeadingRad, squareFlushX, squareFlushY, gardenDeeper))
                         : new SequentialAction(
                                 note("Garden pre-position"),
                                 passLeg("garden pre-position", drive, gardenPre),
@@ -713,7 +770,7 @@ public class AutonSolo extends LinearOpMode {
                                 mechanisms.setIntake(true),
                                 slowLeg("garden pickup (slow)", drive, gardenEnd, GARDEN_PICKUP_MAX_POWER),
                                 gardenDeeper(drive, gardenDeeper),
-                                squaring(drive, squarePre, squareHeadingRad, squareFlushX, squareFlushY)),
+                                squaring(drive, squarePre, squareHeadingRad, squareFlushX, squareFlushY, gardenDeeper)),
 
                 new InstantAction(() -> mechanisms.setOpenCell(secondCell)),   // the tip flipped the cell; the flywheel follows the new distance on the way
                 note("Around the outside of the hive support rails, intake still ON so every element gets in"),
@@ -741,7 +798,40 @@ public class AutonSolo extends LinearOpMode {
                         timed("ramp stow (wait)", rampTo(mechanisms, false)),
                         launch(drive, mechanisms, secondCell, isBlue, "flower pollen", FLOWER_AIM_TRIM_DEG, true),
 
-                        choose(() -> {
+                        hatTrickFinish()
+                        ? new SequentialAction(
+                                note("Hat Trick: the seam pollen and the alliance-wall flower into the first cell from the rear launch spot, then the park is tried"),
+                                new InstantAction(() -> mechanisms.setOpenCell(firstCell)),   // tip 2 turned the first cell up again; the flywheel follows its distance from here
+                                note("Seam: to the pre-position, front to the wall (ramp stowed, intake ON)"),
+                                mechanisms.setIntake(true),
+                                timed("drive: seam pre-position", legDrive(drive, seamPre).withTolerance(HT_SEAM_PRE_TOL_IN, HT_SEAM_PRE_HEADING_TOL_DEG).withSettle(PASS_SETTLE_SEC)),
+                                ramLeg("seam pickup (into the wall)", drive, seamPress, HT_SEAM_PICKUP_POWER, HT_SEAM_PICKUP_SEC),   // ends by its time limit pressed on the wall: TIMED OUT is expected
+                                waitUntilFull("seam hold (at the wall)", mechanisms, HT_SEAM_HOLD_MAX_SEC),
+                                note("To the rear launch spot (intake still ON)"),
+                                new InstantAction(mechanisms::requestLaunchReady),   // the arm goes to the launch-ready position on the way
+                                crossLeg("rear launch spot 1", drive, htRearSpot, CROSS_FIELD_MAX_POWER, false),
+                                launch(drive, mechanisms, firstCell, isBlue, "seam pollen (first cell)", HT_REAR_AIM_TRIM_DEG, true),
+
+                                note("The alliance-wall flower"),
+                                new InstantAction(mechanisms::requestDeploy),   // deploys on the way
+                                timed("drive: wall flower pre-position", legDrive(drive, wallPre).withTolerance(WALL_PRE_POS_TOL_IN, WALL_PRE_HEADING_TOL_DEG)),
+                                timed("ramp deploy (wait)", rampTo(mechanisms, true)),
+                                note("Intake ON: wall flower (held IN)"),
+                                mechanisms.setIntake(true),
+                                mechanisms.forceIntakeIn(true),
+                                ramLeg("ram the wall flower", drive, wallRam, FLOWER_RAM_POWER, FLOWER_RAM_SEC),
+                                flowerHold("wall flower jostle", drive, mechanisms, HT_WALL_JOSTLE_DEADLINE_SEC),
+                                backOutLeg("wall flower back-out (straight)", drive, wallBack, WALL_BACKOUT_TOL_IN),
+                                new InstantAction(mechanisms::requestStowNow),   // clear of the flower: the ramp stows on the way
+                                new InstantAction(mechanisms::requestLaunchReady),
+                                crossLeg("rear launch spot 2", drive, htRearSpot, CROSS_FIELD_MAX_POWER, false),
+                                timed("ramp stow (wait)", rampTo(mechanisms, false)),
+                                launch(drive, mechanisms, firstCell, isBlue, "wall flower pollen (first cell)", HT_REAR_AIM_TRIM_DEG, true),
+
+                                note("Park through the via point (clear of the hive's foot bar), tried last"),
+                                crossLeg("park via point", drive, htParkVia, CROSS_FIELD_MAX_POWER, true),
+                                parkLeg("park (hive-side corner, full power)", drive, htPark))
+                        : choose(() -> {
                                     boolean go = FINAL_FLOWER_ENABLED;
                                     RunLog.event(String.format(Locale.US, "AUTO %s at %.2f s into the auto",
                                             go ? "FINAL GATHER starts" : "FINAL GATHER disabled: the old park runs", autoClock.seconds()));

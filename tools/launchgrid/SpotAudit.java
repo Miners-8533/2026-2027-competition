@@ -35,12 +35,13 @@ public class SpotAudit {
     }
 
     // Blue frame; the numbers are the ones of specs/auto-pieces.md section 1 and specs/autos.md (sections 3 to 7). Red is the same turned 180 deg, with the cells swapped.
-    // The first three are used by the autos that remain (Solo, Daryl, Blaser's Gambit). The last four belong to programs deleted on 2026-12-07 (tag autos-before-delete-2026-12-07); they are kept as warnings:
+    // The first three are used by the autos that remain (Solo, Daryl, Blaser's Gambit, and from 2026-12-08 the Solo Hat Trick). The last four belong to programs deleted on 2026-12-07 (tag autos-before-delete-2026-12-07); they are kept as warnings:
     // no auto uses them now, and the audit still says what the grid knows there (the flower-line audience spot (50, 26.3) is NO SHOT on the table in the code on 2026-12-07, which holds the 2026-11-18 audience data: do not reuse it; with the mirrored table it reads MIRRORED).
     static final Prog[] PROGRAMS = {
-            new Prog("Start pose at the rear wall: the preload (Solo)", HiveTarget.BLUE_REAR, -63.4, 16.0),
+            new Prog("Start pose at the rear wall: the preload (Solo, Solo Hat Trick)", HiveTarget.BLUE_REAR, -63.4, 16.0),
             new Prog("Audience launch spot (Solo's three salvos, Daryl, Blaser's Gambit)", HiveTarget.BLUE_AUDIENCE, 56.0, 36.0),
             new Prog("Rear launch spot (Daryl, Blaser's Gambit)", HiveTarget.BLUE_REAR, -55.6, 26.2),
+            new Prog("Solo Hat Trick's rear spot (grid spot 19)", HiveTarget.BLUE_REAR, -48.0, 36.0),
             new Prog("Rear spot at the start wall (deleted Cybugs, Garden Side; kept as a warning)", HiveTarget.BLUE_REAR, -61.5, 15.25),
             new Prog("Audience spot at the wall (deleted Flower Side; kept as a warning)", HiveTarget.BLUE_AUDIENCE, 61.5, 7.5),
             new Prog("Audience launch spot on the flower line (deleted Cybugs, Primary; kept as a warning)", HiveTarget.BLUE_AUDIENCE, 50.0, 26.3),
