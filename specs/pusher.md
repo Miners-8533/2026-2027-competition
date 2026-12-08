@@ -25,7 +25,7 @@ A move ends when the remaining distance is at most
 
 The coast lookahead is 0 at present, so the cut is a fixed 3 degrees before the target.
 
-The hub is read once per loop (position and speed) and the motor is written only when its power changes. The motor current is read only while a move might be blocked, and otherwise every 250 ms.
+The hub is read once per loop (position and speed) and the motor is written only when its power changes. The motor current is read only while a move might be blocked, and otherwise every 250 ms; the coordinator can ask for it on every loop (`setCurrentEveryLoop`), which it does while a salvo or a reject runs (`Mechanisms.CURRENT_EVERY_LOOP_IN_SALVO`, 2026-12-08, built, not run), for the exit check ([tools.md](tools.md) section 4.2). A position move also gives the log its plan as of the last loop: the tracking error (the profile's position less the arm's), the profile's speed and the feed-forward power (`getPidTrackingErrDeg`, `getPidProfileSpeedDegS`, `getPidFeedForward`; NaN when no move runs).
 
 ## 3. States and moves
 

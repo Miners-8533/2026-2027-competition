@@ -173,6 +173,7 @@ public class MixedSalvoTest extends LinearOpMode {
     private int beamAtLastCheck = 0, beamThrAtLastCheck = 0;
     private String logBeam = "";
     private String logFull = ",,,";
+    private String logExit = ",,,,,,,,";   // the exit check's columns (2026-12-08): pusher_vel ... fly_ticks
     /** CS1 is not judged for this long after the arm is back at the HOLD (the arm sweeps past CS1 and the track is emptying), as in the Intake Count Study. */
     public static double CS1_IGNORE_AFTER_SALVO_SEC = 1.5;
 
@@ -349,8 +350,9 @@ public class MixedSalvoTest extends LinearOpMode {
         Flywheel.CURRENT_REFRESH_MS = SIGNAL_REFRESH_MS;
         Pusher.CURRENT_DISPLAY_REFRESH_MS = SIGNAL_REFRESH_MS;
         RunLog.started();
-        RunLog.setSampler("flow,state,group,turned_deg,fly_vel,fly_target,fly_pos,slots,beam_blocked,beam_count,beam_thr,beam_thr_n,cs1_occ,cs1_raw,cs1_full,cs1_conf", 1,
-                () -> String.format(Locale.US, "%s,%s,%d,%.1f,%.0f,%.0f,%s,%s,%s,%s", flow, logState, salvo.getGroup(), logTurned, logVel, logTarget, logPosition, logSlots, logBeam, logFull));
+        RunLog.setSampler("flow,state,group,turned_deg,fly_vel,fly_target,fly_pos,slots,beam_blocked,beam_count,beam_thr,beam_thr_n,cs1_occ,cs1_raw,cs1_full,cs1_conf,"
+                        + "pusher_vel,pusher_power,pusher_amps,fly_power,fly_amps,pusher_plan_err_deg,pusher_plan_dps,pusher_ff,fly_ticks", 1,
+                () -> String.format(Locale.US, "%s,%s,%d,%.1f,%.0f,%.0f,%s,%s,%s,%s,%s", flow, logState, salvo.getGroup(), logTurned, logVel, logTarget, logPosition, logSlots, logBeam, logFull, logExit));
         RunLog.event("BEAM THREAD " + (bt != null ? "on: " + bt.how() + ", period asked " + BEAM_POLL_MS + " ms, paused while the arm moves" : "off (BEAM_THREAD " + BEAM_THREAD + ", beam break " + (beam == null ? "not there" : "there") + ")"));
         if (bt != null) {
             bt.markOrigin();
@@ -890,6 +892,10 @@ public class MixedSalvoTest extends LinearOpMode {
             logTarget = fly.getTargetVelocity();
             logPosition = position.target() == null ? "" : position.target().name();
             if (counter == null) logSlots = "";
+            boolean moving = pusher.isPositionMoveActive();   // the exit check's columns: speed, power and current of both motors (currents every SIGNAL_REFRESH_MS here), the move's plan, the flywheel's count
+            logExit = String.format(Locale.US, "%.0f,%.2f,%.2f,%.2f,%.2f,%s,%s,%s,%d", pusher.getVelocityTicksPerSec(), pusher.getAppliedPower() + 0.0, pusher.getCurrentAmps(), fly.getLastPower(), fly.getCurrentAmps(),
+                    moving ? String.format(Locale.US, "%.1f", pusher.getPidTrackingErrDeg()) : "", moving ? String.format(Locale.US, "%.0f", pusher.getPidProfileSpeedDegS()) : "",
+                    moving ? String.format(Locale.US, "%.3f", pusher.getPidFeedForward()) : "", fly.getPositionTicks());
             RunLog.tick();
 
             telemetry.addData("Step", flow == Flow.INTAKE ? (SENSED_ONLY ? "INTAKE: the sensors read the load, RB launches it when it looks right" : "INTAKE: label each element, RB launches them all") : flow == Flow.SPINUP ? "SPINNING UP for the first element" : flow == Flow.SALVO

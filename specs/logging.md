@@ -269,7 +269,7 @@ Loop profile tables, settings changes between runs, sensor baseline health, laun
 
 ## 6. What is not logged
 
-Motor currents other than those named above. (The raw readings of the track sensors are logged from 2026-12-07: the `TR` lines, section 1.6.)
+Motor currents other than those named above. (The raw readings of the track sensors are logged from 2026-12-07: the `TR` lines, section 1.6.) The pusher's and the flywheel's currents are fresh on every row only during a salvo or a reject (from 2026-12-08); otherwise they are refreshed every 250 ms and a row repeats the last value.
 
 ## 7. Dashboard
 

@@ -122,12 +122,14 @@ public class Flywheel {
     private boolean jamHold = false;   // a jam that could not be freed: the wheel stays off and is not ready (setJamHold)
     private final ElapsedTime jamClock = new ElapsedTime();
 
-    // Hub calls are blocking round trips, so the hub is read in one place (the velocity, at the top of update(), and the
-    // currents a few times a second for the display) and written only when the power changes.
+    // Hub calls are blocking round trips, so the hub is read in one place (the velocity and the encoder count, one bulk read at the top of update(), and the
+    // currents a few times a second for the display, every loop during a salvo) and written only when the power changes.
     private final ElapsedTime currentTimer = new ElapsedTime();
     private double velocity = 0.0;
     private double currentA = 0.0;
     private boolean currentWanted = false;   // requestCurrentRead(): read the current with the next update
+    private boolean currentEveryLoop = false;   // setCurrentEveryLoop(): the coordinator asks for it during a salvo (the exit check's load signal)
+    private int positionTicks = 0;   // the encoder's count (after ENCODER_SIGN), for the log: speed over any window on the PC
     // private double followerCurrentA = 0.0;   // fly_follow
     private double lastPower = 0.0;
 
@@ -471,6 +473,7 @@ public class Flywheel {
     /** Call once per loop. Reads the encoder once, up front; getVelocity() and the filter use that reading. */
     public void update() {
         velocity = ENCODER_SIGN * motor.getVelocity();
+        positionTicks = (int) Math.round(ENCODER_SIGN * motor.getCurrentPosition());   // the same bulk read as the speed (AUTO bulk caching): no extra hub call
         if (jamPhase != 0) {
             lostWindowActive = false;
             if (jamPhase == 1 && jamClock.seconds() >= jamCoastSec) {
@@ -482,7 +485,7 @@ public class Flywheel {
         }
         if (jamPhase == 0 && !jamHold && LOST_DETECT_ENABLED && !encoderLost && !openLoop && manualPower < 0.0) detectEncoderLost();
         else if (LOST_RECOVER_ENABLED && encoderLost && recoveries < LOST_MAX_RECOVERIES) detectRecovery();
-        if (currentWanted || currentTimer.milliseconds() > CURRENT_REFRESH_MS) {
+        if (currentWanted || currentEveryLoop || currentTimer.milliseconds() > CURRENT_REFRESH_MS) {
             currentWanted = false;
             currentA = motor.getCurrent(CurrentUnit.AMPS);
             // followerCurrentA = follower != null ? follower.getCurrent(CurrentUnit.AMPS) : 0.0;   // fly_follow
@@ -540,6 +543,19 @@ public class Flywheel {
      */
     public void requestCurrentRead() {
         currentWanted = true;
+    }
+
+    /**
+     * Read the motor current on every update while on (one more blocking hub call a loop), instead of every CURRENT_REFRESH_MS. The coordinator turns it on for the length of a salvo
+     * (Mechanisms.CURRENT_EVERY_LOOP_IN_SALVO, 2026-12-08), so the log's fly_amps shows each element entering the wheel (specs/logging.md, the exit check).
+     */
+    public void setCurrentEveryLoop(boolean on) {
+        currentEveryLoop = on;
+    }
+
+    /** The encoder's count as read with the speed this loop (after ENCODER_SIGN), for the log. */
+    public int getPositionTicks() {
+        return positionTicks;
     }
 
     public void log(Telemetry telemetry) {

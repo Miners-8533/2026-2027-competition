@@ -78,6 +78,12 @@ public class Mechanisms {
     /** The track sensors' load string must read the same this long before it counts (CS2 and CS3 flicker). */
     public static double MIXED_STEADY_SEC = 0.25;
     /**
+     * CURRENT EVERY LOOP IN A SALVO (2026-12-08, user; built, not run): while a salvo (one sweep, mixed, eject) or a reject runs, the pusher and the flywheel read their motor current on every loop instead of every
+     * 250 ms, so pusher_amps and fly_amps show the load of each element (the PC exit check, tools/logs/exit_check.py). Two more blocking hub calls a loop, on the Expansion Hub, for the 1.5 to 4 s of a salvo:
+     * the LOOP PROFILE's mech.pusher and mech.flywheel sections show the cost. False: the old refresh.
+     */
+    public static boolean CURRENT_EVERY_LOOP_IN_SALVO = true;
+    /**
      * The LAUNCH GATE (2026-12-05, TeleOp with the load tracker): a launch request does not fix the load at once. It waits until the tracker's count has settled and every element is firm (LoadTracker.isFirm),
      * at most LAUNCH_GATE_MAX_SEC, and only then decides the load type, the servo, the speed and a mixed salvo. The 20:48 run launched 0.1 to 0.6 s after elements arrived and sent a nectar at the pollen position (two jams)
      * and two mixed loads as all nectar (undecided elements count as nectar). SAFE FALLBACK: when the load is not a mixed salvo (count not settled at the end of the wait, a refusal), the one sweep uses the NECTAR position and speed
@@ -2564,8 +2570,10 @@ public class Mechanisms {
             if (intakeNote != null) RunLog.event(intakeNote + " (" + heldText() + ")");
         }
         LoopProfiler.stop("mech.intake", profiledIntake);
+        boolean currentEveryLoop = CURRENT_EVERY_LOOP_IN_SALVO && (salvoActive || rejectActive);   // as of the last loop: a salvo started this loop is read from the next
         long profiledFlywheel = LoopProfiler.start();
         if (flywheel != null) {
+            flywheel.setCurrentEveryLoop(currentEveryLoop);
             flywheel.setBatteryVolts(RunLog.batteryVolts());
             if (seededAllowed) {
                 flywheel.setControlModeOverride(SEEDED_BAND_IN_TELEOP ? "SEEDED_BAND" : null);
@@ -2592,6 +2600,7 @@ public class Mechanisms {
         long profiledPusher = LoopProfiler.start();
         if (pusher != null) {
             pusher.setBatteryVolts(RunLog.batteryVolts());   // the position moves' feed-forward is scaled by the battery (ignored while NaN)
+            pusher.setCurrentEveryLoop(currentEveryLoop);
             pusher.update();
             String holdReport = pusher.takeHoldReport();
             if (holdReport != null) RunLog.event(holdReport);
@@ -2942,12 +2951,12 @@ public class Mechanisms {
     }
 
     /** The column names of {@link #sampleRow()}, for {@link RunLog#setSampler}. */
-    public static final String SAMPLE_COLUMNS = "setpoint,fly_target,fly_vel,fly_ready,pusher_state,pusher_deg,pusher_vel,pusher_amps,intake_mode,ramp,count,slots,launch,warnings,overrides,check,fly_power,fly_amps,pusher_lock,pusher_hold,intake_amps,cs5_entries,cs5_held,cs5_full,cs5_prox,cs5f,launched_total,cs5_load,beam_blocked,beam_count,cs5s,fly_pos,load_type,trk,trk_kinds,trk_state,gate,fly_jam,eject,mixed,pre_ready,keeper,aim_lock,beam_thr,beam_thr_raw,cs1_occ,cs1_raw,cs1_full,cs1_conf,full_now,full,pusher_power,feed_wheel";
+    public static final String SAMPLE_COLUMNS = "setpoint,fly_target,fly_vel,fly_ready,pusher_state,pusher_deg,pusher_vel,pusher_amps,intake_mode,ramp,count,slots,launch,warnings,overrides,check,fly_power,fly_amps,pusher_lock,pusher_hold,intake_amps,cs5_entries,cs5_held,cs5_full,cs5_prox,cs5f,launched_total,cs5_load,beam_blocked,beam_count,cs5s,fly_pos,load_type,trk,trk_kinds,trk_state,gate,fly_jam,eject,mixed,pre_ready,keeper,aim_lock,beam_thr,beam_thr_raw,cs1_occ,cs1_raw,cs1_full,cs1_conf,full_now,full,pusher_power,feed_wheel,pusher_plan_err_deg,pusher_plan_dps,pusher_ff,fly_ticks";
 
     /** One log row of the mechanisms' state, from values already read this loop (no hub reads). */
     public String sampleRow() {
         String launch = launchQueued ? "queued" : salvoActive ? "salvo" : rejectActive ? "reject" : "idle";
-        return String.format(Locale.US, "%.0f,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%d,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%d,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s",
+        return String.format(Locale.US, "%.0f,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%d,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%d,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s",
                 lastSetpoint,
                 flywheel == null ? "" : String.format(Locale.US, "%.0f", flywheel.getTargetVelocity()),
                 flywheel == null ? "" : String.format(Locale.US, "%.0f", flywheel.getVelocity()),
@@ -2993,7 +3002,12 @@ public class Mechanisms {
                 cs1FlagAnnounced ? cs1Flag.columns() : ",,,",
                 FULL_BY_FIT ? (fullFast ? "1" : "0") : "", fullNow ? "1" : "0",
                 pusher == null ? "" : String.format(Locale.US, "%.2f", pusher.getAppliedPower() + 0.0),
-                feedWheel == null ? "" : String.format(Locale.US, "%.2f", (FeedWheel.REVERSED ? -feedWheel.power() : feedWheel.power()) + 0.0));   // + toward the hold; + 0.0 so a stopped wheel reads 0.00 and not -0.00
+                feedWheel == null ? "" : String.format(Locale.US, "%.2f", (FeedWheel.REVERSED ? -feedWheel.power() : feedWheel.power()) + 0.0),   // + toward the hold; + 0.0 so a stopped wheel reads 0.00 and not -0.00
+                // the exit check's columns (2026-12-08): the position move's plan (tracking error, profile speed, feed-forward power; empty when no move runs) and the flywheel's encoder count
+                pusher == null || !pusher.isPositionMoveActive() ? "" : String.format(Locale.US, "%.1f", pusher.getPidTrackingErrDeg()),
+                pusher == null || !pusher.isPositionMoveActive() ? "" : String.format(Locale.US, "%.0f", pusher.getPidProfileSpeedDegS()),
+                pusher == null || !pusher.isPositionMoveActive() ? "" : String.format(Locale.US, "%.3f", pusher.getPidFeedForward()),
+                flywheel == null ? "" : String.valueOf(flywheel.getPositionTicks()));
     }
 
     public void log(Telemetry telemetry) {

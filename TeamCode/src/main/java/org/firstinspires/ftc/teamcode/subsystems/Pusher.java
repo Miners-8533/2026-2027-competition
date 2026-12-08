@@ -291,6 +291,8 @@ public class Pusher {
     private double velocityRaw = 0.0;
     private double currentA = 0.0;
     private double lastPower = 0.0;
+    private boolean currentEveryLoop = false;   // setCurrentEveryLoop(): the coordinator asks for it during a salvo (the exit check's load signal)
+    private double pidLastFf = Double.NaN, pidLastErrDeg = Double.NaN;   // the last position-move loop's feed-forward power and tracking error, for the log
 
     public Pusher(HardwareMap hardwareMap, Reference reference) {
         ChassisProfile profile = ChassisProfile.detect(hardwareMap);
@@ -347,7 +349,7 @@ public class Pusher {
         velocityRaw = motor.getVelocity();
         boolean maybeBlocked = isCommanded() && moveTimer.seconds() > STALL_GRACE_S
                 && Math.abs(velocityRaw) < STALL_MIN_TICKS_PER_SEC;
-        if (maybeBlocked || currentTimer.milliseconds() > CURRENT_DISPLAY_REFRESH_MS) {
+        if (maybeBlocked || currentEveryLoop || currentTimer.milliseconds() > CURRENT_DISPLAY_REFRESH_MS) {
             currentA = motor.getCurrent(CurrentUnit.AMPS);
             currentTimer.reset();
         }
@@ -429,7 +431,15 @@ public class Pusher {
         return ENCODER_SIGN * velocityRaw;
     }
 
-    /** Motor current as of the last read: fresh while a move could be blocked, otherwise refreshed a few times a second. */
+    /**
+     * Read the motor current on every update while on (one more blocking hub call a loop), instead of every CURRENT_DISPLAY_REFRESH_MS. The coordinator turns it on for the length of a salvo
+     * (Mechanisms.CURRENT_EVERY_LOOP_IN_SALVO, 2026-12-08), so the log's pusher_amps shows the load of each element the arm pushes (specs/logging.md, the exit check).
+     */
+    public void setCurrentEveryLoop(boolean on) {
+        currentEveryLoop = on;
+    }
+
+    /** Motor current as of the last read: fresh while a move could be blocked or while setCurrentEveryLoop is on, otherwise refreshed a few times a second. */
     public double getCurrentAmps() {
         return currentA;
     }
@@ -644,6 +654,21 @@ public class Pusher {
     /** The profile's position in degrees past the nearest-HOLD zero (unwrapped), while a position move runs (for the log); NaN otherwise. */
     public double getPidProfileDeg() {
         return pidMode ? pidPos * 360.0 / TICKS_PER_REV : Double.NaN;
+    }
+
+    /** The profile's speed in degrees per second while a position move runs (for the log); NaN otherwise. */
+    public double getPidProfileSpeedDegS() {
+        return isPositionMoveActive() ? pidVel * 360.0 / TICKS_PER_REV : Double.NaN;
+    }
+
+    /** The profile's position less the arm's, in degrees (+ = the arm is behind the plan), as of the last loop of a position move; NaN when no move runs. */
+    public double getPidTrackingErrDeg() {
+        return isPositionMoveActive() ? pidLastErrDeg : Double.NaN;
+    }
+
+    /** The feed-forward part of the last loop's power in a position move (kS, kV x profile speed, kA x profile acceleration, scaled by the battery); NaN when no move runs. Power above it is the PID's answer to a load. */
+    public double getPidFeedForward() {
+        return isPositionMoveActive() ? pidLastFf : Double.NaN;
     }
 
     /** The power the last loop gave the motor (any state). */
@@ -1085,6 +1110,8 @@ public class Pusher {
         double scale = Math.min(1.6, PID_REFERENCE_VOLTS / Math.max(6.0, batteryVolts));
         double dirFF = Math.abs(profVelDeg) > 1.0 ? Math.signum(profVelDeg) : (Math.abs(finalErrDeg) > 0.5 * PID_TOL_DEG ? Math.signum(finalErrDeg) : 0.0);
         double ff = (dirFF * (dirFF > 0.0 ? PID_KS_FWD : PID_KS_REV) + PID_KV * profVelDeg + PID_KA * accDeg) * scale;
+        pidLastFf = ff;
+        pidLastErrDeg = errDeg;
 
         if (Math.abs(finalErrDeg) <= PID_I_ZONE_DEG && PID_KI > 0.0) {
             pidIntegral += errDeg * dt;

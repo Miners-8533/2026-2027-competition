@@ -19,7 +19,7 @@ Hardware: [robot_design/mechanisms.md](../robot_design/mechanisms.md).
 - The feedforward must not exceed the power that holds the slowest launch speed, or the wheel creeps above its setpoint.
 - The wheel is never braked. When the target drops, it only coasts down.
 - **It does not wait for the speed to recover between elements.** Readiness is judged once, before the first element of a salvo; the pusher sets the spacing of the rest.
-- The motor is written only when the command changes. The motor current is refreshed every 250 ms for display and logging, and on request: `requestCurrentRead()` makes the next update read it whatever the timer says (one more hub read in that loop). The coordinator's flywheel jam test asks for it only while the speed reads near 0 at full power (section 4, jam recovery).
+- The motor is written only when the command changes. The motor current is refreshed every 250 ms for display and logging, and on request: `requestCurrentRead()` makes the next update read it whatever the timer says (one more hub read in that loop). The coordinator's flywheel jam test asks for it only while the speed reads near 0 at full power (section 4, jam recovery). `setCurrentEveryLoop(true)` reads it on every update; the coordinator turns that on while a salvo or a reject runs (`Mechanisms.CURRENT_EVERY_LOOP_IN_SALVO`, 2026-12-08, built, not run), for the exit check ([tools.md](tools.md) section 4.2). The encoder's count is read with the speed in the same bulk read and given to the log (`getPositionTicks`, the `fly_ticks` column; 2026-12-08).
 
 **Seeded band (alternative control law, 2026-12-05; ran on the robot in the Shot Consistency Tests from 2026-12-05 23:49).** `Flywheel.CONTROL_MODE` is `"BANG_BANG"` (the class default, the table above; the autos and the tuners run it) or `"SEEDED_BAND"` (the competition TeleOp's law since 2026-12-06, next paragraph); `setControlModeOverride` lets an opmode (the Shot Consistency Test) switch a run. The battery voltage comes from `setBatteryVolts` (`Mechanisms` passes the log's once-a-second reading before each update; 12 V is used while it is unknown). The seed is the power the open-loop map says holds the target: seed = (target / `SEED_TICKS_PER_VOLT` 235.2 + `SEED_DEAD_VOLTS` 1.56) / volts (the 2026-12-05 power map at 12.1 to 12.3 V only: speed = 235.2 x (power x volts - 1.56 V), straight from 0.55 to 0.80 power; voltage scaling not yet checked on a worn battery). center = seed + trim; the trim follows the duty of the upper state toward 50 percent (`ADAPT_GAIN` 0.10 per second at full error, limit `TRIM_MAX` 0.15, duty time constant `DUTY_TAU_SEC` 0.6) so a wrong map or a warm motor is absorbed.
 
@@ -76,7 +76,7 @@ with base power 0.40 for base speed 1350 ticks/s and top speed 2200 ticks/s. The
 | Lost mode: base power / base speed / ready after | 0.40 / 1350 ticks/s / 2.0 s |
 | Recovery: speed at least / for / at most | 50 percent of target / 1.0 s / 2 times |
 | Open loop top speed / ready after | 2200 ticks/s / 1.5 s |
-| Current refresh | 250 ms, and on request (`requestCurrentRead`) |
+| Current refresh | 250 ms, on request (`requestCurrentRead`), and every loop during a salvo or reject (`setCurrentEveryLoop`, from the coordinator) |
 | Jam release: coast before the reverse | `JAM_COAST_SEC` 0.4 s (the coordinator passes `FLY_JAM_COAST_SEC` 0.8 s when the arm backs off) |
 | Encoder not judged lost at / above | `LOST_NOT_WITH_AMPS` 8.0 A |
 | Manual power: steady after / speed at least | `MANUAL_STEADY_SEC` 2.5 s / `MANUAL_MIN_SPEED` 200 ticks/s |
