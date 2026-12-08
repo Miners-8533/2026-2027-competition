@@ -134,7 +134,7 @@ public class Mechanisms {
     public static int FLY_JAM_MAX_TRIES = 2;
     /**
      * LAUNCH-READY MOVE for a mixed load (2026-12-05, ported from the Mixed Salvo Test; in the TeleOp builds from the 21:29 run that evening, hub clock; the log has no line of its own for the move): while the launch waits for the flywheel, the arm goes forward to MixedSalvo.launchReadyDeg of the load (the first element's
-     * predicted exit less READY_MARGIN_DEG 30, at most Pusher.LAUNCH_READY_DEG, never backward) so the salvo starts with the first element nearly at the flywheel. Only for a mixed load; every other salvo starts from the HOLD as before.
+     * predicted exit less READY_MARGIN_DEG 70 (30 until 2026-12-07), at most Pusher.LAUNCH_READY_DEG, never backward) so the salvo starts with the first element nearly at the flywheel. Only for a mixed load; every other salvo starts from the HOLD as before.
      */
     public static boolean READY_MOVE_ENABLED = true;
     /**

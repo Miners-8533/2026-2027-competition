@@ -61,8 +61,10 @@ public class MixedSalvo {
     /**
      * The LAUNCH-READY angle depends on the load (2026-12-05, user): the arm parks this far short of the FIRST element's predicted exit. The old constant (Pusher.LAUNCH_READY_DEG 141) came from pollen salvos only; for a load with nectar the first element
      * leaves much earlier (NNNN about 75 deg, PNPN 121, PPPP 176; a single element 320 to 338), so 141 would park the arm at or past it. 30 = the worst early exit measured (12 deg, the 2026-12-05 study) + the overshoot of a forward seek (up to 12) + 6.
+     * 70 since 2026-12-07 (user, after the TeleOp of 22:16): at 30 the arm parked ON the point where it first touches the rear element. In that TeleOp the stack read one element less in every ready move with a full track (all five of the four-element loads, and one three-element NNP), at an arm angle 30 to 51 deg before the first exit
+     * (four pollen 125 to 138 at exit 176, PNPP 116 at 149, NPPP 127 at 158, NNNP 73 at 103, NNN 127 at 161, NNP 140 at 188): the arm pushed the stack and a ball went up the feed ramp into the flywheel. 70 leaves at least 19 deg behind the worst contact (51); the cost is about 0.1 s of arm travel. Not run.
      */
-    public static double READY_MARGIN_DEG = 30.0;
+    public static double READY_MARGIN_DEG = 70.0;
     /** The salvo is refused when the arm already rests this close to (or beyond) the first element's predicted exit: it would push that element out as it starts. */
     public static double START_MARGIN_DEG = 15.0;
     /** The wait after the servo's travel time before the arm moves. */
