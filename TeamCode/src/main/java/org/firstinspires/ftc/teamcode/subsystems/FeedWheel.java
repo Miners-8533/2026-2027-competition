@@ -37,9 +37,10 @@ public final class FeedWheel {
     /** The power while the intake runs IN (0 to 1, the fraction of full speed with the pulse range above); the sign that moves elements toward the hold is set by {@link #REVERSED}. 0.9 since 2026-12-08: the same
      * speed as the 0.5 that ran up to then on the SDK's default range (1950 us either way). */
     public static double POWER = 0.9;
-    /** The power toward the hold while the track is FULL (Mechanisms.FEED_WHEEL_STOPS_WHEN_FULL): a gentle forward bias, not enough to push the first element up the feed ramp. 0.10 (10 % of full speed,
-     * 2026-12-08, user; not run): the 0.25 of the 01:34 TeleOp was about 45 % of full speed on the old range and still too hard. 0 = stand still. */
-    public static double FULL_POWER = 0.10;
+    /** The SLOW power toward the hold: since 2026-12-08 late only while the arm moves to the ready position (Mechanisms.FEED_WHEEL_SLOW_ONLY_IN_READY_MOVE; before, while the track was FULL): a gentle forward bias, not enough to push the first element up the feed ramp. 0.05 (5 % of full speed,
+     * 2026-12-08 late, user: slower still after the Solo autos of 01:47 and 01:50 ran 0.10; not run): the 0.25 of the 01:34 TeleOp was about 45 % of full speed on the old range and still too hard. 0 = stand still.
+     * Near 1500 us a servo has a small dead band; if the wheel does not turn at all at 0.05 (1525 us), that is the dead band. */
+    public static double FULL_POWER = 0.05;
     /** The fraction of {@link #POWER} used while the intake runs OUT (the intake itself runs OUT at half power). */
     public static double OUT_FRACTION = 0.5;
     /** True (since 2026-12-05, user): the wheel runs toward the hold even while the intake is stopped, and backwards only while the intake runs OUT. False: it runs only while the intake runs IN. A locked pusher stops it only when STOP_WHEN_PUSHER_LOCKED is true. */

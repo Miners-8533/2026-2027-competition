@@ -134,6 +134,13 @@ public class Mechanisms {
      */
     public static boolean FEED_WHEEL_FULL_UNTIL_LAUNCH = true;
     /**
+     * (2026-12-08 late, user: "run the feed wheel at the slow speed only when we are moving the pusher to the ready position ... this way we would be stopped most of the time and only move when we need to,
+     * when full"; built, NOT run) On a FULL track (the hold above: FEED_WHEEL_STOPS_WHEN_FULL with the FEED_WHEEL_FULL_UNTIL_LAUNCH latch) the wheel STANDS STILL, and runs at FeedWheel.FULL_POWER (slow) only
+     * while the arm moves FORWARD to a ready position (the pre-ready move, or a launch's ready move). Not full: the normal speed. The latch ends when a salvo starts, so the wheel runs at its normal speed through
+     * the sweep (standing still into the sweep, for up to 1.0 s after "full" ended, is what left a pollen at CS1 behind four-pollen sweeps on 2026-12-08 00:30 and 01:11). False: slow for the whole full hold.
+     */
+    public static boolean FEED_WHEEL_SLOW_ONLY_IN_READY_MOVE = true;
+    /**
      * THE FIFTH ELEMENT (2026-12-07, user; built, NOT run): with the track full, an element that blocks the beam break is a fifth one the robot would carry or jam with. The intake runs OUT until the beam has been clear
      * BEAM_FIFTH_CLEAR_SEC (at least BEAM_FIFTH_MIN_OUT_SEC, at most BEAM_FIFTH_MAX_OUT_SEC), and the feed wheel STANDS STILL the whole time (it would pull the load out with it). Only in the TeleOp (the load keeper's opmode), with the
      * track full for BEAM_FIFTH_SETTLE_SEC already (so the fourth element passing the beam as the track fills is not taken for a fifth), no salvo, launch, reject or clear running, and not while the operator holds the
@@ -448,6 +455,8 @@ public class Mechanisms {
     private String sumGateCheck = "";
     private boolean aimLockHeld = false;   // the driver's target lock or a Hive Dash is on (set by the TeleOp every loop)
     private boolean preReadyActive = false, preReadyMoving = false, trackerFrozenNow = false;
+    private boolean preReadyForward = false;   // the pre-ready move under way goes TO the ready angle (false: the release back to the HOLD)
+    private boolean feedWheelSlowLogged = false;
     private final ElapsedTime preOffClock = new ElapsedTime();
     // the launch summary (one line per launch, at its end)
     private boolean sumPending = false;
@@ -1076,6 +1085,23 @@ public class Mechanisms {
      * True while the feed wheel must stand still because the track is full (FEED_WHEEL_STOPS_WHEN_FULL): the one rule for full (isFullNow) or the load keeper's width stop. Latched: it ends only after the track
      * has not been full for FEED_WHEEL_FULL_RELEASE_SEC, so a count that shrinks for a moment (the detection of 4 reading 3) does not start the wheel that squeezes the stack. Never during a salvo's sweep or a reject.
      */
+    /** True while the feed wheel stands still: the track is full (the hold) and the arm is not moving to a ready position (FEED_WHEEL_SLOW_ONLY_IN_READY_MOVE). */
+    private boolean feedWheelStill() {
+        return FEED_WHEEL_SLOW_ONLY_IN_READY_MOVE && feedWheelHeldForFull() && !feedWheelSlow();
+    }
+
+    /** True while the feed wheel runs slow: with FEED_WHEEL_SLOW_ONLY_IN_READY_MOVE, while the track is full and the arm moves forward to a ready position; else for the whole full-track hold (feedWheelHeldForFull). */
+    private boolean feedWheelSlow() {
+        if (!FEED_WHEEL_SLOW_ONLY_IN_READY_MOVE) return feedWheelHeldForFull();
+        boolean slow = ((preReadyMoving && preReadyForward) || readyMoving) && feedWheelHeldForFull();
+        if (slow != feedWheelSlowLogged) {
+            feedWheelSlowLogged = slow;
+            RunLog.event(slow ? String.format(Locale.US, "FEED WHEEL slow at %.2f: the arm moves to the ready position (%s, %s)", FeedWheel.FULL_POWER, readyMoving ? "a launch's ready move" : "the pre-ready move", heldText())
+                    : "FEED WHEEL slow move over: " + (feedWheelHeldForFull() ? "the track is full, the wheel stands still" : "the normal speed") + " (" + heldText() + ")");
+        }
+        return slow;
+    }
+
     private boolean feedWheelHeldForFull() {
         if (!FEED_WHEEL_STOPS_WHEN_FULL) return false;
         double now = RunLog.seconds();
@@ -1101,7 +1127,7 @@ public class Mechanisms {
         }
         if (held != feedWheelHeldLogged) {
             feedWheelHeldLogged = held;
-            RunLog.event(held ? (FeedWheel.FULL_POWER > 0.0 ? String.format(Locale.US, "FEED WHEEL gentle at %.2f: the track is full (", FeedWheel.FULL_POWER) : "FEED WHEEL stands still: the track is full (") + heldText() + ")" : String.format(Locale.US, "FEED WHEEL runs again: %s (%s)", why, heldText()));
+            RunLog.event(held ? (FEED_WHEEL_SLOW_ONLY_IN_READY_MOVE ? String.format(Locale.US, "FEED WHEEL stands still: the track is full, slow at %.2f only while the arm moves to the ready position (", FeedWheel.FULL_POWER) : FeedWheel.FULL_POWER > 0.0 ? String.format(Locale.US, "FEED WHEEL gentle at %.2f: the track is full (", FeedWheel.FULL_POWER) : "FEED WHEEL stands still: the track is full (") + heldText() + ")" : String.format(Locale.US, "FEED WHEEL runs again: %s (%s)", why, heldText()));
         }
         return held;
     }
@@ -2174,6 +2200,7 @@ public class Mechanisms {
                                 fullTrack ? "the track is full" : "an aim lock is held", nowDeg, ready, MixedSalvo.predictedExitDeg(loadFromLetters(tracker.decided()), 0), MixedSalvo.READY_MARGIN_DEG));
                         pusher.startPositionMove(pusher.getNearestHoldTicks() + ready * Pusher.TICKS_PER_REV / 360.0);
                         preReadyMoving = pusher.isPositionMoveActive();
+                        preReadyForward = true;
                         preReadyActive = true;
                     } else if (Math.abs(nowDeg - ready) <= PRE_READY_TOL_DEG) {
                         preReadyActive = true;
@@ -2183,6 +2210,7 @@ public class Mechanisms {
                         RunLog.event(String.format(Locale.US, "PRE-READY released: no confident full load%s for %.1f s: the arm goes back to the HOLD from %.1f deg", PRE_READY_ON_AIM_LOCK ? " and no aim lock" : "", PRE_READY_RELEASE_SEC, pusher.getAnglePastHoldDeg()));
                         pusher.startPositionMove(pusher.getNearestHoldTicks());
                         preReadyMoving = pusher.isPositionMoveActive();
+                        preReadyForward = false;
                         preReadyActive = false;
                     }
                 } else {
@@ -2437,7 +2465,7 @@ public class Mechanisms {
             }
             double keeperWheel = keeperAllowed ? keeper.feedWheelOverride() : Double.NaN;
             if (feedWheel != null && !Double.isNaN(keeperWheel)) feedWheel.runSigned(keeperWheel);   // a clear: the wheel backward, then stopped
-            else if (feedWheel != null) feedWheel.drive(mode == Intake.Mode.IN, mode == Intake.Mode.OUT, lockState == LockState.LOCKED, feedWheelEnabled, fifthOut || (feedWheelHeldForFull() && FeedWheel.FULL_POWER <= 0.0), feedWheelHeldForFull());   // the wheel runs all the time toward the hold (reversed while the intake is OUT; it only stops with feedWheelEnabled false or STOP_WHEN_PUSHER_LOCKED)
+            else if (feedWheel != null) { boolean slowWheel = feedWheelSlow(); feedWheel.drive(mode == Intake.Mode.IN, mode == Intake.Mode.OUT, lockState == LockState.LOCKED, feedWheelEnabled, fifthOut || feedWheelStill() || (slowWheel && FeedWheel.FULL_POWER <= 0.0), slowWheel); }   // the wheel runs all the time toward the hold (reversed while the intake is OUT; it only stops with feedWheelEnabled false or STOP_WHEN_PUSHER_LOCKED)
         }
 
         long profiledIntake = LoopProfiler.start();
