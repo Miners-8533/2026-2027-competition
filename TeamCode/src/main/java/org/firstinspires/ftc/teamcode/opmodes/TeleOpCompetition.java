@@ -23,6 +23,7 @@ import org.firstinspires.ftc.teamcode.drive.TargetLock;
 import org.firstinspires.ftc.teamcode.math.Pose2d;
 import org.firstinspires.ftc.teamcode.math.PoseVelocity2d;
 import org.firstinspires.ftc.teamcode.drive.LaunchGridMap;
+import org.firstinspires.ftc.teamcode.drive.LaunchMaps1D;
 import org.firstinspires.ftc.teamcode.math.Rotation2d;
 import org.firstinspires.ftc.teamcode.math.Vector2d;
 import org.firstinspires.ftc.teamcode.subsystems.HiveTarget;
@@ -190,6 +191,12 @@ public class TeleOpCompetition extends LinearOpMode {
      * letters while the robot stands in the zone). Not applied in backup mode or with a Pinpoint fault (the pose, so the zone, cannot be trusted). The autos never use it.
      */
     public static boolean BLOCK_LAUNCH_IN_NO_SHOT = true;
+    /**
+     * (2026-12-08, user; built, NOT run) The speed and the aim of every launch come from the TWO 1-D LAUNCH MAPS ({@link LaunchMaps1D}: speed by the distance to the cell, aim by the angle around it, fitted from the
+     * Launch 1D Map Tuner's runs of 2026-12-08) instead of the 2-D grid's spots. They have no no-shot zones, so BLOCK_LAUNCH_IN_NO_SHOT never refuses a launch while this is on (the drive team decides). The remembered-aim
+     * trims and the nudge add on top as before. False: the 2-D grid as at the Novi Qualifier.
+     */
+    public static boolean LAUNCH_MAPS_1D = true;
     public static double LAUNCH_ALIGN_WAIT_SEC = 1.5;
     /** BACKUP MODE: the fixed launch distance (the start position's distance to the cell), and how long the Pinpoint must stay faulted before it is not just a blip. */
     public static double BACKUP_LAUNCH_DISTANCE_IN = 42.0;
@@ -254,6 +261,11 @@ public class TeleOpCompetition extends LinearOpMode {
         return r != null && r.zone == LaunchGridMap.Zone.NO_SHOT;
     }
 
+    /** The launch data's answer for a cell from a pose: the two 1-D maps while LAUNCH_MAPS_1D, else the 2-D grid. */
+    private static LaunchGridMap.Result launchLookup(HiveTarget t, Pose2d pose, boolean blue) {
+        return LAUNCH_MAPS_1D ? LaunchMaps1D.lookup(t, pose.position.x, pose.position.y, blue) : LaunchGridMap.lookup(t, pose.position.x, pose.position.y);
+    }
+
     /** True (and a log line) when a launch from here is refused because of the no-shot zone. */
     private static boolean launchBlockedInNoShot(Mechanisms m, String who, boolean backupMode, boolean pinpointBad) {
         if (!BLOCK_LAUNCH_IN_NO_SHOT || !inNoShotZone(m, backupMode, pinpointBad)) return false;
@@ -263,7 +275,7 @@ public class TeleOpCompetition extends LinearOpMode {
 
     /** What the 2-D launch grid (in use from Start) and the formula aim and the 1-D launch map (used where the grid has no data) say for this launch. */
     private static String gridSummary(HiveTarget t, Pose2d pose, boolean blue) {
-        LaunchGridMap.Result g = LaunchGridMap.lookup(t, pose.position.x, pose.position.y);
+        LaunchGridMap.Result g = launchLookup(t, pose, blue);
         double bearing = Math.toDegrees(Math.atan2(t.y - pose.position.y, t.x - pose.position.x));
         double formulaAim = Math.toDegrees(TargetLock.aimHeadingRad(pose.position.x, pose.position.y, t, TargetLock.farCellExtraLeftIn(t, blue)));
         double dist = t.distanceFrom(pose);
@@ -475,7 +487,8 @@ public class TeleOpCompetition extends LinearOpMode {
         mechanisms.setSeededBandAllowed(true);   // the flywheel runs the seeded band law with the element boost and the per-element speed log (Mechanisms.SEEDED_BAND_IN_TELEOP), 2026-12-06
         mechanisms.setAutoStopAfterSalvo(false);   // the flywheel runs the whole time ...
         mechanisms.setSpinRequested(true);         // ... from Start until the opmode ends (no control stops it)
-        mechanisms.setLaunchGrid(true, "TeleOp - Competition at Start");   // the speed and the aim of every launch: the 2-D launch grid where it has data, else the 1-D launch map and the formula aim
+        mechanisms.setLaunchGrid(true, "TeleOp - Competition at Start");
+        mechanisms.setLaunchMaps1D(LAUNCH_MAPS_1D, "TeleOp - Competition at Start, LAUNCH_MAPS_1D");   // the speed and the aim of every launch: the 2-D launch grid where it has data, else the 1-D launch map and the formula aim
 
         RunLog.event("SETUP CS5 FULL mode: " + (FULL_AUTO ? "FULL AUTO (the intake / lock / auto-launch act on FULL)" : "COUNT ONLY (no CS5 FULL sequence: no pusher lock and no auto-launch on FULL; the stop of the intake on a full track is the load keeper's, from CS1 to CS4, "
                 + (LoadKeeper.ENABLED && LoadKeeper.CAPACITY_STOP_ENABLED ? "on" : "switched off") + ")"));
@@ -663,7 +676,7 @@ public class TeleOpCompetition extends LinearOpMode {
                 }
                 long profiledLock = LoopProfiler.start();
                 // the aim of the 2-D launch grid (only where it has data), as a residual on the bearing; else (NaN) the formula
-                LaunchGridMap.Result gridAim = LaunchGridMap.lookup(lockTarget, pose.position.x, pose.position.y);
+                LaunchGridMap.Result gridAim = launchLookup(lockTarget, pose, blue);
                 double gridResidual = gridAim.hasValues() ? gridAim.residualDeg : Double.NaN;
                 cmdTurn = targetLock.turn(pose, measured == null ? 0.0 : measured.angVel, lockTarget,
                         TargetLock.farCellExtraLeftIn(lockTarget, blue), cellNudgeDeg[lockTarget.ordinal()], gamepad1.left_bumper ? gamepad1.right_stick_x : 0.0, dt, gridResidual);   // the nudge needs the left bumper held

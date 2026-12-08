@@ -134,6 +134,15 @@ The competition TeleOp always takes the flywheel speed and the aim from the 2-D 
 
 A third method, the launch equation (two curves fitted to the grid's spots), was built and deleted on 2026-11-18 as the wrong approach; so was the choice of method at INIT (gamepad 1 Y) and the operator's left bumper + A cycle. They are in the git history (commit 0c481e0).
 
+### 4.6 The two 1-D launch maps replace the grid's spots in the TeleOp (2026-12-08, user; built, NOT run)
+
+`LaunchMaps1D`, fitted from the Launch 1D Map Tuner's two runs of 2026-12-08 (29 points; [support-opmodes.md](support-opmodes.md) section 2.2a). While `TeleOpCompetition.LAUNCH_MAPS_1D` is true (default), the TeleOp's grid answer (the speed in the coordinator, `Mechanisms.setLaunchMaps1D`, and the target lock's aim) comes from these maps instead of the spots of sections 4.1 to 4.3; the autos keep the grid. The answer has the grid's form (residual = heading minus bearing), so nothing downstream changed; the remembered-aim trims and the nudge add on top.
+
+- **Speed (pollen) by the distance to the cell only, the same for every cell:** 1375 ticks/s out to 38 in, then 1375 + 4.55 t + 0.0603 t^2 (t = distance - 38; 6 ticks/s rms over the points beyond 38 in), held beyond 80 in. Nectar adds `NECTAR_SPEED_DELTA` +100 (it scored at 5 of 6 tested points).
+- **Aim by the angle around the cell:** the residual from the geometric aim (launcher offset plus the far-cell extra) at 38 in is the rear arc's table (11 points every 15 deg; -120 deg the mean of the rear and the turned audience result), linear between points, the nearer end held on the closed side. A cell at x > 0 (audience) is read with its angle turned 180 deg (its trimmed 60 deg point sits 2.7 deg from the rear arc's -120 deg; a mirror would have been 19 deg off). The red cells follow by the field's 180 deg symmetry. Away from 38 in the residual scales as 1/distance (a constant sideways miss; the -120 deg line from 38 to 68 in agrees within 1.4 deg).
+- Checked against all 29 points: the aim within 1.4 deg at the trimmed points, within 5.6 deg at the points that scored on their first salvo (inside the scoring window), the speed within 10 ticks/s except 62 in (rear 1542, map 1519).
+- **No no-shot zones** (the user: the drive team decides), so `BLOCK_LAUNCH_IN_NO_SHOT` never refuses a launch while the maps are on.
+
 ## 5. Target T1: drift is accepted, and allowed for in one place
 
 Not in the code. See "As built and target" in the [README](README.md).

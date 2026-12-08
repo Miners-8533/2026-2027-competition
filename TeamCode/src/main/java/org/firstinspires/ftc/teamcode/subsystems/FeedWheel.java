@@ -29,6 +29,8 @@ public final class FeedWheel {
     public static String DEVICE_NAME = "feedWheel";
     /** The power while the intake runs IN (0 to 1); the sign that moves elements toward the hold is set by {@link #REVERSED}. NOT TUNED: a first guess. */
     public static double POWER = 0.5;
+    /** The power toward the hold while the track is FULL (Mechanisms.FEED_WHEEL_STOPS_WHEN_FULL): a gentle forward bias, not enough to push the first element up the feed ramp (2026-12-08, user; NOT tuned, not run). 0 = stand still as before. */
+    public static double FULL_POWER = 0.25;
     /** The fraction of {@link #POWER} used while the intake runs OUT (the intake itself runs OUT at half power). */
     public static double OUT_FRACTION = 0.5;
     /** True (since 2026-12-05, user): the wheel runs toward the hold even while the intake is stopped, and backwards only while the intake runs OUT. False: it runs only while the intake runs IN. A locked pusher stops it only when STOP_WHEN_PUSHER_LOCKED is true. */
@@ -74,9 +76,19 @@ public final class FeedWheel {
      * touched the flywheel and was launched by itself (TeleOp 2026-12-07 22:36 and 23:5x). It stands still while the intake runs OUT too (since 2026-12-07, user): a reversing wheel would pull the load out with the fifth element.
      */
     public void drive(boolean intakeIn, boolean intakeOut, boolean pusherLocked, boolean enabled, boolean holdStill) {
+        drive(intakeIn, intakeOut, pusherLocked, enabled, holdStill, false);
+    }
+
+    /**
+     * The same, with `fullBias` (2026-12-08, user; built, NOT run): the track is FULL, and instead of standing still the wheel runs gently toward the hold at {@link #FULL_POWER}, a forward bias that keeps the stack
+     * together without driving the first element up the feed ramp. Standing still left one element at CS1 behind the salvo's sweep in about 1 of 4 four-pollen salvos at 00:30 and 9 of 16 at 01:11 on 2026-12-08
+     * (none in the about 24 earlier ones, when the wheel still ran while full). With the intake running OUT the wheel stands still as before. holdStill wins over fullBias.
+     */
+    public void drive(boolean intakeIn, boolean intakeOut, boolean pusherLocked, boolean enabled, boolean holdStill, boolean fullBias) {
         double p = 0.0;
         if (enabled && !(STOP_WHEN_PUSHER_LOCKED && pusherLocked)) {
             if (holdStill) p = 0.0;
+            else if (fullBias) p = intakeOut ? 0.0 : FULL_POWER;
             else if (intakeOut) p = -OUT_FRACTION * POWER;
             else if (intakeIn || RUN_WHEN_INTAKE_STOPPED) p = POWER;
         }

@@ -10,6 +10,7 @@ import com.qualcomm.robotcore.util.ElapsedTime;
 import org.firstinspires.ftc.robotcore.external.Telemetry;
 import org.firstinspires.ftc.teamcode.util.Clock;
 import org.firstinspires.ftc.teamcode.drive.LaunchGridMap;
+import org.firstinspires.ftc.teamcode.drive.LaunchMaps1D;
 import org.firstinspires.ftc.teamcode.math.Pose2d;
 import org.firstinspires.ftc.teamcode.util.LoopProfiler;
 import org.firstinspires.ftc.teamcode.util.RunLog;
@@ -121,6 +122,8 @@ public class Mechanisms {
      * The FEED WHEEL STOPS WHILE THE TRACK IS FULL (2026-12-07, user; built, NOT run): a full stack of four was squeezed forward by the wheel, which drove the first element partway up the feed ramp until it touched the
      * flywheel and was launched by itself (TeleOp 2026-12-07 22:36 and 23:5x; the detection also read 4 as 3 as the element moved). Full is the one rule (isFullNow, FULL_BY_FIT) or the load keeper's width stop; the wheel
      * runs again FEED_WHEEL_FULL_RELEASE_SEC after the track stopped being full (a launch emptying it, a reject). The wheel still runs backward while the intake runs OUT. False: it runs as before.
+     * Since 2026-12-08 (user; built, NOT run) "stops" means a gentle push toward the hold at FeedWheel.FULL_POWER 0.25 (0 = stand still): standing still left one element at CS1 behind a four-pollen sweep (10 of 41 and
+     * 9 of 16 such salvos in the 2026-12-08 tuner runs).
      */
     public static boolean FEED_WHEEL_STOPS_WHEN_FULL = true;
     public static double FEED_WHEEL_FULL_RELEASE_SEC = 1.0;
@@ -497,6 +500,7 @@ public class Mechanisms {
     private HiveTarget gridCell = null;        // the cell and spot of the last update, for getGridResult() (null before the first update)
     private double gridX = 0.0, gridY = 0.0;
     private boolean gridSpeedUsed = false;
+    private boolean launchMaps1D = false;   // the 1-D maps in place of the grid's spots (setLaunchMaps1D; the TeleOp only, 2026-12-08)
     private boolean launchGridOn = false;   // the TeleOp turns it on at Start (2026-11-18, user) and the shown autos call setLaunchGrid(true) from Start (Solo, Daryl, Blaser's Gambit): the speed and the aim come from the 2-D launch grid where it has data, else from the 1-D launch map and the formula aim
     private double lastSetpoint = 0.0;
 
@@ -1072,7 +1076,7 @@ public class Mechanisms {
         boolean held = feedWheelFullSeenT > -1e8 && now - feedWheelFullSeenT < FEED_WHEEL_FULL_RELEASE_SEC;
         if (held != feedWheelHeldLogged) {
             feedWheelHeldLogged = held;
-            RunLog.event(held ? "FEED WHEEL stands still: the track is full (" + heldText() + ")" : String.format(Locale.US, "FEED WHEEL runs again: the track has not been full for %.1f s (%s)", FEED_WHEEL_FULL_RELEASE_SEC, heldText()));
+            RunLog.event(held ? (FeedWheel.FULL_POWER > 0.0 ? String.format(Locale.US, "FEED WHEEL gentle at %.2f: the track is full (", FeedWheel.FULL_POWER) : "FEED WHEEL stands still: the track is full (") + heldText() + ")" : String.format(Locale.US, "FEED WHEEL runs again: the track has not been full for %.1f s (%s)", FEED_WHEEL_FULL_RELEASE_SEC, heldText()));
         }
         return held;
     }
@@ -1559,6 +1563,24 @@ public class Mechanisms {
         RunLog.event("COMMAND launch speed and aim -> " + (on ? "2-D launch grid (the 1-D launch map and the formula aim where the grid has no data)" : "1-D launch map and formula aim") + " (" + by + ")");
     }
 
+    /**
+     * The TWO 1-D LAUNCH MAPS in place of the 2-D grid's data (2026-12-08, user; built, NOT run): while the grid is on, its answer comes from {@link LaunchMaps1D} (speed by distance, aim by the angle around
+     * the cell) instead of {@link LaunchGridMap}'s spots. The competition TeleOp sets it (TeleOpCompetition.LAUNCH_MAPS_1D); the autos do not, so they keep the grid. A new Mechanisms starts with it off.
+     */
+    public void setLaunchMaps1D(boolean on, String by) {
+        launchMaps1D = on;
+        RunLog.event("COMMAND launch data -> " + (on ? "the two 1-D launch maps (LaunchMaps1D: speed by distance, aim by the angle around the cell; no no-shot zones)" : "the 2-D launch grid's spots (LaunchGridMap)") + " (" + by + ")");
+    }
+
+    public boolean isLaunchMaps1D() {
+        return launchMaps1D;
+    }
+
+    /** The grid's answer for a cell and a spot: from the 1-D maps when they are on, else from the 2-D grid. */
+    private LaunchGridMap.Result lookupLaunch(HiveTarget cell, double x, double y) {
+        return launchMaps1D ? LaunchMaps1D.lookup(cell, x, y, blueAlliance) : LaunchGridMap.lookup(cell, x, y);
+    }
+
     /** True when the 2-D launch grid is in use. */
     public boolean isGridOn() {
         return launchGridOn;
@@ -1566,7 +1588,7 @@ public class Mechanisms {
 
     /** The 2-D launch grid's answer for the open cell from the pose of the last update (null before the first). */
     public LaunchGridMap.Result getGridResult() {
-        if (gridNow == null && gridCell != null) gridNow = LaunchGridMap.lookup(gridCell, gridX, gridY);   // not looked up in update() while the grid is off: done here, once per update at most
+        if (gridNow == null && gridCell != null) gridNow = lookupLaunch(gridCell, gridX, gridY);   // not looked up in update() while the grid is off: done here, once per update at most
         return gridNow;
     }
 
@@ -1912,7 +1934,7 @@ public class Mechanisms {
         gridCell = openCell;
         gridX = dashSpot ? dashSpotX : pose.position.x;
         gridY = dashSpot ? dashSpotY : pose.position.y;
-        gridNow = isGridOn() && fixedDistanceIn <= 0.0 ? LaunchGridMap.lookup(gridCell, gridX, gridY) : null;
+        gridNow = isGridOn() && fixedDistanceIn <= 0.0 ? lookupLaunch(gridCell, gridX, gridY) : null;
         gridSpeedUsed = gridNow != null && gridNow.hasValues();
         if (gridSpeedUsed) {
             lastSetpoint = Math.max(0.0, gridNow.speed + speedTrim + nectarDelta);
@@ -2390,7 +2412,7 @@ public class Mechanisms {
             }
             double keeperWheel = keeperAllowed ? keeper.feedWheelOverride() : Double.NaN;
             if (feedWheel != null && !Double.isNaN(keeperWheel)) feedWheel.runSigned(keeperWheel);   // a clear: the wheel backward, then stopped
-            else if (feedWheel != null) feedWheel.drive(mode == Intake.Mode.IN, mode == Intake.Mode.OUT, lockState == LockState.LOCKED, feedWheelEnabled, feedWheelHeldForFull() || fifthOut);   // the wheel runs all the time toward the hold (reversed while the intake is OUT; it only stops with feedWheelEnabled false or STOP_WHEN_PUSHER_LOCKED)
+            else if (feedWheel != null) feedWheel.drive(mode == Intake.Mode.IN, mode == Intake.Mode.OUT, lockState == LockState.LOCKED, feedWheelEnabled, fifthOut || (feedWheelHeldForFull() && FeedWheel.FULL_POWER <= 0.0), feedWheelHeldForFull());   // the wheel runs all the time toward the hold (reversed while the intake is OUT; it only stops with feedWheelEnabled false or STOP_WHEN_PUSHER_LOCKED)
         }
 
         long profiledIntake = LoopProfiler.start();
