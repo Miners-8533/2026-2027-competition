@@ -71,8 +71,9 @@ import java.util.Locale;
  * lines for each cell, ready to paste (angle map: angle around the target, distance, aim residual, speed; speed map: angle, distance, pollen speed, nectar speed, nectar delta, salvos).
  * FREE MODE (2026-12-08 late, user: "drive to an arbitrary location ... and add it to our maps with a special button"; built, NOT run): RUN_PLAN false (the default since then: both runs of the plan are done) starts
  * with NO points. Drive anywhere by hand, HOLD the left bumper and press A to mark a point there (the cell is the rear one for x &lt; 0, the audience one for x &gt; 0); the robot turns to the aim the TeleOp would use
- * there (LaunchMaps1D with its spots: MARKS_FROM_MAPS), Y fires, the D-pad trims, A takes it. A taken marked point logs a MAP SPOT line: the map angle, the distance, and the aim and speed found there as a
- * difference from the two maps alone, ready for LaunchMaps1D.SPOTS (pull the logs and it goes into the code; nothing on the hub changes the maps by itself). The nectar pass is optional at a marked point.
+ * there (LaunchMaps1D: MARKS_FROM_MAPS), Y fires, the D-pad trims, A takes it. A taken marked point logs a MAP POINT line: one more entry for each map, the ANGLE table entry {map angle, residual at
+ * 38 in} (the residual found there turned to 38 in by the table's 1/distance rule) and the SPEED point {distance, pollen speed} for the speed fit (since 2026-12-08 late, user: a point is just another point
+ * of the two tables, not a local correction). Pull the logs and it goes into LaunchMaps1D in the code; nothing on the hub changes the maps by itself. The nectar pass is optional at a marked point.
  * INIT: nothing to choose; the three sets are the switches RUN_ARC, RUN_SPEED and RUN_AUDIENCE (all on in the code), used only with RUN_PLAN. The INIT screen shows the plan, the rules check and the right trigger's value. The pusher is assumed to be where the last opmode left it.
  */
 @Config
@@ -85,7 +86,7 @@ public class LaunchMapTuner1D extends LinearOpMode {
 
     /** false (since 2026-12-08 late): no plan, FREE MODE (mark points by hand, see the class comment). true: the plan of the lists below. */
     public static boolean RUN_PLAN = false;
-    /** true: a marked point starts from what the TeleOp uses there (LaunchMaps1D with its spots), so its trims are corrections to the maps; false: from LaunchPriors or the old table, as before. */
+    /** true: a marked point starts from what the TeleOp uses there (LaunchMaps1D), so its trims are corrections to the maps; false: from LaunchPriors or the old table, as before. */
     public static boolean MARKS_FROM_MAPS = true;
     /** Which sets to visit (all on by default). */
     public static boolean RUN_ARC = true, RUN_SPEED = true, RUN_AUDIENCE = true;
@@ -360,7 +361,7 @@ public class LaunchMapTuner1D extends LinearOpMode {
                     badList.append(String.format(Locale.US, " %d(%s)", q.no, q.verdict));
                 }
             }
-            if (!RUN_PLAN) telemetry.addLine("FREE MODE (RUN_PLAN false): no plan. After Start drive by hand, HOLD LB + press A to mark a point where the robot is, Y fire, D-pad trim, A take it: it is logged as a MAP SPOT.");
+            if (!RUN_PLAN) telemetry.addLine("FREE MODE (RUN_PLAN false): no plan. After Start drive by hand, HOLD LB + press A to mark a point where the robot is, Y fire, D-pad trim, A take it: it is logged as a MAP POINT.");
             telemetry.addData("Plan", "%d points (numbers %d to %d): %d rear arc, %d rear speed, %d audience; start values %s", list.size(), FIRST_POINT_NUMBER, FIRST_POINT_NUMBER + list.size() - 1, arcN, speedN, audN, USE_PRIORS ? "from the first run (LaunchPriors)" : "from the old table");
             telemetry.addData("Rules check", bad == 0 ? "every point is inside the grid's rules (supports, flower stands, walls)" : "NOT valid:" + badList);
             telemetry.addData("Start pose to use", "X %.1f, Y %.2f in, heading %.0f deg", want.position.x, want.position.y, Math.toDegrees(want.heading.toDouble()));
@@ -453,7 +454,7 @@ public class LaunchMapTuner1D extends LinearOpMode {
                 finishPoint(np, params);
                 if (MARKS_FROM_MAPS) {
                     np.startResid = LaunchMaps1D.residualFromGeometricDeg(c, mx, my);
-                    np.startSpeed = LaunchMaps1D.speedAt(c, mx, my);
+                    np.startSpeed = LaunchMaps1D.speedFor(np.distIn);
                     np.angleTrim = np.startResid;
                 }
                 np.refApplied = true;
@@ -538,7 +539,7 @@ public class LaunchMapTuner1D extends LinearOpMode {
                     pt.doneSpeed = pollenSpeed(pt);
                     pt.doneNectar = !skip && pt.nectarSalvos > 0 ? pt.doneSpeed + pt.nectarDelta : Double.NaN;
                     RunLog.event(resultLine(pt, pose));
-                    if (!skip && pt.no > MARK_NUMBER_BASE) RunLog.event(spotLine(pt));
+                    if (!skip && pt.no > MARK_NUMBER_BASE) RunLog.event(mapPointLine(pt));
                     if (nectarMode) setNectarMode(mechanisms, false, "the point is done");
                     int next = idx + 1;
                     if (next >= list.size()) {
@@ -803,9 +804,13 @@ public class LaunchMapTuner1D extends LinearOpMode {
             dashboard.sendTelemetryPacket(packet);
         }
         for (String line : tableLines()) RunLog.event(line);
-        StringBuilder spots = new StringBuilder();
-        for (P q : list) if (q.no > MARK_NUMBER_BASE && q.status == 'G') spots.append(' ').append(spotEntry(q));
-        if (spots.length() > 0) RunLog.event("MAP SPOTS for LaunchMaps1D.SPOTS {map angle deg, distance in, aim delta deg, speed delta ticks/s}:" + spots);
+        StringBuilder angles = new StringBuilder(), speeds = new StringBuilder();
+        for (P q : list) {
+            if (q.no <= MARK_NUMBER_BASE || q.status != 'G') continue;
+            angles.append(' ').append(angleEntry(q));
+            speeds.append(' ').append(speedEntry(q));
+        }
+        if (angles.length() > 0) RunLog.event("MAP POINTS for LaunchMaps1D | angle table {map angle deg, residual at 38 in deg}:" + angles + " | speed points {distance in, pollen speed ticks/s}:" + speeds);
         if (nectarMode) setNectarMode(mechanisms, false, "the opmode is ending");
         drive.stop();
         mechanisms.setIntakeAlwaysOn(false);
@@ -815,17 +820,19 @@ public class LaunchMapTuner1D extends LinearOpMode {
         mechanisms.update(drive.getPose());
     }
 
-    /** A marked point's entry for LaunchMaps1D.SPOTS: the map angle and distance of the spot, and the aim and speed taken there as a difference from the two maps alone (without the spots). */
-    private static String spotEntry(P q) {
-        double mapTheta = LaunchMaps1D.mapAngleDeg(q.cell, q.x, q.y);
-        double aimDelta = q.angleTrim - LaunchMaps1D.baseResidualFromGeometricDeg(q.cell, q.x, q.y);
-        double speedDelta = q.doneSpeed - LaunchMaps1D.speedFor(q.distIn);
-        return String.format(Locale.US, "{%.1f, %.1f, %+.2f, %+.0f},", mapTheta, q.distIn, aimDelta, speedDelta);
+    /** A marked point's entry for the angle table: its map angle and its residual turned to the table's 38 in value. */
+    private static String angleEntry(P q) {
+        return String.format(Locale.US, "{%.1f, %+.2f},", LaunchMaps1D.mapAngleDeg(q.cell, q.x, q.y), LaunchMaps1D.residualAtArcRadiusDeg(q.angleTrim, q.distIn));
     }
 
-    private String spotLine(P q) {
-        return String.format(Locale.US, "MAP SPOT point %d (%s, %d pollen salvo(s)%s): %s   (at (%.1f, %.1f) for %s; aim residual %+.2f deg from the geometric aim, the maps alone %+.2f; pollen speed %.0f, the map alone %.0f)",
-                q.no, q.label, q.salvos, q.salvos == 0 ? ", UNVERIFIED" : "", spotEntry(q), q.x, q.y, q.cell, q.angleTrim, LaunchMaps1D.baseResidualFromGeometricDeg(q.cell, q.x, q.y), q.doneSpeed, LaunchMaps1D.speedFor(q.distIn));
+    /** A marked point's entry for the speed fit: its distance and pollen speed. */
+    private static String speedEntry(P q) {
+        return String.format(Locale.US, "{%.1f, %.0f},", q.distIn, q.doneSpeed);
+    }
+
+    private String mapPointLine(P q) {
+        return String.format(Locale.US, "MAP POINT point %d (%s, %d pollen salvo(s)%s): angle table %s speed point %s   (at (%.1f, %.1f) for %s; aim residual %+.2f deg from the geometric aim at %.1f in, the map %+.2f; pollen speed %.0f, the map %.0f)",
+                q.no, q.label, q.salvos, q.salvos == 0 ? ", UNVERIFIED" : "", angleEntry(q), speedEntry(q), q.x, q.y, q.cell, q.angleTrim, q.distIn, LaunchMaps1D.residualFromGeometricDeg(q.cell, q.x, q.y), q.doneSpeed, LaunchMaps1D.speedFor(q.distIn));
     }
 
     private String resultLine(P q, Pose2d pose) {
