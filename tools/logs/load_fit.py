@@ -565,6 +565,19 @@ def cmd_replay(args):
 
 POSITION_STEP = re.compile(r"POSITION STEP pass (\d+) step (\d+): arm (-?[\d.]+) deg \(target (-?[\d.]+)\) \| pollen seen (\S{4}) \| (.*)")
 ARM_LETTER = re.compile(r"CS4 (\S) ")
+POSITION_START = re.compile(r"POSITION PASS (\d+) started: element (\w+),")
+NECTAR_LIMITS = dict(red_min_red=0.28, red_max_blue=0.34, red_max_green=0.42, blue_min_blue=0.40, blue_over_green=0.04, blue_max_red=0.25)   # ElementCounter's own, on the raw shares
+ELEMENT_WINDOW = {"POLLEN": 57.5, "RED_NECTAR": 85.1, "BLUE_NECTAR": 85.1}   # MixedSalvo.W_POLLEN_DEG, W_NECTAR_DEG
+
+
+def raw_sees(element, shift, r, g, b):
+    if shift < OTHER_MIN_SHIFT:
+        return False
+    if element == "RED_NECTAR":
+        return r >= NECTAR_LIMITS["red_min_red"] and r >= b - 0.01 and g <= NECTAR_LIMITS["red_max_green"] and b < NECTAR_LIMITS["red_max_blue"]
+    if element == "BLUE_NECTAR":
+        return b >= NECTAR_LIMITS["blue_min_blue"] and b - g >= NECTAR_LIMITS["blue_over_green"] and r <= NECTAR_LIMITS["blue_max_red"]
+    return g >= RELAXED_G_OVER_B * b and r <= POLLEN_MAX_RED
 
 
 def longest_run(flags):
@@ -580,37 +593,64 @@ def longest_run(flags):
     return best
 
 
-def pass_edges(steps):
-    """steps = [(arm, [saw pollen per sensor])] in the order they were taken. Per sensor: (seen from, edge) in arm degrees, None where not found."""
+def pass_marks(steps):
+    """steps = [(arm, [saw pollen per sensor], arm seen)] in the order they were taken (the arm going FORWARD, pushing the pollen with its leading face). Per sensor: (arrive, depart) in arm degrees,
+    the angle where it first sees the pollen and where it stops; None where not found (None arrive = seen from the first stop, None depart = still seen at the last)."""
     out = []
     for k in range(4):
         run = longest_run([s[1][k] for s in steps])
-        seen_from = edge = None
-        if run and run[1] - run[0] >= 1:
+        arrive = depart = None
+        if run and (run[1] - run[0] >= 1 or run[0] == 0):   # one stop is enough when the pollen was there from the start (CS1)
             if run[1] + 1 < len(steps):
-                edge = (steps[run[1]][0] + steps[run[1] + 1][0]) / 2.0
+                depart = (steps[run[1]][0] + steps[run[1] + 1][0]) / 2.0
             if run[0] > 0:
-                seen_from = (steps[run[0] - 1][0] + steps[run[0]][0]) / 2.0
-        out.append((seen_from, edge))
+                arrive = (steps[run[0] - 1][0] + steps[run[0]][0]) / 2.0
+        out.append((arrive, depart))
     return out
+
+
+def pass_result(marks, cs4):
+    """(face, [cs1, cs2, cs3], window) from one pass, or None. CSn = CS4 + (arrival n - arrival 4); a sensor that saw the pollen from the start uses its departure less the window
+    (departure less arrival) that the other sensors show; FACE (the arm's pushing face ahead of its centre) is CS4's place less the window less CS4's arrival."""
+    a4 = marks[3][0]
+    if a4 is None:
+        return None
+    wins = [d - a for a, d in marks if a is not None and d is not None]
+    window = sum(wins) / len(wins) if wins else None
+    places = []
+    for k in range(3):
+        a, d = marks[k]
+        if a is not None:
+            places.append(cs4 + a - a4)
+        elif d is not None and window is not None:
+            places.append(cs4 + d - window - a4)
+        else:
+            places.append(None)
+    return (cs4 - window - a4) if window is not None else None, places, window
 
 
 def cmd_positions(args):
     cs4 = POS[3]
     results = []
+    by_element = {}
     for path in args.logs:
         head, rows, events = read_log(path)
         passes = collections.OrderedDict()
+        elements = {}
         for t, e in events:
+            ms = POSITION_START.match(e)
+            if ms:
+                elements[int(ms.group(1))] = ms.group(2)
             m = POSITION_STEP.match(e)
             if not m:
                 continue
-            saw = [ch == "P" for ch in m.group(5)]
-            if args.from_raw:   # judge the pollen from the raw values with this tool's own limits instead of the robot's flags
+            element = elements.get(int(m.group(1)), "POLLEN")   # logs from before the element setting are pollen
+            saw = [ch == "P" for ch in m.group(5)]   # the robot's flag: the chosen element's own test
+            if args.from_raw:   # judge the element from the raw values with this tool's own limits instead of the robot's flags
                 saw = [False] * 4
                 for s in RAW_SENSOR.finditer(m.group(6)):
                     shift, r, g, b = float(s.group(3)), float(s.group(4)), float(s.group(5)), float(s.group(6))
-                    saw[int(s.group(1)) - 1] = shift >= OTHER_MIN_SHIFT and g >= RELAXED_G_OVER_B * b and r <= POLLEN_MAX_RED
+                    saw[int(s.group(1)) - 1] = raw_sees(element, shift, r, g, b)
             arm_seen = bool(ARM_LETTER.search(m.group(6)) and ARM_LETTER.search(m.group(6)).group(1) == "A")
             passes.setdefault(int(m.group(1)), []).append((float(m.group(3)), saw, arm_seen))
         print("=" * 8, path, "|", head[:70])
@@ -618,37 +658,57 @@ def cmd_positions(args):
             print("  no POSITION STEP lines: not a Track Sensor Position Study run")
             continue
         for n, steps in passes.items():
-            edges = pass_edges(steps)
+            if len(steps) > 1 and steps[-1][0] < steps[0][0]:
+                print("  pass %d: the arm went BACKWARD (the first version of the study, 2026-12-07 evening): no result from it" % n)
+                continue
+            marks = pass_marks(steps)
             sizes = [abs(b[0] - a[0]) for a, b in zip(steps, steps[1:])]
-            line = "  pass %d: %d stops from %.1f to %.1f deg (median step %.1f)" % (n, len(steps), steps[0][0], steps[-1][0], sorted(sizes)[len(sizes) // 2] if sizes else 0.0)
-            for k in (3, 2, 1, 0):
-                sf, ed = edges[k]
-                line += " | CS%d %s to %s" % (k + 1, "start" if sf is None else "%.1f" % sf, "NOT FOUND" if ed is None else "%.1f" % ed)
-                if sf is not None and ed is not None:
-                    line += " (%.0f wide)" % (sf - ed)
+            element = elements.get(n, "POLLEN")
+            line = "  pass %d (%s): %d stops from %.1f to %.1f deg (median step %.1f)" % (n, element, len(steps), steps[0][0], steps[-1][0], sorted(sizes)[len(sizes) // 2] if sizes else 0.0)
+            for k in (0, 1, 2, 3):
+                ar, de = marks[k]
+                line += " | CS%d %s to %s" % (k + 1, "start" if ar is None else "%.1f" % ar, "end" if de is None else "%.1f" % de)
+                if ar is not None and de is not None:
+                    line += " (%.0f wide)" % (de - ar)
             print(line)
             arm = longest_run([s[2] for s in steps])
             if arm:
                 print("          CS4 saw the arm from %.1f to %.1f deg: centre %.1f (expected %.1f; the difference is the pusher zero's error, which moves the GAP and not the sensors)" % (
-                    steps[arm[0]][0], steps[arm[1]][0], (steps[arm[0]][0] + steps[arm[1]][0]) / 2.0, cs4 - 360.0))
-            if all(ed is not None for sf, ed in edges):
-                e = [ed for sf, ed in edges]
-                res = (360.0 + e[3] - cs4, cs4 + e[0] - e[3], cs4 + e[1] - e[3], cs4 + e[2] - e[3])
-                results.append(res)
-                print("          GAP %.1f, CS1 %.1f, CS2 %.1f, CS3 %.1f" % res)
+                    steps[arm[0]][0], steps[arm[1]][0], (steps[arm[0]][0] + steps[arm[1]][0]) / 2.0, cs4))
+            res = pass_result(marks, cs4)
+            if res is None:
+                print("          CS4's arrival was not found: this pass gives no result")
             else:
-                print("          not every edge found: this pass gives no result")
+                face, places, window = res
+                if window is not None:
+                    print("          window %.1f deg (expected about %.0f for %s)" % (window, ELEMENT_WINDOW.get(element, 57.5), element))
+                note = "".join("  (CS%d from its departure)" % (k + 1) for k in range(3) if marks[k][0] is None and places[k] is not None)
+                print("          FACE %s, CS1 %s, CS2 %s, CS3 %s%s" % ("NOT FOUND" if face is None else "%.1f" % face, *["%.1f" % x if x is not None else "NOT FOUND" for x in places], note))
+                if all(x is not None for x in places) and face is not None:
+                    results.append((face,) + tuple(places))
+                    by_element.setdefault(element, []).append((face,) + tuple(places))
     if results:
         cols = list(zip(*results))
         med = [sorted(c)[len(c) // 2] for c in cols]
         spread = [max(c) - min(c) for c in cols]
         print()
-        print("%d pass(es) with all four edges. Median: GAP %.1f, CS1 %.1f, CS2 %.1f, CS3 %.1f (CS4 %.1f)" % ((len(results),) + tuple(med) + (cs4,)))
-        print("Largest difference between passes: GAP %.1f, CS1 %.1f, CS2 %.1f, CS3 %.1f deg%s" % (tuple(spread) + ("" if len(results) > 1 else "  (one pass: run two or three to see whether they agree)",)))
+        print("%d pass(es) with every sensor placed. Median: FACE %.1f, CS1 %.1f, CS2 %.1f, CS3 %.1f (CS4 %.1f)" % ((len(results),) + tuple(med) + (cs4,)))
+        print("Largest difference between passes: FACE %.1f, CS1 %.1f, CS2 %.1f, CS3 %.1f deg%s" % (tuple(spread) + ("" if len(results) > 1 else "  (one pass: run two or three to see whether they agree)",)))
         if max(spread) > 6.0:
             print("The passes differ by more than 6 deg: the pollen did not stay on the arm's back in at least one of them.")
-        print("To try them:  python tools/logs/load_fit.py --cs1 %.1f --cs2 %.1f --cs3 %.1f --gap %.1f score" % (med[1], med[2], med[3], med[0]))
-        print("To keep them: put them in POS and GAP_DEG at the top of this file (and in specs/tools.md section 4.1, robot_design/sensors.md).")
+        if len(by_element) > 1:   # the cross-check: the sensors do not care which element passes them
+            print("By element (median FACE, CS1, CS2, CS3):")
+            meds = {}
+            for el, rs in by_element.items():
+                cols_e = list(zip(*rs))
+                meds[el] = [sorted(c)[len(c) // 2] for c in cols_e]
+                print("  %-11s %d pass(es): %s" % (el, len(rs), ", ".join("%.1f" % x for x in meds[el])))
+            diffs = [max(m[k] for m in meds.values()) - min(m[k] for m in meds.values()) for k in range(1, 4)]
+            print("  Sensor places differ between elements by CS1 %.1f, CS2 %.1f, CS3 %.1f deg%s" % (diffs[0], diffs[1], diffs[2], "  <- more than 6: the element changes where a sensor first sees it" if max(diffs) > 6.0 else ""))
+        print("CAD (2026-12-07, track-sensor-angles memory): CS1 106, CS2 165, CS3 250, CS4 323 (the CAD CS4 is 3.7 deg from the 326.7 measured).")
+        print("FACE is how far the arm's pushing face is ahead of its centre. It is NOT the load fit's --gap (the row's front behind the arm centre): decide how they relate from the result.")
+        print("To try the sensors:  python tools/logs/load_fit.py --cs1 %.1f --cs2 %.1f --cs3 %.1f score" % (med[1], med[2], med[3]))
+        print("To keep them: put them in POS at the top of this file (and in specs/tools.md section 4.1, robot_design/sensors.md).")
 
 
 def cmd_explain(args):

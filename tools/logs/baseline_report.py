@@ -349,8 +349,8 @@ def section_position(rep, runs):
                     rep.metric("position.rate_cs%d" % i, per[i])
     results = [x for r in mine for t, x in r.texts("POSITION RESULT")]
     if results:
-        ok = [x for x in results if "GAP" in x]
-        rep.add(sec, "pass results", OK if len(ok) == len(results) else WARN, "%d of %d passes found every sensor's edge" % (len(ok), len(results)) + ("" if not ok else " | last: " + ok[-1][:160]))
+        ok = [x for x in results if "FACE" in x and "not found" not in x and "missing" not in x]
+        rep.add(sec, "pass results", OK if len(ok) == len(results) else WARN, "%d of %d passes placed every sensor" % (len(ok), len(results)) + ("" if not ok else " | last: " + ok[-1][:160]))
         rep.metric("position.passes_complete", len(ok))
     bad_rate = [x for r in mine for t, x in r.texts("SWEEP READING: the colour rate of CS4 could not be set")]
     if bad_rate:

@@ -21,19 +21,30 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Track Sensor Position Study (2026-12-07, user: "build the bench opmode"): measures WHERE the track sensors CS1 to CS3 are, in arm degrees, and how far the arm's back is behind the arm's centre.
+ * Track Sensor Position Study (2026-12-07, user: "build the bench opmode"): measures WHERE the track sensors CS1 to CS3 are, in arm degrees, and how far the arm's pushing face is ahead of its centre (FACE).
  * The load fit (tools/logs/load_fit.py, specs/load.md section 7.1) needs these to about 3 deg; only CS4's place is known (PusherCheck.ARM_CENTER_DEG 326.7), the logs leave the others 30 to 70 deg of room,
  * and CS1 to CS3 do not see the arm, so a pusher sweep cannot find them.
  *
- * THE METHOD: ONE POLLEN rests against the BACK of the arm (where a single element comes to rest, under CS4). The arm goes BACKWARD from the HOLD in small steps, so its back pushes the pollen back along the
- * track, past CS4, CS3, CS2 and CS1. At every stop all four sensors are read and logged. A sensor stops seeing the pollen when the pollen's front, which is the arm's back, has passed it: that arm angle is the
- * sensor's EDGE. The pollen moves with the arm, so the edges are as far apart as the sensors: CSn = 326.7 + (edge n - edge 4). CS4's own edge gives the GAP (the arm's back behind its centre): 360 + edge 4 - 326.7.
- * The sensors' places do not depend on the pusher's zero; the GAP does (the pass also logs where CS4 saw the arm itself, expected centred at -33.3 deg).
+ * THE METHOD (rebuilt twice on 2026-12-07; the first version pushed the pollen BACKWARD with the arm's back, toward and out of the inlet, and a lone pollen did not stay on the arm; the second put the pollen behind
+ * the arm): as in a salvo, the arm goes FORWARD and pushes ONE POLLEN with its LEADING face. The pollen rests under CS1 against the back of the feed ramp, where it comes to rest by itself when it enters (the entrance
+ * under CS1 cannot be controlled and the arm cannot slide in under CS1, so this is the one place to start). The arm waits at START_DEG (60, well behind the pollen, so that nothing touches it before the pass: CS1 should read a steady pollen until the arm makes contact), comes around, touches the pollen, pushes it out from under
+ * CS1 and along past CS2, CS3 and CS4, and stops at END_DEG, before the pollen reaches the ramp. The robot is TILTED by hand so that the pollen rolls back onto the arm's face and stays on it (the feed wheel and intake
+ * stay off). At every stop all four sensors are read and logged. A sensor's ARRIVAL is the arm angle at which it first sees the pollen (the pollen's leading edge reaches it); its DEPARTURE is the angle at which it stops
+ * seeing it (the pollen's trailing edge, the arm's face, passes it). The pollen moves with the arm, so each kind of event is as far apart between sensors as the sensors are: CSn = 326.7 + (arrival n - arrival 4). CS1 sees
+ * the pollen from the start, so it has no arrival: its place comes from its departure less the window (departure less arrival) that CS2 and CS3 show. CS4's departure is never reached (the pass ends before the pollen
+ * leaves the track). The arm's pushing face is FACE deg ahead of its centre: FACE = 326.7 - window - arrival 4 (about: the sensors' own view width is in the window). The sensors' places do not depend on the pusher's
+ * zero; FACE does.
  *
- * PROCEDURE: track EMPTY, the arm at the HOLD (run a pusher check in another opmode first if the zero is only assumed). Put ONE pollen in and hold RT a moment so the intake and the feed wheel take it up to the arm
- * (CS4 must read P). Press A: the pass runs by itself (about 80 s), then the arm goes forward to the HOLD again. The pollen is left near the entrance: hold RT to send it up to the arm for the next pass.
- * Two or three passes that agree to a few degrees are a measurement; passes that differ mean the pollen did not stay on the arm's back. `python tools/logs/load_fit.py positions <log>` gives the result from the log.
- * The flywheel is never run and the arm never comes near it with the pollen. Keep hands out of the track while the arm moves.
+ * ELEMENTS (2026-12-07, user: repeat with the red and the blue nectar): ELEMENT picks pollen, red nectar or blue nectar. It sets the colour test for "sees the element" (the pollen's green test, or ElementCounter's
+ * red or blue nectar limits on the raw shares), the end angle (END_DEG_NECTAR 255: the nectar is 85 deg long and its centre reaches the ramp sooner) and the window to expect (57.5 or 85.1). The sensors' places should
+ * come out the same for each element: that is the cross-check. Everything below says "pollen" and holds for the nectar too.
+ *
+ * PROCEDURE: track EMPTY, the arm at the HOLD, the robot tilted so that a pollen rolls back toward the arm (the same tilt for the whole pass; write it on the sheet). Press A: the arm goes forward to START_DEG and stops
+ * (staged). Drop ONE pollen in at the inlet so that it comes to rest under CS1 against the back of the feed ramp, TAKE YOUR HAND OUT (a hand reads on the color sensors), check the screen says READY (CS1 sees the pollen,
+ * nothing else does) and press A again: the pass runs by itself (about 105 s at 2 deg steps) and the arm then backs away to the HOLD, leaving the pollen on the track near CS4 (RETURN_FORWARD true pushes it up the
+ * ramp instead; the flywheel is off). Take the pollen out before the next pass. B stops a pass; Y takes the arm to the HOLD. Two or three passes that agree to a few degrees are a measurement; passes that differ
+ * mean the pollen did not stay on the arm's face. `python tools/logs/load_fit.py positions <log>` gives the result from the log.
+ * The flywheel is never run and the arm never pushes the pollen up the ramp unless RETURN_FORWARD is set. Keep hands out of the track while the arm moves.
  *
  * WHAT THE LOG HOLDS (2026-12-07, user: "add the TR lines and raw columns, make sure the rates are fast enough"): this opmode runs nothing but the arm, the intake and the feed wheel, so the track sensors are read
  * as fast as they go for the whole run (ElementCounter's SWEEP reading, forced on here; the same read order as a salvo, but CS4 takes only every fourth read so that all four sensors are read equally often, about every
@@ -41,17 +52,29 @@ import java.util.Locale;
  * the sample row at every loop carries each sensor's latest raw values and read count (cs1_alpha ... cs4_reads), and the POSITION STEP lines stay as before (positions). Each pass ends with a POSITION RATE line: how
  * often each sensor was read, per second, during the pass. Built 2026-12-07, NOT run on the robot.
  *
- * GAMEPAD 1:   A  start a pass (arm stopped at the HOLD)      B  stop the pass where it is      Y  arm forward to the HOLD      X  clear a pusher fault
- *              RT (hold)  intake and feed wheel IN      LT (hold)  intake OUT
+ * GAMEPAD 1:   A  at the HOLD: arm forward to START_DEG (staged); staged: start the pass      B  stop where it is      Y  arm forward to the next HOLD      X  clear a pusher fault
+ *              RT (hold)  intake and feed wheel IN      LT (hold)  intake OUT      (both only while no pass is running or staged)
  */
 @Config
 @TeleOp(name = "Track Sensor Position Study", group = "Bring-up")
 public class TrackSensorPositionStudy extends LinearOpMode {
 
-    /** One step of the arm, degrees (backward). The edges are found to half of this. */
+    /** One step of the arm, degrees (forward). The arrivals and departures are found to half of this. */
     public static double STEP_DEG = 2.0;
-    /** Where the pass ends, degrees from the HOLD it started at (negative = backward). At -206 the pollen's back end is about 14 deg short of the entrance (for a GAP of 20); CS1's edge is expected near -198. */
-    public static double END_DEG = -206.0;
+    /** Where the arm waits for the pollen, degrees forward from the HOLD (A takes it there): BEHIND the pollen, which rests under CS1 against the back of the feed ramp (CS1 at 106 by the CAD; the arm's pushing face is about 16 deg ahead of its centre). User, 2026-12-07: first about 90, then 60 so that the arm cannot push the pollen before the pass reaches it (CS1 then sees a steady pollen until contact). */
+    public static double START_DEG = 60.0;
+    /** Which element the pass uses (2026-12-07, user: repeat with the red and the blue nectar): sets the colour test for "sees the element", the end angle and the window to expect. The sensors' places should come out the same with each. */
+    public static Element ELEMENT = Element.POLLEN;
+    /** The element's length along the track, degrees (MixedSalvo.W_POLLEN_DEG, W_NECTAR_DEG): the window a sensor should show. */
+    public static double W_POLLEN_DEG = 57.5, W_NECTAR_DEG = 85.1;
+    /** Where the pass ends for the NECTAR (the pollen uses END_DEG): nectar is longer, its centre reaches the ramp (CAD 329) when the arm is near 270, and CS4's arrival is expected near 225. */
+    public static double END_DEG_NECTAR = 255.0;
+    /** Where the pass ends, degrees forward from the HOLD. CS4's arrival is expected near 250 (the pollen is 57.5 deg long and the arm's face 16 ahead of its centre); the pollen's centre reaches the ramp (CAD 337) when the arm is near 292, so the pass ends before that. */
+    public static double END_DEG = 275.0;
+    /** After the pass (and for Y): false backs the arm away to the HOLD it started at, leaving the pollen where it is; true pushes forward to the next HOLD, which sends the pollen up the ramp (the flywheel is off). */
+    public static boolean RETURN_FORWARD = false;
+    /** A needs CS1 to see the pollen, one or two sensors in all, none of them CS4, and an empty or pollen reading on the others (a hand or a second element refuses the start). False skips the check. */
+    public static boolean START_GUARD = true;
     /** Fresh reads of EACH sensor at a stop before it is logged (at the fast reading each sensor is read about every fourth loop, so 5 is a fifth of a second or so). */
     public static int READS_PER_STEP = 5;
     /** Seconds the arm must have been at rest before those reads are counted. */
@@ -60,8 +83,8 @@ public class TrackSensorPositionStudy extends LinearOpMode {
     public static double STEP_SPEED_DEG_S = 60.0, STEP_ACCEL_DEG_S2 = 400.0, STEP_MAX_POWER = 0.35, STEP_TOL_DEG = 1.5, STEP_DONE_SPEED_DEG_S = 20.0;
     /** A step that has not arrived after this long is ended where it is (the reads are still taken). */
     public static double STEP_TIMEOUT_SEC = 1.5;
-    /** The feed wheel runs as in a match (it turns whenever the intake is not running out). False keeps it still unless RT is held. */
-    public static boolean FEED_WHEEL_RUNS = true;
+    /** The feed wheel turns by itself (as in a match). OFF here: it drives the pollen into the robot and away from the arm. RT still turns it while no pass is running. */
+    public static boolean FEED_WHEEL_RUNS = false;
     /** "This sensor sees the pollen", from the raw values so that the slot letters' debounce does not matter: a colour change of at least this, green at least this many times blue, red at most this. */
     public static double POLLEN_MIN_SHIFT = 0.05, POLLEN_GREEN_OVER_BLUE = 1.40, POLLEN_MAX_RED = 0.35;
     public static double TRIGGER_THRESHOLD = 0.3;
@@ -70,7 +93,17 @@ public class TrackSensorPositionStudy extends LinearOpMode {
     /** With the fast reading CS4 takes one of this many reads (4 = all four sensors equally often; ElementCounter.SWEEP_CS4_EVERY is put back at the end). */
     public static int FAST_CS4_EVERY = 4;
 
-    private enum Phase { IDLE, MOVING, READING, RETURNING }
+    public enum Element { POLLEN, RED_NECTAR, BLUE_NECTAR }
+
+    private static double endDeg() {
+        return ELEMENT == Element.POLLEN ? END_DEG : END_DEG_NECTAR;
+    }
+
+    private static double expectedWindow() {
+        return ELEMENT == Element.POLLEN ? W_POLLEN_DEG : W_NECTAR_DEG;
+    }
+
+    private enum Phase { IDLE, STAGING, STAGED, MOVING, READING, RETURNING }
 
     private static final int N = ElementCounter.N;
 
@@ -79,8 +112,9 @@ public class TrackSensorPositionStudy extends LinearOpMode {
         final List<Double> angle = new ArrayList<>();
         final List<boolean[]> pollen = new ArrayList<>();
         final List<Boolean> armAtCs4 = new ArrayList<>();
-        final double[] edge = new double[N], seenFrom = new double[N];
-        double armCentre = Double.NaN, armWidth = Double.NaN;
+        /** Per sensor: the arm angle where it first sees the pollen (arrive), where it stops seeing it (depart), the place worked out (place). NaN = not found. */
+        final double[] arrive = new double[N], depart = new double[N], place = new double[N];
+        double armCentre = Double.NaN, armWidth = Double.NaN, window = Double.NaN, face = Double.NaN;
         String result = "";
         final int[] reads0 = new int[N];
         final long t0Ns = System.nanoTime();
@@ -122,9 +156,10 @@ public class TrackSensorPositionStudy extends LinearOpMode {
         FeedWheel feedWheel = FeedWheel.tryCreate(hardwareMap);
 
         while (!isStarted() && !isStopRequested()) {
-            telemetry.addData("Pusher", !pusher.isCalibrated() ? "NOT CALIBRATED: TICKS_PER_REV is not set" : Pusher.isZeroVerified() ? "zero checked in this app session" : "zero ASSUMED: the arm must be at the HOLD now (the sensors' places do not need it, the GAP does)");
+            telemetry.addData("Pusher", !pusher.isCalibrated() ? "NOT CALIBRATED: TICKS_PER_REV is not set" : Pusher.isZeroVerified() ? "zero checked in this app session" : "zero ASSUMED: the arm must be at the HOLD now (the sensors' places do not need it, FACE does)");
             telemetry.addData("Track sensors CS1 to CS4", counter != null ? "present" : "NOT all configured: nothing can be measured");
-            telemetry.addLine("Track EMPTY, arm at the HOLD. After Start: ONE pollen in, hold RT until CS4 reads P, then A.");
+            telemetry.addData("Element (dashboard: ELEMENT)", "%s, pass ends at %.0f deg", ELEMENT, endDeg());
+            telemetry.addLine("Track EMPTY, arm at the HOLD, robot tilted so a pollen rolls back toward the arm. After Start: A (arm to the start angle), drop ONE pollen in under CS1, hand out, A again.");
             telemetry.update();
         }
         if (isStopRequested()) return;
@@ -137,8 +172,8 @@ public class TrackSensorPositionStudy extends LinearOpMode {
         }
         logCounter = counter;
         RunLog.started();
-        RunLog.event(String.format(Locale.US, "SETUP track sensor position study: step %.1f deg backward to %.0f deg, %d reads of each sensor per stop after %.2f s at rest, step speed %.0f deg/s power %.2f, feed wheel %s, CS4 at %.1f (PusherCheck.ARM_CENTER_DEG), TICKS_PER_REV %.1f, zero %s, track sensor reading %s%s | %s",
-                STEP_DEG, END_DEG, READS_PER_STEP, SETTLE_SEC, STEP_SPEED_DEG_S, STEP_MAX_POWER, feedWheel == null ? "not configured" : FEED_WHEEL_RUNS ? "runs as in a match" : "still unless RT is held",
+        RunLog.event(String.format(Locale.US, "SETUP track sensor position study: element %s, step %.1f deg forward from %.0f deg to %.0f deg, %d reads of each sensor per stop after %.2f s at rest, step speed %.0f deg/s power %.2f, feed wheel %s, CS4 at %.1f (PusherCheck.ARM_CENTER_DEG), TICKS_PER_REV %.1f, zero %s, track sensor reading %s%s | %s",
+                ELEMENT, STEP_DEG, START_DEG, endDeg(), READS_PER_STEP, SETTLE_SEC, STEP_SPEED_DEG_S, STEP_MAX_POWER, feedWheel == null ? "not configured" : FEED_WHEEL_RUNS ? "runs as in a match" : "off unless RT is held (and then only between passes)",
                 PusherCheck.ARM_CENTER_DEG, Pusher.TICKS_PER_REV, Pusher.isZeroVerified() ? "checked" : "ASSUMED",
                 counter == null ? "none" : !FAST_READING ? "usual (one sensor per 40 ms)" : String.format(Locale.US, "FAST (a read every loop, CS4 one of every %d, CS4 colour every 25 ms)", ElementCounter.SWEEP_CS4_EVERY),
                 counter != null && FAST_READING && counter.cs4RateProblem() != null ? ", CS4 25 ms rate NOT set: " + counter.cs4RateProblem() : "", ElementCounter.describeBaselines()));
@@ -176,12 +211,13 @@ public class TrackSensorPositionStudy extends LinearOpMode {
                     RunLog.event(counter.readLine(pusher.isCalibrated() ? a : Double.NaN));
                 }
             }
-            boolean in = gamepad1.right_trigger > TRIGGER_THRESHOLD, out = gamepad1.left_trigger > TRIGGER_THRESHOLD;
+            boolean free = phase == Phase.IDLE;   // the intake and the feed wheel only run between passes: they would move the pollen off the arm's face
+            boolean in = free && gamepad1.right_trigger > TRIGGER_THRESHOLD, out = free && gamepad1.left_trigger > TRIGGER_THRESHOLD;
             if (intake != null) {
                 intake.setMode(out ? Intake.Mode.OUT : in ? Intake.Mode.IN : Intake.Mode.OFF);
                 intake.update();
             }
-            if (feedWheel != null) feedWheel.drive(in, out, false, FEED_WHEEL_RUNS || in || out);
+            if (feedWheel != null) feedWheel.drive(in, out, false, free && (FEED_WHEEL_RUNS || in || out));
 
             if (gamepad1.xWasPressed()) {
                 pusher.clearStall();
@@ -202,32 +238,46 @@ public class TrackSensorPositionStudy extends LinearOpMode {
                 phase = Phase.IDLE;
             }
             if (gamepad1.yWasPressed() && phase == Phase.IDLE && pusher.isCalibrated() && !pusher.isStalled()) {
-                RunLog.event(String.format(Locale.US, "TO THE HOLD (Y): the arm goes forward from %.1f deg to the HOLD the pass started at", armDeg));
-                pusher.startPositionMove(baseTicks);
+                RunLog.event(String.format(Locale.US, "TO THE HOLD (Y): the arm goes %s from %.1f deg to a HOLD", RETURN_FORWARD ? "forward" : "back", armDeg));
+                pusher.startPositionMove(holdTicks(baseTicks, armDeg));
                 phase = Phase.RETURNING;
                 note = "";
             }
             if (gamepad1.aWasPressed()) {
-                if (phase != Phase.IDLE) note = "A ignored: a pass is running (B stops it)";
+                if (phase == Phase.STAGED) {
+                    String refusal = counter == null ? "no track sensors" : START_GUARD ? startRefusal(counter) : null;
+                    if (refusal != null) note = "A refused: " + refusal;
+                    else {
+                        passNo++;
+                        step = 0;
+                        pass = new Pass();
+                        for (int i = 0; i < N; i++) pass.reads0[i] = counter.readCount(i);
+                        note = "";
+                        RunLog.event(String.format(Locale.US, "POSITION PASS %d started: element %s, arm %.1f deg from the HOLD (start angle %.0f), stack %s | %s", passNo, ELEMENT, armDeg, START_DEG, counter.slotsCompact(), counter.rawDetail()));
+                        phase = Phase.READING;   // the first stop is the start angle itself
+                        restClock.reset();
+                        restCounted = false;
+                    }
+                } else if (phase != Phase.IDLE) note = "A ignored: the arm is moving or a pass is running (B stops it)";
                 else if (counter == null || !pusher.isCalibrated()) note = "A ignored: the track sensors or the pusher are not ready";
-                else if (!pusher.isStopped() || Math.abs(pusher.getAnglePastHoldDeg()) > 4.0) note = String.format(Locale.US, "A ignored: the arm is not at rest at a HOLD (%.1f deg past it; Y takes it there)", pusher.getAnglePastHoldDeg());
+                else if (pusher.isStalled()) note = "A ignored: the pusher stalled (X clears it)";
+                else if (!pusher.isStopped() || Math.abs(pusher.getAnglePastHoldDeg()) > 4.0) note = String.format(Locale.US, "A ignored: the arm is not at rest at a HOLD (%.1f deg past it; Y takes it forward to one)", pusher.getAnglePastHoldDeg());
                 else {
                     baseTicks = pusher.getNearestHoldTicks();
-                    armDeg = (pusher.getUnwrappedTicks() - baseTicks) * 360.0 / Pusher.TICKS_PER_REV;
-                    passNo++;
-                    step = 0;
-                    pass = new Pass();
-                    for (int i = 0; i < N; i++) pass.reads0[i] = counter.readCount(i);
+                    RunLog.event(String.format(Locale.US, "POSITION STAGE: the arm goes forward from the HOLD to %.0f deg and waits for the pollen", START_DEG));
+                    pusher.startPositionMove(baseTicks + START_DEG * Pusher.TICKS_PER_REV / 360.0);
+                    phase = Phase.STAGING;
                     note = "";
-                    RunLog.event(String.format(Locale.US, "POSITION PASS %d started: arm %.1f deg from the HOLD, stack %s, CS4 %s the pollen | %s", passNo, armDeg, counter.slotsCompact(),
-                            seesPollen(counter, N - 1) ? "sees" : "DOES NOT SEE", counter.rawDetail()));
-                    phase = Phase.READING;   // the first stop is the HOLD itself
-                    restClock.reset();
-                    restCounted = false;
                 }
             }
 
-            if (phase == Phase.MOVING) {
+            if (phase == Phase.STAGING) {
+                if (!pusher.isPositionMoveActive()) {
+                    phase = Phase.STAGED;
+                    note = String.format(Locale.US, "STAGED at %.1f deg: drop ONE pollen in so it rests under CS1 against the back of the feed ramp, hand OUT, then A", armDeg);
+                    RunLog.event(String.format(Locale.US, "POSITION STAGED: the arm waits at %.1f deg (%s)", armDeg, pusher.getLastResult()));
+                }
+            } else if (phase == Phase.MOVING) {
                 boolean late = stepClock.seconds() >= STEP_TIMEOUT_SEC;
                 if (!pusher.isPositionMoveActive() || late) {
                     if (late && pusher.isPositionMoveActive()) pusher.cancelMove();
@@ -244,17 +294,17 @@ public class TrackSensorPositionStudy extends LinearOpMode {
                 for (int i = 0; fresh && i < N; i++) fresh = counter.readCount(i) - readsAtRest[i] >= READS_PER_STEP;
                 if (fresh) {
                     boolean[] saw = new boolean[N];
-                    for (int i = 0; i < N; i++) saw[i] = seesPollen(counter, i);
+                    for (int i = 0; i < N; i++) saw[i] = seesElement(counter, i);
                     pass.angle.add(armDeg);
                     pass.pollen.add(saw);
                     pass.armAtCs4.add(counter.slot(N - 1) == ElementCounter.Slot.PUSHER_ARM);
-                    RunLog.event(String.format(Locale.US, "POSITION STEP pass %d step %d: arm %.1f deg (target %.1f) | pollen seen %s | %s", passNo, step, armDeg, -step * STEP_DEG, sawText(saw), counter.rawDetail()));
-                    double next = -(step + 1) * STEP_DEG;
-                    if (next < END_DEG - 1e-6) {
+                    RunLog.event(String.format(Locale.US, "POSITION STEP pass %d step %d: arm %.1f deg (target %.1f) | pollen seen %s | %s", passNo, step, armDeg, START_DEG + step * STEP_DEG, sawText(saw), counter.rawDetail()));
+                    double next = START_DEG + (step + 1) * STEP_DEG;
+                    if (next > endDeg() + 1e-6) {
                         last = finish(pass, passNo, "the end angle is reached", counter);
                         pass = null;
-                        RunLog.event(String.format(Locale.US, "POSITION PASS %d: the arm goes forward from %.1f deg to the HOLD", passNo, armDeg));
-                        pusher.startPositionMove(baseTicks);
+                        RunLog.event(String.format(Locale.US, "POSITION PASS %d: the arm goes %s from %.1f deg to the HOLD", passNo, RETURN_FORWARD ? "forward" : "back", armDeg));
+                        pusher.startPositionMove(holdTicks(baseTicks, armDeg));
                         phase = Phase.RETURNING;
                     } else {
                         step++;
@@ -265,7 +315,7 @@ public class TrackSensorPositionStudy extends LinearOpMode {
                 }
             } else if (phase == Phase.RETURNING) {
                 if (!pusher.isPositionMoveActive()) {
-                    RunLog.event(String.format(Locale.US, "AT THE HOLD: the arm is %.1f deg from it (%s)", armDeg, pusher.getLastResult()));
+                    RunLog.event(String.format(Locale.US, "AT THE HOLD: the arm is %.1f deg past the HOLD it started at (%s)", armDeg, pusher.getLastResult()));
                     phase = Phase.IDLE;
                 }
             }
@@ -279,18 +329,24 @@ public class TrackSensorPositionStudy extends LinearOpMode {
             logPusherDeg = pusher.isCalibrated() ? pusher.getAngleDeg() : Double.NaN;
             RunLog.tick();
 
-            telemetry.addData("Pass / step", "%d / %d of %d   %s", passNo, step, (int) Math.floor(-END_DEG / STEP_DEG), phase);
+            telemetry.addData("Element / pass / step", "%s / %d / %d of %d   %s", ELEMENT, passNo, step, (int) Math.floor((endDeg() - START_DEG) / STEP_DEG), phase);
             telemetry.addData("Arm", "%.1f deg from the HOLD   pusher %s", armDeg, pusher.getState());
-            telemetry.addData("Track sensors", counter == null ? "not configured" : "%s   CS4 %s", counter.stackString(), seesPollen(counter, N - 1) ? "SEES THE POLLEN: ready for A" : "does not see a pollen (hold RT to send it up to the arm)");
+            if (counter == null) telemetry.addData("Track sensors", "not configured");
+            else {
+                boolean[] now = new boolean[N];
+                for (int i = 0; i < N; i++) now[i] = seesElement(counter, i);
+                String refusal = phase == Phase.STAGED && START_GUARD ? startRefusal(counter) : null;
+                telemetry.addData("Track sensors", "%s   pollen seen %s%s", counter.stackString(), sawText(now), phase != Phase.STAGED ? "" : refusal == null ? "   READY: hand out, press A" : "   not ready: " + refusal);
+            }
             if (!note.isEmpty()) telemetry.addLine(note);
             if (last != null) {
                 telemetry.addLine("Last pass: " + last.result);
                 for (int i = N - 1; i >= 0; i--) {
-                    telemetry.addLine(String.format(Locale.US, "  CS%d  pollen seen from %s to its edge at %s", i + 1, Double.isNaN(last.seenFrom[i]) ? "the start" : String.format(Locale.US, "%.1f", last.seenFrom[i]),
-                            Double.isNaN(last.edge[i]) ? "(not found)" : String.format(Locale.US, "%.1f deg", last.edge[i])));
+                    telemetry.addLine(String.format(Locale.US, "  CS%d  pollen seen from %s to %s   place %s", i + 1, Double.isNaN(last.arrive[i]) ? "the start" : String.format(Locale.US, "%.1f", last.arrive[i]),
+                            Double.isNaN(last.depart[i]) ? "the end" : String.format(Locale.US, "%.1f", last.depart[i]), Double.isNaN(last.place[i]) ? "(not found)" : String.format(Locale.US, "%.1f deg", last.place[i])));
                 }
             }
-            telemetry.addLine("A start a pass   B stop   Y arm to the HOLD   X clear a fault   RT intake + feed wheel IN   LT intake OUT");
+            telemetry.addLine("A stage, then start   B stop   Y arm to the HOLD   X clear a fault   RT intake + feed wheel IN   LT intake OUT (between passes)");
             telemetry.update();
         }
         if (intake != null) {
@@ -315,16 +371,51 @@ public class TrackSensorPositionStudy extends LinearOpMode {
         return s.toString();
     }
 
-    /** True when sensor i's raw values look like a pollen (not the slot letter: that is debounced). */
-    private static boolean seesPollen(ElementCounter c, int i) {
+    /** True when sensor i's raw values look like the chosen ELEMENT (not the slot letter: that is debounced). The nectar tests are ElementCounter's own limits, applied to the raw shares. */
+    private static boolean seesElement(ElementCounter c, int i) {
         double r = c.lastShare(i, 0), g = c.lastShare(i, 1), b = c.lastShare(i, 2);
-        return c.colorShift(i) >= POLLEN_MIN_SHIFT && g >= POLLEN_GREEN_OVER_BLUE * b && r <= POLLEN_MAX_RED;
+        if (c.colorShift(i) < POLLEN_MIN_SHIFT) return false;
+        switch (ELEMENT) {
+            case RED_NECTAR:
+                return r >= ElementCounter.RED_NECTAR_MIN_RED && r >= b - 0.01 && g <= ElementCounter.RED_NECTAR_MAX_GREEN && b < ElementCounter.RED_NECTAR_MAX_BLUE;
+            case BLUE_NECTAR:
+                return b >= ElementCounter.BLUE_NECTAR_MIN_BLUE && b - g >= ElementCounter.BLUE_NECTAR_MIN_BLUE_OVER_GREEN && r <= ElementCounter.BLUE_NECTAR_MAX_RED;
+            default:
+                return g >= POLLEN_GREEN_OVER_BLUE * b && r <= POLLEN_MAX_RED;
+        }
+    }
+
+    private static ElementCounter.Slot elementSlot() {
+        return ELEMENT == Element.RED_NECTAR ? ElementCounter.Slot.RED_NECTAR : ELEMENT == Element.BLUE_NECTAR ? ElementCounter.Slot.BLUE_NECTAR : ElementCounter.Slot.POLLEN;
     }
 
     private static String sawText(boolean[] saw) {
         StringBuilder s = new StringBuilder();
         for (boolean b : saw) s.append(b ? 'P' : '.');
         return s.toString();
+    }
+
+    /** The unwrapped ticks of the HOLD the arm returns to: the next one forward (RETURN_FORWARD; 4 deg of slack so an arm that sits at a HOLD stays there) or the one behind it. */
+    private static double holdTicks(double baseTicks, double armDeg) {
+        double turns = RETURN_FORWARD ? Math.ceil((armDeg - 4.0) / 360.0) : Math.floor((armDeg + 4.0) / 360.0);
+        return baseTicks + Math.max(0.0, turns) * Pusher.TICKS_PER_REV;
+    }
+
+    /** Why A may not start the pass now, or null: one or two sensors see the pollen, CS4 is not one of them, and the others read empty or pollen (a hand reads as something else, or as a second pollen). */
+    private static String startRefusal(ElementCounter c) {
+        int seen = 0;
+        if (!seesElement(c, 0)) return "CS1 does not see the " + ELEMENT + ": it must rest under CS1 against the back of the feed ramp";
+        for (int i = 0; i < N; i++) {
+            if (seesElement(c, i)) {
+                seen++;
+                if (i == N - 1) return "CS4 sees the element: it is too far along the track";
+            } else if (c.slot(i) != ElementCounter.Slot.EMPTY && c.slot(i) != elementSlot()) {
+                return String.format(Locale.US, "CS%d reads %s (a hand or something else in the track?)", i + 1, c.slot(i));
+            }
+        }
+        if (seen == 0) return "no sensor sees the element yet";
+        if (seen > 2) return "more than two sensors see the element (a second element, or a hand)";
+        return null;
     }
 
     /** The first and last index of the longest unbroken run of true, or null. */
@@ -343,40 +434,60 @@ public class TrackSensorPositionStudy extends LinearOpMode {
     }
 
     /**
-     * Works out a pass and logs it. For each sensor, the longest unbroken stretch of stops at which it saw the pollen: its EDGE is halfway between the last stop of the stretch and the next stop (where the
-     * arm's back has passed the sensor), and "seen from" is halfway between the stop before the stretch and its first stop (NaN: seen from the start). With all four edges: the GAP and the sensors' places.
+     * Works out a pass and logs it. For each sensor, the longest unbroken stretch of stops at which it saw the pollen: its ARRIVAL is halfway between the stop before the stretch and its first stop (NaN: seen from the
+     * start), its DEPARTURE halfway between its last stop and the next (NaN: still seen at the end). The arm pushes the pollen, so CSn = CS4 + (arrival n - arrival 4); a sensor with no arrival (CS1, seen from the
+     * start) uses its departure less the window (departure less arrival) the other sensors show. FACE (the arm's pushing face ahead of its centre) is CS4's place less the window less arrival 4.
      */
     private static Pass finish(Pass p, int passNo, String why, ElementCounter counter) {
         int stops = p.angle.size();
         StringBuilder detail = new StringBuilder();
-        boolean all = true;
+        double windowSum = 0.0;
+        int windows = 0;
         for (int i = 0; i < N; i++) {
             List<Boolean> flags = new ArrayList<>();
             for (boolean[] saw : p.pollen) flags.add(saw[i]);
             int[] run = longestRun(flags);
-            p.edge[i] = Double.NaN;
-            p.seenFrom[i] = Double.NaN;
-            if (run != null && run[1] - run[0] >= 1) {   // at least two stops in a row
-                if (run[1] + 1 < stops) p.edge[i] = (p.angle.get(run[1]) + p.angle.get(run[1] + 1)) / 2.0;
-                if (run[0] > 0) p.seenFrom[i] = (p.angle.get(run[0] - 1) + p.angle.get(run[0])) / 2.0;
+            p.arrive[i] = Double.NaN;
+            p.depart[i] = Double.NaN;
+            p.place[i] = Double.NaN;
+            if (run != null && (run[1] - run[0] >= 1 || run[0] == 0)) {   // at least two stops in a row; one is enough when the pollen was there from the start (CS1: the arm touches it almost at once)
+                if (run[1] + 1 < stops) p.depart[i] = (p.angle.get(run[1]) + p.angle.get(run[1] + 1)) / 2.0;
+                if (run[0] > 0) p.arrive[i] = (p.angle.get(run[0] - 1) + p.angle.get(run[0])) / 2.0;
             }
-            if (Double.isNaN(p.edge[i])) all = false;
-            detail.append(String.format(Locale.US, " | CS%d seen from %s, edge %s, width %s", i + 1, Double.isNaN(p.seenFrom[i]) ? "the start" : String.format(Locale.US, "%.1f", p.seenFrom[i]),
-                    Double.isNaN(p.edge[i]) ? "NOT FOUND" : String.format(Locale.US, "%.1f", p.edge[i]),
-                    Double.isNaN(p.edge[i]) || Double.isNaN(p.seenFrom[i]) ? "-" : String.format(Locale.US, "%.1f", p.seenFrom[i] - p.edge[i])));
+            if (!Double.isNaN(p.arrive[i]) && !Double.isNaN(p.depart[i])) {
+                windowSum += p.depart[i] - p.arrive[i];
+                windows++;
+            }
+            detail.append(String.format(Locale.US, " | CS%d seen from %s to %s, window %s", i + 1, Double.isNaN(p.arrive[i]) ? "the start" : String.format(Locale.US, "%.1f", p.arrive[i]),
+                    Double.isNaN(p.depart[i]) ? "the end" : String.format(Locale.US, "%.1f", p.depart[i]),
+                    Double.isNaN(p.arrive[i]) || Double.isNaN(p.depart[i]) ? "-" : String.format(Locale.US, "%.1f", p.depart[i] - p.arrive[i])));
         }
+        p.window = windows > 0 ? windowSum / windows : Double.NaN;
         int[] arm = longestRun(p.armAtCs4);
         if (arm != null) {
             p.armCentre = (p.angle.get(arm[0]) + p.angle.get(arm[1])) / 2.0;
-            p.armWidth = p.angle.get(arm[0]) - p.angle.get(arm[1]);
+            p.armWidth = p.angle.get(arm[1]) - p.angle.get(arm[0]);
         }
-        String armText = arm == null ? "CS4 did not see the arm" : String.format(Locale.US, "CS4 saw the arm centred at %.1f deg over %.0f deg (expected centre %.1f%s)", p.armCentre, p.armWidth,
-                PusherCheck.ARM_CENTER_DEG - 360.0, arm[1] == stops - 1 ? "; the pass ended while it was still seen" : "");
+        String armText = arm == null ? "CS4 did not see the arm (the pass ends before the arm reaches it)" : String.format(Locale.US, "CS4 saw the arm centred at %.1f deg over %.0f deg (expected centre %.1f%s)", p.armCentre, p.armWidth,
+                PusherCheck.ARM_CENTER_DEG, arm[1] == stops - 1 ? "; the pass ended while it was still seen" : "");
         double cs4 = PusherCheck.ARM_CENTER_DEG;
-        if (all) {
-            p.result = String.format(Locale.US, "GAP %.1f, CS1 %.1f, CS2 %.1f, CS3 %.1f (CS4 %.1f)", 360.0 + p.edge[N - 1] - cs4, cs4 + p.edge[0] - p.edge[N - 1], cs4 + p.edge[1] - p.edge[N - 1], cs4 + p.edge[2] - p.edge[N - 1], cs4);
+        double a4 = p.arrive[N - 1];
+        if (Double.isNaN(a4)) {
+            p.result = "CS4's arrival was not found (" + why + "): the pollen did not reach CS4, or CS4 never saw it";
         } else {
-            p.result = "not every sensor's edge was found (" + why + ")";
+            p.face = Double.isNaN(p.window) ? Double.NaN : cs4 - p.window - a4;
+            p.place[N - 1] = cs4;
+            StringBuilder missing = new StringBuilder();
+            for (int i = 0; i < N - 1; i++) {
+                if (!Double.isNaN(p.arrive[i])) p.place[i] = cs4 + p.arrive[i] - a4;
+                else if (!Double.isNaN(p.depart[i]) && !Double.isNaN(p.window)) p.place[i] = cs4 + p.depart[i] - p.window - a4;
+                else missing.append(" CS").append(i + 1);
+            }
+            StringBuilder sb = new StringBuilder(String.format(Locale.US, "FACE %s", Double.isNaN(p.face) ? "not found" : String.format(Locale.US, "%.1f", p.face)));
+            for (int i = 0; i < N - 1; i++) {
+                sb.append(String.format(Locale.US, ", CS%d %s", i + 1, Double.isNaN(p.place[i]) ? "not found" : String.format(Locale.US, "%.1f%s", p.place[i], Double.isNaN(p.arrive[i]) ? " (from the departure)" : "")));
+            }
+            p.result = sb.append(String.format(Locale.US, " (CS4 %.1f)", cs4)).append(Double.isNaN(p.window) ? "" : String.format(Locale.US, ", window %.1f", p.window)).append(missing.length() > 0 ? "; missing:" + missing : "").toString();
         }
         RunLog.event(String.format(Locale.US, "POSITION PASS %d ended (%s) after %d stops%s", passNo, why, stops, detail));
         if (counter != null) {
@@ -385,7 +496,7 @@ public class TrackSensorPositionStudy extends LinearOpMode {
             for (int i = 0; i < N; i++) rate.append(String.format(Locale.US, "%sCS%d %.1f/s", i > 0 ? ", " : "", i + 1, (counter.readCount(i) - p.reads0[i]) / sec));
             RunLog.event(String.format(Locale.US, "POSITION RATE pass %d: reads per second over %.0f s: %s%s", passNo, sec, rate, counter.isSweep() ? " (fast reading)" : " (usual reading)"));
         }
-        RunLog.event(String.format(Locale.US, "POSITION RESULT pass %d: %s | %s", passNo, p.result, armText));
+        RunLog.event(String.format(Locale.US, "POSITION RESULT pass %d (%s, window expected about %.0f): %s | %s", passNo, ELEMENT, expectedWindow(), p.result, armText));
         return p;
     }
 }
