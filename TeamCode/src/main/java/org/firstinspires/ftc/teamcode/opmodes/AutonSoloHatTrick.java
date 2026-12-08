@@ -31,4 +31,10 @@ public class AutonSoloHatTrick extends AutonSolo {
     protected boolean quickGarden() {
         return true;
     }
+
+    /** The Hat Trick keeps its quick garden: the garden slide is Solo's only for now (2026-12-08, user). */
+    @Override
+    protected boolean slideGarden() {
+        return false;
+    }
 }

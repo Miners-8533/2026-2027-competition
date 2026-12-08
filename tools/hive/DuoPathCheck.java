@@ -10,7 +10,7 @@ import java.util.List;
  * (17.48 x 13.70 in, the heading turning evenly along each leg) off the hive's support rails, and report the least clearance on each leg. Red is the same turned 180 deg, so blue is enough.
  * Exit code 0 = no leg touches a support (and no leg touches a flower stand it is not meant to touch).
  * Run with tools/hive/run-check.cmd. The numbers below are COPIES of the poses in AutonSolo, AutonDuoDaryl, AutonBlasersGambit and DuoAutos: change both together. The legs are listed auto by auto in main(),
- * 48 in all (Solo 14, Daryl 12, Blaser's Gambit 14, Solo Hat Trick 8 new legs). The six autos deleted 2026-12-07 (Garden Side, Flower Side, Primary, Cybugs, Boomerang, Triple Tip; tag autos-before-delete-2026-12-07) are no longer checked.
+ * 49 in all (Solo 14, Daryl 12, Blaser's Gambit 14, Solo Hat Trick 9 legs of its own; Solo's garden is the slide since 2026-12-08). The six autos deleted 2026-12-07 (Garden Side, Flower Side, Primary, Cybugs, Boomerang, Triple Tip; tag autos-before-delete-2026-12-07) are no longer checked.
  *
  * Which clearance is checked against what: a leg is checked against the supports AND the four flower stands grown by 2 in (the stands are 5.8 x 4.8 in; the robot's planned path should keep 2 in off
  * them), except the legs that end in, or start at, a flower on purpose (the rams and the back-outs, and the Gambit's start next to the audience flower), which are checked against the supports only.
@@ -120,8 +120,9 @@ public class DuoPathCheck {
         double[] via = pose(-20.0, 44.0, 30.0), duoPark = pose(22.0, 55.1, 30.0), soloPark = pose(22.0, 55.1, 90.0);   // the park through the via point (Daryl, Gambit) and Solo's park (22, 55.1, 90)
 
         // ---- Solo (AutonSolo defaults: GARDEN_ONE_LEG, GARDEN_SQUARING, THIRD_SALVO_ENABLED, FINAL_FLOWER_ENABLED, no park via point) ----
-        leg("S start -> garden end (one leg)", rearStart, gardenEnd, withFlowers);
-        leg("S garden end -> square approach", gardenEnd, squarePre, withFlowers);
+        double[] slidePre = pose(flushX + 0.5, 35.0, 90.0);              // AutonSolo GARDEN_SLIDE (2026-12-08): the pre-position at the side-flush x + GARDEN_SLIDE_PRE_GAP_IN, GARDEN_SLIDE_PRE_Y
+        leg("S start -> garden slide pre-position (heading 90)", rearStart, slidePre, withFlowers);
+        leg("S garden slide along the rear wall into the corner", slidePre, flush, withFlowers);   // the press target is 3 in into the rear wall and 2 in past the Blue Wall: it ends at the flush pose
         thinLeg("S squared on the wall -> helper (aim heading)", flush, soloHelper, withFlowers, withRealStands, real);
         leg("S helper -> launch spot 1", soloHelper, aud, withFlowers);
         leg("S launch spot 1 -> flower pre", aud, flowerPre, withFlowers);
@@ -169,6 +170,7 @@ public class DuoPathCheck {
         // listed: Solo's legs up to launch spot 2, the wall flower ram and back-out, and Daryl's via -> park are the same legs, checked above ----
         double[] gardenPush = pose(-61.7, 59.7, 105.0);                  // GARDEN_DEEPER_X / GARDEN_DEEPER_END_Y at GARDEN_HEADING_DEEPER_DEG: the quick garden's push end
         double[] seamPre = pose(0.0, 44.0, 90.0), seamPress = pose(0.0, flushY + 2.0, 90.0), seamFlush = pose(0.0, flushY, 90.0);   // HT_SEAM_X, HT_SEAM_PRE_Y; the press target HT_SEAM_OVERSHOOT_IN past the front-flush pose
+        leg("H start -> garden end (one leg)", rearStart, gardenEnd, withFlowers);   // Solo's leg before the garden slide (the Hat Trick keeps it)
         leg("H garden end -> quick garden push end", gardenEnd, gardenPush, withFlowers);
         leg("H quick garden push end -> helper (aim heading)", gardenPush, soloHelper, withFlowers);
         leg("H launch spot 2 -> seam pre-position", aud, seamPre, withFlowers);

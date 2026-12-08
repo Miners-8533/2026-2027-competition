@@ -87,6 +87,21 @@ public class AutonSolo extends LinearOpMode {
     }
 
     /** False: the garden ends with the squaring (GARDEN_SQUARING). True (the Hat Trick): the QUICK GARDEN, a straight push on into the corner (the deeper push) for at most HT_GARDEN_PUSH_SEC instead of the squaring. */
+    /**
+     * THE GARDEN SLIDE (2026-12-08, user: "we should be sliding along the wall straight on into the garden"; Solo only for now; built, NOT run): instead of the angled pickup (heading 105) and the squaring, the robot
+     * lines up at (the side-flush x + GARDEN_SLIDE_PRE_GAP_IN, GARDEN_SLIDE_PRE_Y) at heading 90, the left side to the rear wall and the front short of the garden (the garden starts at about y 47; the front is 9.88 in ahead
+     * of the origin), then drives straight along the wall into the corner at GARDEN_SLIDE_POWER, the target GARDEN_SLIDE_INTO_WALL_IN past the side-flush x (a light push that keeps the side on the wall) and
+     * GARDEN_SLIDE_OVERSHOOT_IN past the front-flush y, so the leg ends by its time limit GARDEN_SLIDE_SEC pressed in the corner (TIMED OUT is expected, as at the seam). It then waits, intake on, until full or
+     * GARDEN_SLIDE_HOLD_MAX_SEC. No squaring follows: the robot is already square on both walls. The Hat Trick keeps its quick garden (it overrides this with false).
+     */
+    protected boolean slideGarden() {
+        return GARDEN_SLIDE;
+    }
+
+    public static boolean GARDEN_SLIDE = true;
+    public static double GARDEN_SLIDE_PRE_Y = 35.0, GARDEN_SLIDE_PRE_GAP_IN = 0.5, GARDEN_SLIDE_PRE_TOL_IN = 2.5, GARDEN_SLIDE_PRE_HEADING_TOL_DEG = 5.0;
+    public static double GARDEN_SLIDE_POWER = 0.5, GARDEN_SLIDE_INTO_WALL_IN = 3.0, GARDEN_SLIDE_OVERSHOOT_IN = 2.0, GARDEN_SLIDE_SEC = 2.0, GARDEN_SLIDE_HOLD_MAX_SEC = 0.5;
+
     protected boolean quickGarden() {
         return false;
     }
@@ -678,6 +693,13 @@ public class AutonSolo extends LinearOpMode {
         double squareFlushX = (isBlue ? -1.0 : 1.0) * (FieldGeometry.HALF_IN - sideIn);
         double squareFlushY = (isBlue ? 1.0 : -1.0) * (FieldGeometry.HALF_IN - profile.originFromFrontIn());   // the front (intake) against the Blue Wall (red: the Red Wall)
         double squareHeadingRad = Math.toRadians(isBlue ? 90.0 : 270.0);
+        // the garden slide (slideGarden()): along the rear wall at heading 90, the side on the wall, into the corner (blue frame, then turned for red)
+        double slideFlushX = -(FieldGeometry.HALF_IN - sideIn);
+        double slideFlushY = FieldGeometry.HALF_IN - profile.originFromFrontIn();
+        Pose2d slidePre = forAlliance(pose(slideFlushX + GARDEN_SLIDE_PRE_GAP_IN, GARDEN_SLIDE_PRE_Y, 90.0), isBlue);
+        Pose2d slidePress = forAlliance(pose(slideFlushX - GARDEN_SLIDE_INTO_WALL_IN, slideFlushY + GARDEN_SLIDE_OVERSHOOT_IN, 90.0), isBlue);
+        if (slideGarden()) RunLog.event(String.format(Locale.US, "AUTO GARDEN SLIDE: pre-position (%.2f, %.1f) heading 90, press target (%.2f, %.2f) (blue frame; side flush at x %.2f, front flush at y %.2f), power %.2f, at most %.1f s, hold until full or %.1f s, no squaring",
+                slideFlushX + GARDEN_SLIDE_PRE_GAP_IN, GARDEN_SLIDE_PRE_Y, slideFlushX - GARDEN_SLIDE_INTO_WALL_IN, slideFlushY + GARDEN_SLIDE_OVERSHOOT_IN, slideFlushX, slideFlushY, GARDEN_SLIDE_POWER, GARDEN_SLIDE_SEC, GARDEN_SLIDE_HOLD_MAX_SEC));
         Pose2d launchSpotBlueFrame = pose(LAUNCH_X, LAUNCH_Y, 0.0);
         Pose2d launchXY = forAlliance(launchSpotBlueFrame, isBlue);
         // the launch spots' headings include the salvo's standing aim trim (2026-11-07), so the leg arrives pointed at the trimmed aim and the aim step only fine-tunes (the trim is the same clockwise degrees for either alliance)
@@ -756,7 +778,15 @@ public class AutonSolo extends LinearOpMode {
                 launch(drive, mechanisms, firstCell, isBlue, "preload"),   // the formula aim, no grid residual: the position and the angle of the preload are not changed (user, 2026-11-19)
                 new InstantAction(() -> mechanisms.setLaunchGrid(true, autoName() + ", after the preload")),   // from here the flywheel speed follows the 2-D launch grid (the preload kept the launch map)
 
-                GARDEN_ONE_LEG
+                slideGarden()
+                        ? new SequentialAction(
+                                note("Garden slide: to the pre-position at heading 90, the side to the rear wall"),
+                                timed("drive: garden slide pre-position", legDrive(drive, slidePre).withTolerance(GARDEN_SLIDE_PRE_TOL_IN, GARDEN_SLIDE_PRE_HEADING_TOL_DEG).withSettle(PASS_SETTLE_SEC)),
+                                note("Intake ON: garden slide along the rear wall into the corner"),
+                                mechanisms.setIntake(true),
+                                ramLeg("garden slide (along the wall into the corner)", drive, slidePress, GARDEN_SLIDE_POWER, GARDEN_SLIDE_SEC),   // ends by its time limit pressed in the corner: TIMED OUT is expected
+                                waitUntilFull("garden hold (in the corner)", mechanisms, GARDEN_SLIDE_HOLD_MAX_SEC))
+                : GARDEN_ONE_LEG
                         ? new SequentialAction(
                                 note("Intake ON: garden in ONE leg from the start to the end of the pickup at the angled heading, the last " + GARDEN_SLOW_ZONE_IN + " in at limited power"),
                                 mechanisms.setIntake(true),

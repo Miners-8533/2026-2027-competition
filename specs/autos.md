@@ -59,7 +59,7 @@ Moved on 2026-12-07 to [auto-pieces.md](auto-pieces.md) section 2 (drive legs, l
 Start: rear wall, (-63.4, 16.0, 0 deg). Cells: rear, then audience.
 
 1. Launch the preload at the **rear** cell (the formula aim, the grid's flywheel speed).
-2. Garden pickup (one leg to the end of the angled pickup, then the squaring for at most 0.8 s).
+2. Garden pickup: since 2026-12-08 (user; built, **not run**) the **garden slide** (`GARDEN_SLIDE`, [auto-pieces.md](auto-pieces.md) section 2.3): to (-63.65, 35) at heading 90, the left side to the rear wall, then straight along the wall into the corner at 0.5 power (at most 2.0 s, pressed in the corner), and a hold until full or 0.5 s; no squaring. Before: one leg to the end of the angled pickup, then the squaring for at most 0.8 s (the Solo Hat Trick keeps that start with its quick garden).
 3. Set the target to the **audience** cell. Cross-field to the east helper, then to the audience launch spot, blue (56, 36) since 2026-11-19 (one spot for all three audience-cell salvos), the pusher going to launch-ready on the last leg.
 4. Launch the garden pollen with the 2-D grid's speed and aim, looked up at the pose the robot is really at (trim 0 since 2026-11-19; -2.5 deg with the formula aim before).
 5. Audience-wall flower gather; jostle deadline 23 s.
