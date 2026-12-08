@@ -6,7 +6,7 @@
     python tools/logs/load_fit.py explain ..OB 0                  # one reading (CS1 first) at one arm angle: every load's cost
     python tools/logs/load_fit.py positions robot-logs\\<day>\\<run>.log  # a Track Sensor Position Study run: the measured sensor angles and the GAP
     python tools/logs/load_fit.py reads robot-logs\\<day>\\<run>.log      # the TR lines (one per track sensor read, from 2026-12-07): how often each sensor was read; --csv writes them as a table
-    python tools/logs/load_fit.py sweep robot-logs\\<day>\\<run>.log      # each launch: what slid past CS4 during the sweep, beside the load the robot (or the typed label) had
+    python tools/logs/load_fit.py sweep robot-logs\\<day>\\<run>.log      # the CS4 sweep check: each launch, what slid past CS4 (sorted by group from the raw values) beside the load the robot had, and whether CS4 explains a jam
 
 Nothing here runs on the robot. It is the design check for specs/load.md "fit the load to the sensor positions" (proposal C of 2026-12-07).
 
@@ -767,6 +767,114 @@ def track_reads(events):
     return out
 
 
+# ---- the CS4 sweep check sorts CS4's raw reads itself (2026-12-08, the user: decide each element from its GROUP of reads, not from single readings) ----
+# The letter in a TR line is the robot's DEBOUNCED slot (ElementCounter.DEBOUNCE_MS 150: about 48 deg of a 320 deg/s sweep), so an element that passes quickly is logged as
+# empty (four lone pollens of 2026-12-08 read "nothing"). The check therefore sorts each read from its raw values with the robot's own limits (ElementCounter; keep in step),
+# without the debounce, and then decides by group: the reads between two empty (or arm) reads are one stretch of the row; inside it a change of kind is believed only
+# if it holds for GROUP_MIN_READS reads with GROUP_MIN_WEIGHT of brightness, otherwise it is absorbed by its neighbour. A read's weight is its brightness above the
+# empty track, so the faint reads at an element's edges (part element, part track or arm) count for little and the clear reads in its middle decide.
+CS4_BASE_SHARES = (0.248, 0.415, 0.337)   # ElementCounter.BASE_SHARES[3], BASE_ALPHA[3], BASE_DIST[3]: CS4's empty track (re-measured 2026-11-21)
+CS4_BASE_ALPHA = 0.128
+CS4_BASE_DIST = 4.53
+GROUP_MIN_READS = 2        # a nectar fills about 110 deg of CS4's view, a pollen about 80: 2 or more reads at the 12 to 30 deg between reads in a sweep. The phantom nectars of 2026-12-07/08 were ONE bright reddish read between pollen reads
+GROUP_MIN_WEIGHT = 0.5     # summed brightness above the empty track; a faint edge read weighs 0.1 to 0.3, a clear one 0.6 to 0.9
+
+
+def cs4_raw_letter(r, was_present):
+    """One CS4 read sorted from its raw values with the robot's limits and no debounce: (letter '.', 'A', 'P', 'R', 'B' or 'O', present)."""
+    sr, sg, sb, a = r["r"], r["g"], r["b"], r["alpha"]
+    d = r["dist"] if r["dist"] is not None else CS4_BASE_DIST
+    shift = ((sr - CS4_BASE_SHARES[0]) ** 2 + (sg - CS4_BASE_SHARES[1]) ** 2 + (sb - CS4_BASE_SHARES[2]) ** 2) ** 0.5
+    ratio, rise, drop = a / CS4_BASE_ALPHA, a - CS4_BASE_ALPHA, CS4_BASE_DIST - d
+    on = shift >= 0.05 or (ratio >= 2.0 and rise >= 0.02) or drop >= 1.5          # ElementCounter.presenceNext: COLOR_SHIFT_ON, ALPHA_RATIO_ON, ALPHA_MIN_RISE, DIST_DROP_ON_CM
+    off = shift < 0.03 and ratio < 1.6 and drop < 0.8                              # ... COLOR_SHIFT_OFF, ALPHA_RATIO_OFF, DIST_DROP_OFF_CM
+    present = (not off) if was_present else on
+    if not present:
+        return ".", False
+    if 0.34 <= sb <= 0.42 and sr <= 0.28 and abs(sg - sb) <= 0.10:                 # ElementCounter.classify: the arm (CS4 only)
+        return "A", True
+    if sr >= 0.28 and sr >= sb - 0.01 and sg <= 0.42 and sb < 0.34:
+        return "R", True
+    if sb >= 0.40 and sb - sg >= 0.04 and sr <= 0.25:
+        return "B", True
+    if sg >= 1.5 * sb and sr <= 0.35:
+        return "P", True
+    return ("O" if shift >= 0.05 else "."), True                                   # OTHER_MIN_SHIFT: an OTHER with the empty track's colour is empty
+
+
+def cs4_group_letters(reads):
+    """
+    The CS4 reads of a sweep, in order, sorted by group: (a letter per read, the absorbed reads as [(index, raw letter)], the stretches as [(first index, last index, kinds
+    in order)]). A stretch with too little in it altogether (a lone faint read) is the empty track.
+    """
+    raw, was = [], False
+    for r in reads:
+        letter, was = cs4_raw_letter(r, was)
+        raw.append(letter)
+    weight = [max(0.0, r["alpha"] - CS4_BASE_ALPHA) for r in reads]
+    out, absorbed, stretches_found = list(raw), [], []
+    kind = lambda c: "P" if c == "P" else "N" if c in "RB" else None
+    i = 0
+    while i < len(raw):
+        if raw[i] in ".A":
+            i += 1
+            continue
+        j = i
+        while j + 1 < len(raw) and raw[j + 1] not in ".A":
+            j += 1
+        subs = []   # [kind, [indices]]; an O read goes with the run before it (or the first one)
+        pending_o = []
+        for k in range(i, j + 1):
+            c = kind(raw[k])
+            if c is None:
+                (subs[-1][1] if subs else pending_o).append(k)
+                continue
+            if subs and subs[-1][0] == c:
+                subs[-1][1].append(k)
+            else:
+                subs.append([c, pending_o + [k]])
+                pending_o = []
+        strength = lambda s: (sum(1 for k in s[1] if kind(raw[k])), sum(weight[k] for k in s[1]))
+        while len(subs) > 1:
+            weak = [n for n, s in enumerate(subs) if strength(s)[0] < GROUP_MIN_READS or strength(s)[1] < GROUP_MIN_WEIGHT]
+            if not weak:
+                break
+            # first a weak run with the same kind on both sides (one odd read inside a run of one kind), then the weakest
+            sandwiched = [n for n in weak if 0 < n < len(subs) - 1 and subs[n - 1][0] == subs[n + 1][0]]
+            n = min(sandwiched or weak, key=lambda n: strength(subs[n])[1])
+            nb = [m for m in (n - 1, n + 1) if 0 <= m < len(subs)]
+            into = max(nb, key=lambda m: strength(subs[m])[1])
+            absorbed += [(k, raw[k]) for k in subs[n][1] if kind(raw[k]) and kind(raw[k]) != subs[into][0]]
+            subs[into][1] = sorted(subs[into][1] + subs[n][1])
+            del subs[n]
+            merged = []   # two runs of one kind that now touch are one
+            for s in subs:
+                if merged and merged[-1][0] == s[0]:
+                    merged[-1][1] = sorted(merged[-1][1] + s[1])
+                else:
+                    merged.append(s)
+            subs = merged
+        if not subs or sum(weight[k] for k in range(i, j + 1)) < GROUP_MIN_WEIGHT:
+            if subs:   # a lone faint stretch: the empty track
+                for k in range(i, j + 1):
+                    out[k] = "."
+            stretches_found.append((i, j, "" if subs else "O"))
+            i = j + 1
+            continue
+        for c, idx in subs:
+            if c == "N":
+                red = sum(weight[k] for k in idx if raw[k] == "R")
+                blue = sum(weight[k] for k in idx if raw[k] == "B")
+                letter = "R" if red >= blue else "B"
+            else:
+                letter = "P"
+            for k in idx:
+                out[k] = letter
+        stretches_found.append((i, j, "".join(c for c, idx in subs)))
+        i = j + 1
+    return out, absorbed, stretches_found
+
+
 def quantile(values, q):
     v = sorted(values)
     return v[int(q * (len(v) - 1))] if v else float("nan")
@@ -878,9 +986,10 @@ def find_launches(run):
             if still and ARM_MIN_DEG <= arm <= ARM_MAX_DEG:
                 t0 = r["t"]
                 break
+        clamped = bool(out) and out[-1]["t1"] > t0 and "[" in out[-1]["what"]   # it follows a FAILED launch (a jam, a stall, given up): the arm was in that launch's recovery
         if out:
             t0 = max(t0, out[-1]["t1"])   # a launch that follows a failed one: the arm was never back at the HOLD in between
-        out.append(dict(t0=t0, t1=t, what="#%s %s%s" % (m.group(1), m.group(3), "" if m.group(2) == "done" else " [%s]" % m.group(2)[:40]), believed=m.group(4), truth=False))
+        out.append(dict(t0=t0, t1=t, what="#%s %s%s" % (m.group(1), m.group(3), "" if m.group(2) == "done" else " [%s]" % m.group(2)[:40]), believed=m.group(4), truth=False, clamped=clamped))
     return out
 
 
@@ -995,10 +1104,11 @@ def believed_runs(load):
     return out
 
 
-def compare(runs, want):
+def compare(runs, want, reached=True):
     """
     ('same' | 'count' (the same kinds in order, another count) | 'order' (the kinds differ) | None (the load given has an undecided element), what the sweep's undecided elements were taken as).
-    An element the sweep could not name (a long O) is tried as a pollen and as a nectar; the best outcome counts.
+    An element the sweep could not name (a long O) is tried as a pollen and as a nectar; the best outcome counts. A sweep that did not reach the end of the load (a salvo stopped
+    by a jam: the row stops with the wheel) is held against the FRONT of the load only: its kinds must be the load's first ones, and its last run may be cut short.
     """
     if "?" in want:
         return None, ""
@@ -1013,9 +1123,15 @@ def compare(runs, want):
                 merged[-1][1], merged[-1][2] = merged[-1][1] + lo, merged[-1][2] + hi
             else:
                 merged.append([kind, lo, hi])
-        if [r[0] for r in merged] != [w[0] for w in wr]:
+        if not reached and merged and len(merged) <= len(wr):
+            if [r[0] for r in merged] != [w[0] for w in wr[:len(merged)]]:
+                continue
+            last = len(merged) - 1
+            v = "same" if all((r[1] <= w[1] <= r[2]) if k < last else r[1] <= w[1] for k, (r, w) in enumerate(zip(merged, wr))) else "count"
+        elif [r[0] for r in merged] != [w[0] for w in wr]:
             continue
-        v = "same" if all(r[1] <= w[1] <= r[2] for r, w in zip(merged, wr)) else "count"
+        else:
+            v = "same" if all(r[1] <= w[1] <= r[2] for r, w in zip(merged, wr)) else "count"
         if v == "same" or best[0] == "order":
             best = (v, "".join(kinds))
         if v == "same":
@@ -1023,7 +1139,46 @@ def compare(runs, want):
     return best
 
 
-VERDICT = {"same": "agrees", "count": "the same kinds in order, ANOTHER COUNT", "order": "DIFFERS", None: "not judged (the load given has an undecided element)"}
+VERDICT = {"same": "agrees", "count": "the same kinds in order, ANOTHER COUNT", "order": "DIFFERS", None: "not judged (the load given has an undecided element)", "follows": "not judged (it follows a failed launch: its window starts in that launch's recovery)"}
+
+FLIP_LINE = re.compile(r"FLYWHEEL POSITION -> (POLLEN|NECTAR)")
+SUMMARY_SENSORS = re.compile(r"sensors read (\S+?)[,)]")
+
+
+def launch_summary(run, L):
+    """The LAUNCH SUMMARY line that ends a launch, or ''."""
+    return next((e for t, e in run.events if t == L["t1"] and e.startswith("LAUNCH SUMMARY")), "")
+
+
+def flip_findings(run, L, raw, letters):
+    """
+    The flywheel servo's changes during the salvo against what was in front of CS4 at that moment (the grouped letters): a change to POLLEN with a nectar still read at CS4 on both
+    sides of it (that nectar then goes into the wheel at the pollen position and speed: the jams of 2026-12-07 23:15), or to NECTAR with a pollen still there. [(text, harmful)].
+    """
+    started = next((t for t, e in run.events if L["t0"] <= t <= L["t1"] and (e.startswith("MIXED SALVO started") or e.startswith("SALVO started"))), None)
+    if started is None:
+        return []
+    out = []
+    for t, e in run.events:
+        if not (started <= t <= L["t1"]):
+            continue
+        m = FLIP_LINE.search(e)
+        if not m:
+            continue
+        before = [k for k, x in enumerate(raw) if x[3] <= t]
+        after = [k for k, x in enumerate(raw) if x[3] > t]
+        if not before or not after:
+            continue
+        kb, ka = letters[before[-1]], letters[after[0]]
+        wrong = "N" if m.group(1) == "POLLEN" else "P"
+        if believed_kinds(kb) == wrong and believed_kinds(ka) == wrong:
+            last = after[0]
+            while last + 1 < len(raw) and believed_kinds(letters[last + 1]) == wrong:
+                last += 1
+            what = "a NECTAR" if wrong == "N" else "a pollen"
+            out.append(("the servo went to %s at arm %.0f deg with %s still at CS4 (read there until arm %.0f deg, %.2f s later)" % (
+                m.group(1), raw[before[-1]][0], what, raw[last][0], raw[last][3] - t), wrong == "N"))
+    return out
 
 
 def cmd_sweep(args):
@@ -1044,37 +1199,81 @@ def cmd_sweep(args):
             if len(raw) < 2:
                 print("  %8.1f  %s of %s: no CS4 readings in its window" % (L["t0"], L["what"], L["believed"]))
                 continue
+            # the arm's angle as degrees from the HOLD the SALVO started at: between two launches the arm can go a whole turn (an auto's gather), which would put the salvo a turn on
+            ts = next((t for t, e in run.events if L["t0"] <= t <= L["t1"] and (e.startswith("SALVO started") or e.startswith("MIXED SALVO started"))), None)
+            before = [x for x in raw if ts is not None and x[3] <= ts]
+            if before:
+                turns = round((before[-1][0] - norm_arm(before[-1][0])) / 360.0)
+                if turns:
+                    raw = [(arm - 360.0 * turns, letter, read, t) for arm, letter, read, t in raw]
+                    raw = [x for x in raw if x[0] > -180.0 or x[3] > ts]   # reads from the turn before belong to no load of this launch
+            grouped = source == "TR lines" and not args.robot_letters
+            if grouped:
+                letters, absorbed, groups = cs4_group_letters([read for arm, letter, read, t in raw])
+            else:
+                letters, absorbed, groups = [letter for arm, letter, read, t in raw], [], []
             scan, far = [], -1e9
-            for arm, letter, read, t in raw:
+            for (arm, letter, read, t), mine in zip(raw, letters):
                 far = max(far, arm)   # the furthest the arm has been: the row does not come back with it
-                scan.append((far, letter, t))
+                scan.append((far, mine, t))
             runs, reached = sweep_readout(scan, SWEEP_LAG_SEC[source])
-            want = believed_kinds(L["believed"])
-            v, taken = compare(runs, want)
+            failed = "[" in L["what"] and ("STALL" in L["what"] or "JAM" in L["what"])
+            reached = reached and not failed   # a stalled wheel stops the row: the arm's travel past the tail angle no longer means the whole load passed CS4
+            summary = launch_summary(run, L)
+            believed, against = L["believed"], "typed label" if L["truth"] else "the robot's load"
+            ms = SUMMARY_SENSORS.search(summary)
+            if believed_kinds(believed) == "" and ms and believed_kinds(ms.group(1)):
+                believed, against = ms.group(1), "the track sensors' load: the tracker had none"   # an auto's preload: the tracker is not told, the sensors see it
+            want = believed_kinds(believed)
+            v, taken = compare(runs, want, reached)
+            if L.get("clamped"):
+                v, taken = "follows", ""   # its window starts where the launch before it ended, the arm not back at the HOLD (a jam's recovery, an eject's turns): not judged
             who = "typed" if L["truth"] else "robot"
             tally[(who, "n")] += 1
             tally[(who, v)] += 1
             tally[(source, "launches")] += 1
             moving = [b[0] - a[0] for a, b in zip(scan, scan[1:]) if b[0] - a[0] >= 3.0]
-            print("  %8.1f  %s of %s (%s) | passed CS4: %s%s | %s | %d CS4 readings from the %s, %.0f deg apart while the arm moved" % (
-                L["t0"], L["what"], L["believed"], "typed label" if L["truth"] else "the robot's load", readout_text(runs), "" if reached else " (the sweep did not reach the end of the load)",
-                VERDICT[v] + (" (the undecided element taken as %s)" % " and ".join("a pollen" if c == "P" else "a nectar" for c in taken) if taken and v != "order" else ""), len(scan), source, quantile(moving, 0.5) if moving else 0.0))
+            print("  %8.1f  %s of %s (%s) | passed CS4: %s%s | %s | %d CS4 readings from the %s%s, %.0f deg apart while the arm moved" % (
+                L["t0"], L["what"], believed, against, readout_text(runs), "" if reached else " (the sweep did not reach the end of the load)",
+                VERDICT[v] + (" (the undecided element taken as %s)" % " and ".join("a pollen" if c == "P" else "a nectar" for c in taken) if taken and v != "order" else ""), len(scan), source,
+                " sorted by group" if grouped else "", quantile(moving, 0.5) if moving else 0.0))
+            # a failed launch: does what passed CS4 explain it?
+            flips = flip_findings(run, L, raw, letters) if grouped else []
+            if failed:
+                tally["failed"] += 1
+                why = []
+                if v == "order":
+                    why.append("the load was not what the launch was planned for: CS4 saw %s, the plan was %s" % (readout_text(runs), believed))
+                why += [text for text, harmful in flips if harmful]
+                if why:
+                    tally["failed explained"] += 1
+                print("              %s: %s" % ("JAM EXPLAINED" if why else "JAM NOT EXPLAINED by CS4", "; ".join(why) if why else "the load and the servo's changes agree with what CS4 saw"))
+            else:
+                for text, harmful in flips:
+                    if not harmful and not args.detail:
+                        continue   # a pollen at the nectar position and speed launches; listed with --detail only
+                    print("              %s: %s" % ("NOTE" if not harmful else "RISK", text))
             if args.detail or v in ("count", "order"):
                 for kind, n, m, deg in runs:
                     print("              %s: %s" % (kind, "the first run, under CS4 at the start: its length is not in the sweep" if deg is None else "%.0f deg, %.2f widths" % (deg, deg / W.get(kind, W["P"]))))
                 print("              CS4 letter by arm angle: " + "  ".join("%s %.0f-%.0f (%d)" % (l, a, b, n) for l, a, b, n in stretches(scan)))
+                if absorbed:
+                    print("              absorbed by their group (a lone change of kind or a faint read): " + "  ".join("%s at %.0f" % (c, raw[k][0]) for k, c in absorbed))
             if args.trace:
-                for arm, letter, read, t in raw:
-                    print("              %7.1f %s%s" % (arm, letter, "" if read is None else "  shares %.3f/%.3f/%.3f alpha %.3f dist %s %s" % (
+                for (arm, letter, read, t), mine in zip(raw, letters):
+                    print("              %7.1f %s%s%s" % (arm, mine, "" if mine == letter else " (logged %s)" % letter, "" if read is None else "  shares %.3f/%.3f/%.3f alpha %.3f dist %s %s" % (
                         read["r"], read["g"], read["b"], read["alpha"], "-" if read["dist"] is None else "%.2f" % read["dist"], read["mark"])))
     print()
     for who, text in (("typed", "launch(es) of a load typed in full (the truth)"), ("robot", "launch(es) judged against the robot's own load (not a truth)")):
         n = tally[(who, "n")]
         if n:
-            print("%d %s: the sweep agrees in %d, has the same kinds in order but another count in %d, differs in %d, not judged %d" % (
-                n, text, tally[(who, "same")], tally[(who, "count")], tally[(who, "order")], tally[(who, None)]))
-    print("CS4 readings came from the TR lines in %d launch(es), and from the sample rows (the slot letter, held between reads) in %d" % (
-        tally[("TR lines", "launches")], tally[("sample rows", "launches")]))
+            print("%d %s: the sweep agrees in %d, has the same kinds in order but another count in %d, differs in %d, not judged %d (an undecided element %d, following a failed launch %d)" % (
+                n, text, tally[(who, "same")], tally[(who, "count")], tally[(who, "order")], tally[(who, None)] + tally[(who, "follows")], tally[(who, None)], tally[(who, "follows")]))
+    print("CS4 readings came from the TR lines in %d launch(es)%s, and from the sample rows (the slot letter, held between reads) in %d" % (
+        tally[("TR lines", "launches")], " (sorted again from the raw values, by group)" if not args.robot_letters else " (the robot's logged letters)", tally[("sample rows", "launches")]))
+    if tally["failed"]:
+        print("%d launch(es) ended in a flywheel stall or jam: CS4 explains %d (the load was not as planned, or a nectar was still at CS4 when the servo went to POLLEN)" % (
+            tally["failed"], tally["failed explained"]))
     print("The first run's count is not in the sweep (\"1 to n\": n is what the capacity leaves); the other counts are arm travel over the element's width, rounded.")
     print("In a one-sweep salvo the feed wheel can move the front of the row on before the arm reaches its tail, so the counts there are less sure than in a mixed salvo.")
 
@@ -1101,6 +1300,7 @@ def main():
     sw.add_argument("logs", nargs="+")
     sw.add_argument("--detail", action="store_true", help="list the stretches of every launch, not only of those that differ")
     sw.add_argument("--trace", action="store_true", help="list every CS4 reading of every launch (with its raw values where the log has TR lines)")
+    sw.add_argument("--robot-letters", action="store_true", help="use the robot's logged (debounced) CS4 letters instead of sorting the raw values by group")
     e = sub.add_parser("explain")
     e.add_argument("letters"), e.add_argument("arm", type=float), e.add_argument("--top", type=int, default=12)
     args = ap.parse_args()
