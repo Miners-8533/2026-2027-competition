@@ -6,3 +6,4 @@ One line each time a golden trace was recorded again: the date, the scenario, th
 - 2026-12-07 | mixed-fire | first recording | first recording, 745 lines
 - 2026-12-07 | jam-salvo | first recording | first recording, 710 lines
 - 2026-12-07 | eject | first recording | first recording, 600 lines
+- 2026-12-08 | ready-carry | first recording | first recording, 737 lines

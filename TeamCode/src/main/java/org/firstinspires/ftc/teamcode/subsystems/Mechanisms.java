@@ -397,6 +397,15 @@ public class Mechanisms {
      */
     public static boolean FULL_HOLD_AT_READY = true;
     public static int FULL_HOLD_DROP = 2;
+    /**
+     * LOAD CARRIED THROUGH THE READY MOVE (2026-12-08, user; built, NOT run): while FULL_HOLD_AT_READY holds, the LOAD it held (the tracker's answer when the hold began, before the arm's move) is also the load
+     * of the launch, the tally and the driver's count, as long as what the tracker reads at the ready angle is that load with the back element(s) missing (fewer than FULL_HOLD_DROP of them, the front ones the same).
+     * Why: the move to the ready angle carries the stack forward and CS1 reads empty, so a load of 4 pollen read 3 at the ready angle: in the TeleOp of 2026-12-08 02:27 all eight such salvos said "PPP" and
+     * LAUNCHED 3, while all four sensors read pollen at the HOLD, the beam thread counted 4 and the exit check found 4 exits (tools/logs/exit_check.py). The arm's own move can neither add nor remove an element.
+     * A reading that differs otherwise (another kind, or FULL_HOLD_DROP fewer) is believed as before. For a mixed load it also keeps the back element in the plan (PPPN read PPP at the ready angle would have
+     * gone out as a one-sweep pollen salvo, a nectar at the pollen position). Log line `LOAD CARRIED`. False: the reading at the ready angle, as before.
+     */
+    public static boolean CARRY_LOAD_AT_READY = true;
     /** The drop of FULL_HOLD_DROP must last this long, with the arm still, to end the hold (the count lags the letters during a move: at 02:13 it read 0 and 2 of 4 for a loop at a time while the arm moved). */
     public static double FULL_HOLD_DROP_SEC = 0.5;
     /**
@@ -506,6 +515,9 @@ public class Mechanisms {
     private boolean feedWheelFullLatched = false;
     private boolean fullHeldAtReady = false;   // FULL_HOLD_AT_READY
     private String fullHeldLetters = "", fullHeldDecided = "";
+    private String carriedLoad = "", carriedKinds = "";   // CARRY_LOAD_AT_READY: the load held when the full hold at ready began (decided letters P/N/?, and the tracker's kinds P/N/u); kept into the launch it ends with
+    private String carriedUsed = "";   // the carried load the launch gate took for this launch ("" = none): the salvo's tally and summary use it
+    private int carriedShown = 0;   // the carried load's count for the FULL warning, from the gate until the salvo is over (0 = none)
     private double fullHoldDropSinceT = -1.0;   // FEED_WHEEL_FULL_UNTIL_LAUNCH: full was seen and the load has not left yet
     private double feedWheelEmptySinceT = -1e9;
     private boolean fifthOut = false;
@@ -807,6 +819,7 @@ public class Mechanisms {
         gateClock.reset();
         sumReqClock.reset();
         sumGateSec = Double.NaN;
+        carriedUsed = "";
         gatePending = LAUNCH_GATE_ENABLED && keeperAllowed && !forcedNectar && LoadTracker.ENABLED && counter != null && counter.isValid();
         if (gatePending) {
             RunLog.event(String.format(Locale.US, "LAUNCH GATE: the load is fixed when the tracker is firm (now %s, kinds %s, %s, %d element(s) not firm), at most %.1f s of running tracker", tracker.decided().isEmpty() ? "-" : tracker.decided(), tracker.kinds().isEmpty() ? "-" : tracker.kinds(), tracker.isSteady() ? "count settled" : "count NOT settled", tracker.unfirmCount(), LAUNCH_GATE_MAX_SEC));
@@ -1039,8 +1052,27 @@ public class Mechanisms {
     /** The launch gate is over (the tracker is firm, or the wait ran out): fixes the load of this launch from the tracker. A settled count with both kinds is a mixed salvo (servo and speed follow each element).
      * Anything else is one sweep, at the NECTAR position and speed if any nectar was seen (the tracker, or the sensors while the count is unsettled), else at the pollen position.
      */
+    /** CARRY_LOAD_AT_READY: the carried value when {@code now} is it with fewer than FULL_HOLD_DROP back elements missing (the front ones the same), else null. */
+    private String carriedFor(String carried, String now) {
+        if (!CARRY_LOAD_AT_READY || carried == null || carried.isEmpty() || now == null) return null;
+        int missing = carried.length() - now.length();
+        return missing > 0 && missing < FULL_HOLD_DROP && carried.startsWith(now) ? carried : null;
+    }
+
     private void resolveLaunchLoad(boolean firm) {
         String d = tracker.decided();
+        String carried = carriedFor(carriedLoad, d);
+        carriedUsed = "";
+        if (carried != null) {
+            RunLog.event(String.format(Locale.US, "LOAD CARRIED: the tracker reads %s at the ready angle; the load held before the move, %s, is the load of this launch (the move carries the stack forward and CS1 reads empty; the arm's own move adds or removes nothing)", d.isEmpty() ? "-" : d, carried));
+            d = carried;
+            carriedUsed = carried;
+            carriedShown = carried.length();
+        } else if (!carriedLoad.isEmpty() && !carriedLoad.equals(d)) {
+            RunLog.event(String.format(Locale.US, "LOAD NOT CARRIED: the tracker reads %s, which is not the held %s less a back element: the reading is the load", d.isEmpty() ? "-" : d, carriedLoad));
+        }
+        carriedLoad = "";
+        carriedKinds = "";
         boolean steady = tracker.isSteady();
         String sensors = counter != null && counter.isValid() ? counter.sensedLetters() : "";
         boolean disagree = tracker.disagreesWithSensors();
@@ -1854,7 +1886,9 @@ public class Mechanisms {
             } else {
                 if (!COUNT_BY_ENTRIES) {
                     full = FULL_BY_FIT ? fullSure : counter.isFull();   // FULL_BY_FIT: the confirmed answer of the last loop (it is worked out below, once the load string is known)
-                    if (full) warn(WarningCode.FULL, "FULL: " + counter.count() + " elements held");
+                    if (!launchQueued && !salvoActive) carriedShown = 0;
+                    int shownFull = Math.max(counter.count(), Math.max(carriedShown, fullHeldAtReady && carriedFor(carriedLoad, tracker.decided()) != null ? carriedLoad.length() : 0));   // CARRY_LOAD_AT_READY
+                    if (full) warn(WarningCode.FULL, "FULL: " + shownFull + " elements held");
                 }
                 int opponentAt = counter.opponentNectarAt(blueAlliance);
                 if (opponentAt > 0) warn(WarningCode.OPPONENT_NECTAR, "OPPONENT NECTAR at sensor " + opponentAt + " (CS" + opponentAt + "): reject (LB + B)");
@@ -1965,7 +1999,8 @@ public class Mechanisms {
             if (!launchQueued && !salvoActive && tracker.isSteady()) steadyLetters = tracker.decided();
             double dNow = Clock.nanoTime() * 1e-9;
             if (!trackerFrozen && tracker.isSteady()) {
-                driverLoad = tracker.kinds().replace('u', '?');
+                String carriedK = fullHeldAtReady ? carriedFor(carriedKinds, tracker.kinds()) : null;   // CARRY_LOAD_AT_READY: at the ready angle the driver sees the load held before the move
+                driverLoad = (carriedK != null ? carriedK : tracker.kinds()).replace('u', '?');
                 driverFirm = tracker.isFirm();
                 if (driverFirm) driverFirmT = dNow;
             } else if (salvoActive || rejectActive || dNow - driverFirmT > DRIVER_COUNT_STALE_SEC) {
@@ -2005,6 +2040,10 @@ public class Mechanisms {
                 }
                 if (why != null) {
                     fullHeldAtReady = false;
+                    if (!launchQueued && !salvoActive) {   // a launch takes the carried load to its gate; anything else ends it
+                        carriedLoad = "";
+                        carriedKinds = "";
+                    }
                     RunLog.event("FULL HOLD AT READY over: " + why + " (load now " + (fullLetters.isEmpty() ? "-" : fullLetters) + ")");
                 } else {
                     fullLetters = fullHeldLetters;
@@ -2015,10 +2054,16 @@ public class Mechanisms {
                 fullHoldDropSinceT = -1.0;
                 fullHeldLetters = fullLetters;
                 fullHeldDecided = tracker.decided();
+                carriedLoad = fullHeldDecided;
+                carriedKinds = tracker.kinds();
                 RunLog.event(String.format(Locale.US, "FULL HOLD AT READY: the load %s stays full while the arm is at the ready position (the move carries the stack forward and CS1 may read empty there); over at a launch, a reject, an outtake, a clear, the arm leaving, or %d fewer held", fullLetters, FULL_HOLD_DROP));
             }
         } else if (fullHeldAtReady) {
             fullHeldAtReady = false;
+        }
+        if (!fullHeldAtReady && !launchQueued && !salvoActive && !carriedLoad.isEmpty()) {   // the hold is gone with no launch to take the load
+            carriedLoad = "";
+            carriedKinds = "";
         }
         boolean fitForSure = countUsable && (trackerOn ? fullFast : LoadKeeper.fitsNoMore(counter.sensedLetters()));
         // an arm move restarts the confirmation (FULL_RECONFIRM_AFTER_ARM_MOVE): the confirmed answer is earned again with the arm still
@@ -2420,12 +2465,12 @@ public class Mechanisms {
                     sumPending = true;
                     sumNo++;
                     sumKind = forcedNectar ? "EJECT" : startedMixed ? "MIXED" : "ONE-SWEEP";
-                    sumLoad = startedMixed && queuedMixed != null ? queuedMixed : trackerOn ? tracker.decided() : steadyLetters;
+                    sumLoad = startedMixed && queuedMixed != null ? queuedMixed : !carriedUsed.isEmpty() ? carriedUsed : trackerOn ? tracker.decided() : steadyLetters;
                     sumKinds = trackerOn ? tracker.kinds() : "";
                     sumSensors = counter != null && counter.isValid() ? counter.sensedLetters() : "";
                     sumOrder = entries != null && entries.isStarted() ? getLoadOrder() : "";
                     sumStackBefore = counter != null && counter.isValid() ? counter.slotsCompact() : "";
-                    sumHeldBefore = counter != null && counter.isValid() ? counter.count() : 0;
+                    sumHeldBefore = Math.max(counter != null && counter.isValid() ? counter.count() : 0, carriedUsed.length());   // CARRY_LOAD_AT_READY: the carried load's count
                     sumServo = flywheelPosition != null && flywheelPosition.target() != null ? flywheelPosition.target().toString() : "-";
                     sumSetpoint = lastSetpoint;
                     sumReqToStart = sumReqClock.seconds();
@@ -2440,7 +2485,8 @@ public class Mechanisms {
                     salvoMinSpeed = flywheel.getVelocity();
                     long entriesNow = entries == null ? 0L : entries.entries();
                     int counterHeldNow = counter != null && counter.isValid() ? counter.count() : 0;
-                    int launchedNow = Math.min(ENTRY_CAPACITY, COUNT_BY_ENTRIES ? heldByEntries : counterHeldNow);   // COUNT_BY_ENTRIES false (2026-12-06): the counter alone (CS5 is dropped as a count); true: the entry count alone (2026-11-17); at most ENTRY_CAPACITY
+                    int launchedNow = Math.min(ENTRY_CAPACITY, COUNT_BY_ENTRIES ? heldByEntries : Math.max(counterHeldNow, carriedUsed.length()));   // COUNT_BY_ENTRIES false (2026-12-06): the counter alone (CS5 is dropped as a count), or the carried load when larger (CARRY_LOAD_AT_READY: the counter reads one fewer at the ready angle); true: the entry count alone (2026-11-17); at most ENTRY_CAPACITY
+                    carriedUsed = "";
                     launchedTotal += launchedNow;
                     if (seededAllowed && SEEDED_BAND_IN_TELEOP && !startedMixed && !forcedNectar && sweepElements != null && flywheelPosition != null) {
                         boolean mixedLoad = sumLoad != null && sumLoad.indexOf('P') >= 0 && (sumLoad.indexOf('N') >= 0 || sumLoad.indexOf('?') >= 0);

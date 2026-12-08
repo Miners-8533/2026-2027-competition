@@ -512,8 +512,35 @@ public class MechSim {
         }
     }
 
+    /**
+     * Four pollen, as load4-fire, but the arm's move to the ready angle carries the stack forward so that CS1 reads empty there (the TeleOp of 2026-12-08 02:27: the robot then said 3 held and LAUNCHED 3).
+     * The fourth pollen is only hidden from CS1 (the plant has no positions between the sensors): the launch should still be a load of 4 (Mechanisms.CARRY_LOAD_AT_READY, 2026-12-08).
+     */
+    static final class ReadyCarry extends Loaded {
+        private boolean hidden = false;
+
+        ReadyCarry() {
+            super("ready-carry", "four pollen; the move to the ready angle leaves CS1 empty (the stack carried forward), the driver asks for a launch: the load held before the move is launched and counted (4); 45 s at most",
+                    new Object[][]{{3.0, P, 3}, {4.5, P, 2}, {6.0, P, 1}, {7.5, P, 0}}, 12.0, "SALVO done", 3.0, 45.0);
+        }
+
+        void act(Rig r) {
+            RunLog.event("SCRIPT driver presses launch");
+            r.mech.requestLaunch();
+        }
+
+        void each(Rig r) {
+            if (!hidden) for (String l : RunLog.LINES) if (l.contains("PRE-READY move done")) {
+                hidden = true;
+                for (Element e : r.elements) if (e.rest == 0) e.gone = true;
+                RunLog.event("SCRIPT the ready move carried the last pollen past CS1: CS1 reads empty");
+                break;
+            }
+        }
+    }
+
     static List<Scenario> scenarios() {
-        return Arrays.<Scenario>asList(new LoadFourAndFire(), new MixedLoadFire(), new JamInSalvo(), new EjectLoad());
+        return Arrays.<Scenario>asList(new LoadFourAndFire(), new MixedLoadFire(), new JamInSalvo(), new EjectLoad(), new ReadyCarry());
     }
 
     // ------------------------------------------------------------------------------------------------ run, record, check

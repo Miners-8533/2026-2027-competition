@@ -53,13 +53,14 @@ The route planner, the dashes, the leg and grid followers, the target lock math,
 
 **Time.** Timers on the SDK's `ElapsedTime` run on the PC stub's simulated clock; the direct `System.nanoTime()` calls of the mechanisms go through `util/Clock` (the robot's is `System.nanoTime()`; the PC stub returns the simulated time). `EntryCounter` and `BeamThread` still read the wall clock: the test leaves them out (CS5 is off, the beam thread is not started).
 
-**What it does not cover.** The hardware itself (I2C timing, a servo that behaves differently), the drive code, the Limelight, and any path no scenario takes. It has four scenarios (2026-12-07):
+**What it does not cover.** The hardware itself (I2C timing, a servo that behaves differently), the drive code, the Limelight, and any path no scenario takes. It has five scenarios (four of 2026-12-07, `ready-carry` of 2026-12-08):
 
 | Scenario | What happens | Guards |
 |---|---|---|
 | `load4-fire` | four pollen enter one by one, the track fills (FULL by fit, the pre-ready move), the driver asks for a launch from the Solo spot, the one-sweep salvo runs, the track empties and the pusher check runs again | the load tracker, FULL, the launch gate, the one-sweep salvo |
 | `mixed-fire` | pollen, nectar, pollen, pollen: the track reads a mixed load and the launch is a mixed salvo, element by element (three groups, the servo flipping between POLLEN and NECTAR, the flywheel speed following each element) | `MixedSalvo`, the position servo, the per-element speed |
 | `jam-salvo` | as `load4-fire`, but the arm cannot go forward for 0.8 s once it is 200 deg past the HOLD: the automatic jam resolution backs off 45 deg and runs up again | `Pusher` jam resolution (`JAM_RESOLVE_ENABLED`) |
+| `ready-carry` (2026-12-08) | four pollen; when the move to the ready angle is done, the fourth is hidden from CS1 (the stack carried forward, as on the robot at 02:27); the driver launches: `LOAD CARRIED`, the gate's load PPPP, `LAUNCHED 4`, FULL warning 4 | `Mechanisms.CARRY_LOAD_AT_READY` |
 | `eject` | pollen, nectar, pollen enter, the operator ejects: one full sweep at the nectar servo position and speed | `requestEject`, the nectar speed and position |
 
 Still to add: the pusher check finding the arm elsewhere, a reject, the CS5 paths, encoder lost, low battery, the autos' calls. **Checked that each is sensitive to its own feature:** with `JAM_RESOLVE_ENABLED` false only `jam-salvo` gives DECISIONS DIFFER (the five jam lines go); with `MIXED_SALVO_ENABLED` false only `mixed-fire` does (the launch becomes one sweep at the nectar position); the others stay SAME. The `SWEEP READING` line in the trace says CS4's colour rate "could not be set": the fake sensor is not a REV Color Sensor V3, and that stays in the golden trace.
