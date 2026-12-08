@@ -593,12 +593,21 @@ def longest_run(flags):
     return best
 
 
+def bridge_dropouts(flags):
+    """A single stop at which a sensor lost the element between two stops where it saw it is a flicker, not a departure (2026-12-07: CS3 in pass 2 of the first pollen run)."""
+    out = list(flags)
+    for j in range(1, len(flags) - 1):
+        if not flags[j] and flags[j - 1] and flags[j + 1]:
+            out[j] = True
+    return out
+
+
 def pass_marks(steps):
     """steps = [(arm, [saw pollen per sensor], arm seen)] in the order they were taken (the arm going FORWARD, pushing the pollen with its leading face). Per sensor: (arrive, depart) in arm degrees,
     the angle where it first sees the pollen and where it stops; None where not found (None arrive = seen from the first stop, None depart = still seen at the last)."""
     out = []
     for k in range(4):
-        run = longest_run([s[1][k] for s in steps])
+        run = longest_run(bridge_dropouts([s[1][k] for s in steps]))
         arrive = depart = None
         if run and (run[1] - run[0] >= 1 or run[0] == 0):   # one stop is enough when the pollen was there from the start (CS1)
             if run[1] + 1 < len(steps):
@@ -684,6 +693,18 @@ def cmd_positions(args):
                     print("          window %.1f deg (expected about %.0f for %s)" % (window, ELEMENT_WINDOW.get(element, 57.5), element))
                 note = "".join("  (CS%d from its departure)" % (k + 1) for k in range(3) if marks[k][0] is None and places[k] is not None)
                 print("          FACE %s, CS1 %s, CS2 %s, CS3 %s%s" % ("NOT FOUND" if face is None else "%.1f" % face, *["%.1f" % x if x is not None else "NOT FOUND" for x in places], note))
+                # cross-check: the window of CS3 alone (CS3's arrival and departure come well after the arm's contact), and CS1 and CS2 from their DEPARTURES with it. If CS2's arrival is
+                # early because the pollen was already moving when the pass began, this differs from the line above.
+                a3, d3 = marks[2]
+                a4 = marks[3][0]
+                if a3 is not None and d3 is not None and a4 is not None:
+                    w3 = d3 - a3
+                    alt = [cs4 + marks[k][1] - w3 - a4 if marks[k][1] is not None else None for k in (0, 1)]
+                    txt = ", ".join("CS%d %s" % (k + 1, "-" if alt[k] is None else "%.1f" % alt[k]) for k in (0, 1))
+                    flag = ""
+                    if alt[1] is not None and places[1] is not None and abs(alt[1] - places[1]) > 3.0:
+                        flag = "  <- CS2 differs by %.1f deg from its arrival-based place: the pollen was probably moving before the arm reached CS2's arrival" % (alt[1] - places[1])
+                    print("          from departures and CS3's window (%.1f): %s%s" % (w3, txt, flag))
                 if all(x is not None for x in places) and face is not None:
                     results.append((face,) + tuple(places))
                     by_element.setdefault(element, []).append((face,) + tuple(places))

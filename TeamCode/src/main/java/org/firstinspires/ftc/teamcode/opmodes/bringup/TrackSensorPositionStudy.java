@@ -446,6 +446,9 @@ public class TrackSensorPositionStudy extends LinearOpMode {
         for (int i = 0; i < N; i++) {
             List<Boolean> flags = new ArrayList<>();
             for (boolean[] saw : p.pollen) flags.add(saw[i]);
+            for (int j = 1; j < flags.size() - 1; j++) {   // one stop without the element between two with it is a flicker, not a departure
+                if (!flags.get(j) && flags.get(j - 1) && flags.get(j + 1)) flags.set(j, Boolean.TRUE);
+            }
             int[] run = longestRun(flags);
             p.arrive[i] = Double.NaN;
             p.depart[i] = Double.NaN;
