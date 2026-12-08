@@ -152,6 +152,7 @@ Each hub read or write is a blocking round trip of a few milliseconds, and comma
 | Pinpoint pose read | about 6 ms |
 | One standard color sensor read (color and distance) | about 13 ms |
 | `CS5` two-byte proximity read | about 3 ms alone, 6 to 7 ms when queued behind the main loop |
+| `CS4` burst read (one 15-byte transaction: status, proximity and all colours; `ElementCounter.CS4_BURST_READ`, 2026-12-08, built, not run) | not yet measured for CS4; the same burst on CS5 took about 7 ms with the main loop running (CS5 study), against about 13 ms for the SDK's three-transaction read |
 | A motor current read | 2 to 3 ms |
 | Motor encoder positions and speeds | one bulk read per hub per loop (bulk caching is automatic) |
 

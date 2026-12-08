@@ -402,7 +402,7 @@ public class MixedSalvoTest extends LinearOpMode {
                 counter.update();
                 if (Mechanisms.TRACK_READ_LOG && counter.readSeq() != trackReadSeq) {
                     trackReadSeq = counter.readSeq();
-                    RunLog.event(counter.readLine(angle));
+                    for (String line : counter.readLines(angle)) RunLog.event(line);
                 }
                 // a change of the track's stack is logged once it has read the same for STACK_STEADY_SEC (CS2 and CS3 flicker), with each sensor's readings against its baseline
                 String stack = counter.isValid() ? counter.slotsCompact() : "";

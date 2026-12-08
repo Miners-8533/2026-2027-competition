@@ -39,7 +39,8 @@ import java.util.Arrays;
  * goes up; COUNT_FULL_STABLE_MS when it reaches CAPACITY, so four are certain before the intake stops; COUNT_FALL_STABLE_MS when it goes down), because the end sensor flickers
  * for about a second while an element moves. A fourth element is reported about 1.3 s after it is first seen (COUNT_FULL_STABLE_MS is 1000 since 2026-11-04, was 500: of the 111 stretches with all four sensors lit on 2026-11-03, 79 lasted 0.5 s or more and 59 lasted 1.0 s or more). If a sensor has not been read for STALE_MS the
  * counter is not {@link #isValid() valid}, and callers should not act on it.
- * In a SWEEP ({@link #setSweep}, 2026-12-07: a salvo, a reject, the arm's ready move) the order changes: one read on every loop, CS4 on every second one, and CS4 measures its colour every 25 ms.
+ * In a SWEEP ({@link #setSweep}, 2026-12-07: a salvo, a reject, the arm's ready move) the order changes: since 2026-12-08 CS4 is read on EVERY loop by one burst read (CS4_BURST_READ, CS4_EVERY_LOOP_IN_SWEEP),
+ * one of CS1 to CS3 on every second loop as well, and CS4 measures its colour every 25 ms (before: one read on every loop, CS4 on every second one).
  *
  * The EMPTY baseline is the table below (first measured 2026-10-31 with the track empty; each sensor re-measured since, the last on 2026-12-05: the dates are at the table). Lighting changes the empty readings,
  * so re-measure it in the pit (the Pit Check shows one read of each empty sensor and whether it matches the table; the Color Sensors Test that measured the medians was deleted 2026-12-07, git history, so take the medians from the TR lines or the raw sample columns of a run with the track empty) and copy them into the table.
@@ -129,6 +130,30 @@ public class ElementCounter {
     public static int SWEEP_CS4_EVERY = 2;
     public static double SWEEP_READ_PERIOD_MS = 0.0;
     public static boolean CS4_FAST_IN_SWEEP = true;
+    /**
+     * CS4 BY ONE BURST READ (2026-12-08, user: "Build the CS4 burst read every loop during salvos"; built, NOT run). The SDK's read of a REV Color Sensor V3 is three I2C transactions (the status, the 9 colour
+     * bytes, then the 2 proximity bytes: the "about 13 ms" of a standard read in robot_design/hub-configuration.md). With this on CS4 is read by ONE transaction of 15 bytes from MAIN_STATUS (status, proximity,
+     * IR, green, blue, red), as the CS5 thread (EntryCounter) read it: about 7 ms with the main loop running in the CS5 study (its 2-byte proximity read alone was about 3 ms). The bytes are turned into exactly the SDK's numbers (blue x 1.55,
+     * red x 1.07, each over 65535 times GAIN, the SDK's alpha formula, and the SDK's proximity-to-inches fit; Hardware 12.0.0, BroadcomColorSensorImpl.updateColors and RevColorSensorV3.inFromOptical), so the
+     * shares, the alpha, the distance, the baselines, the limits and the TR lines mean what they meant. CS4 is read this way at ALL times, not only in a sweep: the burst also clears the sensor's "new colour"
+     * status bit, and an SDK read that finds the bit clear hands back its own cached colours, which could be from before the sweep. Three failed bursts in a row turn it off for the run (cs4BurstProblem says
+     * why); one failure reads that turn by the SDK. false: CS4 is read by the SDK as before.
+     */
+    public static boolean CS4_BURST_READ = true;
+    /**
+     * CS4 ON EVERY LOOP IN A SWEEP (2026-12-08, user; built, NOT run): in a sweep CS4 is read on every loop (SWEEP_READ_PERIOD_MS still sets the period, 0 = every loop) and one of CS1 to CS3 as well on one loop in
+     * SWEEP_OTHER_EVERY (2), so each of them is read as often as before (one read in six loops) and the counter stays valid. CS4's reads come twice as often: about 9 deg of arm travel apart at the TR logs' 18 deg
+     * per 83 ms before. The hub time per loop stays about the same with the burst read (a burst every loop and a 13 ms standard read every second loop, against a standard read every loop before). Two reads in one
+     * loop give two TR lines ({@link #readLines}). false: the order of SWEEP_CS4_EVERY as before.
+     */
+    public static boolean CS4_EVERY_LOOP_IN_SWEEP = true;
+    public static int SWEEP_OTHER_EVERY = 2;
+
+    // the SDK's own conversion of a REV Color Sensor V3 read (Hardware 12.0.0): BroadcomColorSensorImpl.updateColors (blue and red scaled, colorSaturation 65535) and RevColorSensorV3.inFromOptical
+    private static final int BURST_BYTES = 15;
+    private static final double SDK_BLUE_SCALE = 1.55, SDK_RED_SCALE = 1.07, SDK_COLOR_SATURATION = 65535.0;
+    private static final double SDK_PROX_A = 325.961, SDK_PROX_BINV = -0.75934, SDK_PROX_C = 26.980, SDK_PROX_MAX_IN = 6.0;
+    private static final int BURST_FAILS_TO_STOP = 3;
 
     /** Pollen: green at least this many times blue (a dim or far pollen reads about 1.5; the empty views read 1.25-1.45), modest red. */
     public static double POLLEN_MIN_GREEN_OVER_BLUE = 1.5;
@@ -218,6 +243,14 @@ public class ElementCounter {
     private boolean sweep = false, cs4Fast = false;
     private int sweepTurn = 0;
     private int lastRead = -1;
+    private char lastMark = ' ';
+    private final int[] made = new int[2];          // the sensors read in the last update(), in order (two in a sweep loop with CS4_EVERY_LOOP_IN_SWEEP)
+    private final char[] madeMark = new char[2];
+    private int madeN = 0;
+    private final double[] sense = new double[5];   // one read: red, green, blue (0..1, the SDK's normalized values), alpha, distance cm
+    private int burstFailsInARow = 0;
+    private String cs4BurstProblem = null;
+    private long cs4Bursts = 0L;
     private long readSeq = 0L;
     private Method lsRate = null;
     private String cs4RateProblem = null;
@@ -281,22 +314,31 @@ public class ElementCounter {
 
     // ---- running ----
 
-    /** Call once per loop. Reads at most one sensor, and only every READ_PERIOD_MS. */
+    /** Call once per loop. Reads one sensor every READ_PERIOD_MS; in a sweep CS4 on every loop and one of the other three on one loop in SWEEP_OTHER_EVERY (CS4_EVERY_LOOP_IN_SWEEP). */
     public void update() {
         long now = Clock.nanoTime();
+        madeN = 0;
         if ((now - lastReadNs) / 1e6 >= (sweep ? SWEEP_READ_PERIOD_MS : READ_PERIOD_MS)) {
             lastReadNs = now;
-            int i;
-            if (sweep && sweepTurn++ % Math.max(2, SWEEP_CS4_EVERY) == 0) {
-                i = ARM_SENSOR;   // a sweep: CS4 has its own turns
+            if (sweep && CS4_EVERY_LOOP_IN_SWEEP) {
+                readSensor(ARM_SENSOR, now);   // a sweep: CS4 on every loop ...
+                int every = Math.max(1, SWEEP_OTHER_EVERY);
+                if (sweepTurn++ % every == every - 1) {   // ... and one of the other three on one loop in SWEEP_OTHER_EVERY
+                    if (nextSensor == ARM_SENSOR) nextSensor = (nextSensor + 1) % N;
+                    readSensor(nextSensor, now);
+                    nextSensor = (nextSensor + 1) % N;
+                }
             } else {
-                if (sweep && nextSensor == ARM_SENSOR) nextSensor = (nextSensor + 1) % N;   // ... and is left out of the cycle of the other three
-                i = nextSensor;
-                nextSensor = (nextSensor + 1) % N;
+                int i;
+                if (sweep && sweepTurn++ % Math.max(2, SWEEP_CS4_EVERY) == 0) {
+                    i = ARM_SENSOR;   // a sweep: CS4 has its own turns
+                } else {
+                    if (sweep && nextSensor == ARM_SENSOR) nextSensor = (nextSensor + 1) % N;   // ... and is left out of the cycle of the other three
+                    i = nextSensor;
+                    nextSensor = (nextSensor + 1) % N;
+                }
+                readSensor(i, now);
             }
-            readSensor(i, now);
-            lastRead = i;
-            readSeq++;
         }
         if (frozen) return;   // the pusher lock: the sensors are still read (and logged) but the count stays where it was
         // the count changes only after the raw count has been steady for the COUNT_RISE / FULL / FALL_STABLE_MS of its direction
@@ -310,12 +352,55 @@ public class ElementCounter {
         if (rawCount != stableCount && (now - rawSinceNs) / 1e6 >= steadyMs) stableCount = rawCount;
     }
 
-    private void readSensor(int i, long now) {
+    /**
+     * One read of sensor i into {@link #sense}: red, green, blue (the SDK's normalized 0..1), alpha (the SDK's brightness), distance (cm, NaN without one). Returns true when it was CS4's burst read
+     * (CS4_BURST_READ), false when the SDK read it.
+     */
+    private boolean senseNow(int i) {
+        if (i == ARM_SENSOR && CS4_BURST_READ && cs4BurstProblem == null) {
+            try {
+                if (!(color[i] instanceof BroadcomColorSensorImpl)) throw new IllegalStateException("CS4 is not a REV Color Sensor V3");
+                byte[] d = ((BroadcomColorSensorImpl) color[i]).read(BroadcomColorSensor.Register.MAIN_STATUS, BURST_BYTES);
+                if (d == null || d.length < BURST_BYTES) throw new IllegalStateException("a burst of " + (d == null ? 0 : d.length) + " bytes");
+                // bytes: 0 MAIN_STATUS, 1-2 PS_DATA, 3-5 IR, 6-8 green, 9-11 blue, 12-14 red (the SDK reads the low 16 bits of each 3-byte colour, as here)
+                int prox = u16(d, 1) & 0x7FF;
+                int green = u16(d, 6);
+                int blue = (int) Math.max(0, Math.min(65535, (int) (SDK_BLUE_SCALE * u16(d, 9))));
+                int red = (int) Math.max(0, Math.min(65535, (int) (SDK_RED_SCALE * u16(d, 12))));
+                float gain = color[i].getGain();
+                sense[0] = Math.max(0f, Math.min(1f, (float) red * gain / (float) SDK_COLOR_SATURATION));
+                sense[1] = Math.max(0f, Math.min(1f, (float) green * gain / (float) SDK_COLOR_SATURATION));
+                sense[2] = Math.max(0f, Math.min(1f, (float) blue * gain / (float) SDK_COLOR_SATURATION));
+                float avg = (float) (red + green + blue) / 3;
+                sense[3] = (float) (-(65535f / (Math.pow(avg, 2) + 65535)) + 1);
+                double inches = prox <= SDK_PROX_C ? SDK_PROX_MAX_IN : Math.min(Math.pow((prox - SDK_PROX_C) / SDK_PROX_A, SDK_PROX_BINV), SDK_PROX_MAX_IN);
+                sense[4] = distance[i] != null ? DistanceUnit.CM.fromUnit(DistanceUnit.INCH, inches) : Double.NaN;
+                burstFailsInARow = 0;
+                cs4Bursts++;
+                return true;
+            } catch (Throwable e) {
+                if (++burstFailsInARow >= BURST_FAILS_TO_STOP) cs4BurstProblem = "three CS4 burst reads in a row failed (" + e + "): CS4 is read by the SDK for the rest of the run";
+            }
+        }
         NormalizedRGBA c = color[i].getNormalizedColors();
-        double d = distance[i] != null ? distance[i].getDistance(DistanceUnit.CM) : Double.NaN;
-        double sum = c.red + c.green + c.blue + 1e-9;
-        double shareR = c.red / sum, shareG = c.green / sum, shareB = c.blue / sum;
-        lastAlpha[i] = c.alpha;
+        sense[0] = c.red;
+        sense[1] = c.green;
+        sense[2] = c.blue;
+        sense[3] = c.alpha;
+        sense[4] = distance[i] != null ? distance[i].getDistance(DistanceUnit.CM) : Double.NaN;
+        return false;
+    }
+
+    private static int u16(byte[] d, int i) {
+        return (d[i] & 0xFF) | ((d[i + 1] & 0xFF) << 8);
+    }
+
+    private void readSensor(int i, long now) {
+        boolean burst = senseNow(i);
+        double d = sense[4];
+        double sum = sense[0] + sense[1] + sense[2] + 1e-9;
+        double shareR = sense[0] / sum, shareG = sense[1] / sum, shareB = sense[2] / sum;
+        lastAlpha[i] = sense[3];
         lastDist[i] = d;
         lastShares[i][0] = shareR;
         lastShares[i][1] = shareG;
@@ -323,7 +408,7 @@ public class ElementCounter {
         readAtNs[i] = now;
         readCount[i]++;
 
-        boolean raw = presenceNext(present[i], shareR, shareG, shareB, c.alpha, distanceForPresence(i, d),
+        boolean raw = presenceNext(present[i], shareR, shareG, shareB, sense[3], distanceForPresence(i, d),
                 BASE_SHARES[i][0], BASE_SHARES[i][1], BASE_SHARES[i][2], BASE_ALPHA[i], BASE_DIST[i]);
         if (raw != candidate[i]) {
             candidate[i] = raw;
@@ -332,6 +417,15 @@ public class ElementCounter {
         if (candidate[i] != present[i] && (now - candidateSinceNs[i]) / 1e6 >= DEBOUNCE_MS) present[i] = candidate[i];
         slot[i] = present[i] ? kindOf(i, shareR, shareG, shareB, d) : Slot.EMPTY;
         rawSlot[i] = raw ? kindOf(i, shareR, shareG, shareB, d) : Slot.EMPTY;
+
+        lastRead = i;
+        lastMark = !sweep ? ' ' : i == ARM_SENSOR && burst ? 'b' : i == ARM_SENSOR && cs4Fast ? 'f' : 's';
+        if (madeN < made.length) {
+            made[madeN] = i;
+            madeMark[madeN] = lastMark;
+            madeN++;
+        }
+        readSeq++;
     }
 
     /** The kind of what sensor i sees at this read (the colour shares and the distance), with the OTHER corrections; used for both the debounced slot and the raw one. */
@@ -383,6 +477,16 @@ public class ElementCounter {
         }
     }
 
+    /** Null, or why CS4's burst read was turned off for the run (CS4_BURST_READ; it is then read by the SDK). */
+    public String cs4BurstProblem() {
+        return cs4BurstProblem;
+    }
+
+    /** CS4 burst reads so far (CS4_BURST_READ). */
+    public long cs4Bursts() {
+        return cs4Bursts;
+    }
+
     /** Null, or why CS4's colour rate could not be changed (it then stays where it was). */
     public String cs4RateProblem() {
         return cs4RateProblem;
@@ -393,18 +497,28 @@ public class ElementCounter {
         return sweep;
     }
 
-    /** Goes up by one with every sensor read (the owner logs a line per read). */
+    /** Goes up by one with every sensor read (the owner logs the lines of {@link #readLines} when it changes). */
     public long readSeq() {
         return readSeq;
     }
 
     /**
      * The read just made, as one short log line: "TR", the sensor (1 to 4), its slot letter, the red, green and blue shares and the alpha in thousandths, the distance in cm, the arm angle given (the caller's, as the
-     * sample column pusher_deg; "-" when unknown), then "s" for a read in a sweep or "f" for CS4 at its 25 ms rate. For example "TR 4 P 262 441 297 193 2.41 31.2 f". Empty before the first read.
+     * sample column pusher_deg; "-" when unknown), then, in a sweep, "s" for a read, "f" for CS4 at its 25 ms rate read by the SDK, or "b" for CS4 by its burst read (CS4_BURST_READ; at the 25 ms rate too unless
+     * {@link #cs4RateProblem} says otherwise). For example "TR 4 P 262 441 297 193 2.41 31.2 b". Empty before the first read. A loop can make two reads in a sweep: use {@link #readLines} to log them all.
      */
     public String readLine(double armDeg) {
-        int i = lastRead;
-        if (i < 0) return "";
+        return lastRead < 0 ? "" : lineFor(lastRead, lastMark, armDeg);
+    }
+
+    /** One line ({@link #readLine}'s form) for each read made by the last {@link #update}, in the order made; none when it read nothing. Both carry the same arm angle (the same loop). */
+    public String[] readLines(double armDeg) {
+        String[] out = new String[madeN];
+        for (int k = 0; k < madeN; k++) out[k] = lineFor(made[k], madeMark[k], armDeg);
+        return out;
+    }
+
+    private String lineFor(int i, char mark, double armDeg) {
         StringBuilder s = new StringBuilder(48);
         s.append("TR ").append(i + 1).append(' ').append(symbol(slot[i]))
                 .append(' ').append(Math.round(lastShares[i][0] * 1000.0)).append(' ').append(Math.round(lastShares[i][1] * 1000.0)).append(' ').append(Math.round(lastShares[i][2] * 1000.0))
@@ -414,7 +528,7 @@ public class ElementCounter {
         s.append(' ');
         if (Double.isNaN(armDeg)) s.append('-');
         else s.append(Math.round(armDeg * 10.0) / 10.0);
-        if (sweep) s.append(i == ARM_SENSOR && cs4Fast ? " f" : " s");
+        if (mark != ' ') s.append(' ').append(mark);
         return s.toString();
     }
 
@@ -692,8 +806,13 @@ public class ElementCounter {
      * pusher check's sweep, which cannot wait for the counter's one-sensor-per-40-ms schedule. The sensor still only refreshes every 100 ms.
      */
     public boolean armSeenNow() {
-        NormalizedRGBA c = color[ARM_SENSOR].getNormalizedColors();
-        double d = distance[ARM_SENSOR] != null ? distance[ARM_SENSOR].getDistance(DistanceUnit.CM) : Double.NaN;
+        senseNow(ARM_SENSOR);   // the burst read when CS4_BURST_READ is on (an SDK read after bursts could hand back old cached colours)
+        NormalizedRGBA c = new NormalizedRGBA();
+        c.red = (float) sense[0];
+        c.green = (float) sense[1];
+        c.blue = (float) sense[2];
+        c.alpha = (float) sense[3];
+        double d = sense[4];
         double sum = c.red + c.green + c.blue + 1e-9;
         double r = c.red / sum, g = c.green / sum, b = c.blue / sum;
         return !looksEmpty(ARM_SENSOR, r, g, b, c.alpha, d) && classify(ARM_SENSOR, r, g, b, d) == Slot.PUSHER_ARM;

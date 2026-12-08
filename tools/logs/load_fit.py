@@ -741,7 +741,7 @@ def cmd_explain(args):
 
 # ---------------------------------------------------------------- TR lines (one per track sensor read, from 2026-12-07) and the sweep read-out
 
-TR_LINE = re.compile(r"TR (\d) (\S) (\d+) (\d+) (\d+) (\d+) (-|[\d.Ee+-]+) (-|[\d.Ee+-]+)(?: ([sf]))?\s*$")
+TR_LINE = re.compile(r"TR (\d) (\S) (\d+) (\d+) (\d+) (\d+) (-|[\d.Ee+-]+) (-|[\d.Ee+-]+)(?: ([sfb]))?\s*$")
 SWEEP_O_ELEMENT_DEG = 35.0    # an O seen over this much arm travel or more, with no kind beside it of its own, is listed as an element of unknown kind; shorter is a joint or an edge
 SWEEP_TAIL_AT_DEG = 310.0     # the arm angle at which the row's tail (the arm's front) passes CS4: CS4 at 326.7 less half the 33 deg over which CS4 sees the arm. NOT measured on its own
 SWEEP_LAG_DEG = 35.0          # readings from this far past it are no longer the load (the letter is held between reads)
@@ -753,7 +753,7 @@ SWEEP_LOOKBACK_SEC = 20.0     # how far back from a launch the last standing rea
 
 
 def track_reads(events):
-    """Every TR line: dict(t, sensor 0..3, letter, r, g, b, alpha (shares and alpha 0..1), dist (cm or None), arm (deg, 0..360, or None), mark '', 's' or 'f')."""
+    """Every TR line: dict(t, sensor 0..3, letter, r, g, b, alpha (shares and alpha 0..1), dist (cm or None), arm (deg, 0..360, or None), mark '', 's', 'f' or 'b' (CS4 by its burst read, from 2026-12-08))."""
     out = []
     for t, e in events:
         if not e.startswith("TR "):
@@ -911,10 +911,11 @@ def cmd_reads(args):
         if steps:
             print("  CS4 in a sweep, the arm moving: %.0f deg of arm travel between reads (9 in 10 within %.0f, largest %.0f); a pollen is %.1f deg, a nectar %.1f" % (
                 quantile(steps, 0.5), quantile(steps, 0.9), max(steps), W["P"], W["N"]))
-        fast = sum(1 for r in reads if r["mark"] == "f")
+        fast = sum(1 for r in reads if r["mark"] in ("f", "b"))
+        burst = sum(1 for r in reads if r["mark"] == "b")
         sweep4 = sum(1 for r in reads if r["sensor"] == 3 and r["mark"] != "")
         if sweep4:
-            print("  CS4 at its 25 ms colour rate in %d of its %d sweep reads" % (fast, sweep4))
+            print("  CS4 at its 25 ms colour rate in %d of its %d sweep reads (%d of them by the burst read, ElementCounter.CS4_BURST_READ)" % (fast, sweep4, burst))
         if args.csv:
             with open(args.csv, "w", encoding="utf-8", newline="") as fh:
                 fh.write("t,sensor,letter,red,green,blue,alpha,dist_cm,arm_deg,mark\n")

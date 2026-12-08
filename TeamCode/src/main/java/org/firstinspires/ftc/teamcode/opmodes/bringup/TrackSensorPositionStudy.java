@@ -125,6 +125,7 @@ public class TrackSensorPositionStudy extends LinearOpMode {
         RunLog.open(RunLog.Kind.BRINGUP, "Track Sensor Position Study", hardwareMap);
         boolean sweepReading = ElementCounter.SWEEP_READING, cs4Fast = ElementCounter.CS4_FAST_IN_SWEEP;
         int cs4Every = ElementCounter.SWEEP_CS4_EVERY;
+        boolean cs4EveryLoop = ElementCounter.CS4_EVERY_LOOP_IN_SWEEP;
         double sweepPeriod = ElementCounter.SWEEP_READ_PERIOD_MS;
         try {
             run();
@@ -135,6 +136,7 @@ public class TrackSensorPositionStudy extends LinearOpMode {
             ElementCounter.SWEEP_READING = sweepReading;   // the statics this opmode changed go back to what they were
             ElementCounter.CS4_FAST_IN_SWEEP = cs4Fast;
             ElementCounter.SWEEP_CS4_EVERY = cs4Every;
+            ElementCounter.CS4_EVERY_LOOP_IN_SWEEP = cs4EveryLoop;
             ElementCounter.SWEEP_READ_PERIOD_MS = sweepPeriod;
             RunLog.close();
         }
@@ -168,6 +170,7 @@ public class TrackSensorPositionStudy extends LinearOpMode {
             ElementCounter.CS4_FAST_IN_SWEEP = true;
             ElementCounter.SWEEP_READ_PERIOD_MS = 0.0;   // a read on every loop
             ElementCounter.SWEEP_CS4_EVERY = Math.max(2, FAST_CS4_EVERY);
+            ElementCounter.CS4_EVERY_LOOP_IN_SWEEP = false;   // this study's own order (FAST_CS4_EVERY), not the match sweep's CS4 on every loop (2026-12-08); CS4 is still read by its burst (CS4_BURST_READ)
             counter.setSweep(true);
         }
         logCounter = counter;
@@ -208,7 +211,7 @@ public class TrackSensorPositionStudy extends LinearOpMode {
                 counter.update();
                 if (counter.readSeq() != trackReadSeq) {   // a line for the read just made, as in the match opmodes
                     trackReadSeq = counter.readSeq();
-                    RunLog.event(counter.readLine(pusher.isCalibrated() ? a : Double.NaN));
+                    for (String line : counter.readLines(pusher.isCalibrated() ? a : Double.NaN)) RunLog.event(line);
                 }
             }
             boolean free = phase == Phase.IDLE;   // the intake and the feed wheel only run between passes: they would move the pollen off the arm's face

@@ -253,7 +253,7 @@ def mixed_checks(rep, sec, runs, prefix):
 
 
 def tr_stats(runs):
-    """(count, per-sensor counts, s or f marked, seconds covered) over the runs' TR lines."""
+    """(count, per-sensor counts, s, f or b marked, seconds covered) over the runs' TR lines."""
     n, per, marked, secs = 0, [0, 0, 0, 0], 0, 0.0
     for r in runs:
         c = 0
@@ -266,7 +266,7 @@ def tr_stats(runs):
                         per[int(p[1]) - 1] += 1
                     except (ValueError, IndexError):
                         pass
-                    if p[-1] in ("s", "f"):
+                    if p[-1] in ("s", "f", "b"):
                         marked += 1
         if c:
             n += c
@@ -356,7 +356,7 @@ def section_position(rep, runs):
     if bad_rate:
         rep.add(sec, "CS4 colour rate", WARN, bad_rate[0][:200])
     n, per, marked, secs = tr_stats(mine)
-    rep.add(sec, "TR lines", OK if n else FAIL, "%d lines (%.0f/s), %d marked s or f" % (n, n / secs if secs else 0, marked) if n else "none: the TR lines did not reach the log")
+    rep.add(sec, "TR lines", OK if n else FAIL, "%d lines (%.0f/s), %d marked s, f or b" % (n, n / secs if secs else 0, marked) if n else "none: the TR lines did not reach the log")
 
 
 def section_mixed(rep, runs):
@@ -367,7 +367,7 @@ def section_mixed(rep, runs):
         return
     salvo_checks(rep, sec, mine, "mixedtest.")
     n, per, marked, secs = tr_stats(mine)
-    rep.add(sec, "TR lines", OK if n else FAIL, ("%d lines (%.0f/s), %d marked s or f" % (n, n / secs if secs else 0, marked)) if n else "none: the TR lines did not reach the log")
+    rep.add(sec, "TR lines", OK if n else FAIL, ("%d lines (%.0f/s), %d marked s, f or b" % (n, n / secs if secs else 0, marked)) if n else "none: the TR lines did not reach the log")
 
 
 def pusher_section(rep, sec, runs, prefix):
@@ -439,7 +439,7 @@ def section_teleop(rep, runs):
     n, per, marked, secs = tr_stats(mine)
     if n:
         rate = n / secs if secs else 0
-        rep.add(sec, "TR lines", OK if rate >= TR_MIN_PER_SEC else WARN, "%d lines, %.0f/s (want %.0f/s or more); per sensor CS1-CS4 %s; %d marked s (sweep) or f (CS4 fast)" % (n, rate, TR_MIN_PER_SEC, "/".join(str(p) for p in per), marked))
+        rep.add(sec, "TR lines", OK if rate >= TR_MIN_PER_SEC else WARN, "%d lines, %.0f/s (want %.0f/s or more); per sensor CS1-CS4 %s; %d marked s (sweep), f (CS4 fast) or b (CS4 burst)" % (n, rate, TR_MIN_PER_SEC, "/".join(str(p) for p in per), marked))
         rep.metric(pre + "tr_per_sec", rate)
     else:
         rep.add(sec, "TR lines", FAIL, "none: the TR lines (Mechanisms.TRACK_READ_LOG) did not reach the log")
@@ -525,7 +525,7 @@ def section_builtnotrun(rep, runs):
     tele = [r for r in runs if "TeleOp" in r.name]
     n, per, marked, secs = tr_stats(runs)
     rep.add(sec, "TR lines", OK if n else NOTRUN, "%d lines in these logs" % n if n else "none seen")
-    rep.add(sec, "sweep reading (TR lines marked s)", OK if marked else NOTRUN, "%d marked reads (s or f)" % marked if marked else "no marked TR line: no sweep ran with the TR log on")
+    rep.add(sec, "sweep reading (TR lines marked s)", OK if marked else NOTRUN, "%d marked reads (s, f or b)" % marked if marked else "no marked TR line: no sweep ran with the TR log on")
     pos = [x for r in runs for t, x in r.texts("POSITION RATE")]
     rep.add(sec, "Position Study fast reading", OK if any("(fast reading)" in x for x in pos) else (WARN if pos else NOTRUN), "%d POSITION RATE lines" % len(pos) if pos else "the study is not in these logs")
     withpp = [r for r in runs if "pp_status" in r.header]

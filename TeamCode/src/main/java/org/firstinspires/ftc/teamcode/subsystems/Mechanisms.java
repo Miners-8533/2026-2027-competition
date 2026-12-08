@@ -406,7 +406,8 @@ public class Mechanisms {
      * EVERY read of a track sensor, in every opmode with the mechanisms: "TR", the sensor, its slot letter, the colour shares and the alpha in thousandths, the distance, the arm angle (as the column pusher_deg) and a
      * mark for a read in a sweep (ElementCounter.readLine). About 25 lines a second, about 45 bytes each; no extra sensor read. The TRACK RAW lines above stay (the PC tools read them). false turns it off.
      * THE SWEEP (ElementCounter.SWEEP_READING): while a salvo or a reject runs, and during the arm's ready move before a launch (the pre-ready move, and a position move while a launch is queued), the counter reads a
-     * sensor on every loop, CS4 on every second read, and CS4 measures its colour every 25 ms: the load slides past CS4 then, which is a second look at what was held.
+     * sensor on every loop, CS4 on every second read, and CS4 measures its colour every 25 ms: the load slides past CS4 then, which is a second look at what was held. Since 2026-12-08 (user; built, NOT run) CS4 is
+     * read on EVERY loop of a sweep by one burst read and one of CS1 to CS3 on every second loop as well (ElementCounter.CS4_BURST_READ, CS4_EVERY_LOOP_IN_SWEEP): two TR lines in such a loop, CS4's marked "b".
      */
     public static boolean TRACK_READ_LOG = true;
     public static double BEAM_THREAD_POLL_MS = 15.0;
@@ -556,6 +557,7 @@ public class Mechanisms {
     private String trackRawLast = "";
     private long trackReadSeq = -1L;
     private boolean cs4RateProblemLogged = false;
+    private boolean cs4BurstProblemLogged = false;
     private final ElapsedTime trackRawClock = new ElapsedTime();
     private Pusher.State prevPusherState = null;
     private Intake.Mode prevIntakeMode = null;
@@ -1826,14 +1828,18 @@ public class Mechanisms {
             long profiledCounter = LoopProfiler.start();
             counter.setSweep(salvoActive || rejectActive || preReadyMoving || (launchQueued && pusher != null && pusher.isPositionMoveActive()));   // the load slides past CS4: read CS4 more often (a hub write at a change)
             counter.update();
-            LoopProfiler.stop("mech.counter", profiledCounter);   // one color sensor read every READ_PERIOD_MS, so the maximum is the read
+            LoopProfiler.stop("mech.counter", profiledCounter);   // one color sensor read every READ_PERIOD_MS, so the maximum is the read (in a sweep CS4's burst on every loop, and a second read on every second loop)
             if (TRACK_READ_LOG && counter.readSeq() != trackReadSeq) {   // a line for the read just made
                 trackReadSeq = counter.readSeq();
-                RunLog.event(counter.readLine(pusher != null && pusher.isCalibrated() ? pusher.getAngleDeg() : Double.NaN));
+                for (String line : counter.readLines(pusher != null && pusher.isCalibrated() ? pusher.getAngleDeg() : Double.NaN)) RunLog.event(line);   // two in a sweep loop (CS4 and one of the others)
             }
             if (!cs4RateProblemLogged && counter.cs4RateProblem() != null) {
                 cs4RateProblemLogged = true;
                 RunLog.event("SWEEP READING: the colour rate of CS4 could not be set (" + counter.cs4RateProblem() + "): CS4 stays as it was, the rest of the sweep reading goes on");
+            }
+            if (!cs4BurstProblemLogged && counter.cs4BurstProblem() != null) {   // ElementCounter.CS4_BURST_READ (2026-12-08)
+                cs4BurstProblemLogged = true;
+                RunLog.event("CS4 BURST READ OFF after " + counter.cs4Bursts() + " bursts: " + counter.cs4BurstProblem());
             }
             if (counterOverride) {
                 warn(WarningCode.COUNTER_OVERRIDE, "COUNTER OVERRIDE: no 4-element stop and no element warnings; the intake runs until you turn it off");
@@ -1895,8 +1901,11 @@ public class Mechanisms {
         if (counter != null && !baselinesLogged) {
             baselinesLogged = true;
             RunLog.event("COUNTER baselines: " + ElementCounter.describeBaselines() + " | presence ON at shift " + ElementCounter.COLOR_SHIFT_ON + ", OFF below " + ElementCounter.COLOR_SHIFT_OFF);
-            RunLog.event(String.format(Locale.US, "TRACK READ log %s: TR <sensor> <letter> <red> <green> <blue> <alpha> (thousandths) <distance cm> <arm deg> [s = a read in a sweep, f = CS4 at 25 ms] | sweep reading %s",
-                    TRACK_READ_LOG ? "ON" : "off", !ElementCounter.SWEEP_READING ? "off"
+            RunLog.event(String.format(Locale.US, "TRACK READ log %s: TR <sensor> <letter> <red> <green> <blue> <alpha> (thousandths) <distance cm> <arm deg> [s = a read in a sweep, f = CS4 at 25 ms, b = CS4 by its burst read] | CS4 %s | sweep reading %s",
+                    TRACK_READ_LOG ? "ON" : "off", ElementCounter.CS4_BURST_READ ? "by one burst read (15 bytes) at all times" : "by the SDK (three transactions)", !ElementCounter.SWEEP_READING ? "off"
+                            : ElementCounter.CS4_EVERY_LOOP_IN_SWEEP
+                            ? String.format(Locale.US, "ON in a salvo, a reject and the arm's ready move: every %.0f ms (0 = every loop) CS4, and one of CS1 to CS3 too in one of %d, CS4's colour every %s",
+                                    ElementCounter.SWEEP_READ_PERIOD_MS, Math.max(1, ElementCounter.SWEEP_OTHER_EVERY), ElementCounter.CS4_FAST_IN_SWEEP ? "25 ms" : "100 ms (as always)")
                             : String.format(Locale.US, "ON in a salvo, a reject and the arm's ready move: a read every %.0f ms (0 = every loop), CS4 one read in %d, CS4's colour every %s",
                                     ElementCounter.SWEEP_READ_PERIOD_MS, Math.max(2, ElementCounter.SWEEP_CS4_EVERY), ElementCounter.CS4_FAST_IN_SWEEP ? "25 ms" : "100 ms (as always)")));
         }
