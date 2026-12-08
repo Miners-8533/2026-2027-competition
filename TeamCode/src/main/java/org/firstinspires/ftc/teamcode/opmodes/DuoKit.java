@@ -9,6 +9,8 @@ import org.firstinspires.ftc.teamcode.math.Pose2d;
 import org.firstinspires.ftc.teamcode.math.Rotation2d;
 import org.firstinspires.ftc.teamcode.motion.Action;
 import org.firstinspires.ftc.teamcode.motion.AimAtCell;
+import org.firstinspires.ftc.teamcode.drive.LaunchMaps1D;
+import org.firstinspires.ftc.teamcode.drive.LaunchGridMap;
 import org.firstinspires.ftc.teamcode.motion.DriveToPose;
 import org.firstinspires.ftc.teamcode.motion.InstantAction;
 import org.firstinspires.ftc.teamcode.motion.SequentialAction;
@@ -265,11 +267,21 @@ final class DuoKit {
         return launch(drive, mechanisms, cell, blue, label, trimDeg, 0.0);
     }
 
+    /** The aim step on the launch data: the 1-D maps while DuoAutos.LAUNCH_MAPS_1D (2026-12-08), else the 2-D grid. */
+    static AimAtCell withLaunchData(AimAtCell aim) {
+        return DuoAutos.LAUNCH_MAPS_1D ? aim.withMaps1D() : aim.withGrid();
+    }
+
+    /** The launch data for a cell and a spot: the two 1-D maps while DuoAutos.LAUNCH_MAPS_1D, else the 2-D grid. */
+    static LaunchGridMap.Result launchData(HiveTarget cell, double x, double y, boolean blue) {
+        return DuoAutos.LAUNCH_MAPS_1D ? LaunchMaps1D.lookup(cell, x, y, blue) : LaunchGridMap.lookup(cell, x, y);
+    }
+
     /** Aim with the 2-D launch grid (the bearing plus the grid's residual at the pose the robot is really at; AimAtCell.withGrid) and launch: the Daryl auto from 2026-11-20, as the Solo auto's audience-cell salvos. */
     Action launchOnGrid(MecanumDrive drive, Mechanisms mechanisms, HiveTarget cell, boolean blue, String label, double trimDeg) {
         return new SequentialAction(
                 note("Aim (grid) and launch: " + label),
-                timed("aim: " + label, new AimAtCell(drive, cell, blue, trimDeg, 0.0).withGrid()),
+                timed("aim: " + label, withLaunchData(new AimAtCell(drive, cell, blue, trimDeg, 0.0))),
                 timed("launch (wait + salvo): " + label, mechanisms.launch()));
     }
 
@@ -281,7 +293,7 @@ final class DuoKit {
      */
     Action aimWaitLaunch(MecanumDrive drive, Mechanisms mechanisms, HiveTarget cell, boolean blue, String label, double trimDeg, String waitLabel, double notBeforeSec, boolean grid) {
         AimAtCell aim = new AimAtCell(drive, cell, blue, trimDeg, 0.0);
-        if (grid) aim.withGrid();
+        if (grid) withLaunchData(aim);
         return new SequentialAction(
                 note("Aim" + (grid ? " (grid)" : "") + " now, launch not before " + notBeforeSec + " s: " + label),
                 timed("aim: " + label, aim),

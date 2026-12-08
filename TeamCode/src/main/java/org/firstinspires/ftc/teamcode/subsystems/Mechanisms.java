@@ -128,6 +128,12 @@ public class Mechanisms {
     public static boolean FEED_WHEEL_STOPS_WHEN_FULL = true;
     public static double FEED_WHEEL_FULL_RELEASE_SEC = 1.0;
     /**
+     * (2026-12-08, user; built, NOT run) Once the track is full the wheel stays gentle until the load actually leaves: a salvo (or a mixed salvo) runs, a reject, the operator's outtake or a load keeper's clear,
+     * or the track reads empty for FEED_WHEEL_FULL_RELEASE_SEC. Why: in the 01:34 TeleOp of 2026-12-08 the arm's ready move on a full track (to about 84 deg) made CS1 read empty, "full" ended, and one second later
+     * the wheel ran at full power again and squeezed the stack (8 times in 150 s). False: released after FEED_WHEEL_FULL_RELEASE_SEC of not full, as before.
+     */
+    public static boolean FEED_WHEEL_FULL_UNTIL_LAUNCH = true;
+    /**
      * THE FIFTH ELEMENT (2026-12-07, user; built, NOT run): with the track full, an element that blocks the beam break is a fifth one the robot would carry or jam with. The intake runs OUT until the beam has been clear
      * BEAM_FIFTH_CLEAR_SEC (at least BEAM_FIFTH_MIN_OUT_SEC, at most BEAM_FIFTH_MAX_OUT_SEC), and the feed wheel STANDS STILL the whole time (it would pull the load out with it). Only in the TeleOp (the load keeper's opmode), with the
      * track full for BEAM_FIFTH_SETTLE_SEC already (so the fourth element passing the beam as the track fills is not taken for a fifth), no salvo, launch, reject or clear running, and not while the operator holds the
@@ -455,6 +461,8 @@ public class Mechanisms {
     private FlyJam flyJam = FlyJam.NONE;
     private double feedWheelFullSeenT = -1e9;
     private boolean feedWheelHeldLogged = false;
+    private boolean feedWheelFullLatched = false;   // FEED_WHEEL_FULL_UNTIL_LAUNCH: full was seen and the load has not left yet
+    private double feedWheelEmptySinceT = -1e9;
     private boolean fifthOut = false;
     private double fifthOutStartT, fifthClearSinceT = -1.0, fifthEligibleSinceT = -1.0, fifthEndT = -1e9, fifthBlockedSinceT = -1.0;
     private int fifthSeenCount = 0, fifthEvents = 0;
@@ -1072,11 +1080,28 @@ public class Mechanisms {
         if (!FEED_WHEEL_STOPS_WHEN_FULL) return false;
         double now = RunLog.seconds();
         boolean full = isFullNow() || (keeper != null && keeperAllowed && keeper.isWidthFull());
+        boolean leaving = salvoActive || mixedActive || rejectActive || manualOuttake || (keeper != null && keeperAllowed && keeper.isClearing());
         if (full) feedWheelFullSeenT = now;
-        boolean held = feedWheelFullSeenT > -1e8 && now - feedWheelFullSeenT < FEED_WHEEL_FULL_RELEASE_SEC;
+        boolean held;
+        String why = "";
+        if (FEED_WHEEL_FULL_UNTIL_LAUNCH) {
+            if (getHeldCount() != 0) feedWheelEmptySinceT = now;   // -1 (no valid counter) counts as not empty
+            if (full && !leaving) feedWheelFullLatched = true;
+            if (feedWheelFullLatched && leaving) {
+                feedWheelFullLatched = false;
+                why = salvoActive || mixedActive ? "a salvo runs" : rejectActive ? "a reject runs" : manualOuttake ? "the operator's outtake" : "a load keeper's clear";
+            } else if (feedWheelFullLatched && !full && now - feedWheelEmptySinceT >= FEED_WHEEL_FULL_RELEASE_SEC) {
+                feedWheelFullLatched = false;
+                why = String.format(Locale.US, "the track has read empty for %.1f s", FEED_WHEEL_FULL_RELEASE_SEC);
+            }
+            held = feedWheelFullLatched;
+        } else {
+            held = feedWheelFullSeenT > -1e8 && now - feedWheelFullSeenT < FEED_WHEEL_FULL_RELEASE_SEC;
+            why = String.format(Locale.US, "the track has not been full for %.1f s", FEED_WHEEL_FULL_RELEASE_SEC);
+        }
         if (held != feedWheelHeldLogged) {
             feedWheelHeldLogged = held;
-            RunLog.event(held ? (FeedWheel.FULL_POWER > 0.0 ? String.format(Locale.US, "FEED WHEEL gentle at %.2f: the track is full (", FeedWheel.FULL_POWER) : "FEED WHEEL stands still: the track is full (") + heldText() + ")" : String.format(Locale.US, "FEED WHEEL runs again: the track has not been full for %.1f s (%s)", FEED_WHEEL_FULL_RELEASE_SEC, heldText()));
+            RunLog.event(held ? (FeedWheel.FULL_POWER > 0.0 ? String.format(Locale.US, "FEED WHEEL gentle at %.2f: the track is full (", FeedWheel.FULL_POWER) : "FEED WHEEL stands still: the track is full (") + heldText() + ")" : String.format(Locale.US, "FEED WHEEL runs again: %s (%s)", why, heldText()));
         }
         return held;
     }

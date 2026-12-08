@@ -74,6 +74,7 @@ abstract class AutonDuoBase extends LinearOpMode {
         MecanumDrive drive = new MecanumDrive(hardwareMap, start);
         PinpointLocalizer loc = (PinpointLocalizer) drive.localizer;
         Mechanisms mechanisms = Mechanisms.fromHardware(hardwareMap, Pusher.Reference.ASSUME_AT_HOLD);
+        mechanisms.setLaunchMaps1D(DuoAutos.LAUNCH_MAPS_1D, getClass().getSimpleName() + ", DuoAutos.LAUNCH_MAPS_1D");   // the grid's answers (switched on at Start) come from the 1-D maps
         floorMapper = FloorMapper.tryCreate(hardwareMap, profile);   // starts the camera on its own thread; null without one
 
         while (!isStarted() && !isStopRequested()) {

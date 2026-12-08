@@ -5,6 +5,7 @@ import com.acmerobotics.dashboard.telemetry.TelemetryPacket;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
 import org.firstinspires.ftc.teamcode.drive.LaunchGridMap;
+import org.firstinspires.ftc.teamcode.drive.LaunchMaps1D;
 import org.firstinspires.ftc.teamcode.drive.MecanumDrive;
 import org.firstinspires.ftc.teamcode.drive.TargetLock;
 import org.firstinspires.ftc.teamcode.math.Pose2d;
@@ -43,6 +44,7 @@ public final class AimAtCell implements Action {
     private final HiveTarget cell;
     private final boolean blue;
     private final double trimDeg;
+    private boolean useMaps1D = false;   // withMaps1D: the residual from LaunchMaps1D instead of the grid's spots
     private boolean useGrid = false;   // aim at the bearing plus the 2-D launch grid's residual where the grid has one (withGrid), else the formula aim
     private int kicks = 0;   // loops in which the breakaway raised the turn command (for the AIM log line)
     /** NaN: the lock's own far-cell rule ({@link TargetLock#farCellExtraLeftIn}); a number: this extra sideways offset in inches instead. Every auto passes 0.0 (since 2026-11-17 the far-cell extra is not applied in any auto: each launch's trim holds its whole allowance; the trims the autos use are 0 on the grid aim). */
@@ -76,6 +78,13 @@ public final class AimAtCell implements Action {
         return this;
     }
 
+    /** (2026-12-08, user; built, NOT run) As withGrid, with the residual from the two 1-D launch maps ({@link LaunchMaps1D}) instead of the 2-D grid's spots. */
+    public AimAtCell withMaps1D() {
+        useGrid = true;
+        useMaps1D = true;
+        return this;
+    }
+
     @Override
     public boolean run(TelemetryPacket packet) {
         if (!started) {
@@ -90,7 +99,7 @@ public final class AimAtCell implements Action {
         Pose2d pose = drive.getPose();
         double gridResidual = Double.NaN;
         if (useGrid) {
-            LaunchGridMap.Result g = LaunchGridMap.lookup(cell, pose.position.x, pose.position.y);
+            LaunchGridMap.Result g = useMaps1D ? LaunchMaps1D.lookup(cell, pose.position.x, pose.position.y, blue) : LaunchGridMap.lookup(cell, pose.position.x, pose.position.y);
             if (g.hasValues()) gridResidual = g.residualDeg;
         }
         double turn = lock.turn(pose, measured == null ? 0.0 : measured.angVel, cell, Double.isNaN(extraLeftIn) ? TargetLock.farCellExtraLeftIn(cell, blue) : extraLeftIn, trimDeg, 0.0, dt, gridResidual);

@@ -11,6 +11,7 @@ import com.qualcomm.robotcore.util.ElapsedTime;
 import org.firstinspires.ftc.teamcode.drive.ChassisProfile;
 import org.firstinspires.ftc.teamcode.drive.FieldGeometry;
 import org.firstinspires.ftc.teamcode.drive.LaunchGridMap;
+import org.firstinspires.ftc.teamcode.drive.LaunchMaps1D;
 import org.firstinspires.ftc.teamcode.drive.MecanumDrive;
 import org.firstinspires.ftc.teamcode.drive.PinpointLocalizer;
 import org.firstinspires.ftc.teamcode.drive.PoseStorage;
@@ -163,6 +164,13 @@ public class AutonSolo extends LinearOpMode {
      * 1350 then (the start wall is only EXTRAPOLATED in the grid: the measured spots are 4 in off the wall, and the nearby ones run 1390 to 1410). The aim is still the formula's and the robot does not move. False: the map's speed.
      */
     public static boolean PRELOAD_GRID_SPEED = true;
+    /**
+     * (2026-12-08, user; built, NOT run) The launch data is the TWO 1-D LAUNCH MAPS ({@link LaunchMaps1D}, as the TeleOp since d8e99f4) instead of the 2-D grid's spots: the launch spots' headings, the aim step
+     * (AimAtCell.withMaps1D) and the flywheel speed (Mechanisms.setLaunchMaps1D, from the preload on, with PRELOAD_GRID_SPEED). At the launch spot (56, 36) for the audience cell the maps say 1392 ticks/s and a heading
+     * 2.7 deg clockwise of the grid's (the grid's audience data there is the mirror of 2026-12-07, never run; the maps' audience arc point at 35 deg, 38 in, scored on 2026-12-08); at the start pose for the preload
+     * (rear cell, 42 in) 1394 ticks/s instead of 1422. The trims stay 0. False: the 2-D grid as at the Novi Qualifier.
+     */
+    public static boolean LAUNCH_MAPS_1D = true;
     public static double GARDEN_AIM_TRIM_DEG = 0.0, FLOWER_AIM_TRIM_DEG = 0.0;   // 0 with the grid aim (the old -2.5 belonged to the formula aim at the old spot); a standing correction on top of the grid's residual, degrees, + = counterclockwise   // 2 deg clockwise from 2026-11-03, 1 more on 2026-11-04 (the launch was still a little left), 1.5 more on 2026-11-07 (the red run's rear-cell salvos landed left), and 1.5 more later that day, then 2 more (-8.0) together with the aim breakaway, which removes the stall that left the robot about 1 deg short of the trimmed aim (the blue runs still landed left; the aim step stops about 1 deg short of the trimmed aim, so the real shift is about 1 deg less than the trim)
     /**
      * After the jostle the robot first backs STRAIGHT out (heading held 0) to FLOWER_AT_X - FLOWER_BACKOFF_IN (x 46.3, ending within BACKOUT_TOL_IN) and only then does the turn move to the launch spot (false, the default).
@@ -517,11 +525,17 @@ public class AutonSolo extends LinearOpMode {
     /** grid: aim as the TeleOp's lock does with the 2-D launch grid (the bearing plus the grid's residual at this pose), else the formula aim. */
     private Action launch(MecanumDrive drive, Mechanisms mechanisms, HiveTarget cell, boolean blue, String label, double trimDeg, boolean grid) {
         AimAtCell aim = new AimAtCell(drive, cell, blue, trimDeg, 0.0);
-        if (grid) aim.withGrid();
+        if (grid && LAUNCH_MAPS_1D) aim.withMaps1D();
+        else if (grid) aim.withGrid();
         return new SequentialAction(
                 note("Aim and launch: " + label),
                 timed("aim: " + label, aim),   // 0.0: no far-cell extra in the autos (2026-11-17), the trim is the whole allowance
                 timed("launch (wait + salvo): " + label, mechanisms.launch()));
+    }
+
+    /** The launch data for a cell and a spot: the two 1-D maps while LAUNCH_MAPS_1D, else the 2-D grid. */
+    private static LaunchGridMap.Result launchData(HiveTarget cell, double x, double y, boolean blue) {
+        return LAUNCH_MAPS_1D ? LaunchMaps1D.lookup(cell, x, y, blue) : LaunchGridMap.lookup(cell, x, y);
     }
 
     /** Waits until the robot holds 4 elements, or maxSec passes. */
@@ -573,6 +587,7 @@ public class AutonSolo extends LinearOpMode {
         MecanumDrive drive = new MecanumDrive(hardwareMap, start);
         PinpointLocalizer loc = (PinpointLocalizer) drive.localizer;
         Mechanisms mechanisms = Mechanisms.fromHardware(hardwareMap, Pusher.Reference.ASSUME_AT_HOLD);
+        mechanisms.setLaunchMaps1D(LAUNCH_MAPS_1D, autoName() + ", LAUNCH_MAPS_1D");   // the grid's answers (switched on at Start) come from the 1-D maps
         floorMapper = FloorMapper.tryCreate(hardwareMap, profile);   // starts the camera on its own thread; null without one
 
         while (!isStarted() && !isStopRequested()) {
@@ -627,13 +642,13 @@ public class AutonSolo extends LinearOpMode {
         Pose2d launchXY = forAlliance(launchSpotBlueFrame, isBlue);
         // the launch spots' headings include the salvo's standing aim trim (2026-11-07), so the leg arrives pointed at the trimmed aim and the aim step only fine-tunes (the trim is the same clockwise degrees for either alliance)
         // the grid's aim at the launch spot: the bearing to the cell plus the spot's residual (the formula aim where the grid has no data)
-        LaunchGridMap.Result gridAtSpot = LaunchGridMap.lookup(secondCell, launchXY.position.x, launchXY.position.y);
+        LaunchGridMap.Result gridAtSpot = launchData(secondCell, launchXY.position.x, launchXY.position.y, isBlue);
         double launchHeading = gridAtSpot.hasValues()
                 ? Math.atan2(secondCell.y - launchXY.position.y, secondCell.x - launchXY.position.x) + Math.toRadians(gridAtSpot.residualDeg)
                 : TargetLock.aimHeadingRad(launchXY.position.x, launchXY.position.y, secondCell, 0.0);
         Pose2d launchSpot = new Pose2d(launchXY.position.x, launchXY.position.y, launchHeading + Math.toRadians(GARDEN_AIM_TRIM_DEG));
         Pose2d launchSpotFlower = new Pose2d(launchXY.position.x, launchXY.position.y, launchHeading + Math.toRadians(FLOWER_AIM_TRIM_DEG));
-        LaunchGridMap.Result gridBlue = LaunchGridMap.lookup(HiveTarget.BLUE_AUDIENCE, LAUNCH_X, LAUNCH_Y);
+        LaunchGridMap.Result gridBlue = launchData(HiveTarget.BLUE_AUDIENCE, LAUNCH_X, LAUNCH_Y, true);
         double blueLaunchHeadingDeg = (gridBlue.hasValues()
                 ? Math.toDegrees(Math.atan2(HiveTarget.BLUE_AUDIENCE.y - LAUNCH_Y, HiveTarget.BLUE_AUDIENCE.x - LAUNCH_X)) + gridBlue.residualDeg
                 : Math.toDegrees(TargetLock.aimHeadingRad(LAUNCH_X, LAUNCH_Y, HiveTarget.BLUE_AUDIENCE, 0.0))) + GARDEN_AIM_TRIM_DEG;
@@ -651,15 +666,15 @@ public class AutonSolo extends LinearOpMode {
         // the third salvo's spot (THIRD_LAUNCH_X / Y, the same spot as the garden and flower salvos since 2026-11-19; it was the grid's measured BLUE_AUDIENCE spot 2): the aim the bearing to the cell plus the spot's residual (the formula aim where the grid has no data)
         HiveTarget thirdCell = secondCell;   // the same cell as the garden and flower salvos (user, 2026-11-19)
         Pose2d thirdXY = forAlliance(pose(THIRD_LAUNCH_X, THIRD_LAUNCH_Y, 0.0), isBlue);
-        LaunchGridMap.Result gridThird = LaunchGridMap.lookup(thirdCell, thirdXY.position.x, thirdXY.position.y);
+        LaunchGridMap.Result gridThird = launchData(thirdCell, thirdXY.position.x, thirdXY.position.y, isBlue);
         double thirdHeading = gridThird.hasValues()
                 ? Math.atan2(thirdCell.y - thirdXY.position.y, thirdCell.x - thirdXY.position.x) + Math.toRadians(gridThird.residualDeg)
                 : TargetLock.aimHeadingRad(thirdXY.position.x, thirdXY.position.y, thirdCell, 0.0);
         Pose2d thirdSpot = new Pose2d(thirdXY.position.x, thirdXY.position.y, thirdHeading + Math.toRadians(THIRD_AIM_TRIM_DEG));
-        RunLog.event("AUTO third launch spot " + THIRD_LAUNCH_X + ", " + THIRD_LAUNCH_Y + " (blue frame) " + (THIRD_SALVO_ENABLED ? "ON" : "OFF (the park runs)") + " in the grid: " + gridThird.describe());
+        RunLog.event("AUTO third launch spot " + THIRD_LAUNCH_X + ", " + THIRD_LAUNCH_Y + " (blue frame) " + (THIRD_SALVO_ENABLED ? "ON" : "OFF (the park runs)") + " in the launch data (" + (LAUNCH_MAPS_1D ? "1-D maps" : "2-D grid") + "): " + gridThird.describe());
         Pose2d finalPark = forAlliance(pose(FINAL_PARK_X, FINAL_PARK_Y + FINAL_PARK_OVERSHOOT_IN, FINAL_PARK_HEADING_DEG), isBlue);
 
-        RunLog.event("AUTO launch spot " + LAUNCH_X + ", " + LAUNCH_Y + " (blue frame) in the grid: " + gridAtSpot.describe());
+        RunLog.event("AUTO launch spot " + LAUNCH_X + ", " + LAUNCH_Y + " (blue frame) in the launch data (" + (LAUNCH_MAPS_1D ? "1-D maps" : "2-D grid") + "): " + gridAtSpot.describe());
         RunLog.event(String.format(Locale.US, "SETUP profile %s, alliance %s, start pose (%.1f, %.1f, %.1f deg), cells %s then %s, launch spot (%.1f, %.1f, %.1f deg), %s",
                 profile.name, isBlue ? "BLUE" : "RED", drive.getPose().position.x, drive.getPose().position.y, drive.getPose().heading.toDegrees(),
                 firstCell, secondCell, launchSpot.position.x, launchSpot.position.y, launchSpot.heading.toDegrees(), mechanisms.describe()));

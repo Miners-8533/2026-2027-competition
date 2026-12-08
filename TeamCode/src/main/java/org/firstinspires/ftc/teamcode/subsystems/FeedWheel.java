@@ -3,6 +3,7 @@ package org.firstinspires.ftc.teamcode.subsystems;
 import com.acmerobotics.dashboard.config.Config;
 import com.qualcomm.robotcore.hardware.CRServo;
 import com.qualcomm.robotcore.hardware.HardwareMap;
+import com.qualcomm.robotcore.hardware.PwmControl;
 
 import org.firstinspires.ftc.teamcode.util.RunLog;
 
@@ -27,10 +28,18 @@ public final class FeedWheel {
     public static boolean FEED_WHEEL_PRESENT = true;
     /** The name of the continuous-rotation servo in the hub configuration. */
     public static String DEVICE_NAME = "feedWheel";
-    /** The power while the intake runs IN (0 to 1); the sign that moves elements toward the hold is set by {@link #REVERSED}. NOT TUNED: a first guess. */
-    public static double POWER = 0.5;
-    /** The power toward the hold while the track is FULL (Mechanisms.FEED_WHEEL_STOPS_WHEN_FULL): a gentle forward bias, not enough to push the first element up the feed ramp (2026-12-08, user; NOT tuned, not run). 0 = stand still as before. */
-    public static double FULL_POWER = 0.25;
+    /**
+     * THE PULSE RANGE, microseconds (2026-12-08, user; built, NOT run): the servo is a goBILDA 2000 Series Super Speed in continuous mode, whose speed is proportional to the pulse over 1000 to 2000 us
+     * (goBILDA's spec: full speed at +-500 us from 1500). The SDK's default for a continuous-rotation servo is 600 to 2400 us, where power 0.5 was already about 90 % of full speed and 0.56 and up all
+     * full speed. With this range a power IS the fraction of full speed (no speed feedback: load and battery still change it).
+     */
+    public static double PWM_MIN_US = 1000.0, PWM_MAX_US = 2000.0;
+    /** The power while the intake runs IN (0 to 1, the fraction of full speed with the pulse range above); the sign that moves elements toward the hold is set by {@link #REVERSED}. 0.9 since 2026-12-08: the same
+     * speed as the 0.5 that ran up to then on the SDK's default range (1950 us either way). */
+    public static double POWER = 0.9;
+    /** The power toward the hold while the track is FULL (Mechanisms.FEED_WHEEL_STOPS_WHEN_FULL): a gentle forward bias, not enough to push the first element up the feed ramp. 0.10 (10 % of full speed,
+     * 2026-12-08, user; not run): the 0.25 of the 01:34 TeleOp was about 45 % of full speed on the old range and still too hard. 0 = stand still. */
+    public static double FULL_POWER = 0.10;
     /** The fraction of {@link #POWER} used while the intake runs OUT (the intake itself runs OUT at half power). */
     public static double OUT_FRACTION = 0.5;
     /** True (since 2026-12-05, user): the wheel runs toward the hold even while the intake is stopped, and backwards only while the intake runs OUT. False: it runs only while the intake runs IN. A locked pusher stops it only when STOP_WHEN_PUSHER_LOCKED is true. */
@@ -47,6 +56,17 @@ public final class FeedWheel {
 
     private FeedWheel(CRServo servo) {
         this.servo = servo;
+        applyPulseRange(servo);
+    }
+
+    /** Sets {@link #PWM_MIN_US} to {@link #PWM_MAX_US} on the servo (any opmode that drives the wheel by its own CRServo calls this too, so a power means the same everywhere). */
+    public static void applyPulseRange(CRServo s) {
+        if (s instanceof PwmControl) {
+            ((PwmControl) s).setPwmRange(new PwmControl.PwmRange(PWM_MIN_US, PWM_MAX_US));
+            RunLog.event(String.format(Locale.US, "FEED WHEEL pulse range %.0f to %.0f us (power = the fraction of full speed); power %.2f, full-track %.2f, out %.2f of it", PWM_MIN_US, PWM_MAX_US, POWER, FULL_POWER, OUT_FRACTION));
+        } else {
+            RunLog.event("FEED WHEEL pulse range NOT set (the servo has no PWM control): the SDK's 600 to 2400 us, where powers run about 1.8 times faster");
+        }
     }
 
     /** The wheel on the configuration's {@link #DEVICE_NAME}, or null when the switch is off or there is no such servo. */

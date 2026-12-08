@@ -154,7 +154,7 @@ public class AutonBlasersGambit extends AutonDuoBase {
     /** The blue-frame launch spot for this alliance with the 2-D grid's aim at the cell (the bearing plus the grid's residual there; the formula aim where the grid has no values) plus the trim. */
     private static Pose2d gridSpot(double blueX, double blueY, HiveTarget cell, double trimDeg, boolean blue) {
         Pose2d xy = DuoKit.forAlliance(DuoKit.pose(blueX, blueY, 0.0), blue);
-        LaunchGridMap.Result grid = LaunchGridMap.lookup(cell, xy.position.x, xy.position.y);
+        LaunchGridMap.Result grid = DuoKit.launchData(cell, xy.position.x, xy.position.y, blue);
         double aim = grid.hasValues()
                 ? Math.atan2(cell.y - xy.position.y, cell.x - xy.position.x) + Math.toRadians(grid.residualDeg)
                 : TargetLock.aimHeadingRad(xy.position.x, xy.position.y, cell, 0.0);

@@ -554,6 +554,7 @@ public class PitCheck extends LinearOpMode {
             }
             return;
         }
+        FeedWheel.applyPulseRange(wheel);   // the same pulse range as the robot's code, so the power means the same speed
         if (!askRun("Feed wheel", String.format(Locale.US, "Runs the feed wheel IN for %.1f s, then OUT for %.1f s, at %.2f power (FeedWheel.POWER; OUT is %.0f%% of it). Keep clear of the wheel and the track.",
                 FEED_WHEEL_PULSE_SEC, FEED_WHEEL_PULSE_SEC, FeedWheel.POWER, 100 * FeedWheel.OUT_FRACTION))) return;
         double sign = FeedWheel.REVERSED ? -1.0 : 1.0;

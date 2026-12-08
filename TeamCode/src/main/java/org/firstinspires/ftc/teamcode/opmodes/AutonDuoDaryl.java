@@ -68,7 +68,7 @@ public class AutonDuoDaryl extends AutonDuoBase {
         // the audience launch spot: the heading is the aim at the audience cell, from the grid below (the solo auto's spot; the far-cell extra is not used in the autos)
         // 2026-11-20 (user): the Solo auto's launch spot, blue (56, 36) / red (-56, -36), one spot for both audience-cell salvos, with the 2-D grid's aim (the bearing plus the grid's residual there) and speed
         Pose2d audXY = DuoKit.forAlliance(DuoKit.pose(DuoAutos.D_LAUNCH_X, DuoAutos.D_LAUNCH_Y, 0.0), blue);
-        LaunchGridMap.Result audGrid = LaunchGridMap.lookup(audCell, audXY.position.x, audXY.position.y);
+        LaunchGridMap.Result audGrid = DuoKit.launchData(audCell, audXY.position.x, audXY.position.y, blue);
         double audAim = audGrid.hasValues()
                 ? Math.atan2(audCell.y - audXY.position.y, audCell.x - audXY.position.x) + Math.toRadians(audGrid.residualDeg)
                 : TargetLock.aimHeadingRad(audXY.position.x, audXY.position.y, audCell, 0.0);
@@ -91,7 +91,7 @@ public class AutonDuoDaryl extends AutonDuoBase {
 
         // the rear launch spot (2026-11-21, user: the Blue Wall flower's pollen go into the ORIGINAL cell): the deleted Triple Tip auto's spot, blue (-55.6, 26.2) / red (55.6, -26.2), with the 2-D grid's aim and speed
         Pose2d rearXY = DuoKit.forAlliance(DuoKit.pose(DuoAutos.D_REAR_LAUNCH_X, DuoAutos.D_REAR_LAUNCH_Y, 0.0), blue);
-        LaunchGridMap.Result rearGrid = LaunchGridMap.lookup(rearCell, rearXY.position.x, rearXY.position.y);
+        LaunchGridMap.Result rearGrid = DuoKit.launchData(rearCell, rearXY.position.x, rearXY.position.y, blue);
         double rearAim = rearGrid.hasValues()
                 ? Math.atan2(rearCell.y - rearXY.position.y, rearCell.x - rearXY.position.x) + Math.toRadians(rearGrid.residualDeg)
                 : TargetLock.aimHeadingRad(rearXY.position.x, rearXY.position.y, rearCell, 0.0);

@@ -66,6 +66,11 @@ public final class DuoAutos {
      * (50, 26.3), a NO SHOT zone). The speed and the aim come from the grid at the pose the robot is really at (AimAtCell.withGrid, Mechanisms.setLaunchGrid), so D_GRID_TRIM_DEG is 0.
      */
     public static double D_LAUNCH_X = 56.0, D_LAUNCH_Y = 36.0, D_GRID_TRIM_DEG = 0.0;
+    /**
+     * (2026-12-08, user: all autos switch; built, NOT run) The duo autos (Daryl, Blaser's Gambit) take the launch spots' headings, the aim step and the flywheel speed from the TWO 1-D LAUNCH MAPS
+     * (LaunchMaps1D, as the TeleOp and the Solo auto) instead of the 2-D grid's spots. False: the 2-D grid as at the Novi Qualifier.
+     */
+    public static boolean LAUNCH_MAPS_1D = true;
     /** The DARYL auto's park from 2026-11-20 (user, as the Solo auto's): blue (22, 55.1), 4 in nearer the field center in x and 2 in farther from it in y than the hive-side park (26, 53.1) the deleted duo autos kept; red the same turned 180 deg. */
     public static double D_PARK_X = 22.0, D_PARK_Y = 55.1;
     /**
