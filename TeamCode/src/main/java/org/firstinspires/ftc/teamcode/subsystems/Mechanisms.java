@@ -573,6 +573,7 @@ public class Mechanisms {
         this.counter = counter;
         this.pusherCheck = pusher != null && counter != null ? new PusherCheck(pusher, counter) : null;
         this.mixed = pusher != null && flywheel != null && flywheelPosition != null ? new MixedSalvo(pusher, flywheel, flywheelPosition) : null;
+        if (this.mixed != null) this.mixed.setCounter(counter);
         this.sweepElements = flywheel != null ? new ElementTracker(flywheel) : null;
     }
 

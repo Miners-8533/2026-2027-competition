@@ -203,6 +203,7 @@ public class ElementCounter {
     private final boolean[] candidate = new boolean[N];
     private final long[] candidateSinceNs = new long[N];
     private final Slot[] slot = new Slot[N];
+    private final Slot[] rawSlot = new Slot[N];   // the kind at the last read, without the presence debounce (readSlot)
     private final long[] readAtNs = new long[N];
     private final int[] readCount = new int[N];
     private final double[] lastAlpha = new double[N];
@@ -232,6 +233,7 @@ public class ElementCounter {
             if (color[i] instanceof ColorSensor) ((ColorSensor) color[i]).enableLed(true);
         }
         Arrays.fill(slot, Slot.EMPTY);
+        Arrays.fill(rawSlot, Slot.EMPTY);
     }
 
     /** The counter if all four sensors CS1 to CS4 are configured, else null (a robot without them still runs). */
@@ -328,15 +330,30 @@ public class ElementCounter {
             candidateSinceNs[i] = now;
         }
         if (candidate[i] != present[i] && (now - candidateSinceNs[i]) / 1e6 >= DEBOUNCE_MS) present[i] = candidate[i];
-        slot[i] = present[i] ? classify(i, shareR, shareG, shareB, d) : Slot.EMPTY;
+        slot[i] = present[i] ? kindOf(i, shareR, shareG, shareB, d) : Slot.EMPTY;
+        rawSlot[i] = raw ? kindOf(i, shareR, shareG, shareB, d) : Slot.EMPTY;
+    }
+
+    /** The kind of what sensor i sees at this read (the colour shares and the distance), with the OTHER corrections; used for both the debounced slot and the raw one. */
+    private Slot kindOf(int i, double shareR, double shareG, double shareB, double d) {
+        Slot k = classify(i, shareR, shareG, shareB, d);
         double otherMin = i == 0 ? CS1_OTHER_MIN_SHIFT : OTHER_MIN_SHIFT;
-        if (slot[i] == Slot.OTHER && otherMin > 0.0) {
+        if (k == Slot.OTHER && otherMin > 0.0) {
             double shift = Math.sqrt(Math.pow(shareR - BASE_SHARES[i][0], 2) + Math.pow(shareG - BASE_SHARES[i][1], 2) + Math.pow(shareB - BASE_SHARES[i][2], 2));
-            if (shift < otherMin) slot[i] = Slot.EMPTY;   // the empty track's colour (at CS1 also the wheel), held present by brightness or distance: not an element
+            if (shift < otherMin) k = Slot.EMPTY;   // the empty track's colour (at CS1 also the wheel), held present by brightness or distance: not an element
         }
-        if (slot[i] == Slot.OTHER && POLLEN_RELAXED_CS1_TO_CS3 && i != ARM_SENSOR && shareG >= POLLEN_RELAXED_GREEN_OVER_BLUE * shareB && shareR <= POLLEN_MAX_RED) {
-            slot[i] = Slot.POLLEN;   // a pollen just under the usual green/blue limit (squeezed beside a nectar)
+        if (k == Slot.OTHER && POLLEN_RELAXED_CS1_TO_CS3 && i != ARM_SENSOR && shareG >= POLLEN_RELAXED_GREEN_OVER_BLUE * shareB && shareR <= POLLEN_MAX_RED) {
+            k = Slot.POLLEN;   // a pollen just under the usual green/blue limit (squeezed beside a nectar)
         }
+        return k;
+    }
+
+    /**
+     * What sensor i saw at its LAST read, without the presence debounce (DEBOUNCE_MS 150) that {@link #slot} has (2026-12-07, for the mixed salvo's CS4 gate: the debounce would keep a nectar that has just left on
+     * the screen for 150 ms). EMPTY when the read looked empty. Together with {@link #readCount} it tells a new read from an old one.
+     */
+    public Slot readSlot(int i) {
+        return rawSlot[i];
     }
 
     /**

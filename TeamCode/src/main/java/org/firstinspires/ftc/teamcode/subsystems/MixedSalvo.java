@@ -59,6 +59,17 @@ public class MixedSalvo {
     public static boolean EARLY_FLIP = true;
     public static double EARLY_FLIP_DEG = 4.0;
     /**
+     * THE CS4 GATE (2026-12-07, user; built, NOT run): at a type change the early flip (and the next group) used to wait only for the arm's ANGLE, the predicted last exit + MARGIN_DEG. In the TeleOp of 2026-12-07 23:15 the elements left
+     * later than the model says (CS4 still read the nectar at arm 158 to 174 deg, exit predicted 131, in the NPPN; up to 289 deg, exit predicted 273, in the PPNP), the servo and the speed flipped under it, and the nectar entered the wheel at
+     * the pollen position and stalled it: both jams of that run. Now the flip waits until CS4's last reads (ElementCounter.readSlot, without the 150 ms presence debounce) show something other than the group's type, CS4_GONE_READS fresh
+     * reads in a row (EMPTY or the other type; OTHER, an element's edge, counts as still there). If the arm has come to the stop and CS4 still shows the element, the arm creeps on at CS4_CREEP_SPEED_DEG_S for at most
+     * CS4_CREEP_MAX_DEG past the stop (the next element exits 40 deg or more after this one) and stops where CS4 shows it gone; after the creep the salvo goes on as before, and the log says so. Without a counter, or with CS4_GATE
+     * false, nothing changes. The gate applies at every type change; the last group has none.
+     */
+    public static boolean CS4_GATE = true;
+    public static int CS4_GONE_READS = 1;
+    public static double CS4_CREEP_MAX_DEG = 28.0, CS4_CREEP_SPEED_DEG_S = 100.0;
+    /**
      * The LAUNCH-READY angle depends on the load (2026-12-05, user): the arm parks this far short of the FIRST element's predicted exit. The old constant (Pusher.LAUNCH_READY_DEG 141) came from pollen salvos only; for a load with nectar the first element
      * leaves much earlier (NNNN about 75 deg, PNPN 121, PPPP 176; a single element 320 to 338), so 141 would park the arm at or past it. 30 = the worst early exit measured (12 deg, the 2026-12-05 study) + the overshoot of a forward seek (up to 12) + 6.
      * 70 since 2026-12-07 (user, after the TeleOp of 22:16): at 30 the arm parked ON the point where it first touches the rear element. In that TeleOp the stack read one element less in every ready move with a full track (all five of the four-element loads, and one three-element NNP), at an arm angle 30 to 51 deg before the first exit
@@ -141,6 +152,10 @@ public class MixedSalvo {
     private final ElapsedTime waitClock = new ElapsedTime(), settledClock = new ElapsedTime(), runClock = new ElapsedTime(), moveClock = new ElapsedTime(), lowClock = new ElapsedTime();
     private double moveFromDeg = 0.0, flyBefore = 0.0, flyLowest = 0.0, seconds = Double.NaN;
     private boolean wasLow = false, earlyFlipped = false;
+    private ElementCounter counter = null;
+    private int cs4ReadSeq = -1, cs4GoneReads = 0, creepState = 0;   // creepState: 0 none, 1 creeping, 2 done
+    private double creepFromDeg = 0.0;
+    private ElementCounter.Slot cs4Last = ElementCounter.Slot.EMPTY;
     private String result = "-";
     private final ElementTracker elements;
 
@@ -149,6 +164,18 @@ public class MixedSalvo {
         this.fly = fly;
         this.position = position;
         this.elements = new ElementTracker(fly);
+    }
+
+    /** The track sensors, for the CS4 gate (CS4_GATE); null = no gate. */
+    public void setCounter(ElementCounter counter) {
+        this.counter = counter;
+    }
+
+    /** True when what CS4 saw is an element of this type (OTHER is an element's edge: still there). */
+    private static boolean sameKind(ElementCounter.Slot s, FlywheelPosition.Element type) {
+        if (s == ElementCounter.Slot.OTHER) return true;
+        if (type == FlywheelPosition.Element.NECTAR) return ElementCounter.isNectar(s);
+        return s == ElementCounter.Slot.POLLEN;
     }
 
     /** The angle, degrees past the HOLD, at which the element k (0 = first out) of the load is predicted to leave. */
@@ -239,6 +266,9 @@ public class MixedSalvo {
     private void beginWait() {
         position.set(groups.get(group).type);   // already there after an early flip (no new command)
         earlyFlipped = false;
+        cs4ReadSeq = -1;
+        cs4GoneReads = 0;
+        creepState = 0;
         settledSeen = false;
         waitClock.reset();
         state = State.WAIT;
@@ -318,7 +348,31 @@ public class MixedSalvo {
             seconds = runClock.seconds();
             RunLog.event(String.format(Locale.US, "MIXED SALVO: the arm passed the last element's stop (%.0f deg) %.2f s after the first move", predictedExitDeg(order, gr.last) + MARGIN_DEG, seconds));
         }
-        if (EARLY_FLIP && !lastGroup && !earlyFlipped && turned() >= gr.stopDeg - EARLY_FLIP_DEG) {
+        // the CS4 gate: has the last element of this group left CS4?
+        boolean gated = CS4_GATE && counter != null && !lastGroup && counter.isValid() && !fly.isOpenLoop() && !fly.isEncoderLost();
+        boolean armed = turned() >= gr.stopDeg - EARLY_FLIP_DEG;
+        boolean gone = true;
+        if (gated) {
+            int rc = counter.readCount(ElementCounter.ARM_SENSOR);
+            if (!armed) {
+                cs4ReadSeq = rc;
+                cs4GoneReads = 0;
+                gone = false;
+            } else {
+                if (rc != cs4ReadSeq) {
+                    cs4ReadSeq = rc;
+                    cs4Last = counter.readSlot(ElementCounter.ARM_SENSOR);
+                    cs4GoneReads = sameKind(cs4Last, gr.type) ? 0 : cs4GoneReads + 1;
+                }
+                gone = cs4GoneReads >= CS4_GONE_READS;
+            }
+        }
+        if (gated && creepState == 1 && gone) {
+            pusher.cancelMove();
+            creepState = 2;
+            RunLog.event(String.format(Locale.US, "MIXED SALVO CS4 gate: CS4 reads %s, the %s of group %d has left: the arm stops at %.1f deg after creeping %.1f deg past the stop (%.0f)", cs4Last, gr.type, group + 1, turned(), turned() - gr.stopDeg, gr.stopDeg));
+        }
+        if (EARLY_FLIP && !lastGroup && !earlyFlipped && armed && gone) {
             earlyFlipped = true;
             FlywheelPosition.Element next = groups.get(group + 1).type;
             position.set(next);
@@ -339,6 +393,18 @@ public class MixedSalvo {
             return;
         }
         if (pusher.isPositionMoveActive()) return;
+        if (gated && !gone && creepState == 0 && CS4_CREEP_MAX_DEG > 0.0 && !pusher.isStalled()) {
+            creepState = 1;
+            creepFromDeg = turned();
+            RunLog.event(String.format(Locale.US, "MIXED SALVO CS4 gate: the arm is at %.1f deg (stop %.0f) and CS4 still reads %s: the %s of group %d has not left; the arm creeps on at %.0f deg/s, to %.0f at most", turned(), gr.stopDeg, cs4Last, gr.type, group + 1,
+                    CS4_CREEP_SPEED_DEG_S, gr.stopDeg + CS4_CREEP_MAX_DEG));
+            pusher.startPositionMove(ticksAt(gr.stopDeg + CS4_CREEP_MAX_DEG), CS4_CREEP_SPEED_DEG_S, MOVE_ACCEL_DEG_S2, MOVE_MAX_POWER, TAIL_TOL_DEG, TAIL_DONE_SPEED_DEG_S);
+            return;
+        }
+        if (gated && creepState == 1) {   // the creep reached its end without CS4 showing the element gone
+            creepState = 2;
+            RunLog.event(String.format(Locale.US, "MIXED SALVO CS4 gate: the creep ended at %.1f deg (%.1f past the stop) and CS4 still reads %s: the salvo goes on", turned(), turned() - gr.stopDeg, cs4Last));
+        }
         RunLog.event(String.format(Locale.US, "MIXED SALVO group %d (%s) moved %.1f to %.1f deg in %.2f s (%s) | flywheel before %.0f, lowest %.0f (DIP %.0f), now %.0f of %.0f",
                 group + 1, gr.type, moveFromDeg, turned(), moveClock.seconds(), pusher.getLastResult(), flyBefore, flyLowest, flyBefore - flyLowest, vel, target));
         double lastExit = predictedExitDeg(order, gr.last);

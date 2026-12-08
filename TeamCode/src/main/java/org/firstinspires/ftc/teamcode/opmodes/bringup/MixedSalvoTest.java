@@ -345,6 +345,7 @@ public class MixedSalvoTest extends LinearOpMode {
         }
         if (isStopRequested() || fly == null || !servoOk || !pusher.isCalibrated()) return;
         MixedSalvo salvo = new MixedSalvo(pusher, fly, position);
+        salvo.setCounter(counter);
         Flywheel.CURRENT_REFRESH_MS = SIGNAL_REFRESH_MS;
         Pusher.CURRENT_DISPLAY_REFRESH_MS = SIGNAL_REFRESH_MS;
         RunLog.started();
