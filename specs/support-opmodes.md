@@ -8,6 +8,7 @@ Opmodes that are not run in matches: checks, tuners, studies and build aids. Eac
 |---|---|---|---|
 | Pit Check (robot on blocks) | Bring-up | yes | pitcheck |
 | Launch Grid Tuner | Bring-up | yes (again from 2026-12-04, for the retune after the launch angle changed) | bringup |
+| Launch 1D Map Tuner | Bring-up | yes (2026-12-08; built, not run) | bringup |
 | Intake Count Study (the CS Pass Study, renamed 2026-12-03) | Bring-up | hidden (2026-12-07) | bringup |
 | Flywheel Position Test (restored 2026-12-04) | Bring-up | hidden (2026-12-07) | bringup |
 | Launch Trim (2026-12-05) | Bring-up | hidden (2026-12-07, its job is done) | bringup |
@@ -126,6 +127,15 @@ The PC tool reads these and gives the report ([tools.md](tools.md) section 7).
 **Status:** built 2026-12-03; ran on the robot six times on 2026-12-06, 01:11 to 01:59.
 
 ## 2. Launch tuning
+
+### 2.2a Launch 1D Map Tuner (`LaunchMapTuner1D`, 2026-12-08, the user; built, NOT run)
+
+Its own opmode, built from the Launch Grid Tuner, for two ONE-dimensional maps instead of the two-dimensional grid, until the approach has been checked on the robot. Why: the 20 measured pollen spots of the rear cell at the present angle say the speed follows the distance to the hive target alone (a quadratic fit leaves about 16 ticks/s rms, 1.2 %) and the aim residual follows the angle around the target alone (a smooth function of it leaves 1.5 deg rms of 4.5; a distance term changes nothing). The no-shot zones are dropped (the drive team decides).
+- **Angle map (the ARC):** rear cell, pollen only, 11 points on a semicircle of radius 38 in around the hive target (-21.5, 12.75), every 15 deg over +-75 deg of the open side: 180, 165, 150, 135, 120, 105, then -105, -120, -135, -150, -165. 38 and not 40: at 40 the three points at the rear wall put the robot's back corner through the wall margin. One speed trim for the whole arc (it stays for the points after it); each point trims its angle. The result is the aim residual (degrees from the geometric aim, which holds the launcher offset) against the angle.
+- **Speed map:** rear cell, pollen AND nectar at every point: the AXIS (straight out from the hive center, y = 12.75) at 38, 32, 26, 20 in (the wall ends it at 38), then the -120 deg line at 38, 44, 50, 56, 62, 68 in. The two lines both measure 38 in, so they must agree. Each point has its own pollen trim and nectar delta (the delta starts at `Mechanisms.NECTAR_SPEED_DELTA`, 100, so the result says whether that holds at each distance); the aim starts from the arc's result at the same angle.
+- **Audience spot checks:** 4 arc points (60, 35, -20, -55 deg around the audience target (21.5, 12.75); the audience flower stand blocks 0 to 25 deg at this radius) with their own one speed trim, and 4 speed points (the axis at 20 and 32 in, the -60 deg line at 50 and 62 in), pollen and nectar. The field is symmetric by a 180 deg turn, not by a mirror, and the launcher is 2.5 in off center, so these points test the claim that one set of maps serves both cells.
+- Every point is driven to by itself and aimed from, as in the Launch Grid Tuner (the same planner, aim and far-cell extra); the aim and speed start from the existing table (`LaunchGridMap`), and the trim left is the result. Keys as in the Launch Grid Tuner, with B = skip a point, A on a speed point with no nectar salvo asks once more, and a marked point (left bumper held + A) is a speed point of the cell on the robot's side. The right trigger's value is on the screen and in the log (the 23:53 run of 2026-12-07 never registered it).
+- Log: `PLAN`, `DRIVE`, `ARRIVED`, `FIRE`, `TRIM`, one `ARC POINT` or `SPEED POINT` line per point, and at the end `ARC TABLE` and `SPEED TABLE` lines per cell. Switches `RUN_ARC`, `RUN_SPEED`, `RUN_AUDIENCE` and the point lists are in the code (Dashboard to override).
 
 ### 2.2 Launch Grid Tuner
 
