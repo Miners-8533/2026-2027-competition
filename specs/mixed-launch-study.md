@@ -12,7 +12,7 @@ The question: can a mixed load of pollen and nectar, in any order, be launched a
 
 | Item | Value | Source |
 |---|---|---|
-| Flywheel position servo | `fly_pos`: pollen 0.45, nectar 0.30; 0.10 s to pollen, 0.25 s to nectar | 2026-11-15, [flywheel.md](flywheel.md) |
+| Flywheel position servo | `fly_pos`: pollen 0.45, nectar 0.30; 0.30 s to pollen, 0.40 s to nectar as timed in code since 2026-12-07 (0.10 / 0.25 before; the video shows the move takes about 0.22 to 0.27 / 0.30 to 0.35 s) | 2026-11-15, [flywheel.md](flywheel.md) |
 | Element widths on the arm | pollen 57.5 +/- 1.1 deg, nectar 85.1 +/- 1.9 deg; the element resting on the arm about 10.6 deg shorter | `tools/logs/arc_length_fit.py`, 31 exits, 2026-11-16 |
 | Exit angle past the load's HOLD | an element on the arm leaves at C[type] less the widths behind it: C pollen 358.1, nectar 340.2 deg (model B, 15 deg steps); the 5 deg steps left about 21 deg LATER | same |
 | Which gap jams | a nectar at the pollen position jams; a pollen at the nectar position goes out but misses | 2026-11-16 logs |

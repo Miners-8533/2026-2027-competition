@@ -95,14 +95,14 @@ with base power 0.40 for base speed 1350 ticks/s and top speed 2200 ticks/s. The
   - the autos and the tuning opmodes, when their mechanisms are built at INIT;
   - the competition TeleOp, at Start (nothing may move in its INIT, rule G403);
   - as a safety net, the first mechanisms update if nothing has.
-- With no feedback, "in place" is a timer from the last command: 0.10 s for a move to POLLEN, 0.25 s for a move to NECTAR, and the longer one for the first command. A launch waits for it.
+- With no feedback, "in place" is a timer from the last command: 0.30 s for a move to POLLEN, 0.40 s for a move to NECTAR (2026-12-07, from the video of the Ramp and Flywheel Timing: the visible moves take about 0.22 to 0.27 s and 0.30 to 0.35 s; they were 0.10 and 0.25 s; built, not run), and the longer one for the first command. A launch waits for it.
 - If the servo is not configured, the robot runs without it.
 
 | Name | Value |
 |---|---|
 | POLLEN position | 0.45 |
 | NECTAR position | 0.30 |
-| Travel to POLLEN / to NECTAR | 0.10 / 0.25 s |
+| Travel to POLLEN / to NECTAR | 0.30 / 0.40 s (was 0.10 / 0.25 until 2026-12-07) |
 
 **Status:** added after Hartland; the hold has run on the robot since 2026-11-17, the Novi Qualifier included, and the switching between POLLEN and NECTAR since 2026-12-05 (nectar mode, above).
 

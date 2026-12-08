@@ -37,7 +37,7 @@ Hardware: [robot_design/mechanisms.md](../robot_design/mechanisms.md).
 
 **Rules.**
 
-- With no feedback, **settled** means the travel time (0.8 s) has passed since the last command.
+- With no feedback, **settled** means the travel time (0.9 s since 2026-12-07, from the video of the Ramp and Flywheel Timing: deploy about 0.6 s, stow about 0.7 to 0.75 s; it was 0.8 s; built, not run) has passed since the last command.
 - If any of the four positions is not set in the chassis profile, the ramp never moves.
 - **Built for an auto or a test opmode:** the stowed positions are commanded at INIT. The robot must start stowed to fit the starting cube.
 - **Built for the competition TeleOp:** nothing is commanded at INIT. The servos sag when an auto ends and the ramp may be stuck or down, and rule G403 forbids powered movement in the transition between auto and TeleOp. The position is reported as unknown until the first command, which is a stow at Start.
@@ -46,7 +46,7 @@ Hardware: [robot_design/mechanisms.md](../robot_design/mechanisms.md).
 
 | Name | Value |
 |---|---|
-| Travel time | 0.8 s |
+| Travel time | 0.9 s (0.8 s until 2026-12-07) |
 | Clear distance | 24 in (a placeholder; the real ramp reach was never measured) |
 | Flower centers used by the check | (-68.45, -23.4), (-23.4, 68.45), (23.4, -68.45), (68.45, 23.4): the route planner's values since 2026-11-17 ([field.md](field.md); the manual's figures, 68.6 and 24.0, before) |
 

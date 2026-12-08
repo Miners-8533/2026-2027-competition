@@ -36,11 +36,12 @@ public class FlywheelPosition {
     public static double POLLEN_POSITION = 0.45;
     public static double NECTAR_POSITION = 0.30;
     /**
-     * Seconds after a command until the flywheel counts as in place (no servo feedback; timed by the user on 2026-11-15): 250 ms from pollen to nectar, 100 ms from nectar to pollen. The time depends on the direction of the
-     * move, so a launch waits for the one it needs; the first command (the position was unknown) waits for the longer. Add a margin here if a launch still goes before the flywheel is in place.
+     * Seconds after a command until the flywheel counts as in place (no servo feedback). 2026-12-07 (user, video of the Ramp and Flywheel Timing, 30 fps): the visible move takes about 0.30 to 0.35 s to NECTAR and
+     * 0.22 to 0.27 s to POLLEN, and the button press to first motion adds up to about 0.1 s, so 0.40 and 0.30 (they were 0.25 and 0.10, the user's own estimate of 2026-11-15, which sent the next element in before the
+     * servo had arrived). The time depends on the direction of the move, so a launch waits for the one it needs; the first command (the position was unknown) waits for the longer. Built, not run.
      */
-    public static double TRAVEL_TO_NECTAR_SEC = 0.25;
-    public static double TRAVEL_TO_POLLEN_SEC = 0.10;
+    public static double TRAVEL_TO_NECTAR_SEC = 0.40;
+    public static double TRAVEL_TO_POLLEN_SEC = 0.30;
 
     private final Servo servo;
     private final ElapsedTime sinceCommand = new ElapsedTime();
