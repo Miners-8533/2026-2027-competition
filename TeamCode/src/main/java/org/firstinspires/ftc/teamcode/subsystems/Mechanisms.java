@@ -141,6 +141,11 @@ public class Mechanisms {
      */
     public static boolean FEED_WHEEL_SLOW_ONLY_IN_READY_MOVE = true;
     /**
+     * (2026-12-08 late, user: the wheel did not turn while the intake ran; built, NOT run) The full-track hold of the wheel also ends when the intake runs IN on a track that is not full: the intake and the
+     * wheel follow the same "full". In the TeleOp of 2026-12-08 02:01 the intake ran again 8 times while the latch still held the wheel still (three pollen held, no launch). False: as before.
+     */
+    public static boolean FEED_WHEEL_RUNS_WITH_INTAKE = true;
+    /**
      * THE FIFTH ELEMENT (2026-12-07, user; built, NOT run): with the track full, an element that blocks the beam break is a fifth one the robot would carry or jam with. The intake runs OUT until the beam has been clear
      * BEAM_FIFTH_CLEAR_SEC (at least BEAM_FIFTH_MIN_OUT_SEC, at most BEAM_FIFTH_MAX_OUT_SEC), and the feed wheel STANDS STILL the whole time (it would pull the load out with it). Only in the TeleOp (the load keeper's opmode), with the
      * track full for BEAM_FIFTH_SETTLE_SEC already (so the fourth element passing the beam as the track fills is not taken for a fifth), no salvo, launch, reject or clear running, and not while the operator holds the
@@ -369,6 +374,15 @@ public class Mechanisms {
      */
     public static boolean FULL_RECONFIRM_AFTER_ARM_MOVE = true;
     /**
+     * FULL HOLD AT READY (2026-12-08 late, user; built, NOT run): once the track is full and the arm is at (or on its way to) the pre-ready position, "full" stays decided, with the load it had, until the load
+     * leaves (a launch is asked for, a salvo, a reject, the operator's outtake or a load keeper's clear), the arm leaves the ready position for another job, or the track reads FULL_HOLD_DROP fewer elements
+     * than it held. Why: the arm's move to the ready angle carries the stack forward, so the last pollen leaves CS1 and the load reads one fewer; "full" ended, the intake started again, the pre-ready released
+     * 0.6 s later, the arm went back, the pollen was under CS1 again and the track was full again: 9 times in a row, every 3.3 s, in the TeleOp of 2026-12-08 02:01 (8 times at 01:34, 4 at 23:15 the night before,
+     * when the turning feed wheel often carried the pollen along). The pre-ready keeps the held load's ready angle meanwhile. False: as before.
+     */
+    public static boolean FULL_HOLD_AT_READY = true;
+    public static int FULL_HOLD_DROP = 2;
+    /**
      * TRACK RAW log lines (2026-12-07, user: "we need the raw data to make determinations"; built, NOT run on the robot): in every opmode with the track sensors, one line at every change of the slot text and one every
      * TRACK_RAW_STANDING_SEC while a sensor reads OTHER or is lit but shown empty, with each sensor's letter, colour shift, alpha, distance, colour shares and "lit" (ElementCounter.rawDetail), the load string and the
      * arm angle. Before, a TeleOp log held only the letters, and the shift, alpha and distance of an EMPTY track once a second (COUNTER EMPTY): nothing about an occupied sensor. One sensor is read per 40 ms, so there are
@@ -470,7 +484,9 @@ public class Mechanisms {
     private FlyJam flyJam = FlyJam.NONE;
     private double feedWheelFullSeenT = -1e9;
     private boolean feedWheelHeldLogged = false;
-    private boolean feedWheelFullLatched = false;   // FEED_WHEEL_FULL_UNTIL_LAUNCH: full was seen and the load has not left yet
+    private boolean feedWheelFullLatched = false;
+    private boolean fullHeldAtReady = false;   // FULL_HOLD_AT_READY
+    private String fullHeldLetters = "", fullHeldDecided = "";   // FEED_WHEEL_FULL_UNTIL_LAUNCH: full was seen and the load has not left yet
     private double feedWheelEmptySinceT = -1e9;
     private boolean fifthOut = false;
     private double fifthOutStartT, fifthClearSinceT = -1.0, fifthEligibleSinceT = -1.0, fifthEndT = -1e9, fifthBlockedSinceT = -1.0;
@@ -1116,6 +1132,9 @@ public class Mechanisms {
             if (feedWheelFullLatched && leaving) {
                 feedWheelFullLatched = false;
                 why = salvoActive || mixedActive ? "a salvo runs" : rejectActive ? "a reject runs" : manualOuttake ? "the operator's outtake" : "a load keeper's clear";
+            } else if (feedWheelFullLatched && !full && FEED_WHEEL_RUNS_WITH_INTAKE && intake != null && intake.getMode() == Intake.Mode.IN) {
+                feedWheelFullLatched = false;
+                why = "the track is not full and the intake runs in";
             } else if (feedWheelFullLatched && !full && now - feedWheelEmptySinceT >= FEED_WHEEL_FULL_RELEASE_SEC) {
                 feedWheelFullLatched = false;
                 why = String.format(Locale.US, "the track has read empty for %.1f s", FEED_WHEEL_FULL_RELEASE_SEC);
@@ -1926,6 +1945,31 @@ public class Mechanisms {
             if (!launchQueued && !salvoActive && tracker.isSteady()) fullLetters = tracker.kinds();   // P, N, u: an undecided element is a pollen for this (doubt delays full)
         } else fullLetters = steadyLetters;
         fullFast = countUsable && LoadKeeper.fitsNoMore(fullLetters);
+        if (FULL_HOLD_AT_READY && countUsable && trackerOn) {
+            boolean armAtReady = preReadyActive && (!preReadyMoving || preReadyForward);
+            boolean loadLeaving = launchQueued || salvoActive || mixedActive || rejectActive || manualOuttake || (keeper != null && keeperAllowed && keeper.isClearing());
+            if (fullHeldAtReady) {
+                int heldNow = getHeldCount();
+                String why = null;
+                if (loadLeaving) why = "the load leaves (a launch, a reject, an outtake or a clear)";
+                else if (!armAtReady) why = "the arm left the ready position";
+                else if (heldNow >= 0 && heldNow <= fullHeldLetters.length() - FULL_HOLD_DROP) why = String.format(Locale.US, "the track reads %d of the %d held", heldNow, fullHeldLetters.length());
+                if (why != null) {
+                    fullHeldAtReady = false;
+                    RunLog.event("FULL HOLD AT READY over: " + why + " (load now " + (fullLetters.isEmpty() ? "-" : fullLetters) + ")");
+                } else {
+                    fullLetters = fullHeldLetters;
+                    fullFast = true;
+                }
+            } else if (fullFast && armAtReady && !loadLeaving) {
+                fullHeldAtReady = true;
+                fullHeldLetters = fullLetters;
+                fullHeldDecided = tracker.decided();
+                RunLog.event(String.format(Locale.US, "FULL HOLD AT READY: the load %s stays full while the arm is at the ready position (the move carries the stack forward and CS1 may read empty there); over at a launch, a reject, an outtake, a clear, the arm leaving, or %d fewer held", fullLetters, FULL_HOLD_DROP));
+            }
+        } else if (fullHeldAtReady) {
+            fullHeldAtReady = false;
+        }
         boolean fitForSure = countUsable && (trackerOn ? fullFast : LoadKeeper.fitsNoMore(counter.sensedLetters()));
         // an arm move restarts the confirmation (FULL_RECONFIRM_AFTER_ARM_MOVE): the confirmed answer is earned again with the arm still
         boolean armMovesNow = FULL_RECONFIRM_AFTER_ARM_MOVE && trackerOn && pusher != null && !pusher.isStopped();
@@ -2192,7 +2236,8 @@ public class Mechanisms {
                     }
                 } else if (wanted) {
                     preOffClock.reset();
-                    double ready = MixedSalvo.launchReadyDeg(loadFromLetters(tracker.decided()));
+                    String preLetters = fullHeldAtReady && !fullHeldDecided.isEmpty() ? fullHeldDecided : tracker.decided();   // FULL_HOLD_AT_READY: the held load's ready angle (a load read one short would ask for a deeper one)
+                    double ready = MixedSalvo.launchReadyDeg(loadFromLetters(preLetters));
                     double nowDeg = pusher.getAnglePastHoldDeg();
                     if (Math.abs(nowDeg - ready) > PRE_READY_TOL_DEG && pusher.isStopped() && nowDeg > -PRE_READY_TOL_DEG && nowDeg < 200.0) {
                         keeper.onArmTaken("the pre-ready position takes the arm");
