@@ -47,7 +47,9 @@ The upper limit of the band matters because a wheel still coasting down from a h
 
 ## 2. Speed sensor failure
 
-**Detection.** The encoder is judged lost when the motor has been commanded at 0.9 or more for 1.0 s while the speed never reached 50 ticks/s. Any reading of 50 or more restarts the window, so a slow spin-up never trips it. A reversed encoder (negative speed) trips it the same way. The detector is skipped while a jam release runs (the release ends the full power before the detector can fire), in manual power mode, and in open loop.
+**Detection.** The encoder is judged lost when the motor has been commanded at 0.9 or more for 1.0 s while the speed never reached 50 ticks/s. Any reading of 50 or more restarts the window, so a slow spin-up never trips it. A reversed encoder (negative speed) trips it the same way. The detector is skipped while a jam release runs (the release ends the full power before the detector can fire), while a jam hold is on, in manual power mode, and in open loop; and (2026-12-07, built, not run) its window restarts while the motor draws `LOST_NOT_WITH_AMPS` 8.0 A or more, because a wheel held by a jam draws the stall current (9 to 10 A) and reads no speed like a dead encoder.
+
+**Jam hold (2026-12-07, built, not run).** `setJamHold(true)`, set by the coordinator when a jam could not be freed: the power is 0 whatever the setpoint, `isReady` and `isInLaunchBand` are false. `startJamRelease` takes an optional coast time (the arm backs off during it).
 
 **Lost mode.** The wheel runs open loop at a fixed power:
 
@@ -75,7 +77,8 @@ with base power 0.40 for base speed 1350 ticks/s and top speed 2200 ticks/s. The
 | Recovery: speed at least / for / at most | 50 percent of target / 1.0 s / 2 times |
 | Open loop top speed / ready after | 2200 ticks/s / 1.5 s |
 | Current refresh | 250 ms, and on request (`requestCurrentRead`) |
-| Jam release: coast before the reverse | `JAM_COAST_SEC` 0.4 s |
+| Jam release: coast before the reverse | `JAM_COAST_SEC` 0.4 s (the coordinator passes `FLY_JAM_COAST_SEC` 0.8 s when the arm backs off) |
+| Encoder not judged lost at / above | `LOST_NOT_WITH_AMPS` 8.0 A |
 | Manual power: steady after / speed at least | `MANUAL_STEADY_SEC` 2.5 s / `MANUAL_MIN_SPEED` 200 ticks/s |
 | Seeded band adaptation: gain / trim limit / duty time constant | `ADAPT_GAIN` 0.10 per s / `TRIM_MAX` 0.15 / `DUTY_TAU_SEC` 0.6 s (`ADAPT_ENABLED` true) |
 | Adaptation held after a target step of more than / for | `ADAPT_HOLD_STEP` 20 ticks/s / `ADAPT_HOLD_SEC` 1.0 s |

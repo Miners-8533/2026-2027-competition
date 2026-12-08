@@ -117,6 +117,13 @@ public class Mechanisms {
      * FLY_JAM_VERIFY_SEC after the release, one more try with a longer and stronger reverse; then it gives up with a notice (the operator's reject, LB + B).
      */
     public static boolean FLY_JAM_RECOVERY_ENABLED = true;
+    /**
+     * The FEED WHEEL STOPS WHILE THE TRACK IS FULL (2026-12-07, user; built, NOT run): a full stack of four was squeezed forward by the wheel, which drove the first element partway up the feed ramp until it touched the
+     * flywheel and was launched by itself (TeleOp 2026-12-07 22:36 and 23:5x; the detection also read 4 as 3 as the element moved). Full is the one rule (isFullNow, FULL_BY_FIT) or the load keeper's width stop; the wheel
+     * runs again FEED_WHEEL_FULL_RELEASE_SEC after the track stopped being full (a launch emptying it, a reject). The wheel still runs backward while the intake runs OUT. False: it runs as before.
+     */
+    public static boolean FEED_WHEEL_STOPS_WHEN_FULL = true;
+    public static double FEED_WHEEL_FULL_RELEASE_SEC = 1.0;
     public static double FLY_JAM_SPEED = 150.0;
     public static double FLY_JAM_DETECT_SEC = 0.30;
     /**
@@ -128,8 +135,17 @@ public class Mechanisms {
     public static double FLY_JAM_MIN_AMPS = 6.0;
     public static double FLY_JAM_UP_SPEED = 800.0;
     public static double FLY_JAM_UP_WINDOW_SEC = 2.5;
-    public static double FLY_JAM_REVERSE_POWER = -0.35;
-    public static double FLY_JAM_REVERSE_SEC = 0.5;
+    /**
+     * The release of 2026-12-07 (built, NOT run), from the TeleOp of 22:36 whose jam was not cleared: the arm stayed pressed against the load at 250 deg past the HOLD while the wheel was reversed at -0.35 for 0.5 s and
+     * then -0.56 for 0.8 s, and the wheel stayed locked (3.5 to 5.6 A, a stall is 9 to 10 A). So: the arm backs FLY_JAM_ARM_BACKOFF_DEG away first (0 = it stays), the wheel coasts FLY_JAM_COAST_SEC while it does,
+     * and the reverse is stronger (-0.6, then 1.6 times that, limited to -1). Not cleared: the wheel is held OFF (Flywheel.setJamHold) instead of being driven again into the element and then into ENCODER LOST.
+     */
+    public static double FLY_JAM_REVERSE_POWER = -0.60;
+    public static double FLY_JAM_REVERSE_SEC = 0.7;
+    public static double FLY_JAM_ARM_BACKOFF_DEG = 40.0;
+    /** The arm is only backed off when it is at least this many degrees past the HOLD (an arm at the hold has nothing pressing). */
+    public static double FLY_JAM_ARM_BACKOFF_MIN_DEG = 20.0;
+    public static double FLY_JAM_COAST_SEC = 0.8;
     public static double FLY_JAM_VERIFY_SEC = 0.9;
     public static int FLY_JAM_MAX_TRIES = 2;
     /**
@@ -414,6 +430,8 @@ public class Mechanisms {
     private final ElapsedTime gateClock = new ElapsedTime();   // the launch gate's wait; the launch timeout (the flywheel band wait) starts when the gate is over
     private enum FlyJam { NONE, RELEASING, VERIFY, GAVE_UP }
     private FlyJam flyJam = FlyJam.NONE;
+    private double feedWheelFullSeenT = -1e9;
+    private boolean feedWheelHeldLogged = false;
     private int flyJamTries = 0;
     private double flyJamUpT = -1e9;
     private final ElapsedTime flyJamClock = new ElapsedTime();
@@ -959,6 +977,23 @@ public class Mechanisms {
                 sensors.isEmpty() ? "-" : sensors, counter != null && counter.isValid() ? counter.slotsCompact() : "-", how));
     }
 
+    /**
+     * True while the feed wheel must stand still because the track is full (FEED_WHEEL_STOPS_WHEN_FULL): the one rule for full (isFullNow) or the load keeper's width stop. Latched: it ends only after the track
+     * has not been full for FEED_WHEEL_FULL_RELEASE_SEC, so a count that shrinks for a moment (the detection of 4 reading 3) does not start the wheel that squeezes the stack. Never during a salvo's sweep or a reject.
+     */
+    private boolean feedWheelHeldForFull() {
+        if (!FEED_WHEEL_STOPS_WHEN_FULL) return false;
+        double now = RunLog.seconds();
+        boolean full = isFullNow() || (keeper != null && keeperAllowed && keeper.isWidthFull());
+        if (full) feedWheelFullSeenT = now;
+        boolean held = feedWheelFullSeenT > -1e8 && now - feedWheelFullSeenT < FEED_WHEEL_FULL_RELEASE_SEC;
+        if (held != feedWheelHeldLogged) {
+            feedWheelHeldLogged = held;
+            RunLog.event(held ? "FEED WHEEL stands still: the track is full (" + heldText() + ")" : String.format(Locale.US, "FEED WHEEL runs again: the track has not been full for %.1f s (%s)", FEED_WHEEL_FULL_RELEASE_SEC, heldText()));
+        }
+        return held;
+    }
+
     /** One line per launch, at its end: what was decided and why, how it went, what is left. */
     private void logLaunchSummary(String outcome) {
         if (!sumPending) return;
@@ -972,6 +1007,7 @@ public class Mechanisms {
     private void updateFlywheelJam() {
         if (!FLY_JAM_RECOVERY_ENABLED || !keeperAllowed || flywheel == null || flywheel.isOpenLoop()) {
             flyJam = FlyJam.NONE;
+            if (flywheel != null) flywheel.setJamHold(false);
             return;
         }
         double v = flywheel.getVelocity();
@@ -998,13 +1034,14 @@ public class Mechanisms {
                 } else if (flyJamClock.seconds() >= FLY_JAM_VERIFY_SEC) {
                     if (flyJamTries < FLY_JAM_MAX_TRIES) {
                         flyJamTries++;
-                        flywheel.startJamRelease(FLY_JAM_REVERSE_POWER * 1.6, FLY_JAM_REVERSE_SEC * 1.6);
+                        flywheel.startJamRelease(FLY_JAM_REVERSE_POWER * 1.6, FLY_JAM_REVERSE_SEC * 1.6, Flywheel.JAM_COAST_SEC);   // the arm is already backed off
                         flyJam = FlyJam.RELEASING;
-                        RunLog.event(String.format(Locale.US, "FLYWHEEL JAM still there (speed %.0f): try %d of %d, coast then reverse %.2f for %.1f s", v, flyJamTries, FLY_JAM_MAX_TRIES, FLY_JAM_REVERSE_POWER * 1.6, FLY_JAM_REVERSE_SEC * 1.6));
+                        RunLog.event(String.format(Locale.US, "FLYWHEEL JAM still there (speed %.0f): try %d of %d, coast then reverse %.2f for %.1f s", v, flyJamTries, FLY_JAM_MAX_TRIES, Math.max(-1.0, FLY_JAM_REVERSE_POWER * 1.6), FLY_JAM_REVERSE_SEC * 1.6));
                     } else {
                         flyJam = FlyJam.GAVE_UP;
-                        notice("Flywheel jammed: it could not be freed. Reject (LB + B) or service it.");
-                        RunLog.event("FLYWHEEL JAM NOT CLEARED: " + FLY_JAM_MAX_TRIES + " release(s) did not bring the speed back (now " + String.format(Locale.US, "%.0f", v) + ")");
+                        flywheel.setJamHold(true);
+                        notice("Flywheel jammed: it could not be freed and is OFF. Reject (LB + B) or service it; a launch tries it again.");
+                        RunLog.event("FLYWHEEL JAM NOT CLEARED: " + FLY_JAM_MAX_TRIES + " release(s) did not bring the speed back (now " + String.format(Locale.US, "%.0f", v) + "): the wheel is held OFF (no encoder-lost open loop); a reject, an eject or a new launch ends the hold and tries it again");
                     }
                 }
                 return;
@@ -1013,6 +1050,14 @@ public class Mechanisms {
                     RunLog.event("FLYWHEEL JAM gone by itself: the speed is back");
                     flyJam = FlyJam.NONE;
                     flyJamTries = 0;
+                    flywheel.setJamHold(false);
+                } else if (rejectActive || launchQueued || salvoActive) {
+                    RunLog.event("FLYWHEEL JAM hold ends (" + (rejectActive ? "a reject" : launchQueued ? "a launch is queued" : "a salvo is running") + "): the wheel is driven again; a jam is judged again for the next " + FLY_JAM_UP_WINDOW_SEC + " s");
+                    flywheel.setJamHold(false);
+                    flyJam = FlyJam.NONE;
+                    flyJamTries = 0;
+                    flyJamWindow = false;
+                    flyJamUpT = now;   // the stall test needs "just after it was at speed"
                 }
                 return;
             default:
@@ -1054,9 +1099,19 @@ public class Mechanisms {
             logLaunchSummary("FLYWHEEL JAM");
             salvoNotCompleted("the flywheel jammed");
         }
-        flywheel.startJamRelease(FLY_JAM_REVERSE_POWER, FLY_JAM_REVERSE_SEC);
+        double coastSec = Flywheel.JAM_COAST_SEC;
+        if (pusher != null && FLY_JAM_ARM_BACKOFF_DEG > 0.0 && pusher.isCalibrated() && !pusher.isStalled()) {
+            double armDeg = pusher.getAnglePastHoldDeg();
+            if (armDeg >= FLY_JAM_ARM_BACKOFF_MIN_DEG) {
+                double back = Math.max(0.0, armDeg - FLY_JAM_ARM_BACKOFF_DEG);
+                pusher.startPositionMove(pusher.getNearestHoldTicks() + back * Pusher.TICKS_PER_REV / 360.0);
+                coastSec = Math.max(coastSec, FLY_JAM_COAST_SEC);
+                RunLog.event(String.format(Locale.US, "FLYWHEEL JAM: the arm backs off from %.0f to %.0f deg past the HOLD so that it no longer presses the load against the wheel", armDeg, back));
+            }
+        }
+        flywheel.startJamRelease(FLY_JAM_REVERSE_POWER, FLY_JAM_REVERSE_SEC, coastSec);
         flyJam = FlyJam.RELEASING;
-        RunLog.event(String.format(Locale.US, "FLYWHEEL JAM release (try 1 of %d): the power goes off %.1f s, then reverse %.2f for %.1f s", FLY_JAM_MAX_TRIES, Flywheel.JAM_COAST_SEC, FLY_JAM_REVERSE_POWER, FLY_JAM_REVERSE_SEC));
+        RunLog.event(String.format(Locale.US, "FLYWHEEL JAM release (try 1 of %d): the power goes off %.1f s, then reverse %.2f for %.1f s", FLY_JAM_MAX_TRIES, coastSec, FLY_JAM_REVERSE_POWER, FLY_JAM_REVERSE_SEC));
     }
 
     /**
@@ -2240,7 +2295,7 @@ public class Mechanisms {
             }
             double keeperWheel = keeperAllowed ? keeper.feedWheelOverride() : Double.NaN;
             if (feedWheel != null && !Double.isNaN(keeperWheel)) feedWheel.runSigned(keeperWheel);   // a clear: the wheel backward, then stopped
-            else if (feedWheel != null) feedWheel.drive(mode == Intake.Mode.IN, mode == Intake.Mode.OUT, lockState == LockState.LOCKED, feedWheelEnabled);   // the wheel runs all the time toward the hold (reversed while the intake is OUT; it only stops with feedWheelEnabled false or STOP_WHEN_PUSHER_LOCKED)
+            else if (feedWheel != null) feedWheel.drive(mode == Intake.Mode.IN, mode == Intake.Mode.OUT, lockState == LockState.LOCKED, feedWheelEnabled, feedWheelHeldForFull());   // the wheel runs all the time toward the hold (reversed while the intake is OUT; it only stops with feedWheelEnabled false or STOP_WHEN_PUSHER_LOCKED)
         }
 
         long profiledIntake = LoopProfiler.start();

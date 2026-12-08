@@ -87,6 +87,12 @@ public class Flywheel {
     public static int LOST_MAX_RECOVERIES = 2;
     /** The jam release (2026-12-05, {@link #startJamRelease}): the power is taken off for JAM_COAST_SEC, then the wheel is driven BACKWARD for the given time, then the closed loop resumes. */
     public static double JAM_COAST_SEC = 0.4;
+    /**
+     * The encoder is NOT judged lost while the motor draws this many amps or more (0 = no such condition; built 2026-12-07, not run). A wheel held by a jam draws the stall current (9 to 10 A in the logs of 2026-12-05
+     * and 2026-12-07) and reads no speed, which looks like a dead encoder; the TeleOp of 2026-12-07 22:36 went to ENCODER LOST and an open loop at 0.40 power on a wheel that was only jammed. A free wheel with a dead
+     * encoder draws less once it is up to speed (6.9 A at most while it accelerates).
+     */
+    public static double LOST_NOT_WITH_AMPS = 8.0;
     /** How often (ms) the motor currents are refreshed for the display. */
     public static double CURRENT_REFRESH_MS = 250.0;
 
@@ -112,7 +118,8 @@ public class Flywheel {
     private int recoveries = 0;
     private String recoveredNote = null;
     private int jamPhase = 0;   // 0 none, 1 coast, 2 reverse
-    private double jamReversePower = 0.0, jamReverseSec = 0.0;
+    private double jamReversePower = 0.0, jamReverseSec = 0.0, jamCoastSec = 0.4;
+    private boolean jamHold = false;   // a jam that could not be freed: the wheel stays off and is not ready (setJamHold)
     private final ElapsedTime jamClock = new ElapsedTime();
 
     // Hub calls are blocking round trips, so the hub is read in one place (the velocity, at the top of update(), and the
@@ -185,6 +192,7 @@ public class Flywheel {
 
     /** True once the filtered speed has reached READY_FRACTION of a nonzero setpoint. */
     public boolean isReady() {
+        if (jamHold) return false;
         if (manualPower >= 0.0) return manualSteady();
         if (openLoop) {
             return targetVelocity > 0.0 && openLoopSpinning
@@ -198,6 +206,7 @@ public class Flywheel {
      * overridden or lost there is no speed to check, so it is the same as {@link #isReady}.
      */
     public boolean isInLaunchBand() {
+        if (jamHold) return false;
         if (manualPower >= 0.0) return manualSteady();
         if (openLoop) return isReady();
         double v = getFilteredVelocity();
@@ -378,7 +387,7 @@ public class Flywheel {
     /** Judges the speed sensor dead: commanded hard for LOST_DETECT_SEC with the speed never reaching LOST_SPEED_MAX (an unplugged or reversed encoder). */
     private void detectEncoderLost() {
         boolean commanded = targetVelocity > 0.0 && lastPower >= LOST_POWER_MIN;
-        if (!commanded || velocity >= LOST_SPEED_MAX) {
+        if (!commanded || velocity >= LOST_SPEED_MAX || (LOST_NOT_WITH_AMPS > 0.0 && currentA >= LOST_NOT_WITH_AMPS)) {
             lostWindowActive = false;
             return;
         }
@@ -427,11 +436,31 @@ public class Flywheel {
      * encoder-lost detector looks for, and this ends the full power before it can say so. Built 2026-12-05; its first release on the robot was in the TeleOp of 2026-12-05 21:29 (hub clock).
      */
     public void startJamRelease(double reversePower, double reverseSec) {
+        startJamRelease(reversePower, reverseSec, JAM_COAST_SEC);
+    }
+
+    /** The same with its own coast time (the power off while the pusher arm backs away from the element, 2026-12-07). */
+    public void startJamRelease(double reversePower, double reverseSec, double coastSec) {
         jamPhase = 1;
         jamReversePower = Math.max(-1.0, Math.min(0.0, reversePower));
         jamReverseSec = Math.max(0.0, reverseSec);
+        jamCoastSec = Math.max(0.0, coastSec);
         jamClock.reset();
         lostWindowActive = false;
+    }
+
+    /**
+     * A jam that could not be freed (2026-12-07, built, not run): true keeps the wheel OFF (power 0 whatever the setpoint), not ready, and the encoder-lost test silent, so a wheel that is only wedged is not
+     * driven against the element at full power (the 22:36 run) and is not called a dead encoder. False returns control to the normal loop.
+     */
+    public void setJamHold(boolean on) {
+        if (on == jamHold) return;
+        jamHold = on;
+        lostWindowActive = false;
+    }
+
+    public boolean isJamHold() {
+        return jamHold;
     }
 
     /** True while a jam release (the coast and the reverse) is running. */
@@ -444,14 +473,14 @@ public class Flywheel {
         velocity = ENCODER_SIGN * motor.getVelocity();
         if (jamPhase != 0) {
             lostWindowActive = false;
-            if (jamPhase == 1 && jamClock.seconds() >= JAM_COAST_SEC) {
+            if (jamPhase == 1 && jamClock.seconds() >= jamCoastSec) {
                 jamPhase = 2;
                 jamClock.reset();
             } else if (jamPhase == 2 && jamClock.seconds() >= jamReverseSec) {
                 jamPhase = 0;
             }
         }
-        if (jamPhase == 0 && LOST_DETECT_ENABLED && !encoderLost && !openLoop && manualPower < 0.0) detectEncoderLost();
+        if (jamPhase == 0 && !jamHold && LOST_DETECT_ENABLED && !encoderLost && !openLoop && manualPower < 0.0) detectEncoderLost();
         else if (LOST_RECOVER_ENABLED && encoderLost && recoveries < LOST_MAX_RECOVERIES) detectRecovery();
         if (currentWanted || currentTimer.milliseconds() > CURRENT_REFRESH_MS) {
             currentWanted = false;
@@ -465,6 +494,10 @@ public class Flywheel {
 
         if (jamPhase != 0) {
             setPower(jamPhase == 1 ? 0.0 : jamReversePower);
+            return;
+        }
+        if (jamHold) {
+            setPower(0.0);
             return;
         }
         if (manualPower >= 0.0) {
