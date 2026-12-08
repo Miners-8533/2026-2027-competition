@@ -1059,6 +1059,20 @@ public class Mechanisms {
         return missing > 0 && missing < FULL_HOLD_DROP && carried.startsWith(now) ? carried : null;
     }
 
+    /**
+     * KEEP NECTAR ON AN EMPTY READ (2026-12-08, user; built, NOT run): when the launch gate reads NO load (the tracker empty, no nectar seen) and the load type decided before the launch is NECTAR, the one sweep stays at the
+     * NECTAR position and speed instead of the pollen ones. TeleOp 2026-12-08 19:25 (hub clock), the jam at 167.3 s: one nectar held at the nectar wait (arm 30 deg, LOAD TYPE NECTAR, servo NECTAR), the track read empty for a moment
+     * as the nectar sat between CS3 and CS4, the launch at 165.1 s fixed the load as "-" and swept at the pollen position and 1396 ticks/s, and the nectar stalled the wheel. A sweep of an empty track at the nectar settings costs nothing.
+     * false: an empty read sweeps at the pollen settings, as before.
+     */
+    public static boolean KEEP_NECTAR_ON_EMPTY_READ = true;
+    /**
+     * A REFUSED MIXED SALVO WITH A NECTAR SWEEPS AT THE NECTAR SETTINGS (2026-12-08, user; built, NOT run): a mixed salvo is refused when the arm already rests near or past the first element's exit (after a salvo stopped by
+     * MixedSalvo.CS4_CREEP_FAIL_STOPS the arm rests where the creep ended, about 135 deg). Its one sweep used the FIRST element's type, so a PNNN went at the pollen position and the nectars met the pollen gap. Now a refused load
+     * with any nectar sweeps at the NECTAR position and speed (the servo moves first). false: the first element's type, as before.
+     */
+    public static boolean REFUSED_MIXED_AT_NECTAR = true;
+
     private void resolveLaunchLoad(boolean firm) {
         String d = tracker.decided();
         String carried = carriedFor(carriedLoad, d);
@@ -1086,8 +1100,11 @@ public class Mechanisms {
             how = "MIXED SALVO of " + d;
         } else {
             queuedMixed = null;
-            nectarLoad = anyNectar;
-            how = (anyNectar ? "one sweep at the NECTAR position and speed" : "one sweep at the pollen position and speed") + (steady && !disagree ? "" : disagree ? " (the tracker and the sensors disagree: the safe side)" : " (the count did not settle: the safe side)");
+            // KEEP_NECTAR_ON_EMPTY_READ: the track reads nothing at the launch, but the type decided before it was NECTAR: keep it (a held nectar can sit between CS3 and CS4 and read empty)
+            boolean keepNectar = KEEP_NECTAR_ON_EMPTY_READ && !anyNectar && d.isEmpty() && nectarLoad;
+            nectarLoad = anyNectar || keepNectar;
+            how = (nectarLoad ? "one sweep at the NECTAR position and speed" : "one sweep at the pollen position and speed")
+                    + (keepNectar ? " (the track reads empty; the type decided before the launch, NECTAR, is kept: a held nectar can sit between the sensors)" : steady && !disagree ? "" : disagree ? " (the tracker and the sensors disagree: the safe side)" : " (the count did not settle: the safe side)");
         }
         sumGateSec = gateClock.seconds();
         RunLog.event(String.format(Locale.US, "LAUNCH GATE %s after %.2f s: load %s (kinds %s, sensors read %s, stack %s) -> %s", firm ? "FIRM" : "TIMED OUT", gateClock.seconds(), d.isEmpty() ? "-" : d, tracker.kinds().isEmpty() ? "-" : tracker.kinds(),
@@ -2441,6 +2458,11 @@ public class Mechanisms {
                 }
                 if (readyMoving || gateHold || flyJam == FlyJam.RELEASING || flyJam == FlyJam.VERIFY) {
                     // the arm is going to the launch-ready angle while the flywheel spins up, or the gate waits for a firm load, or the flywheel is being freed
+                } else if (REFUSED_MIXED_AT_NECTAR && inBand && pusher.isStopped() && mixedUsable && queuedMixed != null && queuedMixed.indexOf('N') >= 0 && !nectarLoad && mixed.refusal(loadFromLetters(queuedMixed)) != null) {
+                    // REFUSED_MIXED_AT_NECTAR: the mixed salvo cannot start (the arm rests past the first exit, after a stopped salvo); its one sweep goes at the NECTAR settings, the servo moves first
+                    RunLog.event("MIXED SALVO refused (" + mixed.refusal(loadFromLetters(queuedMixed)) + "): the load " + queuedMixed + " has a nectar, so its one sweep goes at the NECTAR position and speed (a pollen there is a miss, a nectar at the pollen gap a jam); the servo moves first");
+                    nectarLoad = true;
+                    queuedMixed = null;
                 } else if (inBand && pusher.isStopped() && flywheelPosition != null && flywheelPosition.isConfigured() && !flywheelPosition.isSettled()) {
                     // the servo was only just commanded (the first launch after the safety net): wait out its travel
                 } else if (inBand && pusher.isStopped()) {

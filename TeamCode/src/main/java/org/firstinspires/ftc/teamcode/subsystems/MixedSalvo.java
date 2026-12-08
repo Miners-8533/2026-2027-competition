@@ -70,6 +70,21 @@ public class MixedSalvo {
     public static int CS4_GONE_READS = 1;
     public static double CS4_CREEP_MAX_DEG = 28.0, CS4_CREEP_SPEED_DEG_S = 100.0;
     /**
+     * CREEP FAIL STOPS (2026-12-08, user; built, NOT run): when the creep has reached CS4_CREEP_MAX_DEG past the stop and CS4 still reads the group's type, the salvo STOPS there (FAILED, the arm holds where it is, the servo
+     * and the speed stay those of the group) instead of going on with the next group's position and speed under the element. TeleOp 2026-12-08 19:25 (hub clock) salvo 15 (PNNN): the pollen still read at CS4 after the creep to
+     * 135 deg, the salvo went on, and the pollen most likely left at the nectar position and speed (a miss); the other way round a nectar would meet the pollen gap (a jam). The next launch press reads the load again. false: go on as before.
+     */
+    public static boolean CS4_CREEP_FAIL_STOPS = true;
+    /**
+     * FLIP WAITS FOR THE NECTAR'S DIP (2026-12-08, user; built, NOT run): after a NECTAR group CS4 reading the nectar gone is not enough, because the nectar still has to travel from CS4 into the wheel. TeleOp 2026-12-08 19:25 (hub clock) salvo 8
+     * (NPNN): CS4 read the nectar gone at 111 deg (75.36 s), the servo flipped to POLLEN at 122.8 deg (75.40 s), and the wheel only fell (1480 to 1260 and 1140, DIP 336) at 75.67 s: the nectar met the closing pollen gap.
+     * Now, after a nectar group, the flip (early or at the next group's start) also waits until the wheel has fallen FLIP_DIP_TICKS below the highest speed since CS4 read the nectar gone (the nectar is in the wheel), then
+     * FLIP_AFTER_DIP_SEC more; if no such dip comes within FLIP_DIP_MAX_SEC the flip goes ahead and the log says so (WARNING). Pollen groups are not held (a pollen at the nectar position is a miss, not a jam, and pollen dips are
+     * often too small to see). Without a speed reading (the encoder lost, open loop) nothing waits. FLIP_WAIT_DIP false: as before.
+     */
+    public static boolean FLIP_WAIT_DIP = true;
+    public static double FLIP_DIP_TICKS = 40.0, FLIP_AFTER_DIP_SEC = 0.10, FLIP_DIP_MAX_SEC = 0.50;
+    /**
      * The LAUNCH-READY angle depends on the load (2026-12-05, user): the arm parks this far short of the FIRST element's predicted exit. The old constant (Pusher.LAUNCH_READY_DEG 141) came from pollen salvos only; for a load with nectar the first element
      * leaves much earlier (NNNN about 75 deg, PNPN 121, PPPP 176; a single element 320 to 338), so 141 would park the arm at or past it. 30 = the worst early exit measured (12 deg, the 2026-12-05 study) + the overshoot of a forward seek (up to 12) + 6.
      * 70 since 2026-12-07 (user, after the TeleOp of 22:16): at 30 the arm parked ON the point where it first touches the rear element. In that TeleOp the stack read one element less in every ready move with a full track (all five of the four-element loads, and one three-element NNP), at an arm angle 30 to 51 deg before the first exit
@@ -154,6 +169,9 @@ public class MixedSalvo {
     private boolean wasLow = false, earlyFlipped = false;
     private ElementCounter counter = null;
     private int cs4ReadSeq = -1, cs4GoneReads = 0, creepState = 0;   // creepState: 0 none, 1 creeping, 2 done
+    private int dipState = 0;   // FLIP_WAIT_DIP: 0 not started, 1 waiting for the dip, 2 dip seen (FLIP_AFTER_DIP_SEC runs), 3 the flip may go
+    private double dipRef = 0.0;
+    private final ElapsedTime dipClock = new ElapsedTime();
     private double creepFromDeg = 0.0;
     private ElementCounter.Slot cs4Last = ElementCounter.Slot.EMPTY;
     private String result = "-";
@@ -229,6 +247,14 @@ public class MixedSalvo {
      * An arm that rests off its HOLD is not a reason to refuse: the load's HOLD is the nearest one.
      */
     public String start(List<FlywheelPosition.Element> load, double pollenSpeed, double nectarSpeed) {
+        String why = refusal(load);
+        if (why != null) return why;
+        order = new ArrayList<>(load);
+        return begin(pollenSpeed, nectarSpeed);
+    }
+
+    /** Why {@link #start} would refuse this load now, or null when it would start (nothing is changed). */
+    public String refusal(List<FlywheelPosition.Element> load) {
         if (isActive()) return "a mixed salvo is already running";
         if (load == null || load.isEmpty()) return "the load is empty";
         if (position == null || !position.isConfigured()) return "the flywheel position servo is missing or its positions are not set";
@@ -240,7 +266,10 @@ public class MixedSalvo {
         if (nowDeg > firstExit - START_MARGIN_DEG) {
             return String.format(Locale.US, "the arm rests at %.1f deg past the HOLD, within %.0f deg of the first element's predicted exit (%.0f): the launch-ready angle for this load is %.0f", nowDeg, START_MARGIN_DEG, firstExit, launchReadyDeg(load));
         }
-        order = new ArrayList<>(load);
+        return null;
+    }
+
+    private String begin(double pollenSpeed, double nectarSpeed) {
         groups = plan(order);
         holdTicks = pusher.getNearestHoldTicks();
         pusher.setMoveTimeoutFloor(MOVE_TIMEOUT_SEC);   // on this Pusher, not the static MOVE_TIMEOUT_S (a crash before finish() left the static raised for every later opmode)
@@ -269,6 +298,7 @@ public class MixedSalvo {
         cs4ReadSeq = -1;
         cs4GoneReads = 0;
         creepState = 0;
+        dipState = 0;
         settledSeen = false;
         waitClock.reset();
         state = State.WAIT;
@@ -372,7 +402,30 @@ public class MixedSalvo {
             creepState = 2;
             RunLog.event(String.format(Locale.US, "MIXED SALVO CS4 gate: CS4 reads %s, the %s of group %d has left: the arm stops at %.1f deg after creeping %.1f deg past the stop (%.0f)", cs4Last, gr.type, group + 1, turned(), turned() - gr.stopDeg, gr.stopDeg));
         }
-        if (EARLY_FLIP && !lastGroup && !earlyFlipped && armed && gone) {
+        // FLIP_WAIT_DIP: after a nectar group the flip also waits for the nectar's dip in the wheel (it is past CS4 but not yet through the wheel)
+        boolean speedReadNow = !fly.isOpenLoop() && !fly.isEncoderLost() && !fly.isManualPower();
+        boolean dipOk = true;
+        if (FLIP_WAIT_DIP && !lastGroup && gr.type == FlywheelPosition.Element.NECTAR && speedReadNow && !earlyFlipped) {
+            if (armed && gone && dipState == 0) {
+                dipState = 1;
+                dipRef = vel;
+                dipClock.reset();
+            }
+            if (dipState == 1) {
+                dipRef = Math.max(dipRef, vel);
+                if (vel <= dipRef - FLIP_DIP_TICKS) {
+                    dipState = 2;
+                    RunLog.event(String.format(Locale.US, "MIXED SALVO flip wait: the nectar of group %d is in the wheel (%.0f, %.0f below %.0f) %.2f s after CS4 read it gone, arm %.1f deg; the flip follows in %.2f s", group + 1, vel, dipRef - vel, dipRef, dipClock.seconds(), turned(), FLIP_AFTER_DIP_SEC));
+                    dipClock.reset();
+                } else if (dipClock.seconds() >= FLIP_DIP_MAX_SEC) {
+                    dipState = 3;
+                    RunLog.event(String.format(Locale.US, "WARNING MIXED SALVO flip wait: no dip of %.0f ticks/s in %.2f s after CS4 read the nectar of group %d gone (flywheel %.0f, highest %.0f, arm %.1f deg): the flip goes ahead", FLIP_DIP_TICKS, FLIP_DIP_MAX_SEC, group + 1, vel, dipRef, turned()));
+                }
+            }
+            if (dipState == 2 && dipClock.seconds() >= FLIP_AFTER_DIP_SEC) dipState = 3;
+            dipOk = dipState == 3;
+        }
+        if (EARLY_FLIP && !lastGroup && !earlyFlipped && armed && gone && dipOk) {
             earlyFlipped = true;
             FlywheelPosition.Element next = groups.get(group + 1).type;
             position.set(next);
@@ -403,8 +456,14 @@ public class MixedSalvo {
         }
         if (gated && creepState == 1) {   // the creep reached its end without CS4 showing the element gone
             creepState = 2;
+            if (CS4_CREEP_FAIL_STOPS) {
+                RunLog.event(String.format(Locale.US, "MIXED SALVO CS4 gate: the creep ended at %.1f deg (%.1f past the stop) and CS4 still reads %s: the salvo STOPS here (CS4_CREEP_FAIL_STOPS), the servo and the speed stay %s", turned(), turned() - gr.stopDeg, cs4Last, gr.type));
+                finish(State.FAILED, String.format(Locale.US, "CS4 still read %s after the creep to %.1f deg past the HOLD (group %d of %d, %s): stopped so that the next group's position and speed do not meet it", cs4Last, turned(), group + 1, groups.size(), gr.type));
+                return;
+            }
             RunLog.event(String.format(Locale.US, "MIXED SALVO CS4 gate: the creep ended at %.1f deg (%.1f past the stop) and CS4 still reads %s: the salvo goes on", turned(), turned() - gr.stopDeg, cs4Last));
         }
+        if (!dipOk) return;   // the move has ended: the next group (and its flip) waits for the nectar's dip
         RunLog.event(String.format(Locale.US, "MIXED SALVO group %d (%s) moved %.1f to %.1f deg in %.2f s (%s) | flywheel before %.0f, lowest %.0f (DIP %.0f), now %.0f of %.0f",
                 group + 1, gr.type, moveFromDeg, turned(), moveClock.seconds(), pusher.getLastResult(), flyBefore, flyLowest, flyBefore - flyLowest, vel, target));
         double lastExit = predictedExitDeg(order, gr.last);
