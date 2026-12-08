@@ -23,6 +23,12 @@ import java.util.Locale;
  * the -120 deg line from 38 to 68 in agrees (residual x distance = -411 +-12), and the axis from 20 to 38 in scored with it within the window. Capped at +-{@link #MAX_RESIDUAL_DEG}.
  *
  * No NO-SHOT zones (the user, 2026-12-08: the drive team decides where to launch from).
+ *
+ * SPOTS (2026-12-08 late, user: "drive to an arbitrary location in our 1d tuner and add it to our maps with a special button"; built, NOT run): {@link #SPOTS} holds corrections measured at single places with the
+ * tuner's MARK (left bumper held + A, the trims, A): at each spot the aim residual and the speed found there, as a difference from the two maps above, in the maps' frame (the map angle, so all four cells share
+ * them by the same symmetry). A spot corrects fully at its place and less with the distance from it, to nothing at {@link #SPOT_RADIUS_IN}; where spots overlap their corrections are averaged by weight.
+ * The tuner logs a MAP SPOT line for every marked point that is taken, ready to paste into SPOTS. Why: the open side's arc from 105 to 165 deg was only measured at 38 in, and from about 50 to 60 in at
+ * 127 to 136 deg (near the garden) the TeleOp of 2026-12-08 02:27 launched seven times with the maps' +6.8 to +7.7 deg from the geometric aim, which the user saw land too far LEFT.
  */
 public final class LaunchMaps1D {
     private LaunchMaps1D() {
@@ -42,6 +48,12 @@ public final class LaunchMaps1D {
     /** The aim residual at the arc radius, degrees from the geometric aim (rear arc of 2026-12-08 00:30; -120 also has the audience 60 deg point of 01:11, turned). */
     public static final double[] ARC_RESIDUAL_DEG = {-6.86, -9.22, -10.68, -9.46, -8.16, 10.65, 11.10, 10.24, 7.77, 3.03, -4.95};
     public static final double MAX_RESIDUAL_DEG = 25.0;
+
+    // ---- the spots ----
+    /** {map angle deg, distance in, aim delta deg (+ = more to the left, added to the residual from the geometric aim), pollen speed delta ticks/s}: from the tuner's MAP SPOT lines. Empty = the two maps alone. */
+    public static final double[][] SPOTS = {};
+    /** A spot's correction falls off linearly from full at the spot to nothing at this distance, inches. */
+    public static final double SPOT_RADIUS_IN = 12.0;
 
     /** The pollen speed, ticks/s, for a launch from this distance to the cell (inches). */
     public static double speedFor(double distIn) {
@@ -80,8 +92,39 @@ public final class LaunchMaps1D {
         return r[n - 1];
     }
 
-    /** The aim residual, degrees from the geometric aim, at (x, y) for the cell. */
+    /** The spots' correction at (x, y) for the cell: {aim delta deg, speed delta ticks/s}; {0, 0} away from every spot. */
+    public static double[] spotDelta(HiveTarget cell, double x, double y) {
+        if (SPOTS.length == 0) return new double[]{0.0, 0.0};
+        double th = Math.toRadians(mapAngleDeg(cell, x, y));
+        double d = Math.hypot(x - cell.x, y - cell.y);
+        double px = d * Math.cos(th), py = d * Math.sin(th);
+        double wSum = 0.0, aim = 0.0, speed = 0.0;
+        for (double[] sp : SPOTS) {
+            double st = Math.toRadians(sp[0]);
+            double w = 1.0 - Math.hypot(px - sp[1] * Math.cos(st), py - sp[1] * Math.sin(st)) / SPOT_RADIUS_IN;
+            if (w <= 0.0) continue;
+            wSum += w;
+            aim += w * sp[2];
+            speed += w * sp[3];
+        }
+        if (wSum <= 0.0) return new double[]{0.0, 0.0};
+        double norm = Math.max(1.0, wSum);
+        return new double[]{aim / norm, speed / norm};
+    }
+
+    /** The pollen speed at (x, y) for the cell: the speed map by the distance, plus the spots' correction. */
+    public static double speedAt(HiveTarget cell, double x, double y) {
+        return speedFor(Math.hypot(x - cell.x, y - cell.y)) + spotDelta(cell, x, y)[1];
+    }
+
+    /** The aim residual, degrees from the geometric aim, at (x, y) for the cell: the angle map plus the spots' correction. */
     public static double residualFromGeometricDeg(HiveTarget cell, double x, double y) {
+        double r = baseResidualFromGeometricDeg(cell, x, y) + spotDelta(cell, x, y)[0];
+        return Math.max(-MAX_RESIDUAL_DEG, Math.min(MAX_RESIDUAL_DEG, r));
+    }
+
+    /** The aim residual, degrees from the geometric aim, at (x, y) for the cell, from the angle map alone (no spots). */
+    public static double baseResidualFromGeometricDeg(HiveTarget cell, double x, double y) {
         double d = Math.max(1.0, Math.hypot(x - cell.x, y - cell.y));
         double r38 = Math.toRadians(arcResidualDeg(mapAngleDeg(cell, x, y)));
         double s = Math.max(-1.0, Math.min(1.0, Math.sin(r38) * ARC_RADIUS_IN / d));
@@ -98,8 +141,10 @@ public final class LaunchMaps1D {
         double bearing = Math.atan2(cell.y - y, cell.x - x);
         double geo = TargetLock.aimHeadingRad(x, y, cell, TargetLock.farCellExtraLeftIn(cell, blue));
         double fromGeo = residualFromGeometricDeg(cell, x, y);
+        double[] spot = spotDelta(cell, x, y);
         double residual = wrapDeg(Math.toDegrees(geo - bearing) + fromGeo);
-        String note = String.format(Locale.US, "1-D maps: %.1f in, angle %.0f deg (map %.0f), %+.1f deg from the geometric aim", d, wrapDeg(Math.toDegrees(Math.atan2(y - cell.y, x - cell.x))), mapAngleDeg(cell, x, y), fromGeo);
-        return new LaunchGridMap.Result(LaunchGridMap.Zone.INTERPOLATED, speedFor(d), residual, false, false, false, note);
+        String note = String.format(Locale.US, "1-D maps: %.1f in, angle %.0f deg (map %.0f), %+.1f deg from the geometric aim%s", d, wrapDeg(Math.toDegrees(Math.atan2(y - cell.y, x - cell.x))), mapAngleDeg(cell, x, y), fromGeo,
+                spot[0] != 0.0 || spot[1] != 0.0 ? String.format(Locale.US, " (spots %+.1f deg, %+.0f ticks/s)", spot[0], spot[1]) : "");
+        return new LaunchGridMap.Result(LaunchGridMap.Zone.INTERPOLATED, speedFor(d) + spot[1], residual, false, false, false, note);
     }
 }

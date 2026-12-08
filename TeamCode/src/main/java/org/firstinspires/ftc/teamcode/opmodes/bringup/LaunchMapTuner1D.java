@@ -13,6 +13,7 @@ import org.firstinspires.ftc.teamcode.drive.HiveDash;
 import org.firstinspires.ftc.teamcode.drive.HiveRoute;
 import org.firstinspires.ftc.teamcode.drive.LaunchGrid;
 import org.firstinspires.ftc.teamcode.drive.LaunchGridMap;
+import org.firstinspires.ftc.teamcode.drive.LaunchMaps1D;
 import org.firstinspires.ftc.teamcode.drive.LaunchPriors;
 import org.firstinspires.ftc.teamcode.drive.MecanumDrive;
 import org.firstinspires.ftc.teamcode.drive.TargetLock;
@@ -68,7 +69,11 @@ import java.util.Locale;
  *
  * The log (kind BRINGUP, "Launch 1D Map Tuner"): a PLAN line with every point, DRIVE / ARRIVED / FIRE / TRIM lines as in the Launch Grid Tuner, one ARC POINT or SPEED POINT line when a point is taken, and at the end ARC TABLE and SPEED TABLE
  * lines for each cell, ready to paste (angle map: angle around the target, distance, aim residual, speed; speed map: angle, distance, pollen speed, nectar speed, nectar delta, salvos).
- * INIT: nothing to choose; the three sets are the switches RUN_ARC, RUN_SPEED and RUN_AUDIENCE (all on in the code). The INIT screen shows the plan, the rules check and the right trigger's value. The pusher is assumed to be where the last opmode left it.
+ * FREE MODE (2026-12-08 late, user: "drive to an arbitrary location ... and add it to our maps with a special button"; built, NOT run): RUN_PLAN false (the default since then: both runs of the plan are done) starts
+ * with NO points. Drive anywhere by hand, HOLD the left bumper and press A to mark a point there (the cell is the rear one for x &lt; 0, the audience one for x &gt; 0); the robot turns to the aim the TeleOp would use
+ * there (LaunchMaps1D with its spots: MARKS_FROM_MAPS), Y fires, the D-pad trims, A takes it. A taken marked point logs a MAP SPOT line: the map angle, the distance, and the aim and speed found there as a
+ * difference from the two maps alone, ready for LaunchMaps1D.SPOTS (pull the logs and it goes into the code; nothing on the hub changes the maps by itself). The nectar pass is optional at a marked point.
+ * INIT: nothing to choose; the three sets are the switches RUN_ARC, RUN_SPEED and RUN_AUDIENCE (all on in the code), used only with RUN_PLAN. The INIT screen shows the plan, the rules check and the right trigger's value. The pusher is assumed to be where the last opmode left it.
  */
 @Config
 @TeleOp(name = "Launch 1D Map Tuner", group = "Bring-up")
@@ -78,6 +83,10 @@ public class LaunchMapTuner1D extends LinearOpMode {
     public static double START_Y_IN = 16.0;
     public static double START_HEADING_DEG = 0.0;
 
+    /** false (since 2026-12-08 late): no plan, FREE MODE (mark points by hand, see the class comment). true: the plan of the lists below. */
+    public static boolean RUN_PLAN = false;
+    /** true: a marked point starts from what the TeleOp uses there (LaunchMaps1D with its spots), so its trims are corrections to the maps; false: from LaunchPriors or the old table, as before. */
+    public static boolean MARKS_FROM_MAPS = true;
     /** Which sets to visit (all on by default). */
     public static boolean RUN_ARC = true, RUN_SPEED = true, RUN_AUDIENCE = true;
     /** The arc's radius around the hive target, inches (38: see the class comment), and the angles, degrees around the target (0 = toward the audience wall, 180 = toward the rear wall), in the order visited. */
@@ -241,6 +250,11 @@ public class LaunchMapTuner1D extends LinearOpMode {
         list.clear();
         int n = FIRST_POINT_NUMBER - 1;
         HiveTarget rear = HiveTarget.BLUE_REAR, aud = HiveTarget.BLUE_AUDIENCE;
+        if (!RUN_PLAN) {
+            groupBase[0] = groupBase[1] = Double.NaN;
+            groupTrim[0] = groupTrim[1] = 0.0;
+            return;
+        }
         if (RUN_ARC) {
             for (double th : parseList(ARC_ANGLES_DEG)) {
                 P p = makePoint(++n, String.format(Locale.US, "ARC rear %+.0f deg", th), Kind.ARC, rear, th, ARC_RADIUS_IN, params);
@@ -346,6 +360,7 @@ public class LaunchMapTuner1D extends LinearOpMode {
                     badList.append(String.format(Locale.US, " %d(%s)", q.no, q.verdict));
                 }
             }
+            if (!RUN_PLAN) telemetry.addLine("FREE MODE (RUN_PLAN false): no plan. After Start drive by hand, HOLD LB + press A to mark a point where the robot is, Y fire, D-pad trim, A take it: it is logged as a MAP SPOT.");
             telemetry.addData("Plan", "%d points (numbers %d to %d): %d rear arc, %d rear speed, %d audience; start values %s", list.size(), FIRST_POINT_NUMBER, FIRST_POINT_NUMBER + list.size() - 1, arcN, speedN, audN, USE_PRIORS ? "from the first run (LaunchPriors)" : "from the old table");
             telemetry.addData("Rules check", bad == 0 ? "every point is inside the grid's rules (supports, flower stands, walls)" : "NOT valid:" + badList);
             telemetry.addData("Start pose to use", "X %.1f, Y %.2f in, heading %.0f deg", want.position.x, want.position.y, Math.toDegrees(want.heading.toDouble()));
@@ -436,7 +451,13 @@ public class LaunchMapTuner1D extends LinearOpMode {
                 np.thetaDeg = Math.toDegrees(Math.atan2(my - c.y, mx - c.x));
                 np.label = String.format(Locale.US, "SPEED marked %s %+.0f deg %.0f in", c == HiveTarget.BLUE_REAR ? "rear" : "audience", np.thetaDeg, np.distIn);
                 finishPoint(np, params);
+                if (MARKS_FROM_MAPS) {
+                    np.startResid = LaunchMaps1D.residualFromGeometricDeg(c, mx, my);
+                    np.startSpeed = LaunchMaps1D.speedAt(c, mx, my);
+                    np.angleTrim = np.startResid;
+                }
                 np.refApplied = true;
+                np.warnedNoNectar = true;   // the nectar pass is optional at a marked point
                 int at = finished || list.isEmpty() ? list.size() : idx;
                 list.add(at, np);
                 idx = at;
@@ -517,6 +538,7 @@ public class LaunchMapTuner1D extends LinearOpMode {
                     pt.doneSpeed = pollenSpeed(pt);
                     pt.doneNectar = !skip && pt.nectarSalvos > 0 ? pt.doneSpeed + pt.nectarDelta : Double.NaN;
                     RunLog.event(resultLine(pt, pose));
+                    if (!skip && pt.no > MARK_NUMBER_BASE) RunLog.event(spotLine(pt));
                     if (nectarMode) setNectarMode(mechanisms, false, "the point is done");
                     int next = idx + 1;
                     if (next >= list.size()) {
@@ -775,11 +797,15 @@ public class LaunchMapTuner1D extends LinearOpMode {
             telemetry.addData("Drive", driveMode);
             telemetry.addData("Pose x / y (in), heading (deg)", "%.1f / %.1f / %.1f", pose.position.x, pose.position.y, pose.heading.toDegrees());
             mechanisms.log(telemetry);
+            if (list.isEmpty() || finished) telemetry.addLine("FREE: drive by hand, HOLD LB + press A to mark a point here (it turns to the TeleOp's aim)");
             telemetry.addLine("RT hold drive, Y fire, A next, B skip, X back, D-pad up/down speed, left/right aim, LB tap pollen / nectar pass, LB hold + A mark a point here, LB hold + X remove it, LT outtake, Back clear fault (hold = reseed pose)");
             telemetry.update();
             dashboard.sendTelemetryPacket(packet);
         }
         for (String line : tableLines()) RunLog.event(line);
+        StringBuilder spots = new StringBuilder();
+        for (P q : list) if (q.no > MARK_NUMBER_BASE && q.status == 'G') spots.append(' ').append(spotEntry(q));
+        if (spots.length() > 0) RunLog.event("MAP SPOTS for LaunchMaps1D.SPOTS {map angle deg, distance in, aim delta deg, speed delta ticks/s}:" + spots);
         if (nectarMode) setNectarMode(mechanisms, false, "the opmode is ending");
         drive.stop();
         mechanisms.setIntakeAlwaysOn(false);
@@ -787,6 +813,19 @@ public class LaunchMapTuner1D extends LinearOpMode {
         mechanisms.setManualOuttake(false);
         mechanisms.stopFlywheel();
         mechanisms.update(drive.getPose());
+    }
+
+    /** A marked point's entry for LaunchMaps1D.SPOTS: the map angle and distance of the spot, and the aim and speed taken there as a difference from the two maps alone (without the spots). */
+    private static String spotEntry(P q) {
+        double mapTheta = LaunchMaps1D.mapAngleDeg(q.cell, q.x, q.y);
+        double aimDelta = q.angleTrim - LaunchMaps1D.baseResidualFromGeometricDeg(q.cell, q.x, q.y);
+        double speedDelta = q.doneSpeed - LaunchMaps1D.speedFor(q.distIn);
+        return String.format(Locale.US, "{%.1f, %.1f, %+.2f, %+.0f},", mapTheta, q.distIn, aimDelta, speedDelta);
+    }
+
+    private String spotLine(P q) {
+        return String.format(Locale.US, "MAP SPOT point %d (%s, %d pollen salvo(s)%s): %s   (at (%.1f, %.1f) for %s; aim residual %+.2f deg from the geometric aim, the maps alone %+.2f; pollen speed %.0f, the map alone %.0f)",
+                q.no, q.label, q.salvos, q.salvos == 0 ? ", UNVERIFIED" : "", spotEntry(q), q.x, q.y, q.cell, q.angleTrim, LaunchMaps1D.baseResidualFromGeometricDeg(q.cell, q.x, q.y), q.doneSpeed, LaunchMaps1D.speedFor(q.distIn));
     }
 
     private String resultLine(P q, Pose2d pose) {
