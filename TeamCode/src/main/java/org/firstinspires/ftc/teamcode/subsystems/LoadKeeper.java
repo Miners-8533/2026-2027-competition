@@ -33,6 +33,14 @@ public class LoadKeeper {
 
     public static boolean CAPACITY_STOP_ENABLED = true;
     public static double TRACK_CAPACITY_DEG = 270.0;
+    /**
+     * TEMPORARY TEST (2026-12-08, user; built, NOT run): allow a load of TWO NECTARS AND TWO POLLEN WITH A POLLEN LAST (NNPP, NPNP, PNNP, first out first), to see on the robot whether they launch in the competition
+     * TeleOp. Two things change while this is true: two nectars and one pollen (any order) are NOT full ({@link #fitsNoMore}), so the intake keeps running for a fourth; and two nectars with a pollen fourth is
+     * not a problem load ({@link #isProblemLoad}), so the auto clear does not push that pollen back out. Two and two are 285 deg against the 270 capacity; in the Mixed Salvo Test PNNP failed three times and
+     * NNPP passed once (MixedSalvoTest.TRACK_CAPACITY_DEG). A fourth NECTAR after two nectars and a pollen is still a problem load and is cleared. False: as before (full at two nectars and a pollen, the
+     * pollen fourth cleared).
+     */
+    public static boolean ALLOW_TWO_NECTARS_LAST_POLLEN = true;
 
     public static boolean AUTO_CLEAR_ENABLED = true;
     public static double AUTO_CLEAR_HOLD_SEC = 0.5;
@@ -113,6 +121,7 @@ public class LoadKeeper {
     /** THE RULE FOR FULL (specs/load.md): one more pollen would not fit. Anything that is not an N counts as a pollen, the narrower element; a pusher arm is left out. */
     public static boolean fitsNoMore(String letters) {
         if (letters == null) return false;
+        if (ALLOW_TWO_NECTARS_LAST_POLLEN && isTwoNectarsOnePollen(letters)) return false;   // TEMPORARY TEST: room for a pollen fourth
         double held = widthOfLetters(letters);
         return held > 0.0 && held + MixedSalvo.W_POLLEN_DEG > TRACK_CAPACITY_DEG;
     }
@@ -142,7 +151,15 @@ public class LoadKeeper {
         if (letters.length() != 4 || letters.indexOf('A') >= 0) return false;
         int n = 0;
         for (int i = 0; i < letters.length(); i++) if (letters.charAt(i) == 'N') n++;
-        return n >= 3 || (n == 2 && letters.charAt(3) != 'N');
+        return n >= 3 || (n == 2 && letters.charAt(3) != 'N' && !ALLOW_TWO_NECTARS_LAST_POLLEN);
+    }
+
+    /** Three elements, two of them nectars (the rest counts as a pollen); a pusher arm in it is not judged. */
+    private static boolean isTwoNectarsOnePollen(String letters) {
+        if (letters.length() != 3 || letters.indexOf('A') >= 0) return false;
+        int n = 0;
+        for (int i = 0; i < letters.length(); i++) if (letters.charAt(i) == 'N') n++;
+        return n == 2;
     }
 
     /** The LoadTracker's verdict on nectar (null = no tracker: the instant sensor reading is used). Set by the owner every loop. */

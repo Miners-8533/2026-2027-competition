@@ -46,6 +46,8 @@ Counting elements as they arrive was a means to this, not the goal (the user, 20
 
 The automatic clear (section 5.3) is the workaround for that artifact, not a goal in itself.
 
+**Temporary test, a pollen last allowed (2026-12-08, user; built, NOT run): `LoadKeeper.ALLOW_TWO_NECTARS_LAST_POLLEN` true.** To check on the robot whether NNPP, NPNP and PNNP launch in the competition TeleOp: two nectars and one pollen (any order) are not full, so the intake keeps running for a fourth, and two nectars with a pollen fourth is not a problem load, so the automatic clear leaves that pollen in. A fourth nectar after two nectars and a pollen is still a problem load and is cleared; two and two is full once the fourth is in. False restores the as-built answer above. Watch the first loads of these three orders for the pollen pushed out into the intake or a jam.
+
 **What this does to full.** As built, three elements with two nectars are full: a fourth pollen would be pushed out, and a fourth nectar would make three nectars. The 270 deg is the number that gives that answer. If a pollen last were made to work, as intended, those loads would no longer be full for a pollen, the limit would be about 285 deg, and the only loads full with three elements would be NNN.
 
 ## 3. Which mistake is worse
