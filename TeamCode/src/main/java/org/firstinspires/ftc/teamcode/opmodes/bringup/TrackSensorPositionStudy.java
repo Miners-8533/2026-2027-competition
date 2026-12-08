@@ -27,7 +27,7 @@ import java.util.Locale;
  *
  * THE METHOD (rebuilt twice on 2026-12-07; the first version pushed the pollen BACKWARD with the arm's back, toward and out of the inlet, and a lone pollen did not stay on the arm; the second put the pollen behind
  * the arm): as in a salvo, the arm goes FORWARD and pushes ONE POLLEN with its LEADING face. The pollen rests under CS1 against the back of the feed ramp, where it comes to rest by itself when it enters (the entrance
- * under CS1 cannot be controlled and the arm cannot slide in under CS1, so this is the one place to start). The arm waits at START_DEG (60, well behind the pollen, so that nothing touches it before the pass: CS1 should read a steady pollen until the arm makes contact), comes around, touches the pollen, pushes it out from under
+ * under CS1 cannot be controlled and the arm cannot slide in under CS1, so this is the one place to start). The arm waits at START_DEG (40, well behind the pollen, so that nothing touches it before the pass: CS1 should read a steady pollen until the arm makes contact), comes around, touches the pollen, pushes it out from under
  * CS1 and along past CS2, CS3 and CS4, and stops at END_DEG, before the pollen reaches the ramp. The robot is TILTED by hand so that the pollen rolls back onto the arm's face and stays on it (the feed wheel and intake
  * stay off). At every stop all four sensors are read and logged. A sensor's ARRIVAL is the arm angle at which it first sees the pollen (the pollen's leading edge reaches it); its DEPARTURE is the angle at which it stops
  * seeing it (the pollen's trailing edge, the arm's face, passes it). The pollen moves with the arm, so each kind of event is as far apart between sensors as the sensors are: CSn = 326.7 + (arrival n - arrival 4). CS1 sees
@@ -41,7 +41,7 @@ import java.util.Locale;
  *
  * PROCEDURE: track EMPTY, the arm at the HOLD, the robot tilted so that a pollen rolls back toward the arm (the same tilt for the whole pass; write it on the sheet). Press A: the arm goes forward to START_DEG and stops
  * (staged). Drop ONE pollen in at the inlet so that it comes to rest under CS1 against the back of the feed ramp, TAKE YOUR HAND OUT (a hand reads on the color sensors), check the screen says READY (CS1 sees the pollen,
- * nothing else does) and press A again: the pass runs by itself (about 105 s at 2 deg steps) and the arm then backs away to the HOLD, leaving the pollen on the track near CS4 (RETURN_FORWARD true pushes it up the
+ * nothing else does) and press A again: the pass runs by itself (about 115 s at 2 deg steps) and the arm then backs away to the HOLD, leaving the pollen on the track near CS4 (RETURN_FORWARD true pushes it up the
  * ramp instead; the flywheel is off). Take the pollen out before the next pass. B stops a pass; Y takes the arm to the HOLD. Two or three passes that agree to a few degrees are a measurement; passes that differ
  * mean the pollen did not stay on the arm's face. `python tools/logs/load_fit.py positions <log>` gives the result from the log.
  * The flywheel is never run and the arm never pushes the pollen up the ramp unless RETURN_FORWARD is set. Keep hands out of the track while the arm moves.
@@ -61,8 +61,8 @@ public class TrackSensorPositionStudy extends LinearOpMode {
 
     /** One step of the arm, degrees (forward). The arrivals and departures are found to half of this. */
     public static double STEP_DEG = 2.0;
-    /** Where the arm waits for the pollen, degrees forward from the HOLD (A takes it there): BEHIND the pollen, which rests under CS1 against the back of the feed ramp (CS1 at 106 by the CAD; the arm's pushing face is about 16 deg ahead of its centre). User, 2026-12-07: first about 90, then 60 so that the arm cannot push the pollen before the pass reaches it (CS1 then sees a steady pollen until contact). */
-    public static double START_DEG = 60.0;
+    /** Where the arm waits for the pollen, degrees forward from the HOLD (A takes it there): BEHIND the pollen, which rests under CS1 against the back of the feed ramp (CS1 at 106 by the CAD; the arm's pushing face is about 16 deg ahead of its centre). User, 2026-12-07: first about 90, then 60, then 40 after the first pollen run (2026-12-07 21:25: at 60 the arm was already touching the pollen) so that the arm cannot push the pollen before the pass reaches it (CS1 then sees a steady pollen until contact). */
+    public static double START_DEG = 40.0;
     /** Which element the pass uses (2026-12-07, user: repeat with the red and the blue nectar): sets the colour test for "sees the element", the end angle and the window to expect. The sensors' places should come out the same with each. */
     public static Element ELEMENT = Element.POLLEN;
     /** The element's length along the track, degrees (MixedSalvo.W_POLLEN_DEG, W_NECTAR_DEG): the window a sensor should show. */
