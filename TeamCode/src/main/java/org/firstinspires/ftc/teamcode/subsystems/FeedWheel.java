@@ -41,6 +41,12 @@ public final class FeedWheel {
      * 2026-12-08 late, user: slower still after the Solo autos of 01:47 and 01:50 ran 0.10; not run): the 0.25 of the 01:34 TeleOp was about 45 % of full speed on the old range and still too hard. 0 = stand still.
      * Near 1500 us a servo has a small dead band; if the wheel does not turn at all at 0.05 (1525 us), that is the dead band. */
     public static double FULL_POWER = 0.05;
+    /**
+     * The power while the arm moves FORWARD to the ready position on a full track (Mechanisms.FEED_WHEEL_SLOW_ONLY_IN_READY_MOVE; 2026-12-08 late, user: "run the feed wheel at full speed when the pusher is moving
+     * to ready"; built, NOT run). 0.9 is the normal speed. Why: at 0.05 the last pollen stayed at CS1 when the arm carried the stack to the ready angle in the TeleOp of 2026-12-08 02:13 (37.9 s) and the salvo
+     * launched three; the operator launched the fourth by itself later. The wheel stands still again when the move ends.
+     */
+    public static double READY_MOVE_POWER = 0.9;
     /** The fraction of {@link #POWER} used while the intake runs OUT (the intake itself runs OUT at half power). */
     public static double OUT_FRACTION = 0.5;
     /** True (since 2026-12-05, user): the wheel runs toward the hold even while the intake is stopped, and backwards only while the intake runs OUT. False: it runs only while the intake runs IN. A locked pusher stops it only when STOP_WHEN_PUSHER_LOCKED is true. */
@@ -64,7 +70,7 @@ public final class FeedWheel {
     public static void applyPulseRange(CRServo s) {
         if (s instanceof PwmControl) {
             ((PwmControl) s).setPwmRange(new PwmControl.PwmRange(PWM_MIN_US, PWM_MAX_US));
-            RunLog.event(String.format(Locale.US, "FEED WHEEL pulse range %.0f to %.0f us (power = the fraction of full speed); power %.2f, full-track %.2f, out %.2f of it", PWM_MIN_US, PWM_MAX_US, POWER, FULL_POWER, OUT_FRACTION));
+            RunLog.event(String.format(Locale.US, "FEED WHEEL pulse range %.0f to %.0f us (power = the fraction of full speed); power %.2f, full-track %.2f, ready move %.2f, out %.2f of it", PWM_MIN_US, PWM_MAX_US, POWER, FULL_POWER, READY_MOVE_POWER, OUT_FRACTION));
         } else {
             RunLog.event("FEED WHEEL pulse range NOT set (the servo has no PWM control): the SDK's 600 to 2400 us, where powers run about 1.8 times faster");
         }
@@ -106,10 +112,15 @@ public final class FeedWheel {
      * (none in the about 24 earlier ones, when the wheel still ran while full). With the intake running OUT the wheel stands still as before. holdStill wins over fullBias.
      */
     public void drive(boolean intakeIn, boolean intakeOut, boolean pusherLocked, boolean enabled, boolean holdStill, boolean fullBias) {
+        drive(intakeIn, intakeOut, pusherLocked, enabled, holdStill, fullBias, FULL_POWER);
+    }
+
+    /** The same, with the power of the full-track bias given (FULL_POWER, or READY_MOVE_POWER while the arm moves to the ready position). */
+    public void drive(boolean intakeIn, boolean intakeOut, boolean pusherLocked, boolean enabled, boolean holdStill, boolean fullBias, double biasPower) {
         double p = 0.0;
         if (enabled && !(STOP_WHEN_PUSHER_LOCKED && pusherLocked)) {
             if (holdStill) p = 0.0;
-            else if (fullBias) p = intakeOut ? 0.0 : FULL_POWER;
+            else if (fullBias) p = intakeOut ? 0.0 : biasPower;
             else if (intakeOut) p = -OUT_FRACTION * POWER;
             else if (intakeIn || RUN_WHEN_INTAKE_STOPPED) p = POWER;
         }

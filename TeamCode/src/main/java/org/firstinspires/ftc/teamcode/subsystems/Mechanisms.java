@@ -382,6 +382,8 @@ public class Mechanisms {
      */
     public static boolean FULL_HOLD_AT_READY = true;
     public static int FULL_HOLD_DROP = 2;
+    /** The drop of FULL_HOLD_DROP must last this long, with the arm still, to end the hold (the count lags the letters during a move: at 02:13 it read 0 and 2 of 4 for a loop at a time while the arm moved). */
+    public static double FULL_HOLD_DROP_SEC = 0.5;
     /**
      * TRACK RAW log lines (2026-12-07, user: "we need the raw data to make determinations"; built, NOT run on the robot): in every opmode with the track sensors, one line at every change of the slot text and one every
      * TRACK_RAW_STANDING_SEC while a sensor reads OTHER or is lit but shown empty, with each sensor's letter, colour shift, alpha, distance, colour shares and "lit" (ElementCounter.rawDetail), the load string and the
@@ -486,7 +488,8 @@ public class Mechanisms {
     private boolean feedWheelHeldLogged = false;
     private boolean feedWheelFullLatched = false;
     private boolean fullHeldAtReady = false;   // FULL_HOLD_AT_READY
-    private String fullHeldLetters = "", fullHeldDecided = "";   // FEED_WHEEL_FULL_UNTIL_LAUNCH: full was seen and the load has not left yet
+    private String fullHeldLetters = "", fullHeldDecided = "";
+    private double fullHoldDropSinceT = -1.0;   // FEED_WHEEL_FULL_UNTIL_LAUNCH: full was seen and the load has not left yet
     private double feedWheelEmptySinceT = -1e9;
     private boolean fifthOut = false;
     private double fifthOutStartT, fifthClearSinceT = -1.0, fifthEligibleSinceT = -1.0, fifthEndT = -1e9, fifthBlockedSinceT = -1.0;
@@ -1112,10 +1115,15 @@ public class Mechanisms {
         boolean slow = ((preReadyMoving && preReadyForward) || readyMoving) && feedWheelHeldForFull();
         if (slow != feedWheelSlowLogged) {
             feedWheelSlowLogged = slow;
-            RunLog.event(slow ? String.format(Locale.US, "FEED WHEEL slow at %.2f: the arm moves to the ready position (%s, %s)", FeedWheel.FULL_POWER, readyMoving ? "a launch's ready move" : "the pre-ready move", heldText())
-                    : "FEED WHEEL slow move over: " + (feedWheelHeldForFull() ? "the track is full, the wheel stands still" : "the normal speed") + " (" + heldText() + ")");
+            RunLog.event(slow ? String.format(Locale.US, "FEED WHEEL at %.2f: the arm moves to the ready position (%s, %s)", feedWheelBiasPower(), readyMoving ? "a launch's ready move" : "the pre-ready move", heldText())
+                    : "FEED WHEEL ready move over: " + (feedWheelHeldForFull() ? "the track is full, the wheel stands still" : "the normal speed") + " (" + heldText() + ")");
         }
         return slow;
+    }
+
+    /** The wheel's power during the full-track bias: READY_MOVE_POWER while it runs only in the ready move (FEED_WHEEL_SLOW_ONLY_IN_READY_MOVE), else FULL_POWER for the whole hold. */
+    private double feedWheelBiasPower() {
+        return FEED_WHEEL_SLOW_ONLY_IN_READY_MOVE ? FeedWheel.READY_MOVE_POWER : FeedWheel.FULL_POWER;
     }
 
     private boolean feedWheelHeldForFull() {
@@ -1146,7 +1154,7 @@ public class Mechanisms {
         }
         if (held != feedWheelHeldLogged) {
             feedWheelHeldLogged = held;
-            RunLog.event(held ? (FEED_WHEEL_SLOW_ONLY_IN_READY_MOVE ? String.format(Locale.US, "FEED WHEEL stands still: the track is full, slow at %.2f only while the arm moves to the ready position (", FeedWheel.FULL_POWER) : FeedWheel.FULL_POWER > 0.0 ? String.format(Locale.US, "FEED WHEEL gentle at %.2f: the track is full (", FeedWheel.FULL_POWER) : "FEED WHEEL stands still: the track is full (") + heldText() + ")" : String.format(Locale.US, "FEED WHEEL runs again: %s (%s)", why, heldText()));
+            RunLog.event(held ? (FEED_WHEEL_SLOW_ONLY_IN_READY_MOVE ? String.format(Locale.US, "FEED WHEEL stands still: the track is full, at %.2f only while the arm moves to the ready position (", feedWheelBiasPower()) : FeedWheel.FULL_POWER > 0.0 ? String.format(Locale.US, "FEED WHEEL gentle at %.2f: the track is full (", FeedWheel.FULL_POWER) : "FEED WHEEL stands still: the track is full (") + heldText() + ")" : String.format(Locale.US, "FEED WHEEL runs again: %s (%s)", why, heldText()));
         }
         return held;
     }
@@ -1953,7 +1961,12 @@ public class Mechanisms {
                 String why = null;
                 if (loadLeaving) why = "the load leaves (a launch, a reject, an outtake or a clear)";
                 else if (!armAtReady) why = "the arm left the ready position";
-                else if (heldNow >= 0 && heldNow <= fullHeldLetters.length() - FULL_HOLD_DROP) why = String.format(Locale.US, "the track reads %d of the %d held", heldNow, fullHeldLetters.length());
+                else {
+                    boolean dropNow = heldNow >= 0 && heldNow <= fullHeldLetters.length() - FULL_HOLD_DROP && pusher != null && pusher.isStopped();
+                    if (!dropNow) fullHoldDropSinceT = -1.0;
+                    else if (fullHoldDropSinceT < 0.0) fullHoldDropSinceT = RunLog.seconds();
+                    else if (RunLog.seconds() - fullHoldDropSinceT >= FULL_HOLD_DROP_SEC) why = String.format(Locale.US, "the track has read %d of the %d held for %.1f s", heldNow, fullHeldLetters.length(), FULL_HOLD_DROP_SEC);
+                }
                 if (why != null) {
                     fullHeldAtReady = false;
                     RunLog.event("FULL HOLD AT READY over: " + why + " (load now " + (fullLetters.isEmpty() ? "-" : fullLetters) + ")");
@@ -1963,6 +1976,7 @@ public class Mechanisms {
                 }
             } else if (fullFast && armAtReady && !loadLeaving) {
                 fullHeldAtReady = true;
+                fullHoldDropSinceT = -1.0;
                 fullHeldLetters = fullLetters;
                 fullHeldDecided = tracker.decided();
                 RunLog.event(String.format(Locale.US, "FULL HOLD AT READY: the load %s stays full while the arm is at the ready position (the move carries the stack forward and CS1 may read empty there); over at a launch, a reject, an outtake, a clear, the arm leaving, or %d fewer held", fullLetters, FULL_HOLD_DROP));
@@ -2510,7 +2524,7 @@ public class Mechanisms {
             }
             double keeperWheel = keeperAllowed ? keeper.feedWheelOverride() : Double.NaN;
             if (feedWheel != null && !Double.isNaN(keeperWheel)) feedWheel.runSigned(keeperWheel);   // a clear: the wheel backward, then stopped
-            else if (feedWheel != null) { boolean slowWheel = feedWheelSlow(); feedWheel.drive(mode == Intake.Mode.IN, mode == Intake.Mode.OUT, lockState == LockState.LOCKED, feedWheelEnabled, fifthOut || feedWheelStill() || (slowWheel && FeedWheel.FULL_POWER <= 0.0), slowWheel); }   // the wheel runs all the time toward the hold (reversed while the intake is OUT; it only stops with feedWheelEnabled false or STOP_WHEN_PUSHER_LOCKED)
+            else if (feedWheel != null) { boolean slowWheel = feedWheelSlow(); feedWheel.drive(mode == Intake.Mode.IN, mode == Intake.Mode.OUT, lockState == LockState.LOCKED, feedWheelEnabled, fifthOut || feedWheelStill() || (slowWheel && feedWheelBiasPower() <= 0.0), slowWheel, feedWheelBiasPower()); }   // the wheel runs all the time toward the hold (reversed while the intake is OUT; it only stops with feedWheelEnabled false or STOP_WHEN_PUSHER_LOCKED)
         }
 
         long profiledIntake = LoopProfiler.start();
