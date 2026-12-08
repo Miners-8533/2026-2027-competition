@@ -190,6 +190,15 @@ public class Mechanisms {
     public static double FLY_JAM_VERIFY_SEC = 2.5;
     public static int FLY_JAM_MAX_TRIES = 2;
     /**
+     * NO REVERSE (2026-12-08 late, user: "we do not need to spin the flywheel backwards, just moving to the nectar position and backing up the pusher is enough ... we do not waste time spinning down and then
+     * back up the flywheel"; built, NOT run): the first try of a jam release moves the flywheel position servo to NECTAR (the wider gap) and backs the arm off FLY_JAM_ARM_BACKOFF_DEG, and the wheel stays driven
+     * at its speed: no coast, no reverse. Cleared when the speed is back to half the setpoint within FLY_JAM_NO_REVERSE_VERIFY_SEC; the servo stays at NECTAR until then (and the automatic eject, at NECTAR,
+     * follows). Not cleared: the second try is the reverse release as before (coast, then reverse at 1.6 times FLY_JAM_REVERSE_POWER). The jam at 184 s in the TeleOp of 2026-12-08 02:13 took 2.6 s from the jam to
+     * cleared with the reverse (the wheel came back from -360 ticks/s). False: the reverse release as the first try, as before.
+     */
+    public static boolean FLY_JAM_NO_REVERSE = true;
+    public static double FLY_JAM_NO_REVERSE_VERIFY_SEC = 1.5;
+    /**
      * LAUNCH-READY MOVE for a mixed load (2026-12-05, ported from the Mixed Salvo Test; in the TeleOp builds from the 21:29 run that evening, hub clock; the log has no line of its own for the move): while the launch waits for the flywheel, the arm goes forward to MixedSalvo.launchReadyDeg of the load (the first element's
      * predicted exit less READY_MARGIN_DEG 70 (30 until 2026-12-07), at most Pusher.LAUNCH_READY_DEG, never backward) so the salvo starts with the first element nearly at the flywheel. Only for a mixed load; every other salvo starts from the HOLD as before.
      */
@@ -484,6 +493,7 @@ public class Mechanisms {
     private final ElapsedTime gateClock = new ElapsedTime();   // the launch gate's wait; the launch timeout (the flywheel band wait) starts when the gate is over
     private enum FlyJam { NONE, RELEASING, VERIFY, GAVE_UP }
     private FlyJam flyJam = FlyJam.NONE;
+    private boolean flyJamNectarTry = false;   // FLY_JAM_NO_REVERSE: the try under way is the servo-to-NECTAR one (the servo is held at NECTAR)
     private double feedWheelFullSeenT = -1e9;
     private boolean feedWheelHeldLogged = false;
     private boolean feedWheelFullLatched = false;
@@ -1188,22 +1198,25 @@ public class Mechanisms {
                 return;
             case VERIFY:
                 if (v >= lastSetpoint * 0.5) {
-                    RunLog.event(String.format(Locale.US, "FLYWHEEL JAM CLEARED after %d try(ies): the speed is %.0f of %.0f ticks/s again", flyJamTries, v, lastSetpoint));
+                    RunLog.event(String.format(Locale.US, "FLYWHEEL JAM CLEARED after %d try(ies)%s, %.1f s after the release began: the speed is %.0f of %.0f ticks/s again", flyJamTries, flyJamNectarTry ? " (the servo at NECTAR and the arm backed off, no reverse)" : "", flyJamClock.seconds(), v, lastSetpoint));
                     flyJam = FlyJam.NONE;
                     flyJamTries = 0;
+                    flyJamNectarTry = false;
                     boolean somethingHeld = counter == null || !counter.isValid() || counter.count() > 0 || heldByEntries > 0;
                     if (FLY_JAM_AUTO_EJECT && somethingHeld && !launchQueued && !salvoActive && !rejectActive) {
                         RunLog.event("FLYWHEEL JAM: automatic eject of what the salvo did not launch (" + heldText() + ")");
                         requestEject();
                     }
-                } else if (flyJamClock.seconds() >= FLY_JAM_VERIFY_SEC) {
+                } else if (flyJamClock.seconds() >= (flyJamNectarTry ? FLY_JAM_NO_REVERSE_VERIFY_SEC : FLY_JAM_VERIFY_SEC)) {
                     if (flyJamTries < FLY_JAM_MAX_TRIES) {
                         flyJamTries++;
+                        flyJamNectarTry = false;
                         flywheel.startJamRelease(FLY_JAM_REVERSE_POWER * 1.6, FLY_JAM_REVERSE_SEC * 1.6, Flywheel.JAM_COAST_SEC);   // the arm is already backed off
                         flyJam = FlyJam.RELEASING;
                         RunLog.event(String.format(Locale.US, "FLYWHEEL JAM still there (speed %.0f): try %d of %d, coast then reverse %.2f for %.1f s", v, flyJamTries, FLY_JAM_MAX_TRIES, Math.max(-1.0, FLY_JAM_REVERSE_POWER * 1.6), FLY_JAM_REVERSE_SEC * 1.6));
                     } else {
                         flyJam = FlyJam.GAVE_UP;
+                        flyJamNectarTry = false;
                         flywheel.setJamHold(true);
                         notice("Flywheel jammed: it could not be freed and is OFF. Reject (LB + B) or service it; a launch tries it again.");
                         RunLog.event("FLYWHEEL JAM NOT CLEARED: " + FLY_JAM_MAX_TRIES + " release(s) did not bring the speed back (now " + String.format(Locale.US, "%.0f", v) + "): the wheel is held OFF (no encoder-lost open loop); a reject, an eject or a new launch ends the hold and tries it again");
@@ -1274,6 +1287,14 @@ public class Mechanisms {
                 coastSec = Math.max(coastSec, FLY_JAM_COAST_SEC);
                 RunLog.event(String.format(Locale.US, "FLYWHEEL JAM: the arm backs off from %.0f to %.0f deg past the HOLD so that it no longer presses the load against the wheel", armTurnDeg, backTurnDeg));
             }
+        }
+        if (FLY_JAM_NO_REVERSE && flywheelPosition != null && flywheelPosition.isConfigured()) {
+            flywheelPosition.set(FlywheelPosition.Element.NECTAR);
+            flyJamNectarTry = true;
+            flyJam = FlyJam.VERIFY;
+            flyJamClock.reset();
+            RunLog.event(String.format(Locale.US, "FLYWHEEL JAM release (try 1 of %d): the flywheel servo goes to NECTAR (the wider gap) and the wheel stays driven at %.0f ticks/s (no coast, no reverse); cleared when it is back to half within %.1f s", FLY_JAM_MAX_TRIES, lastSetpoint, FLY_JAM_NO_REVERSE_VERIFY_SEC));
+            return;
         }
         flywheel.startJamRelease(FLY_JAM_REVERSE_POWER, FLY_JAM_REVERSE_SEC, coastSec);
         flyJam = FlyJam.RELEASING;
@@ -2029,7 +2050,7 @@ public class Mechanisms {
             }
         }
         if (nectarModeOn && !mixedActive && flywheelPosition != null && flywheelPosition.isConfigured()) {
-            flywheelPosition.set(nectarLoad ? FlywheelPosition.Element.NECTAR : FlywheelPosition.Element.POLLEN);   // moves only when the load type (or its position) changed
+            flywheelPosition.set(nectarLoad || (flyJamNectarTry && flyJam == FlyJam.VERIFY) ? FlywheelPosition.Element.NECTAR : FlywheelPosition.Element.POLLEN);   // moves only when the load type (or its position) changed; FLY_JAM_NO_REVERSE holds NECTAR during its try
         }
         double nectarDelta = nectarModeOn && nectarLoad ? NECTAR_SPEED_DELTA : 0.0;
         lastDistance = fixedDistanceIn > 0.0 ? fixedDistanceIn : dashDistanceIn > 0.0 ? dashDistanceIn : openCell.distanceFrom(pose);
