@@ -209,6 +209,24 @@ The log's event prefixes and column names are these tools' input format ([loggin
 
 **What it waits on.** A data session on the current build with the loads written down in order (one-kind 3s and 4s from the HOLD and from the ready angle, mixed loads, one or two with an element deliberately left out) and the new columns (`pusher_plan_*`, `pusher_ff`, `fly_ticks`, the every-loop currents). That sets the mixed exit angles, the nectar spacing, the flywheel and current limits, and whether WEAK should count.
 
+### 4.3 Pollen-only flag replay (`tools/logs/pollen_flag_replay.py`, 2026-12-09, the user)
+
+**Purpose.** Tests, on the PC only, a separate always-running flag that answers one question: is everything held pollen? An all-pollen load (the common case; the count does not matter for it) could then launch at the press as one sweep at pollen settings, with no count and no launch gate; a load the flag cannot prove all-pollen goes to the usual tracker, launch gate and mixed salvo. Nothing of it runs on the robot.
+
+**Use.** `python tools/logs/pollen_flag_replay.py <teleop logs>` (logs with `TR` lines, from 2026-12-07 evening). `--floor` sets the faint floor (default 0.07); `--list` shows every launch with its truth and each variant's answer.
+
+**The flag.** Every track sensor read is sorted from its raw values with the robot's limits (ElementCounter's raw slot: no debounce). A read is pollen evidence, not-pollen evidence (red or blue nectar, other), empty, or no evidence (CS4 seeing the arm; with the floor, a read whose colour shift from that sensor's empty track is below the floor). A sensor vetoes when its last K evidence reads are all not-pollen. ALL-POLLEN: no veto, some sensor's last evidence is pollen, and the load is fresh (after a beam break block, CS1 has given K evidence reads, or 0.6 s passed with every sensor read since). LATCH: a veto holds until all four sensors read empty or the salvo ends. Eight variants: K 1 or 2, the floor off or on, latched or not.
+
+**Truth.** The CS4 sweep check (section 4.1) of each launch. Dangerous: ALL-POLLEN for a launch whose sweep saw a nectar. Saved time: the launch's press-to-start time less the flag's decision time (an upper bound: it assumes the salvo starts at the decision).
+
+| Result, TeleOps of 2026-12-07 and 2026-12-08 (321 launches: 219 pollen only, 84 with a nectar, 18 unclear) | |
+|---|---|
+| Not latched, any K or floor | 214 to 218 pollen-only caught, 1 or 2 nectar loads called ALL-POLLEN (the nectar was seen clearly, then sat between sensors at the press) |
+| Latched, K 2, floor 0.07 | 215 of 219 caught (the 4 misses are single faint pollens: NOTHING), 0 nectar loads called ALL-POLLEN, 0 false vetoes; 82 launches would start more than 0.3 s sooner |
+| Latched without the floor | K 2: 8 false vetoes; K 1: 90 |
+
+Limits: 84 nectar launches is few; CS4 is both a flag sensor and the truth. Robot side (the flag in ElementCounter, read first by the launch gate and the salvo choice) not built.
+
 ## 5. Launch grid tools
 
 Convert a tuning run's log to CSV; build the generated table from all CSV files (a later run replaces earlier rows for the same spot, unmeasured spots near the walls are estimated from neighbours, and a leave-one-out check reports how well each spot is predicted from the others); list the tuner's spots; plot the map.
