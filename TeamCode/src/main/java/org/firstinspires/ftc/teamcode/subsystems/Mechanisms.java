@@ -114,8 +114,13 @@ public class Mechanisms {
      * PRE_READY_ON_AIM_LOCK (false from 2026-12-07, user: "build only when full"): true brings back the move for an aim lock held with a firm part load. It is off because the intake runs on during an aim lock,
      * and an element that arrives while the arm is forward ends up BEHIND the arm (it missed the salvo and went alone with the next: 2026-12-05 22:00, launches 4/5 and 11/12). On a full track the intake is stopped,
      * so nothing can arrive. A mixed part load makes the launch-ready move after the request instead (READY_MOVE_ENABLED, about 1 s).
+     * OFF since 2026-12-09 (user): the arm stays at the HOLD on a full track. In the TeleOp of 2026-12-09 19:01 two of three full four-pollen salvos were asked
+     * during the pre-ready move (about 1.1 s, with 0.3 s of settling at 85 deg) and started 0.81 and 0.84 s after A, against 0.19 s for one from the HOLD with the
+     * fast approach (its sweep about 0.15 s longer). A full pollen load now launches from the HOLD with the fast approach; a mixed load makes its launch-ready
+     * move after the request (READY_MOVE_ENABLED), while the start is held for the aim when A comes before ALIGNED. The arm staying still also keeps the track
+     * readings still (arm moves took answers back). True brings the move back, with the full hold and the carried load.
      */
-    public static boolean PRE_READY_ENABLED = true;
+    public static boolean PRE_READY_ENABLED = false;
     public static boolean PRE_READY_ON_AIM_LOCK = false;
     public static double PRE_READY_TOL_DEG = 4.0;
     public static double PRE_READY_RELEASE_SEC = 0.6;
