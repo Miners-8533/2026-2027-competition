@@ -73,8 +73,10 @@ public class MixedSalvo {
      * CREEP FAIL STOPS (2026-12-08, user; built, NOT run): when the creep has reached CS4_CREEP_MAX_DEG past the stop and CS4 still reads the group's type, the salvo STOPS there (FAILED, the arm holds where it is, the servo
      * and the speed stay those of the group) instead of going on with the next group's position and speed under the element. TeleOp 2026-12-08 19:25 (hub clock) salvo 15 (PNNN): the pollen still read at CS4 after the creep to
      * 135 deg, the salvo went on, and the pollen most likely left at the nectar position and speed (a miss); the other way round a nectar would meet the pollen gap (a jam). The next launch press reads the load again. false: go on as before.
+     * OFF since 2026-12-08 late (user): on the robot from the 18:42 build (TeleOps 19:46 to 21:12, hub clock) it failed 4 mixed salvos (19:46, 19:53, 20:14, 20:57), each leaving the arm 221 to 258 deg past the HOLD with
+     * elements on the track; the next launch-ready move then went forward the long way through them at pollen settings: flywheel jams at 19:53 and 20:14 and two at 20:57, an empty mixed salvo at 19:46.
      */
-    public static boolean CS4_CREEP_FAIL_STOPS = true;
+    public static boolean CS4_CREEP_FAIL_STOPS = false;
     /**
      * FLIP WAITS FOR THE NECTAR'S DIP (2026-12-08, user; built, NOT run): after a NECTAR group CS4 reading the nectar gone is not enough, because the nectar still has to travel from CS4 into the wheel. TeleOp 2026-12-08 19:25 (hub clock) salvo 8
      * (NPNN): CS4 read the nectar gone at 111 deg (75.36 s), the servo flipped to POLLEN at 122.8 deg (75.40 s), and the wheel only fell (1480 to 1260 and 1140, DIP 336) at 75.67 s: the nectar met the closing pollen gap.
