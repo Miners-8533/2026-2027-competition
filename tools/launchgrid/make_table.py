@@ -60,6 +60,14 @@ USER_NO_SHOT = {"BLUE_REAR": {10}, "BLUE_AUDIENCE": set()}
 # Spots the user says CAN be shot from although the data holds an old no-shot row (2026-12-05: BLUE_REAR 16): the row is dropped, so the spot is ESTIMATED from the good neighbours until it is measured.
 USER_SHOOTABLE = {"BLUE_REAR": {16}, "BLUE_AUDIENCE": set()}
 ANGLE_CHANGE_DATE = "2026-12-04"   # data files named before this date were measured at the old launch angle
+# (2026-12-08 late, user) The launch angle was changed again (by hand, no setting changed) between the tuner runs of 2026-12-08 22:49 and 23:23 (hub clock). A data file whose name (date and time,
+# 2026-12-08_BLUE_REAR_232324.csv -> "2026-12-08_232324") sorts before this key was measured at an OLD angle: its speeds are SEEDED with the shift the re-measured spots give, and it is marked estimated.
+ANGLE_CHANGE_AT = "2026-12-08_232000"
+# A new-angle spot is paired with the nearest old-angle GOOD spot within this many inches when they do not share a number (the old speed is moved along the old spots' speed-vs-distance line to the new
+# spot's distance); an old-angle row within REPLACE_NEAR_IN of a new-angle row is dropped (the new measurement stands there: a no shot at the old angle can be a shot at the new one).
+PAIR_RADIUS_IN = 6.0
+REPLACE_NEAR_IN = 6.0
+AIM_PAIRS = []                      # (distance, new residual - old residual) of the pairs, reported (the aims are not shifted)
 # (2026-12-07, user) The blue audience cell is the MIRROR of the blue rear cell: no far-cell sweep is run. True: the audience table is seed_mirror of the rear table made from the data at the present
 # angle; audience CSVs from before ANGLE_CHANGE_DATE are not used (they are the old angle's); an audience CSV from after it (for example one verification spot at Solo's launch spot) REPLACES the
 # mirrored spots within MIRROR_REPLACE_IN of its spots and prints how far the mirror was from it (MIRROR CHECK). False: the audience cell is made from its own CSVs as before.
@@ -70,6 +78,13 @@ RETUNE_FROM = "2026-12-08"
 MIRROR_REPLACE_IN = 8.0
 PAIRS = []                          # (distance to the cell, new speed - old speed) of each spot re-measured after the angle change
 FILE_DATES = {}                     # cell name -> the dates (from the file names) of the CSVs read for it, in name order
+
+
+def file_key(path):
+    """"2026-12-08_232324" from .../2026-12-08_BLUE_REAR_232324.csv (the date and the run's time; a name with no time gives just the date)."""
+    base = os.path.splitext(os.path.basename(path))[0]
+    tail = base.split("_")[-1]
+    return base[:10] + ("_" + tail if tail.isdigit() and len(tail) == 6 else "")
 
 
 def load(cell_name="BLUE_REAR"):
@@ -84,7 +99,7 @@ def load(cell_name="BLUE_REAR"):
         if skipped:
             print("RETUNE_FROM %s: %d older %s files not used" % (RETUNE_FROM, len(skipped), cell_name))
     for path in files:
-        new_file = os.path.basename(path)[:10] >= ANGLE_CHANGE_DATE
+        new_file = file_key(path) >= ANGLE_CHANGE_AT
         with open(path, newline="") as fh:
             for r in csv.DictReader(fh):
                 n = int(r["spot"])
@@ -115,7 +130,36 @@ def load(cell_name="BLUE_REAR"):
                 dropped.append((n, "NO SHOT with no salvo fired in the wall column (the robot was stopped short, not tested)"))
                 continue
             spots.append(dict(n=n, x=x, y=y, heading=h, good=good, speed=int(r["speed_ticks_s"]) if good else None, old=not r["_new"], dist=float(r["distance_in"])))
-    return spots, dropped
+    # pairs by place (2026-12-08 late): marked spots are numbered by their rounded position, so a re-measurement a few inches away has a number of its own
+    cell = CELLS[cell_name]
+    olds = [s for s in spots if s["old"]]
+    news = [s for s in spots if not s["old"]]
+    og = [s for s in olds if s["good"]]
+    slope = float(np.polyfit([s["dist"] for s in og], [s["speed"] for s in og], 1)[0]) if len(og) >= 2 and np.ptp([s["dist"] for s in og]) > 1.0 else 0.0
+    for nw in news:
+        if not nw["good"]:
+            continue
+        cand = [o for o in og if math.hypot(o["x"] - nw["x"], o["y"] - nw["y"]) <= PAIR_RADIUS_IN]
+        if nw["n"] in old_speed and nw["n"] in pairs:
+            o = None
+        elif cand:
+            o = min(cand, key=lambda o: math.hypot(o["x"] - nw["x"], o["y"] - nw["y"]))
+            adj = o["speed"] + slope * (nw["dist"] - o["dist"])
+            PAIRS.append((nw["dist"], nw["speed"] - adj))
+            print("PAIR %s new spot %d (%.1f, %.1f) %d ticks/s with old spot %d (%.1f, %.1f) %d, %.1f in away (moved to %.1f in: %.0f): shift %+.0f" % (
+                cell_name, nw["n"], nw["x"], nw["y"], nw["speed"], o["n"], o["x"], o["y"], o["speed"], math.hypot(o["x"] - nw["x"], o["y"] - nw["y"]), nw["dist"], adj, nw["speed"] - adj))
+        else:
+            continue
+        if o is not None:
+            AIM_PAIRS.append((nw["dist"], norm_deg(residual(nw["x"], nw["y"], nw["heading"], cell) - residual(o["x"], o["y"], o["heading"], cell))))
+    keep = []
+    for s in spots:
+        near = [nw for nw in news if math.hypot(nw["x"] - s["x"], nw["y"] - s["y"]) <= REPLACE_NEAR_IN]
+        if s["old"] and near:
+            dropped.append((s["n"], "an old-angle %s row %.1f in from new-angle spot %d, which replaces it" % ("GOOD" if s["good"] else "NO SHOT", min(math.hypot(nw["x"] - s["x"], nw["y"] - s["y"]) for nw in near), near[0]["n"])))
+            continue
+        keep.append(s)
+    return keep, dropped
 
 
 def seed_shift_model():
@@ -124,12 +168,13 @@ def seed_shift_model():
     if not pairs:
         return lambda d: 0.0, "no re-measured spots: no seed shift"
     ds = np.array([p[0] for p in pairs]); ss = np.array([p[1] for p in pairs], float)
-    hi = float(ss.max())
+    # kept between 0 and the furthest shift seen on its side (2026-12-08 late: the shift can be negative, the angle change of that night lowered the speeds; it was clamped to 0 and up before)
+    lo, hi = min(0.0, float(ss.min())), max(0.0, float(ss.max()))
     if len(pairs) < 3 or np.ptp(ds) < 1.0:
         m = float(ss.mean())
-        return (lambda d: max(0.0, min(hi, m))), "shift %+.0f ticks/s flat (mean of %d pairs)" % (m, len(pairs))
+        return (lambda d: max(lo, min(hi, m))), "shift %+.0f ticks/s flat (mean of %d pairs)" % (m, len(pairs))
     b, a = np.polyfit(ds, ss, 1)
-    return (lambda d: max(0.0, min(hi, a + b * d))), "shift = %+.1f %+.2f x distance(in), kept between 0 and %+.0f, fitted on %d re-measured spots (%s)" % (a, b, hi, len(pairs),
+    return (lambda d: max(lo, min(hi, a + b * d))), "shift = %+.1f %+.2f x distance(in), kept between %+.0f and %+.0f, fitted on %d re-measured spots (%s)" % (a, b, lo, hi, len(pairs),
                                                                                                                       ", ".join("%.0f in %+d" % p for p in pairs))
 
 
@@ -309,6 +354,8 @@ def main():
         print("WARNING: no audience-cell data%s: the audience table is the MIRROR of the rear cell until the FAR cell is measured" % (" from " + RETUNE_FROM if RETUNE_FROM else ""))
     shift, shift_text = seed_shift_model()
     print("SEED " + shift_text)
+    if AIM_PAIRS:
+        print("AIM PAIRS (new - old residual, not applied): " + ", ".join("%.0f in %+.1f deg" % p for p in AIM_PAIRS) + " | mean %+.2f deg" % (sum(p[1] for p in AIM_PAIRS) / len(AIM_PAIRS)))
     apply_seed(spots, CELLS["BLUE_REAR"], shift, "blue rear")
     apply_seed(aud_spots, CELLS["BLUE_AUDIENCE"], shift, "blue audience")
     print("blue rear: %d spots used (%d GOOD, %d NO SHOT); dropped: %s" % (len(spots), sum(s["good"] for s in spots), sum(not s["good"] for s in spots),

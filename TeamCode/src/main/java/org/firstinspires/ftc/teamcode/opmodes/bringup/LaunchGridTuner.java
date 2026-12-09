@@ -12,6 +12,7 @@ import org.firstinspires.ftc.teamcode.drive.FieldGeometry;
 import org.firstinspires.ftc.teamcode.drive.HiveDash;
 import org.firstinspires.ftc.teamcode.drive.HiveRoute;
 import org.firstinspires.ftc.teamcode.drive.LaunchGrid;
+import org.firstinspires.ftc.teamcode.drive.LaunchGridMap;
 import org.firstinspires.ftc.teamcode.drive.LaunchMaps1D;
 import org.firstinspires.ftc.teamcode.drive.MecanumDrive;
 import org.firstinspires.ftc.teamcode.drive.TargetLock;
@@ -152,6 +153,18 @@ public class LaunchGridTuner extends LinearOpMode {
     public static String NEAR_SPOTS = "16,20,23,25,27,29", FAR_SPOTS = "23";
     /** true (2026-12-08 late, user): no planned spots, every point is marked by hand (LB hold + A); NEAR_SPOTS, FAR_SPOTS, RETEST_SPOTS and the extra spots are not used. false: the planned sweep. */
     public static boolean FREE_MODE = true;
+    /**
+     * REVISIT (2026-12-08 late, user: revisit the points of the long run of 22:49 at the new launch angle, seeded with the new data): in FREE_MODE these places are the plan, visited in this order and numbered
+     * 201, 202, ... (hold the right trigger to drive to each; nothing is refused, as for a marked point), then points marked by hand follow. "x,y;x,y" in inches; "" = none (pure free mode). The default is the 13
+     * places where the 22:49 run (robot-logs/2026-12-08/224942_bringup.log) launched from, by its pose: 9 GOOD and 4 NO SHOT at the old angle (the no shots at (-29.7, 49.1), (-41.5, 15.2), (-44.3, 15.4) and
+     * (-59.6, -37.0); the last scored at the new angle 4.8 in away).
+     */
+    public static String REVISIT_SPOTS = "-59.6,58.3;-41.0,50.9;-35.4,50.1;-29.7,49.1;-44.9,34.7;-59.8,35.8;-63.1,16.0;-41.5,15.2;-44.3,15.4;-45.9,15.5;-59.2,-16.0;-41.2,-14.0;-59.6,-37.0";
+    /**
+     * true (2026-12-08 late): a spot's START aim and speed come from the 2-D launch grid (LaunchGridMap, the table made from the 22:49 run seeded with the new-angle runs of 23:23 and 23:29, and the estimates
+     * around them) where it has values, else from the 1-D maps. false: the 1-D maps everywhere. Only a start: the result is what scored.
+     */
+    public static boolean START_FROM_GRID = true;
     public static String NEAR_EXTRA_SPOTS = "", FAR_EXTRA_SPOTS = "";
     public static double ANGLE_STEP_DEG = 0.5;
     public static double SPEED_STEP = 20.0;
@@ -214,9 +227,13 @@ public class LaunchGridTuner extends LinearOpMode {
         return far ? HiveTarget.BLUE_AUDIENCE : HiveTarget.BLUE_REAR;
     }
 
-    /** The START aim of a spot (2026-12-08 late): the bearing to the cell's center plus the 1-D maps' residual there, what the TeleOp aims at today. Only a start: the heading that scored is the result. */
+    /** The START aim of a spot (2026-12-08 late): the bearing to the cell's center plus the 2-D grid's residual there (START_FROM_GRID, where it has values), else the 1-D maps'. Only a start: the heading that scored is the result. */
     private static LaunchGrid.Aim aimFor(HiveTarget cell) {
-        return (x, y) -> Math.atan2(cell.y - y, cell.x - x) + Math.toRadians(LaunchMaps1D.residualFromBearingDeg(cell, x, y));
+        return (x, y) -> {
+            LaunchGridMap.Result g = START_FROM_GRID ? LaunchGridMap.lookup(cell, x, y) : null;
+            double res = g != null && g.hasValues() ? g.residualDeg : LaunchMaps1D.residualFromBearingDeg(cell, x, y);
+            return Math.atan2(cell.y - y, cell.x - x) + Math.toRadians(res);
+        };
     }
 
     private static List<LaunchGrid.Point> buildGrid(HiveTarget cell, HiveRoute.Params p) {
@@ -284,10 +301,25 @@ public class LaunchGridTuner extends LinearOpMode {
     /** Applies the spot list (RETEST_SPOTS, or the cell's default sweep) and the extra spots to the full grid: sets pts, spotNo and planNote (and the results when the plan changed). */
     private void applyPlan(HiveTarget cell, HiveRoute.Params p) {
         if (FREE_MODE) {
+            runCell = cell;
             pts = new ArrayList<>();
-            spotNo = new int[0];
-            planNote = "FREE MODE: no planned spots";
-            String sig = cell + "|FREE";
+            List<Integer> rn = new ArrayList<>();
+            StringBuilder rnote = new StringBuilder();
+            if (REVISIT_SPOTS != null) for (String tok : REVISIT_SPOTS.split(";")) {
+                String t = tok.trim();
+                if (t.isEmpty()) continue;
+                try {
+                    String[] xy = t.split(",");
+                    pts.add(LaunchGrid.spotAt(Double.parseDouble(xy[0].trim()), Double.parseDouble(xy[1].trim()), cell, aimFor(cell)));
+                    rn.add(MARK_NUMBER_BASE + rn.size() + 1);
+                } catch (RuntimeException e) {
+                    rnote.append("cannot read the revisit spot \"").append(t).append("\"; ");
+                }
+            }
+            spotNo = new int[rn.size()];
+            for (int i = 0; i < spotNo.length; i++) spotNo[i] = rn.get(i);
+            planNote = (pts.isEmpty() ? "FREE MODE: no planned spots" : "FREE MODE: " + pts.size() + " REVISIT spots (REVISIT_SPOTS), then marked points") + (rnote.length() > 0 ? " | " + rnote : "");
+            String sig = cell + "|FREE|" + REVISIT_SPOTS;
             if (!sig.equals(planSig)) {
                 planSig = sig;
                 resetResults();
@@ -365,9 +397,13 @@ public class LaunchGridTuner extends LinearOpMode {
         RunLog.event("PASS " + (nectar ? "NECTAR" : "POLLEN") + " (" + why + ")");
     }
 
-    /** The START speed of a spot (2026-12-08 late): the 1-D speed map's (what the TeleOp uses today; it was the old LaunchMap's). Only a start: the speed that scored is the result. */
-    private static double mapSpeed(double distanceIn) {
-        return LaunchMaps1D.speedFor(distanceIn);
+    /** The cell of this run, for the start speed (set at INIT and at Start). */
+    private static HiveTarget runCell = HiveTarget.BLUE_REAR;
+
+    /** The START speed of a spot (2026-12-08 late): the 2-D grid's there (START_FROM_GRID, where it has values), else the 1-D speed map's. Only a start: the speed that scored is the result. */
+    private static double mapSpeed(LaunchGrid.Point p) {
+        LaunchGridMap.Result g = START_FROM_GRID ? LaunchGridMap.lookup(runCell, p.x, p.y) : null;
+        return g != null && g.hasValues() && g.speed > 0.0 ? g.speed : LaunchMaps1D.speedFor(p.distanceIn);
     }
 
     private void runTuner() {
@@ -427,6 +463,7 @@ public class LaunchGridTuner extends LinearOpMode {
         }
         if (isStopRequested()) return;
         mechanisms.setOpenCell(cell);
+        runCell = cell;
         RunLog.started();
         if (mechanisms.flywheelPosition != null && mechanisms.flywheelPosition.isConfigured()) mechanisms.flywheelPosition.set(FlywheelPosition.Element.POLLEN);
         RunLog.event(String.format(Locale.US, "SETUP launch grid for %s (%s), %d spots, pitch %.0f in, angle limit %.0f deg, min distance %.0f in, start pose (%.1f, %.1f, %.0f deg), %s",
@@ -462,7 +499,7 @@ public class LaunchGridTuner extends LinearOpMode {
         boolean backDown = false, reseeded = false;
         ElapsedTime backHold = new ElapsedTime();
         boolean lbWas = false, lbChord = false;   // the left bumper: a tap is the nectar pass, held with A or X it marks or removes a point (2026-12-07)
-        int markCount = 0;
+        int markCount = FREE_MODE ? pts.size() : 0;   // marked points are numbered after the revisit spots
 
         while (opModeIsActive()) {
             drive.updatePoseEstimate();
@@ -505,7 +542,7 @@ public class LaunchGridTuner extends LinearOpMode {
                 notice = String.format(Locale.US, "MARKED spot %d at (%.1f, %.1f), %.1f in from %s, %s: turning to the aim %.1f deg (LB + X removes it)", no(idx), mx, my, np.distanceIn, cell, rules, Math.toDegrees(np.headingRad));
                 noticeUntilNs = System.nanoTime() + 8_000_000_000L;
                 RunLog.event(String.format(Locale.US, "MARK spot %d at (%.1f, %.1f, %.1f deg): %.1f in from %s, aim heading %.1f deg, launch map speed %.0f ticks/s, %s; put in front of position %d of %d",
-                        no(idx), mx, my, pose.heading.toDegrees(), np.distanceIn, cell, Math.toDegrees(np.headingRad), mapSpeed(np.distanceIn), rules, idx + 1, pts.size()));
+                        no(idx), mx, my, pose.heading.toDegrees(), np.distanceIn, cell, Math.toDegrees(np.headingRad), mapSpeed(np), rules, idx + 1, pts.size()));
             }
             if (lb && xEdge) {
                 xEdge = false;
@@ -554,7 +591,7 @@ public class LaunchGridTuner extends LinearOpMode {
                     flownHeadingDeg[idx] = Math.toDegrees(pt.headingRad) + angleTrim[idx];
                     donePoseX[idx] = pose.position.x;
                     donePoseY[idx] = pose.position.y;
-                    doneSpeed[idx] = mapSpeed(pt.distanceIn) + speedTrim[idx];
+                    doneSpeed[idx] = mapSpeed(pt) + speedTrim[idx];
                     doneNectarSpeed[idx] = !noShot && nectarSalvos[idx] > 0 ? doneSpeed[idx] + nectarDelta[idx] : Double.NaN;
                     RunLog.event(resultLine(idx, pose));
                     if (nectarMode) setNectarMode(mechanisms, false, "the spot is done");
@@ -652,7 +689,7 @@ public class LaunchGridTuner extends LinearOpMode {
                 RunLog.event(String.format(Locale.US, "FIRE spot %d salvo %d%s: pose (%.1f, %.1f, %.1f deg), aim heading %.1f deg (trim %+.1f), %.1f in from %s, setpoint %.0f (map %.0f, trim %+.0f)",
                         no(idx), salvoNo, nectarMode ? " NECTAR (nectar salvo " + nectarSalvos[idx] + ", delta " + String.format(Locale.US, "%+.0f", nectarDelta[idx]) + ")" : "", pose.position.x, pose.position.y, pose.heading.toDegrees(),
                         Math.toDegrees(pt.headingRad) + angleTrim[idx], angleTrim[idx],
-                        cell.distanceFrom(pose), cell, mapSpeed(pt.distanceIn) + speedTrim[idx] + (nectarMode ? nectarDelta[idx] : 0.0), mapSpeed(pt.distanceIn), speedTrim[idx])
+                        cell.distanceFrom(pose), cell, mapSpeed(pt) + speedTrim[idx] + (nectarMode ? nectarDelta[idx] : 0.0), mapSpeed(pt), speedTrim[idx])
                         + String.format(Locale.US, " | the slot counter holds %d", mechanisms.getHeldCount())
                         + (EntryCounter.CS5_PRESENT ? String.format(Locale.US, ", the CS5 entry count %d", mechanisms.getHeldByEntries()) : ", CS5 is switched off (no entry count)"));   // the CS2 launch sensor, whose line used to follow, was deleted 2026-12-05
                 mechanisms.requestLaunch();
@@ -771,7 +808,7 @@ public class LaunchGridTuner extends LinearOpMode {
             double setpoint = 0.0;
             double targetHeadingDeg = Double.NaN;
             if (pt != null) {
-                setpoint = Math.max(0.0, mapSpeed(pt.distanceIn) + speedTrim[idx] + (nectarMode ? nectarDelta[idx] : 0.0));
+                setpoint = Math.max(0.0, mapSpeed(pt) + speedTrim[idx] + (nectarMode ? nectarDelta[idx] : 0.0));
                 targetHeadingDeg = Math.toDegrees(pt.headingRad) + angleTrim[idx];
                 mechanisms.setManualSetpoint(setpoint);
             }
@@ -802,7 +839,7 @@ public class LaunchGridTuner extends LinearOpMode {
                 telemetry.addData("Aim", "heading %.1f deg = geometric aim %.1f %+.1f trim; robot is at %.1f (error %.1f)", targetHeadingDeg, Math.toDegrees(pt.headingRad), angleTrim[idx],
                         pose.heading.toDegrees(), Math.toDegrees(Rotation2d.normalize(Math.toRadians(targetHeadingDeg) - pose.heading.toDouble())));
                 telemetry.addData("Pass (left bumper)", nectarMode ? "NECTAR: servo at the nectar position, aim LOCKED, D-pad up / down trim the nectar delta" : "POLLEN (left bumper = the nectar pass at this spot)");
-                telemetry.addData("Speed", "%.0f ticks/s = map %.0f %+.0f trim%s   (fly_vel %.0f)", setpoint, mapSpeed(pt.distanceIn), speedTrim[idx], nectarMode || nectarSalvos[idx] > 0 ? String.format(Locale.US, " %+.0f nectar delta", nectarDelta[idx]) : "", mechanisms.flywheel == null ? 0.0 : mechanisms.flywheel.getVelocity());
+                telemetry.addData("Speed", "%.0f ticks/s = map %.0f %+.0f trim%s   (fly_vel %.0f)", setpoint, mapSpeed(pt), speedTrim[idx], nectarMode || nectarSalvos[idx] > 0 ? String.format(Locale.US, " %+.0f nectar delta", nectarDelta[idx]) : "", mechanisms.flywheel == null ? 0.0 : mechanisms.flywheel.getVelocity());
                 telemetry.addData("Salvos here", "pollen %d%s, nectar %d   status %s", salvos[idx], salvos[idx] == 0 ? " (none yet)" : "", nectarSalvos[idx], status[idx] == 'G' ? "GOOD" : status[idx] == 'N' ? "NO SHOT" : "not done");
             }
             StringBuilder row = new StringBuilder();
@@ -913,7 +950,7 @@ public class LaunchGridTuner extends LinearOpMode {
         LaunchGrid.Point q = pts.get(i);
         return String.format(Locale.US, "GRID POINT %d of %d: spot (%.1f, %.1f)%s, %.1f in, %s%s", no(i), pts.size(), q.x, q.y, q.slid ? " slid" : "", q.distanceIn,
                 status[i] == 'N' ? "NO SHOT possible" : String.format(Locale.US, "GOOD: speed %.0f ticks/s (map %.0f %+.0f trim), aim heading %.1f deg (geometric %.1f %+.1f trim)",
-                        mapSpeed(q.distanceIn) + speedTrim[i], mapSpeed(q.distanceIn), speedTrim[i], Math.toDegrees(q.headingRad) + angleTrim[i], Math.toDegrees(q.headingRad), angleTrim[i]),
+                        mapSpeed(q) + speedTrim[i], mapSpeed(q), speedTrim[i], Math.toDegrees(q.headingRad) + angleTrim[i], Math.toDegrees(q.headingRad), angleTrim[i]),
                 String.format(Locale.US, ", %d salvo(s) fired%s%s, pose (%.1f, %.1f, %.1f deg)", salvos[i], salvos[i] == 0 && status[i] == 'G' ? " (UNVERIFIED)" : "", nectarText(i), pose.position.x, pose.position.y, pose.heading.toDegrees()));
     }
 
