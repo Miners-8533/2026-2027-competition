@@ -918,9 +918,42 @@ public class Mechanisms {
      * Why the launch-ready lock asked for by a target lock or a Hive Dash cannot start now, or null (2026-11-19, user): ONLY a salvo (or a launch or reject, which are the same job), a jam or a fault, or a jog
      * of the pusher by hand. The arm's position, a pusher check, a re-home, a seek or a return in progress do not: they are stopped and the arm goes to the launch-ready position (stopPusherWorkForLock).
      */
+    /**
+     * (a) THE PUSHER CHECK STOPS FOR AN ELEMENT (2026-12-08, user; built, NOT run): a check (its look or its sweep) is aborted IN PLACE (the arm stays where it is, PusherCheck.abortInPlace) as soon as
+     * CHECK_ABORT_KIND_READS reads on any track sensor have classified a pollen or a nectar since the check began, or the beam break has seen an element since then (CHECK_ABORT_ON_BEAM). The count could not
+     * do it: the count is ignored while the check sweeps (the arm reads as an element), and the plain abort sent the arm forward to HOLD. The Hat Trick of 2026-12-08 19:11 (hub clock): the check after the preload
+     * swept while the garden pollen came in (beam break 21.69 and 21.89 s, PP.. at 22.42 s); 2 reads, because two single pollen reads with the arm near CS4 were seen in 37 sweeps (12-05 to 12-08).
+     */
+    public static boolean CHECK_ABORT_ON_ELEMENT = true, CHECK_ABORT_ON_BEAM = true;
+    public static int CHECK_ABORT_KIND_READS = 2;
+    /**
+     * (b) NO LAUNCH-READY LAP OVER A LOAD (2026-12-08, user; built, NOT run): the launch-ready lock is refused while a track sensor reads a pollen or a nectar and its forward move would carry the arm past
+     * LOCK_GUARD_EXIT_DEG (the earliest exit of a lone element, 320 deg past a HOLD): that move would push the elements ahead of the arm into the flywheel. The arm stays where it is and the salvo launches them.
+     * The Hat Trick of 2026-12-08 19:11: the arm rested 200 deg past a HOLD after the sweep, the lock seek went 233 deg forward with ..PP on the track, and both garden pollen left at 24.7 s on the way to the
+     * launch spot. The normal lock from the HOLD (132 deg forward) does not pass 320 and is not affected.
+     */
+    public static boolean LOCK_GUARD_WITH_ELEMENTS = true;
+    public static double LOCK_GUARD_EXIT_DEG = 320.0;
+    private boolean checkWasActive = false;
+    private long checkKindReadsAtStart = 0L;
+    private int checkBeamAtStart = 0;
+
+    /** (b): why the launch-ready lock would push the load out, or null. */
+    private String lockLapRefusal() {
+        if (!LOCK_GUARD_WITH_ELEMENTS || pusher == null || counter == null || !counter.isValid()) return null;
+        String letters = counter.sensedLetters();
+        if (letters == null || (letters.indexOf('P') < 0 && letters.indexOf('N') < 0)) return null;
+        double travel = pusher.lockTravelDeg(Pusher.LAUNCH_READY_DEG);
+        if (!pusher.forwardMovePassesDeg(travel, LOCK_GUARD_EXIT_DEG)) return null;
+        return String.format(Locale.US, "the track reads %s and the lock's forward move (%.0f deg from %.1f deg past the HOLD) would pass the exit (%.0f deg): it would launch them; the arm stays and the salvo launches them",
+                letters, travel, pusher.getAnglePastHoldDeg(), LOCK_GUARD_EXIT_DEG);
+    }
+
     private String wantedLockRefusal() {
         if (pusher == null || !pusher.isCalibrated()) return "the pusher is missing or not calibrated";
         if (counter == null) return "there is no element counter";
+        String lap = lockLapRefusal();
+        if (lap != null) return lap;
         if (salvoActive || launchQueued || rejectActive) return "a salvo, a queued launch or a reject is running";
         if (manualCalibration) return "the pusher is being calibrated by hand";
         if (pendingRejectAfterUnlock) return "a reject is waiting for the unlock";
@@ -2294,8 +2327,19 @@ public class Mechanisms {
                     RunLog.event("PUSHER RE-HOME done: the arm is " + String.format(Locale.US, "%.1f", pusher.getAnglePastHoldDeg()) + " deg past HOLD");
                 }
             }
+            boolean checkActiveNow = pusherCheck.isActive();
+            if (checkActiveNow && !checkWasActive) {
+                checkKindReadsAtStart = counter.kindReadCount();
+                checkBeamAtStart = beamBreak != null ? beamBreak.count() : 0;
+            }
+            checkWasActive = checkActiveNow;
+            long kindReadsInCheck = counter.kindReadCount() - checkKindReadsAtStart;
+            int beamInCheck = beamBreak != null ? beamBreak.count() - checkBeamAtStart : 0;
             if (pusherCheck.isActive()) {
                 if (busy) pusherCheck.abort("the robot is busy again");
+                else if (CHECK_ABORT_ON_ELEMENT && (kindReadsInCheck >= CHECK_ABORT_KIND_READS || (CHECK_ABORT_ON_BEAM && beamInCheck > 0) || (counterOk && counter.count() > 0)))
+                    pusherCheck.abortInPlace(String.format(Locale.US, "an element came in (%d pollen/nectar read(s) on the track since the check began, %d beam break block(s), count %d, track %s)", kindReadsInCheck, beamInCheck,
+                            counterOk ? counter.count() : -1, counterOk ? counter.slotsCompact() : "-"));
                 else if (counterOk && counter.count() > 0) pusherCheck.abort("an element is in the robot");
                 else pusherCheck.update();
             } else if (checkPending) {

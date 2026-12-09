@@ -188,6 +188,21 @@ public class PusherCheck {
         return true;
     }
 
+    /**
+     * Ends the check early and leaves the arm WHERE IT IS (2026-12-08, user; built, NOT run): for an element that came in during the check. The plain abort sends the arm forward to HOLD, which from the middle of
+     * a sweep pushes what lies ahead of it into the flywheel (the Hat Trick of 2026-12-08 19:11). The next salvo launches the elements from wherever the arm rests.
+     */
+    public void abortInPlace(String why) {
+        if (!isActive()) return;
+        pusher.cancelMove();
+        pusher.setAutoCorrect(true);
+        stage = Stage.IDLE;
+        result = Result.ABORTED;
+        detail = why;
+        finishedFlag = true;
+        RunLog.event(String.format(java.util.Locale.US, "PUSHER CHECK aborted, the arm stays at %.1f deg past the HOLD: %s", pusher.getAnglePastHoldDeg(), why));
+    }
+
     /** Ends the check early and sends the arm forward to HOLD. */
     public void abort(String why) {
         if (!isActive()) return;

@@ -700,6 +700,31 @@ public class Pusher {
      * From beyond the launch-ready angle (171 to 336 deg past a HOLD, for example the pusher check's park at 326) the next one is 150 to 330 deg forward, through the launch zone: an element in the way would be
      * pushed out. It replaces any move in progress; the caller has already decided that nothing (a salvo, a jam) forbids it. Ignored until calibrated, or while faulted.
      */
+    /** The forward travel (degrees) the lock to {@code deg} would make from here, 0 when it would stay; the same arithmetic as {@link #startLockNearest}. */
+    public double lockTravelDeg(double deg) {
+        if (!isCalibrated()) return 0.0;
+        double rev = TICKS_PER_REV;
+        double off = deg * rev / 360.0;
+        double pos = getUnwrappedTicks();
+        double sincePast = ((pos - off) % rev + rev) % rev;
+        double err = sincePast > rev / 2.0 ? sincePast - rev : sincePast;
+        double errDeg = err * 360.0 / rev;
+        if (errDeg >= -LOCK_TOLERANCE_DEG && errDeg <= LOCK_STAY_AHEAD_DEG) return 0.0;
+        double aim = off - LOCK_OVERSHOOT_DEG * rev / 360.0;
+        double target = Math.ceil((pos - aim) / rev) * rev + aim;
+        return (target - pos) * 360.0 / rev;
+    }
+
+    /** True when a forward move of {@code travelDeg} from here would carry the arm past {@code markDeg} (degrees past a HOLD, taken on every turn). */
+    public boolean forwardMovePassesDeg(double travelDeg, double markDeg) {
+        if (!isCalibrated() || travelDeg <= 0.0) return false;
+        double rev = TICKS_PER_REV;
+        double fromDeg = (getUnwrappedTicks() - nearestHoldTicks()) * 360.0 / rev;   // signed, around the nearest HOLD
+        double toDeg = fromDeg + travelDeg;
+        double k = Math.ceil((fromDeg - markDeg) / 360.0);   // the first mark at or after the start
+        return markDeg + 360.0 * k <= toDeg && markDeg + 360.0 * k > fromDeg;
+    }
+
     public void startLockNearest(double deg) {
         if (!isCalibrated() || state == State.STALLED) {
             lastCommand = "lock IGNORED: " + (isCalibrated() ? "the pusher is faulted" : "TICKS_PER_REV is not set");

@@ -417,6 +417,7 @@ public class ElementCounter {
         if (candidate[i] != present[i] && (now - candidateSinceNs[i]) / 1e6 >= DEBOUNCE_MS) present[i] = candidate[i];
         slot[i] = present[i] ? kindOf(i, shareR, shareG, shareB, d) : Slot.EMPTY;
         rawSlot[i] = raw ? kindOf(i, shareR, shareG, shareB, d) : Slot.EMPTY;
+        if (isKind(slot[i])) kindReads++;
 
         lastRead = i;
         lastMark = !sweep ? ' ' : i == ARM_SENSOR && burst ? 'b' : i == ARM_SENSOR && cs4Fast ? 'f' : 's';
@@ -532,7 +533,27 @@ public class ElementCounter {
         return s.toString();
     }
 
+    /**
+     * COUNT KINDS WHILE IGNORED (2026-12-08, user; built, NOT run): while the count is ignored (a pusher check, its sweep, the hold-off after it, a re-home), a sensor that reads a POLLEN or a NECTAR still counts; only
+     * OTHER (and the arm) is left out, which is what the ignoring is for: the arm reads OTHER or PUSHER_ARM, never a pollen or a nectar (37 sweeps of 2026-12-05 to 12-08: every pollen and nectar read in a sweep
+     * was a real element). The Hat Trick of 2026-12-08 19:11 (hub clock): two garden pollen read PP.. and ..PP for 2.5 s while the check swept, the count stayed 0, and the lock froze it at 0 (0 held (..PP)). false: as before.
+     */
+    public static boolean COUNT_KINDS_WHILE_IGNORED = true;
+
+    private static boolean isKind(Slot s) {
+        return s == Slot.POLLEN || s == Slot.RED_NECTAR || s == Slot.BLUE_NECTAR;
+    }
+
+    /** Reads, on any sensor, that classified as a pollen or a nectar since power-up (the pusher check's abort counts them; never reset). */
+    public long kindReadCount() {
+        return kindReads;
+    }
+
+    private long kindReads = 0L;
+
     private boolean isElement(int i) {
+        boolean ignored = allCountIgnored || Clock.nanoTime() < countIgnoredUntilNs || (i == ARM_SENSOR && armCountIgnored);
+        if (ignored && COUNT_KINDS_WHILE_IGNORED && isKind(slot[i])) return true;
         if (allCountIgnored || Clock.nanoTime() < countIgnoredUntilNs) return false;
         if (i == ARM_SENSOR && armCountIgnored) return false;
         if (i == ARM_SENSOR && armNear && slot[i] == Slot.OTHER) return false;   // the edge of the arm in CS4's view, not an element
