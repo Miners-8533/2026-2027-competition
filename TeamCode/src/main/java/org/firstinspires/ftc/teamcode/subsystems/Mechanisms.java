@@ -91,6 +91,19 @@ public class Mechanisms {
      */
     public static boolean LAUNCH_GATE_ENABLED = true;
     /**
+     * POLLEN-ONLY FAST LAUNCH (2026-12-09, user; built, NOT run): when the {@link PollenOnlyFlag} says ALL-POLLEN at the driver's launch (or while the launch gate waits), the launch gate and the tracker's
+     * count are skipped: the load is launched at once in one sweep at the pollen position and speed (the count does not matter for a one-kind sweep). Any other answer of the flag goes the usual way.
+     * The TeleOp only (the gate's opmodes: the load keeper allowed). Before, 71 of 191 all-pollen salvos of 2026-12-08 waited more than 0.3 s from the press to the start (the 90th percentile 1.1 s),
+     * mostly the gate settling three against four after the pre-ready move. false: the gate as before; the flag is still worked out and logged (POLLEN FLAG lines, the summary's flag field).
+     */
+    public static boolean POLLEN_ONLY_FAST = true;
+    /**
+     * FAST APPROACH (2026-12-09, user; built, NOT run): a pollen-only fast launch (POLLEN_ONLY_FAST) starts its sweep with the arm at Pusher.APPROACH_BOOST_POWER up to four pollen's launch-ready
+     * angle (MixedSalvo.launchReadyDeg of PPPP, 85 deg): no all-pollen load reaches further back, so the count is not needed. The hand-back to the sweep power is predicted from the pusher model
+     * (Pusher.startSalvoFastApproach); the sweep itself is unchanged. Saves about 0.06 to 0.15 s to the first exit when the arm starts at the HOLD (nothing from the pre-ready angle). false: the plain sweep.
+     */
+    public static boolean POLLEN_FAST_APPROACH = true;
+    /**
      * The LOAD TYPE (the flywheel position servo and the speed delta) changes only when the load is CONFIDENT (2026-12-05, user): the tracker is firm and has an element, and the track is full (the width stop, or ElementCounter.CAPACITY elements)
      * or an aim lock is held (the driver's target lock, a Hive Dash). Before, it followed every flicker (113 servo moves in the 20:48 run). A launch request still fixes it at the gate.
      */
@@ -494,6 +507,15 @@ public class Mechanisms {
     private boolean gatePending = false, gateLogged = false;
     private double gateActiveSec = 0.0, gateLastT = Double.NaN;
     private String sumGateCheck = "";
+    private boolean pollenFastLaunch = false;
+    private boolean startHeld = false;          // requestLaunchHeld: the launch is queued (gate, servo, flywheel, ready move go on) but the salvo does not start until releaseLaunchStart
+    private final ElapsedTime startHeldClock = new ElapsedTime();
+    private long beamBlocks = 0L;                // every beam break block seen (both beam reads), for re-deciding a held launch's load
+    private long decidedAtBlocks = -1L;          // beamBlocks when the held launch's load was fixed (-1 = not fixed yet)   // this launch was decided by the pollen-only flag (POLLEN_FAST_APPROACH)
+    private final PollenOnlyFlag pollenFlag = new PollenOnlyFlag();   // POLLEN_ONLY_FAST: is everything held pollen? fed by every track sensor read
+    private PollenOnlyFlag.State pollenFlagShown = null;               // the last state logged (POLLEN FLAG lines)
+    private int pollenBeamSeen = -1, pollenBeamThrSeen = -1;           // beam break counts already given to the flag
+    private String sumFlag = "";                                       // the flag at the press, for the LAUNCH SUMMARY
     private boolean aimLockHeld = false;   // the driver's target lock or a Hive Dash is on (set by the TeleOp every loop)
     private boolean preReadyActive = false, preReadyMoving = false, trackerFrozenNow = false;
     private boolean preReadyForward = false;   // the pre-ready move under way goes TO the ready angle (false: the release back to the HOLD)
@@ -779,6 +801,65 @@ public class Mechanisms {
     }
 
     /** Queue a salvo (rule 3). */
+    /**
+     * The driver's launch while the target lock is not yet ALIGNED (2026-12-09, user; built, NOT run): the launch is queued now, so the launch gate (or the pollen-only flag), the servo, the flywheel's band and a mixed
+     * salvo's ready move all go on while the robot turns; only the salvo's start waits for {@link #releaseLaunchStart}. {@link #cancelHeldLaunch} drops it (the lock released or not aligned in time). An element that
+     * breaks the beam after the load was fixed sends the load back to the gate (it would otherwise be launched with the wrong settings).
+     */
+    public void requestLaunchHeld() {
+        if (startHeld && launchQueued) return;   // pressed again while held: the held launch stands
+        boolean was = launchQueued || salvoActive;
+        requestLaunch();
+        if (!was && launchQueued && !salvoActive) {
+            startHeld = true;
+            startHeldClock.reset();
+            decidedAtBlocks = gatePending ? -1L : beamBlocks;
+            RunLog.event("LAUNCH START HELD until the lock is ALIGNED: the load, the servo and the flywheel get ready meanwhile");
+        }
+    }
+
+    /** The lock is ALIGNED: the held launch may start (as soon as the load, the servo and the flywheel are ready). */
+    public void releaseLaunchStart(String why) {
+        if (!startHeld) return;
+        startHeld = false;
+        launchTimer.reset();   // the flywheel's band wait has its full LAUNCH_TIMEOUT_SEC from here
+        RunLog.event(String.format(Locale.US, "LAUNCH START released after %.2f s: %s (%s)", startHeldClock.seconds(), why,
+                gatePending ? String.format(Locale.US, "the launch gate still waits, %.2f s so far", gateClock.seconds()) : "the load was fixed " + (sumGateCheck.isEmpty() ? "at the press" : "(" + sumGateCheck + ")")));
+    }
+
+    /** Drops a held launch that has not started (the driver's lock released, or not aligned in time). */
+    public void cancelHeldLaunch(String why) {
+        if (!startHeld) return;
+        startHeld = false;
+        if (!launchQueued || salvoActive) return;
+        launchQueued = false;
+        gatePending = false;
+        pollenFastLaunch = false;
+        if (keeperAllowed && FIRM_HOLD_ENABLED && readyTried && queuedMixed != null && !pusher.isGaveUp() && !pusher.isStalled()) beginFirmHold(false, "the held launch was dropped after the arm went to the launch-ready angle");
+        queuedMixed = null;
+        RunLog.event(String.format(Locale.US, "LAUNCH dropped after %.2f s held: %s", startHeldClock.seconds(), why));
+    }
+
+    public boolean isLaunchStartHeld() {
+        return startHeld;
+    }
+
+    /** A held launch whose load was fixed has seen a new element enter: the load is fixed again (the gate, or the pollen-only flag once CS1 has read it). */
+    private void redecideHeldLoad(String why) {
+        RunLog.event(String.format(Locale.US, "LAUNCH LOAD fixed again: %s while the start was held (%s)", why, heldText()));
+        queuedMixed = null;
+        pollenFastLaunch = false;
+        carriedUsed = "";
+        gateLogged = false;
+        gateActiveSec = 0.0;
+        gateLastT = Double.NaN;
+        sumGateCheck = "";
+        gateClock.reset();
+        sumGateSec = Double.NaN;
+        gatePending = LAUNCH_GATE_ENABLED && keeperAllowed && !forcedNectar && LoadTracker.ENABLED && counter != null && counter.isValid();
+        decidedAtBlocks = -1L;
+    }
+
     public void requestLaunch() {
         if (flywheel == null || pusher == null) {
             notice("Launch ignored: needs the flywheel and the pusher.");
@@ -793,6 +874,8 @@ public class Mechanisms {
             RunLog.event("COMMAND launch ignored: " + (launchQueued ? "already queued" : "salvo running"));
             return;
         }
+        pollenFastLaunch = false;
+        startHeld = false;
         if (rejectActive) {
             // the operator's way out of a jam in the other direction (there are no pusher faults): a launch cancels a running reject
             RunLog.event("COMMAND launch cancels the reject");
@@ -821,7 +904,11 @@ public class Mechanisms {
         sumGateSec = Double.NaN;
         carriedUsed = "";
         gatePending = LAUNCH_GATE_ENABLED && keeperAllowed && !forcedNectar && LoadTracker.ENABLED && counter != null && counter.isValid();
-        if (gatePending) {
+        sumFlag = counter != null && counter.isValid() ? pollenFlag.describe(RunLog.seconds()) : "";
+        if (gatePending && pollenFastUsable() && pollenFlag.state(RunLog.seconds()) == PollenOnlyFlag.State.ALL_POLLEN) {
+            gatePending = false;
+            resolvePollenOnly("at the press");
+        } else if (gatePending) {
             RunLog.event(String.format(Locale.US, "LAUNCH GATE: the load is fixed when the tracker is firm (now %s, kinds %s, %s, %d element(s) not firm), at most %.1f s of running tracker", tracker.decided().isEmpty() ? "-" : tracker.decided(), tracker.kinds().isEmpty() ? "-" : tracker.kinds(), tracker.isSteady() ? "count settled" : "count NOT settled", tracker.unfirmCount(), LAUNCH_GATE_MAX_SEC));
         } else if (!forcedNectar && mixedUsableNow && isMixedLetters(steadyLetters)) {
             if (counter != null && counter.isValid() && (trackerOn ? tracker.isSteady() : counter.sensedLetters().equals(steadyLetters))) queuedMixed = steadyLetters;
@@ -1106,6 +1193,57 @@ public class Mechanisms {
      */
     public static boolean REFUSED_MIXED_AT_NECTAR = true;
 
+    /** POLLEN_ONLY_FAST may decide this launch: the TeleOp's gate opmodes, the track sensors read, not an eject or an operator count override. */
+    private boolean pollenFastUsable() {
+        return POLLEN_ONLY_FAST && PollenOnlyFlag.ENABLED && keeperAllowed && !forcedNectar && !counterOverride && counter != null && counter.isValid();
+    }
+
+    /**
+     * The flag said ALL-POLLEN: one sweep at the pollen position and speed, no mixed salvo, whatever the count. A carried load (CARRY_LOAD_AT_READY) is still taken for the tally and the summary
+     * when the tracker reads it less a back element (as the gate does); the sweep does not depend on it.
+     */
+    private void resolvePollenOnly(String when) {
+        queuedMixed = null;
+        nectarLoad = false;   // the servo follows it (POLLEN); the start waits for its travel if it was at NECTAR
+        String carried = carriedFor(carriedLoad, tracker.decided());
+        carriedUsed = carried != null && carried.indexOf('N') < 0 ? carried : "";
+        if (!carriedUsed.isEmpty()) carriedShown = carriedUsed.length();
+        carriedLoad = "";
+        carriedKinds = "";
+        sumGateSec = gateClock.seconds();
+        sumGateCheck = "POLLEN-ONLY FAST (no gate)";
+        pollenFastLaunch = true;
+        String sensors = counter != null && counter.isValid() ? counter.sensedLetters() : "";
+        RunLog.event(String.format(Locale.US, "POLLEN ONLY %s: %s -> one sweep at the pollen position and speed at once, no count and no launch gate (tracker %s, kinds %s, sensors read %s, stack %s)",
+                when, pollenFlag.describe(RunLog.seconds()), tracker.decided().isEmpty() ? "-" : tracker.decided(), tracker.kinds().isEmpty() ? "-" : tracker.kinds(), sensors.isEmpty() ? "-" : sensors,
+                counter != null && counter.isValid() ? counter.slotsCompact() : "-"));
+    }
+
+    /** Gives the pollen-only flag the reads of this loop and the beam break's new blocks, and logs its changes (POLLEN FLAG lines). Called right after the counter's update. */
+    private void updatePollenFlag() {
+        if (counter == null || !counter.isValid()) return;
+        double now = RunLog.seconds();
+        int beam = beamBreak != null ? beamBreak.count() : -1;
+        int beamThr = beamThread != null && beamThreadAllowed && beamThreadAnnounced ? beamThread.mergedCount() : -1;
+        boolean block = (pollenBeamSeen >= 0 && beam > pollenBeamSeen) || (pollenBeamThrSeen >= 0 && beamThr > pollenBeamThrSeen);
+        pollenBeamSeen = beam;
+        pollenBeamThrSeen = beamThr;
+        if (block) {
+            pollenFlag.onBeamBlock(now);
+            beamBlocks++;
+        }
+        double arm = pusher != null && pusher.isCalibrated() ? pusher.getAngleDeg() : Double.NaN;
+        for (int k = 0; k < counter.readsMade(); k++) {
+            int i = counter.readMadeSensor(k);
+            pollenFlag.feed(i, counter.readSlot(i), counter.colorShift(i), arm);
+        }
+        PollenOnlyFlag.State st = pollenFlag.state(now);
+        if (keeperAllowed && st != pollenFlagShown && !salvoActive) {
+            pollenFlagShown = st;
+            RunLog.event("POLLEN FLAG " + pollenFlag.describe(now) + " | stack " + counter.slotsCompact());
+        }
+    }
+
     private void resolveLaunchLoad(boolean firm) {
         String d = tracker.decided();
         String carried = carriedFor(carriedLoad, d);
@@ -1263,9 +1401,9 @@ public class Mechanisms {
     private void logLaunchSummary(String outcome) {
         if (!sumPending) return;
         sumPending = false;
-        RunLog.event(String.format(Locale.US, "LAUNCH SUMMARY #%d [%s]: %s of %s (tracker kinds %s, sensors read %s, CS5 order %s, stack %s, %d held) | gate wait %s, tracker vs sensors %s | request to start %.2f s | servo %s, setpoint %.0f | sweep %.2f s, lowest flywheel %.0f | after: %s | pusher %s",
+        RunLog.event(String.format(Locale.US, "LAUNCH SUMMARY #%d [%s]: %s of %s (tracker kinds %s, sensors read %s, CS5 order %s, stack %s, %d held) | gate wait %s, tracker vs sensors %s | pollen-only flag at the press %s | request to start %.2f s | servo %s, setpoint %.0f | sweep %.2f s, lowest flywheel %.0f | after: %s | pusher %s",
                 sumNo, outcome, sumKind, sumLoad.isEmpty() ? "-" : sumLoad, sumKinds.isEmpty() ? "-" : sumKinds, sumSensors.isEmpty() ? "-" : sumSensors, sumOrder.isEmpty() ? "-" : sumOrder, sumStackBefore, sumHeldBefore,
-                Double.isNaN(sumGateSec) ? "none" : String.format(Locale.US, "%.2f s", sumGateSec), sumGateCheck.isEmpty() ? "-" : sumGateCheck, sumReqToStart, sumServo, sumSetpoint, sumStartClock.seconds(), salvoMinSpeed, heldText(), pusher != null ? pusher.getLastResult() : "-"));
+                Double.isNaN(sumGateSec) ? "none" : String.format(Locale.US, "%.2f s", sumGateSec), sumGateCheck.isEmpty() ? "-" : sumGateCheck, sumFlag.isEmpty() ? "-" : sumFlag, sumReqToStart, sumServo, sumSetpoint, sumStartClock.seconds(), salvoMinSpeed, heldText(), pusher != null ? pusher.getLastResult() : "-"));
     }
 
     /** Detects a flywheel wedged by an element and runs the release (see FLY_JAM_RECOVERY_ENABLED). Called every loop from the pusher events. */
@@ -1916,7 +2054,8 @@ public class Mechanisms {
             long profiledCounter = LoopProfiler.start();
             counter.setSweep(salvoActive || rejectActive || preReadyMoving || (launchQueued && pusher != null && pusher.isPositionMoveActive()));   // the load slides past CS4: read CS4 more often (a hub write at a change)
             counter.update();
-            LoopProfiler.stop("mech.counter", profiledCounter);   // one color sensor read every READ_PERIOD_MS, so the maximum is the read (in a sweep CS4's burst on every loop, and a second read on every second loop)
+            LoopProfiler.stop("mech.counter", profiledCounter);
+            updatePollenFlag();   // one color sensor read every READ_PERIOD_MS, so the maximum is the read (in a sweep CS4's burst on every loop, and a second read on every second loop)
             if (TRACK_READ_LOG && counter.readSeq() != trackReadSeq) {   // a line for the read just made
                 trackReadSeq = counter.readSeq();
                 for (String line : counter.readLines(pusher != null && pusher.isCalibrated() ? pusher.getAngleDeg() : Double.NaN)) RunLog.event(line);   // two in a sweep loop (CS4 and one of the others)
@@ -2146,7 +2285,10 @@ public class Mechanisms {
         }
         mixedUsableNow = mixedUsable;
         boolean mixedLoadNow = mixedUsable && isMixedLetters(steadyLetters);
-        if (!launchQueued) gatePending = false;
+        if (!launchQueued) {
+            gatePending = false;
+            startHeld = false;
+        }
         if (forcedNectar && !launchQueued && !salvoActive) {
             forcedNectar = false;
             RunLog.event("EJECT over: the load type follows the sensors again");
@@ -2244,6 +2386,10 @@ public class Mechanisms {
                 RunLog.event(String.format(Locale.US, "SALVO done: lowest flywheel speed %.0f ticks/s | %s | %s",
                         salvoMinSpeed, pusher.getLastResult(), pusher.getLastSettle()));
                 logLaunchSummary(pusher.isGaveUp() ? (pusher.isJamUnresolved() ? "GAVE UP: pusher jam" : "GAVE UP: move timeout") : "done");
+                if (!pusher.isGaveUp() && !lastMixedFailed) {
+                    pollenFlag.reset();   // the load has left: the pollen-only flag starts again (a veto is kept after a salvo that did not finish: what it saw may still be there)
+                    pollenFlagShown = null;
+                }
                 if (pusher.isGaveUp()) salvoNotCompleted(pusher.isJamUnresolved() ? "the pusher gave up on a jam" : "the pusher gave up on the move timeout");
                 boolean firmNow = keeperAllowed && FIRM_HOLD_ENABLED && (lastSalvoMixed || FIRM_HOLD_AFTER_EVERY_SALVO) && !lastMixedFailed && !pusher.isGaveUp() && !pusher.isStalled() && pusher.isCalibrated() && !lockWanted && !launchQueued;
                 if (firmNow) {
@@ -2465,11 +2611,30 @@ public class Mechanisms {
                             flywheel.getFilteredVelocity(), flywheel.launchBandState(), lastSetpoint * Flywheel.LAUNCH_BAND_LOW_FRACTION, lastSetpoint * Flywheel.LAUNCH_BAND_HIGH_FRACTION, LAUNCH_TIMEOUT_SEC));
                 }
                 boolean gateHold = false;
+                if (startHeld) {
+                    launchTimer.reset();   // the band wait's timeout counts from the release
+                    if (!gatePending && decidedAtBlocks < 0L) {
+                        decidedAtBlocks = beamBlocks;   // the load was fixed during the hold
+                    } else if (!gatePending) {
+                        // until the start, the load stays open: a new element, or a nectar seen after a pollen decision, fixes it again (mechsim held-aim, 2026-12-09: a nectar that entered during the hold
+                        // was not read yet when the gate fixed PP, and the sweep went at the pollen settings)
+                        boolean pollenDecided = !nectarLoad && queuedMixed == null;
+                        String why = beamBlocks > decidedAtBlocks ? "an element entered"
+                                : pollenDecided && pollenFlag.state(RunLog.seconds()) == PollenOnlyFlag.State.VETO ? "the pollen-only flag vetoed (" + pollenFlag.describe(RunLog.seconds()) + ")"
+                                : pollenDecided && (tracker.hasNectar() || tracker.decided().indexOf('N') >= 0) ? "the tracker sees a nectar (" + tracker.decided() + ")" : null;
+                        if (why != null) redecideHeldLoad(why);
+                    }
+                }
+                if (gatePending && pollenFastUsable() && pollenFlag.state(RunLog.seconds()) == PollenOnlyFlag.State.ALL_POLLEN) {
+                    gatePending = false;   // the flag answered while the gate waited: no more waiting for the count
+                    resolvePollenOnly(String.format(Locale.US, "after %.2f s of the launch gate", gateClock.seconds()));
+                    launchTimer.reset();
+                }
                 if (gatePending) {
                     double gateNow = Clock.nanoTime() * 1e-9;
                     if (!Double.isNaN(gateLastT) && !trackerFrozenNow) gateActiveSec += Math.min(0.2, gateNow - gateLastT);
                     gateLastT = gateNow;
-                    boolean firmNow = tracker.isFirmForLaunch();
+                    boolean firmNow = tracker.isFirmForLaunch() && !(startHeld && pollenFlag.state(RunLog.seconds()) == PollenOnlyFlag.State.WAIT);   // held: a just-entered element must be read first
                     boolean timeUp = gateActiveSec >= LAUNCH_GATE_MAX_SEC || gateClock.seconds() >= LAUNCH_GATE_HARD_SEC;
                     gateHold = true;
                     if (firmNow || timeUp) {
@@ -2500,7 +2665,7 @@ public class Mechanisms {
                         RunLog.event(String.format(Locale.US, "LAUNCH READY: the arm stays at %.1f deg (the load's launch-ready angle is %.0f)", nowAngle, ready));
                     }
                 }
-                if (readyMoving || gateHold || flyJam == FlyJam.RELEASING || flyJam == FlyJam.VERIFY) {
+                if (readyMoving || gateHold || startHeld || flyJam == FlyJam.RELEASING || flyJam == FlyJam.VERIFY) {
                     // the arm is going to the launch-ready angle while the flywheel spins up, or the gate waits for a firm load, or the flywheel is being freed
                 } else if (REFUSED_MIXED_AT_NECTAR && inBand && pusher.isStopped() && mixedUsable && queuedMixed != null && queuedMixed.indexOf('N') >= 0 && !nectarLoad && mixed.refusal(loadFromLetters(queuedMixed)) != null) {
                     // REFUSED_MIXED_AT_NECTAR: the mixed salvo cannot start (the arm rests past the first exit, after a stopped salvo); its one sweep goes at the NECTAR settings, the servo moves first
@@ -2546,7 +2711,16 @@ public class Mechanisms {
                     lastSalvoMixed = startedMixed;
                     lastMixedFailed = false;
                     queuedMixed = null;
-                    if (!startedMixed) pusher.startSalvo();
+                    if (!startedMixed) {
+                        if (pollenFastLaunch && POLLEN_FAST_APPROACH && !forcedNectar) {
+                            List<FlywheelPosition.Element> four = new ArrayList<>();
+                            for (int k = 0; k < 4; k++) four.add(FlywheelPosition.Element.POLLEN);
+                            pusher.startSalvoFastApproach(MixedSalvo.launchReadyDeg(four));
+                        } else {
+                            pusher.startSalvo();
+                        }
+                    }
+                    pollenFastLaunch = false;
                     salvoActive = true;
                     salvoMinSpeed = flywheel.getVelocity();
                     long entriesNow = entries == null ? 0L : entries.entries();
@@ -2718,6 +2892,8 @@ public class Mechanisms {
             if (holdReport != null) RunLog.event(holdReport);
             String jamReport = pusher.takeJamReport();
             if (jamReport != null) RunLog.event(jamReport + " (" + heldText() + ")");
+            String approachReport = pusher.takeFastApproachReport();
+            if (approachReport != null) RunLog.event(approachReport);
             if (pusher.takeJamResolvedNotice()) notice("Pusher jam cleared");
             if (mixedActive) mixed.update(mixedPollenSp, mixedNectarSp);
             if (sweepElements != null && sweepElements.isActive()) {

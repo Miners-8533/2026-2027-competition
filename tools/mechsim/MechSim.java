@@ -300,15 +300,16 @@ public class MechSim {
                     if (e.gone) continue;
                     double p = e.position(t);
                     if (Double.isNaN(p) || Math.abs(p - i) > 0.45) continue;
-                    if (e.kind == Kind.POLLEN) {
-                        s.r = 0.26; s.g = 0.44; s.b = 0.30;
+                    if (e.kind == Kind.POLLEN) {   // the median pollen read of each sensor in the TeleOps of 2026-12-08 (TR lines; colour shift 0.16 / 0.17 / 0.12 / 0.21 from the empty baselines)
+                        double[][] pollen = {{0.267, 0.493, 0.240}, {0.289, 0.480, 0.231}, {0.280, 0.476, 0.243}, {0.291, 0.530, 0.175}};
+                        s.r = pollen[i][0]; s.g = pollen[i][1]; s.b = pollen[i][2];
                     } else {
                         s.r = 0.40; s.g = 0.30; s.b = 0.30;
                     }
                     s.alpha = baseAlpha[i] * 1.8;
                     s.distCm = baseDist[i] * 0.6;
-                    if (i == 3 && e.kind == Kind.POLLEN) {   // CS4 as logged (TR 4 P 262 441 297 193 2.41), with the green a little clearer so the colour shift is safely over the 0.05 threshold
-                        s.r = 0.255; s.g = 0.455; s.b = 0.290; s.alpha = 0.193; s.distCm = 2.41;
+                    if (i == 3 && e.kind == Kind.POLLEN) {   // CS4's alpha and distance as logged (TR 4 P ... 193 2.41)
+                        s.alpha = 0.193; s.distCm = 2.41;
                     }
                 }
             }
@@ -539,8 +540,48 @@ public class MechSim {
         }
     }
 
+    /** Two pollen (not full, so no pre-ready move): the driver's launch starts from the HOLD; the pollen-only fast launch and its fast approach to four pollen's ready angle (2026-12-09). */
+    static final class TwoPollenFire extends Loaded {
+        TwoPollenFire() {
+            super("load2-fire", "two pollen enter (not full: the arm stays at the HOLD), the driver asks for a launch: pollen-only fast launch, the fast approach to 85 deg, then the sweep; 40 s at most",
+                    new Object[][]{{3.0, P, 3}, {4.5, P, 2}}, 10.0, "SALVO done", 3.0, 40.0);
+        }
+
+        void act(Rig r) {
+            RunLog.event("SCRIPT driver presses launch");
+            r.mech.requestLaunch();
+        }
+    }
+
+    /**
+     * The launch pressed before the aim lock is ALIGNED (2026-12-09, TeleOpCompetition.LAUNCH_READIES_WHILE_ALIGNING): two pollen, the driver's press queues the launch with the start held (the pollen-only flag fixes
+     * the load at once), a nectar enters 0.4 s later, the load is fixed again (the flag's veto, the gate, a mixed salvo or the nectar sweep), the lock aligns 1.2 s after the press and the salvo starts.
+     */
+    static final class HeldForAim extends Loaded {
+        boolean released = false;
+
+        HeldForAim() {
+            super("held-aim", "two pollen; the driver presses launch before the lock is ALIGNED (start held), a nectar enters 0.4 s later, the lock aligns at 1.2 s: the load is fixed again and the salvo starts at ALIGNED; 40 s at most",
+                    new Object[][]{{3.0, P, 3}, {4.5, P, 2}, {10.4, N, 1}}, 10.0, "SALVO done", 3.0, 40.0);
+        }
+
+        void act(Rig r) {
+            RunLog.event("SCRIPT driver presses launch, the lock is not ALIGNED yet");
+            r.mech.requestLaunchHeld();
+        }
+
+        @Override
+        void each(Rig r) {
+            if (!released && r.t >= 11.2) {
+                released = true;
+                RunLog.event("SCRIPT the lock is ALIGNED");
+                r.mech.releaseLaunchStart("aligned after 1.20 s");
+            }
+        }
+    }
+
     static List<Scenario> scenarios() {
-        return Arrays.<Scenario>asList(new LoadFourAndFire(), new MixedLoadFire(), new JamInSalvo(), new EjectLoad(), new ReadyCarry());
+        return Arrays.<Scenario>asList(new LoadFourAndFire(), new MixedLoadFire(), new JamInSalvo(), new EjectLoad(), new ReadyCarry(), new TwoPollenFire(), new HeldForAim());
     }
 
     // ------------------------------------------------------------------------------------------------ run, record, check

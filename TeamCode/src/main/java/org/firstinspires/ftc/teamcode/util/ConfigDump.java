@@ -34,6 +34,7 @@ import org.firstinspires.ftc.teamcode.subsystems.Mechanisms;
 import org.firstinspires.ftc.teamcode.subsystems.MixedSalvo;
 import org.firstinspires.ftc.teamcode.subsystems.FloorMapper;
 import org.firstinspires.ftc.teamcode.subsystems.PollenCamera;
+import org.firstinspires.ftc.teamcode.subsystems.PollenOnlyFlag;
 import org.firstinspires.ftc.teamcode.subsystems.Pusher;
 import org.firstinspires.ftc.teamcode.subsystems.PusherCheck;
 import org.firstinspires.ftc.teamcode.subsystems.Ramp;
@@ -57,7 +58,7 @@ public final class ConfigDump {
             AutoLaunch.class, DriveHealth.class, DriveTestRoutine.class, FieldGeometry.class, GridDash.class, GridFollower.class, HiveDash.class, HoldPosition.class, ParkDash.class, MecanumDrive.class, PinpointLocalizer.class, SmoothFollower.class, TargetLock.class,
             AimAtCell.class, DriveToPose.class, Jostle.class, SquareOnWall.class,
             AutonSolo.class, DuoAutos.class, TeleOpCompetition.class,
-            BeamBreak.class, ElementCounter.class, EntryCounter.class, FeedWheel.class, FloorMapper.class, Flywheel.class, FlywheelPosition.class, Intake.class, LoadKeeper.class, LoadTracker.class, Mechanisms.class, MixedSalvo.class, PollenCamera.class, Pusher.class, PusherCheck.class, Ramp.class,
+            BeamBreak.class, ElementCounter.class, EntryCounter.class, FeedWheel.class, FloorMapper.class, Flywheel.class, FlywheelPosition.class, Intake.class, LoadKeeper.class, LoadTracker.class, Mechanisms.class, MixedSalvo.class, PollenCamera.class, PollenOnlyFlag.class, Pusher.class, PusherCheck.class, Ramp.class,
             PollenCameraCalibration.class,
             LoopProfiler.class};
 

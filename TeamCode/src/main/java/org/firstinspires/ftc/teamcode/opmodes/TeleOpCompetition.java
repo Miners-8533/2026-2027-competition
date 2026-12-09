@@ -198,6 +198,12 @@ public class TeleOpCompetition extends LinearOpMode {
      */
     public static boolean LAUNCH_MAPS_1D = true;
     public static double LAUNCH_ALIGN_WAIT_SEC = 1.5;
+    /**
+     * A launch pressed before the lock is ALIGNED (2026-12-09, user; built, NOT run): true queues it in the mechanisms at the press with the start held (Mechanisms.requestLaunchHeld), so the launch gate or the
+     * pollen-only flag, the servo, the flywheel band and a mixed salvo's ready move happen while the robot turns, and the salvo starts at ALIGNED. Before, nothing started until ALIGNED: in the TeleOps of 2026-12-08
+     * evening 85 of 218 launches waited for the lock (24 s in all) and 45 of them then waited on the gate as well (about 11 s that could have overlapped). false: as before.
+     */
+    public static boolean LAUNCH_READIES_WHILE_ALIGNING = true;
     /** BACKUP MODE: the fixed launch distance (the start position's distance to the cell), and how long the Pinpoint must stay faulted before it is not just a blip. */
     public static double BACKUP_LAUNCH_DISTANCE_IN = 42.0;
     public static double BACKUP_PINPOINT_FAULT_SEC = 0.5;
@@ -836,11 +842,14 @@ public class TeleOpCompetition extends LinearOpMode {
             mechanisms.setManualIntake(gamepad2.right_trigger > TRIGGER_THRESHOLD);
             mechanisms.setManualOuttake(gamepad2.left_trigger > TRIGGER_THRESHOLD);
             boolean launchNow = false;
+            boolean launchHeldNow = false;
             if (gamepad1.aWasPressed()) {
                 if (LAUNCH_WAITS_FOR_ALIGN && lockOn && !targetLock.isAligned()) {
                     launchWaiting = true;
                     launchAlignClock.reset();
-                    RunLog.event(String.format(Locale.US, "LAUNCH queued until the lock is ALIGNED (error %+.1f deg, at most %.1f s)", targetLock.errorDeg(), LAUNCH_ALIGN_WAIT_SEC));
+                    RunLog.event(String.format(Locale.US, "LAUNCH queued until the lock is ALIGNED (error %+.1f deg, at most %.1f s)%s", targetLock.errorDeg(), LAUNCH_ALIGN_WAIT_SEC,
+                            LAUNCH_READIES_WHILE_ALIGNING ? "; the mechanisms get ready meanwhile, only the start waits" : ""));
+                    if (LAUNCH_READIES_WHILE_ALIGNING) launchHeldNow = true;
                 } else {
                     launchNow = true;
                 }
@@ -849,13 +858,27 @@ public class TeleOpCompetition extends LinearOpMode {
                 if (!lockOn) {
                     launchWaiting = false;
                     RunLog.event("LAUNCH queue dropped: the lock was released before it aligned");
+                    mechanisms.cancelHeldLaunch("the lock was released before it aligned");
                 } else if (targetLock.isAligned()) {
                     launchWaiting = false;
-                    launchNow = true;
                     RunLog.event(String.format(Locale.US, "LAUNCH released: aligned after %.2f s", launchAlignClock.seconds()));
+                    if (LAUNCH_READIES_WHILE_ALIGNING && mechanisms.isLaunchStartHeld()) mechanisms.releaseLaunchStart(String.format(Locale.US, "aligned after %.2f s", launchAlignClock.seconds()));
+                    else if (!LAUNCH_READIES_WHILE_ALIGNING) launchNow = true;
                 } else if (launchAlignClock.seconds() > LAUNCH_ALIGN_WAIT_SEC) {
                     launchWaiting = false;
                     RunLog.event(String.format(Locale.US, "LAUNCH queue dropped: still not aligned after %.1f s (error %+.1f deg)", LAUNCH_ALIGN_WAIT_SEC, targetLock.errorDeg()));
+                    mechanisms.cancelHeldLaunch(String.format(Locale.US, "still not aligned after %.1f s", LAUNCH_ALIGN_WAIT_SEC));
+                }
+            }
+            if (launchHeldNow) {
+                lastLaunchAim = aimSummary(pose, mechanisms, blue, lockOn);
+                lastLaunchCell = mechanisms.getOpenCell();
+                if (launchBlockedInNoShot(mechanisms, "driver", backupMode, pinpointBad)) {
+                    launchWaiting = false;
+                } else {
+                    RunLog.event("LAUNCH requested (start held until ALIGNED): " + lastLaunchAim);
+                    mechanisms.requestLaunchHeld();
+                    if (!mechanisms.isLaunchStartHeld()) launchWaiting = false;   // ignored (a salvo running, a fault): nothing to wait for
                 }
             }
             if (dash.launchNow) launchNow = true;   // Hive Dash: aligned and stopped at the launch spot
@@ -946,11 +969,11 @@ public class TeleOpCompetition extends LinearOpMode {
                     screen.activity = ds == HiveDash.State.DRIVING ? "DASH: " + dashName : ds == HiveDash.State.ARRIVED ? "DASH: AIMING" : "DASH: LAUNCHING";
                 } else if (parkDash.state() != ParkDash.State.IDLE) {
                     screen.activity = parkDash.state() == ParkDash.State.PARKED ? "PARKED" : "PARK DASH";
-                } else if (mechanisms.isLaunchBusy()) {
-                    screen.activity = "LAUNCHING";
-                } else if (launchWaiting) {
+                } else if (launchWaiting) {   // before LAUNCHING: a held launch is queued in the mechanisms while the lock aligns
                     screen.activity = "WAITING FOR AIM";
                     screen.activityColor = CompetitionScreen.YELLOW;
+                } else if (mechanisms.isLaunchBusy()) {
+                    screen.activity = "LAUNCHING";
                 } else if (mechanisms.isRejectActive()) {
                     screen.activity = "REJECTING";
                     screen.activityColor = CompetitionScreen.YELLOW;

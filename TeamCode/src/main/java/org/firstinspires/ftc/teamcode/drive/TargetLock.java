@@ -29,8 +29,14 @@ public final class TargetLock {
     public static double kP = 1.2;
     /** Damping: turn power taken off per rad/s of measured angular velocity. */
     public static double kD = 0.08;
-    /** Added in the direction of the turn while the error is outside the dead band, to beat stiction. */
-    public static double kStatic = 0.05;
+    /**
+     * Added in the direction of the turn while the error is outside the dead band, to beat stiction. 0.09 since 2026-12-09 (was 0.05;
+     * user): with 0.05 the command was 0.092 at 2 deg and 0.113 at 3 deg, right at the turn dead zone (0.098, the 2026-11-07 drive
+     * test), and the robot stalled 2.1 to 2.9 deg off in the TeleOps of 2026-12-05 to 12-08: all 6 "still not aligned after 1.5 s"
+     * drops, 18 of 50 second A presses and 4 slow aligns. Now 0.13 at 2 deg; inside the 1 deg dead band the command is 0, so it
+     * stops there. The autos get it too through AimAtCell (whose BREAKAWAY_POWER 0.14 still lifts a stalled turn).
+     */
+    public static double kStatic = 0.09;
     public static double MAX_TURN = 0.6;
     public static double DEADBAND_DEG = 1.0;
     /** Aligned = the error is within this and the robot has nearly stopped turning. */

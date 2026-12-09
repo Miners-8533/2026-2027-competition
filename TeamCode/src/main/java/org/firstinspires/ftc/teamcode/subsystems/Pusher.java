@@ -59,6 +59,19 @@ public class Pusher {
     public static double SWEEP_POWER = 0.30;   // back to 0.30 on 2026-11-14 (user), from 0.37
     /** Forward power for the last APPROACH_DEG of a move, so it lands gently. The same as SWEEP_POWER since 2026-11-12 (it was 0.25; the study at 0.37 ran both at the same power). */
     public static double APPROACH_POWER = 0.30;   // back to 0.30 on 2026-11-14 (user), kept equal to SWEEP_POWER
+    /**
+     * Fast approach (2026-12-09, user; built, NOT run): power of a salvo started with {@link #startSalvoFastApproach} until the hand-back to SWEEP_POWER. 0 = no fast approach.
+     * The hand-back is predicted from the pusher model of specs/pusher.md section 8 (speed = (power x volts / 12.7 - PID_KS_FWD) / PID_KV, 21.5 ms time constant, 8.5 ms delay):
+     * the arm hands back when, still at this power until the next loop's write takes effect (APPROACH_LOOP_ALLOWANCE times the last loop, plus the delay), and then slowing to
+     * SWEEP_POWER's speed, it would reach the approach's end. In the PC model (loops 25 to 55 ms, +-30 % jitter, 11.5 to 13.4 V) the arm reaches the end at 304 to 479 deg/s
+     * (335 to 395 at SWEEP_POWER alone; one-sweep salvos have run 316 to 580) and 0.06 to 0.15 s sooner.
+     */
+    public static double APPROACH_BOOST_POWER = 0.65;
+    /** The next loop may come this many times the last loop's length later (loop jitter); larger hands back earlier. */
+    public static double APPROACH_LOOP_ALLOWANCE = 1.3;
+    /** The model's time constant and delay of the arm's answer to a power step (specs/pusher.md section 8). */
+    public static double MODEL_TAU_S = 0.0215;
+    public static double MODEL_DELAY_S = 0.0085;
     /** Degrees before the target where the power drops to APPROACH_POWER. 0 turns the slow approach off. */
     public static double APPROACH_DEG = 30.0;
     /** Cut the power this many degrees before the target; the brake and coasting cover the rest. Calibrate. */
@@ -237,6 +250,12 @@ public class Pusher {
     private double seekDir = 1.0;
     private double seekPower = 0.2;
     private double targetTicks = 0.0;
+    private double boostEndTicks = Double.NaN;   // fast approach: hand back to SWEEP_POWER before the arm passes this (NaN = no boost)
+    private double boostEndDeg = Double.NaN;
+    private long boostStartNs = 0L;               // the first loop that wrote the boost power (0 = not yet)
+    private long lastUpdateNs = 0L;
+    private double lastLoopS = 0.04;
+    private String boostReport = null;
     private double salvoTargetTicks = Double.NaN;   // the target of the salvo that started last (targetTicks changes during a jam back-off), for isInLaunchSweep
     private boolean stalling = false;
     // active hold (HOLD_SERVO_ENABLED)
@@ -510,6 +529,60 @@ public class Pusher {
                 state, getHoldErrorDeg(), getUnwrappedTicks(), target);
         salvoTargetTicks = target;
         beginForwardMove(State.SALVO, target);
+    }
+
+    /**
+     * A salvo whose arm runs at APPROACH_BOOST_POWER until it would reach untilDegPastHold (past the HOLD the salvo starts from), then at SWEEP_POWER as usual (2026-12-09, user;
+     * built, NOT run). For a load that cannot reach further back than that angle (an all-pollen load: four pollen's launch-ready angle). No boost when the arm is already within
+     * 15 deg of it, or APPROACH_BOOST_POWER is not above SWEEP_POWER.
+     */
+    public void startSalvoFastApproach(double untilDegPastHold) {
+        startSalvo();
+        if (state != State.SALVO || !(APPROACH_BOOST_POWER > SWEEP_POWER)) return;
+        double ticksPerDeg = TICKS_PER_REV / 360.0;
+        double end = salvoTargetTicks - (SALVO_DEG - untilDegPastHold) * ticksPerDeg;
+        double startPast = (getUnwrappedTicks() - (salvoTargetTicks - SALVO_DEG * ticksPerDeg)) / ticksPerDeg;
+        if (getUnwrappedTicks() > end - 15.0 * ticksPerDeg) {
+            boostReport = String.format(java.util.Locale.US, "FAST APPROACH not used: the arm is %.0f deg past the HOLD, within 15 deg of %.0f", startPast, untilDegPastHold);
+            return;
+        }
+        boostEndTicks = end;
+        boostEndDeg = untilDegPastHold;
+        boostStartNs = 0L;
+        lastCommand += String.format(java.util.Locale.US, "; fast approach at %.2f to %.0f deg past HOLD (from %.0f)", APPROACH_BOOST_POWER, untilDegPastHold, startPast);
+    }
+
+    /** One line about the last fast approach (its hand-back, or why it was not used) since the last call, else null; returns it once. For the run log. */
+    public String takeFastApproachReport() {
+        String r = boostReport;
+        boostReport = null;
+        return r;
+    }
+
+    /** The arm's model speed, deg/s, at this power at the battery voltage (the unloaded fit of specs/pusher.md section 8, a little faster than the loaded arm: the safe side here). */
+    private double modelSpeedDegS(double power) {
+        return Math.max(0.0, (power * batteryVolts / 12.7 - PID_KS_FWD) / PID_KV);
+    }
+
+    /** Fast approach: true while the boost power should still be written this loop; false hands back for good (with a report). */
+    private boolean boostThisLoop(double unwrapped, double ticksPerDeg, double speedDegPerSec) {
+        if (Double.isNaN(boostEndTicks)) return false;
+        long now = Clock.nanoTime();
+        if (boostStartNs == 0L) boostStartNs = now;   // the boost's first write is this loop
+        double sinceS = (now - boostStartNs) * 1e-9;
+        double vTop = modelSpeedDegS(APPROACH_BOOST_POWER), vSweep = modelSpeedDegS(SWEEP_POWER);
+        double vModel = vTop * (1.0 - Math.exp(-Math.max(0.0, sinceS - MODEL_DELAY_S) / MODEL_TAU_S));   // from rest at the first write
+        double vNow = Math.max(vModel, speedDegPerSec);
+        double h = APPROACH_LOOP_ALLOWANCE * lastLoopS + MODEL_DELAY_S;   // until the next loop's write takes effect
+        double e = Math.exp(-h / MODEL_TAU_S);
+        double vThen = vTop - (vTop - vNow) * e;
+        double travel = vTop * h - (vTop - vNow) * MODEL_TAU_S * (1.0 - e) + Math.max(0.0, vThen - vSweep) * MODEL_TAU_S;
+        double leftDeg = (boostEndTicks - unwrapped) / ticksPerDeg;
+        if (travel < leftDeg) return true;
+        boostReport = String.format(java.util.Locale.US, "FAST APPROACH handed back to %.2f after %.2f s, %.0f deg short of %.0f deg past HOLD (arm %.0f deg/s, model %.0f; predicted %.0f deg more; loop %.0f ms, %.1f V)",
+                SWEEP_POWER, sinceS, leftDeg, boostEndDeg, speedDegPerSec, vModel, travel, lastLoopS * 1000.0, batteryVolts);
+        boostEndTicks = Double.NaN;
+        return false;
     }
 
     /** Reverse about REJECT_DEG to reject an element, finishing on the nearest HOLD behind. Ignored until calibrated, or while faulted. */
@@ -831,6 +904,7 @@ public class Pusher {
     }
 
     private void beginForwardMove(State moveState, double target) {
+        boostEndTicks = Double.NaN;
         gaveUp = false;
         pidMode = false;
         targetTicks = target;
@@ -869,6 +943,7 @@ public class Pusher {
     }
 
     private void stopHere() {
+        boostEndTicks = Double.NaN;
         pidMode = false;
         jamBackoffActive = false;
         jamStalling = false;
@@ -1005,6 +1080,9 @@ public class Pusher {
 
     /** Call once per loop. Reads the hub once, up front; everything below works from that snapshot. */
     public void update() {
+        long nowNs = Clock.nanoTime();
+        if (lastUpdateNs != 0L) lastLoopS = Math.min(0.2, Math.max(0.005, (nowNs - lastUpdateNs) * 1e-9));
+        lastUpdateNs = nowNs;
         readSensors();
         double unwrapped = getUnwrappedTicks();
         double ticksPerDeg = TICKS_PER_REV / 360.0;
@@ -1035,6 +1113,9 @@ public class Pusher {
                 if (remainingDeg <= STOP_EARLY_DEG + speedDegPerSec * COAST_LOOKAHEAD_S) {
                     recordFinish(remainingDeg, speedDegPerSec, 1.0);
                     stopHere();
+                } else if (boostThisLoop(unwrapped, ticksPerDeg, speedDegPerSec)) {
+                    setMotorPower(APPROACH_BOOST_POWER);
+                    monitorProgress(unwrapped / ticksPerDeg);
                 } else {
                     setMotorPower(APPROACH_DEG > 0.0 && remainingDeg <= APPROACH_DEG ? APPROACH_POWER : SWEEP_POWER);
                     monitorProgress(unwrapped / ticksPerDeg);
@@ -1247,6 +1328,7 @@ public class Pusher {
             return;
         }
         jamRetriesUsed++;
+        boostEndTicks = Double.NaN;   // no boost after a jam back-off
         jamResumeState = state;
         jamResumeTarget = targetTicks;
         jamResumeSeekDir = seekDir;

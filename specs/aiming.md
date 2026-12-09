@@ -46,7 +46,7 @@ The launcher's line is parallel to the robot's forward axis but offset sideways 
 |---|---|
 | kP (per radian) | 1.2 |
 | kD (per rad/s) | 0.08 |
-| Static power | 0.05 |
+| Static power | 0.09 (0.05 until 2026-12-09: the robot stalled 2 to 3 deg off, the command at the turn dead zone 0.098; built, not run) |
 | Maximum turn power | 0.6 |
 | Dead band | 1.0 deg |
 | Aligned: within / turning slower than | 2.0 deg / 25 deg/s |

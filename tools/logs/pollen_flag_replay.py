@@ -215,8 +215,7 @@ def replay(path, variants, listing):
                         return
                     if ei < len(ends) and ends[ei] == nxt:
                         ei += 1
-                        if nxt < t_req:
-                            flag.reset()   # a salvo ended: the track's load left
+                        flag.reset()   # a salvo ended: the track's load left (fixed 2026-12-09: it was skipped for every salvo, so only an all-empty track cleared the latch)
                     elif bi < len(beams) and beams[bi] == nxt:
                         flag.beam(nxt)
                         bi += 1

@@ -791,6 +791,16 @@ public class ElementCounter {
         return s.toString();
     }
 
+    /** How many sensor reads the last {@link #update} made (0, 1, or 2 in a sweep loop); each is of a different sensor, so {@link #readSlot} and {@link #colorShift} of {@link #readMadeSensor} are that read's. */
+    public int readsMade() {
+        return madeN;
+    }
+
+    /** The sensor (0 = CS1) of the k-th read made by the last {@link #update}. */
+    public int readMadeSensor(int k) {
+        return made[k];
+    }
+
     /** How far sensor i's latest color shares are from its own empty baseline (the presence rule's first test). */
     public double colorShift(int i) {
         return Math.sqrt(Math.pow(lastShares[i][0] - BASE_SHARES[i][0], 2) + Math.pow(lastShares[i][1] - BASE_SHARES[i][1], 2)
