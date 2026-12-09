@@ -580,8 +580,45 @@ public class MechSim {
         }
     }
 
+    /**
+     * AIM-WAIT APPROACH (2026-12-09): four pollen on a full track, the driver presses launch before the lock is ALIGNED, the lock aligns at alignAt (or the launch is
+     * dropped at dropAt). Early: the arm is still on its way to 85 and goes straight on into the salvo; late: it waits at 85 and the salvo starts from there; dropped: it goes back to the HOLD.
+     */
+    static final class AimApproach extends Loaded {
+        final double alignAt, dropAt;
+        boolean done = false;
+
+        AimApproach(String name, String about, double alignAt, double dropAt) {
+            super(name, about, new Object[][]{{3.0, P, 3}, {4.5, P, 2}, {6.0, P, 1}, {7.5, P, 0}}, 10.0, dropAt > 0 ? "AIM-WAIT APPROACH return" : "SALVO done", 3.0, 40.0);
+            this.alignAt = alignAt;
+            this.dropAt = dropAt;
+        }
+
+        void act(Rig r) {
+            RunLog.event("SCRIPT driver presses launch, the lock is not ALIGNED yet");
+            r.mech.requestLaunchHeld();
+        }
+
+        @Override
+        void each(Rig r) {
+            if (done) return;
+            if (alignAt > 0 && r.t >= alignAt) {
+                done = true;
+                RunLog.event("SCRIPT the lock is ALIGNED");
+                r.mech.releaseLaunchStart(String.format(java.util.Locale.US, "aligned after %.2f s", alignAt - 10.0));
+            } else if (dropAt > 0 && r.t >= dropAt) {
+                done = true;
+                RunLog.event("SCRIPT the lock is released before ALIGNED");
+                r.mech.cancelHeldLaunch("the driver released the lock");
+            }
+        }
+    }
+
     static List<Scenario> scenarios() {
-        return Arrays.<Scenario>asList(new LoadFourAndFire(), new MixedLoadFire(), new JamInSalvo(), new EjectLoad(), new ReadyCarry(), new TwoPollenFire(), new HeldForAim());
+        return Arrays.<Scenario>asList(new LoadFourAndFire(), new MixedLoadFire(), new JamInSalvo(), new EjectLoad(), new ReadyCarry(), new TwoPollenFire(), new HeldForAim(),
+                new AimApproach("aim-early", "four pollen, launch pressed before ALIGNED, aligned 0.12 s later: the arm, still on its way to 85 deg, goes straight on into the salvo; 40 s at most", 10.12, -1.0),
+                new AimApproach("aim-late", "four pollen, launch pressed before ALIGNED, aligned 0.6 s later: the arm waits at 85 deg and the salvo starts from there; 40 s at most", 10.6, -1.0),
+                new AimApproach("aim-drop", "four pollen, launch pressed before ALIGNED, the lock released at 0.7 s: the launch is dropped and the arm goes back to the HOLD; 40 s at most", -1.0, 10.7));
     }
 
     // ------------------------------------------------------------------------------------------------ run, record, check

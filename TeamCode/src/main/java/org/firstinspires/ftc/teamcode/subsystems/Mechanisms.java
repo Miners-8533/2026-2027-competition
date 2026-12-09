@@ -104,6 +104,15 @@ public class Mechanisms {
      */
     public static boolean POLLEN_FAST_APPROACH = true;
     /**
+     * AIM-WAIT APPROACH (2026-12-09, user; built, NOT run): while a held launch (the driver pressed A before the lock was ALIGNED) waits for the aim, an all-pollen load on a
+     * full track (the intake is stopped, so nothing can arrive behind the arm) sends the arm forward from the HOLD to four pollen's launch-ready angle (85 deg) the way the
+     * fast approach does (Pusher.startApproachOnly). ALIGNED while it still moves: the move becomes the salvo without a stop (Pusher.continueApproachAsSalvo); after it has
+     * stopped there: the salvo starts from 85 as from the old pre-ready angle. A dropped launch sends the arm back to the HOLD; a load fixed again as mixed or nectar sends it
+     * back before its own start. Why: with the pre-ready move off (PRE_READY_ENABLED false) a full pollen load starts at the HOLD, and its sweep took about 0.15 s longer
+     * than one from 85 (TeleOp 2026-12-09 19:01); 4 of that run's 6 presses came before ALIGNED, 0.18 to 0.56 s ahead. false: the arm stays at the HOLD until the start.
+     */
+    public static boolean AIM_WAIT_APPROACH = true;
+    /**
      * The LOAD TYPE (the flywheel position servo and the speed delta) changes only when the load is CONFIDENT (2026-12-05, user): the tracker is firm and has an element, and the track is full (the width stop, or ElementCounter.CAPACITY elements)
      * or an aim lock is held (the driver's target lock, a Hive Dash). Before, it followed every flicker (113 servo moves in the 20:48 run). A launch request still fixes it at the gate.
      */
@@ -513,6 +522,8 @@ public class Mechanisms {
     private double gateActiveSec = 0.0, gateLastT = Double.NaN;
     private String sumGateCheck = "";
     private boolean pollenFastLaunch = false;
+    private boolean aimApproach = false;           // AIM_WAIT_APPROACH: this held launch sent the arm forward
+    private boolean approachReturnPending = false; // a dropped held launch or a load fixed again: the arm goes back to the HOLD once it is still
     private boolean startHeld = false;          // requestLaunchHeld: the launch is queued (gate, servo, flywheel, ready move go on) but the salvo does not start until releaseLaunchStart
     private final ElapsedTime startHeldClock = new ElapsedTime();
     private long beamBlocks = 0L;                // every beam break block seen (both beam reads), for re-deciding a held launch's load
@@ -841,8 +852,18 @@ public class Mechanisms {
         gatePending = false;
         pollenFastLaunch = false;
         if (keeperAllowed && FIRM_HOLD_ENABLED && readyTried && queuedMixed != null && !pusher.isGaveUp() && !pusher.isStalled()) beginFirmHold(false, "the held launch was dropped after the arm went to the launch-ready angle");
+        if (aimApproach) {
+            aimApproach = false;
+            approachReturnPending = true;   // the arm goes back to the HOLD once it is still
+        }
         queuedMixed = null;
         RunLog.event(String.format(Locale.US, "LAUNCH dropped after %.2f s held: %s", startHeldClock.seconds(), why));
+    }
+
+    private static List<FlywheelPosition.Element> fourPollen() {
+        List<FlywheelPosition.Element> four = new ArrayList<>();
+        for (int k = 0; k < 4; k++) four.add(FlywheelPosition.Element.POLLEN);
+        return four;
     }
 
     public boolean isLaunchStartHeld() {
@@ -881,6 +902,7 @@ public class Mechanisms {
         }
         pollenFastLaunch = false;
         startHeld = false;
+        aimApproach = false;
         if (rejectActive) {
             // the operator's way out of a jam in the other direction (there are no pusher faults): a launch cancels a running reject
             RunLog.event("COMMAND launch cancels the reject");
@@ -1355,10 +1377,10 @@ public class Mechanisms {
     /** True while the feed wheel runs slow: with FEED_WHEEL_SLOW_ONLY_IN_READY_MOVE, while the track is full and the arm moves forward to a ready position; else for the whole full-track hold (feedWheelHeldForFull). */
     private boolean feedWheelSlow() {
         if (!FEED_WHEEL_SLOW_ONLY_IN_READY_MOVE) return feedWheelHeldForFull();
-        boolean slow = ((preReadyMoving && preReadyForward) || readyMoving) && feedWheelHeldForFull();
+        boolean slow = ((preReadyMoving && preReadyForward) || readyMoving || (aimApproach && pusher != null && pusher.isApproachRunning())) && feedWheelHeldForFull();
         if (slow != feedWheelSlowLogged) {
             feedWheelSlowLogged = slow;
-            RunLog.event(slow ? String.format(Locale.US, "FEED WHEEL at %.2f: the arm moves to the ready position (%s, %s)", feedWheelBiasPower(), readyMoving ? "a launch's ready move" : "the pre-ready move", heldText())
+            RunLog.event(slow ? String.format(Locale.US, "FEED WHEEL at %.2f: the arm moves to the ready position (%s, %s)", feedWheelBiasPower(), readyMoving ? "a launch's ready move" : aimApproach ? "the aim-wait approach" : "the pre-ready move", heldText())
                     : "FEED WHEEL ready move over: " + (feedWheelHeldForFull() ? "the track is full, the wheel stands still" : "the normal speed") + " (" + heldText() + ")");
         }
         return slow;
@@ -2524,6 +2546,19 @@ public class Mechanisms {
             }
         }
 
+        // AIM-WAIT APPROACH return: the arm went forward for a held launch that was dropped (or whose load became mixed or nectar): back to the HOLD once it is still (the pre-ready flags carry the move)
+        if (approachReturnPending && pusher != null && !salvoActive && !rejectActive && pusher.isStopped()) {
+            approachReturnPending = false;
+            double at = pusher.getAnglePastHoldDeg();
+            if (at > PRE_READY_TOL_DEG && at < 200.0 && pusher.isCalibrated() && !pusher.isStalled() && !pusher.isGaveUp()) {
+                RunLog.event(String.format(Locale.US, "AIM-WAIT APPROACH return: the arm goes back to the HOLD from %.1f deg", at));
+                pusher.startPositionMove(pusher.getNearestHoldTicks());
+                preReadyMoving = pusher.isPositionMoveActive();
+                preReadyForward = false;
+                preReadyActive = false;
+            }
+        }
+
         // PRE-READY: a confident load on a full track (or with an aim lock held, PRE_READY_ON_AIM_LOCK) takes the arm to its launch-ready angle before the launch is asked for
         if (keeperAllowed && pusher != null && counter != null) {
             boolean preIdle = PRE_READY_ENABLED && trackerOn && !launchQueued && !salvoActive && !rejectActive && !manualOuttake && !manualCalibration && !counterOverride && lockState == LockState.NONE && !rehoming && !checkPending
@@ -2670,6 +2705,34 @@ public class Mechanisms {
                         RunLog.event(String.format(Locale.US, "LAUNCH READY: the arm stays at %.1f deg (the load's launch-ready angle is %.0f)", nowAngle, ready));
                     }
                 }
+                // AIM-WAIT APPROACH: the held launch of an all-pollen load on a full track sends the arm toward 85 deg while the robot turns
+                if (AIM_WAIT_APPROACH && POLLEN_FAST_APPROACH && keeperAllowed && startHeld && !aimApproach && !approachReturnPending && pollenFastLaunch && !gatePending && !forcedNectar && !nectarLoad
+                        && queuedMixed == null && fullFast && !readyMoving && flyJam == FlyJam.NONE && pusher.isStopped() && !pusher.isGaveUp() && !pusher.isStalled()) {
+                    double fromDeg = pusher.getAnglePastHoldDeg();
+                    double to = MixedSalvo.launchReadyDeg(fourPollen());
+                    if (fromDeg > -PRE_READY_TOL_DEG && fromDeg < to - 15.0 && pusher.startApproachOnly(to)) {
+                        aimApproach = true;
+                        String heldLoad = tracker.decided();
+                        if (carriedUsed.isEmpty() && heldLoad.matches("P+")) carriedUsed = heldLoad;   // the tally keeps the load seen at the HOLD (at 85 deg CS1 may read empty, as after the old pre-ready move)
+                        if (keeperAllowed) keeper.onArmTaken("the aim-wait approach takes the arm");
+                        RunLog.event(String.format(Locale.US, "AIM-WAIT APPROACH: the all-pollen load %s on a full track goes from %.1f to %.0f deg past the HOLD while the lock turns (%.2f s held)", heldText(), fromDeg, to, startHeldClock.seconds()));
+                    }
+                }
+                // the load is no longer pollen-only after the arm went forward: back to the HOLD before its own start (its ready move or a sweep from the HOLD)
+                if (aimApproach && !gatePending && (nectarLoad || forcedNectar || queuedMixed != null)) {
+                    gateHold = true;
+                    if (pusher.isStopped()) {
+                        aimApproach = false;
+                        readyTried = false;
+                        double at = pusher.getAnglePastHoldDeg();
+                        RunLog.event(String.format(Locale.US, "AIM-WAIT APPROACH undone: the load was fixed again as %s; the arm goes back to the HOLD from %.1f deg first", queuedMixed != null ? "mixed " + queuedMixed : "nectar", at));
+                        if (at > PRE_READY_TOL_DEG) {
+                            pusher.startPositionMove(pusher.getNearestHoldTicks());
+                            readyMoving = pusher.isPositionMoveActive();
+                        }
+                    }
+                }
+                boolean armReadyForStart = pusher.isStopped() || (aimApproach && pusher.isApproachRunning());
                 if (readyMoving || gateHold || startHeld || flyJam == FlyJam.RELEASING || flyJam == FlyJam.VERIFY) {
                     // the arm is going to the launch-ready angle while the flywheel spins up, or the gate waits for a firm load, or the flywheel is being freed
                 } else if (REFUSED_MIXED_AT_NECTAR && inBand && pusher.isStopped() && mixedUsable && queuedMixed != null && queuedMixed.indexOf('N') >= 0 && !nectarLoad && mixed.refusal(loadFromLetters(queuedMixed)) != null) {
@@ -2677,9 +2740,9 @@ public class Mechanisms {
                     RunLog.event("MIXED SALVO refused (" + mixed.refusal(loadFromLetters(queuedMixed)) + "): the load " + queuedMixed + " has a nectar, so its one sweep goes at the NECTAR position and speed (a pollen there is a miss, a nectar at the pollen gap a jam); the servo moves first");
                     nectarLoad = true;
                     queuedMixed = null;
-                } else if (inBand && pusher.isStopped() && flywheelPosition != null && flywheelPosition.isConfigured() && !flywheelPosition.isSettled()) {
+                } else if (inBand && armReadyForStart && flywheelPosition != null && flywheelPosition.isConfigured() && !flywheelPosition.isSettled()) {
                     // the servo was only just commanded (the first launch after the safety net): wait out its travel
-                } else if (inBand && pusher.isStopped()) {
+                } else if (inBand && armReadyForStart) {
                     if (bandWaitLogged) RunLog.event(String.format(Locale.US, "LAUNCH released: the flywheel is inside the band after %.2f s of waiting", launchTimer.seconds()));
                     releaseLockForSalvo();
                     if (lockOnceForLaunch) {
@@ -2716,16 +2779,18 @@ public class Mechanisms {
                     lastSalvoMixed = startedMixed;
                     lastMixedFailed = false;
                     queuedMixed = null;
+                    approachReturnPending = false;   // the salvo takes the arm
                     if (!startedMixed) {
-                        if (pollenFastLaunch && POLLEN_FAST_APPROACH && !forcedNectar) {
-                            List<FlywheelPosition.Element> four = new ArrayList<>();
-                            for (int k = 0; k < 4; k++) four.add(FlywheelPosition.Element.POLLEN);
-                            pusher.startSalvoFastApproach(MixedSalvo.launchReadyDeg(four));
+                        if (aimApproach && pusher.continueApproachAsSalvo()) {
+                            // AIM-WAIT APPROACH: the moving arm goes straight on into the salvo
+                        } else if (pollenFastLaunch && POLLEN_FAST_APPROACH && !forcedNectar) {
+                            pusher.startSalvoFastApproach(MixedSalvo.launchReadyDeg(fourPollen()));
                         } else {
                             pusher.startSalvo();
                         }
                     }
                     pollenFastLaunch = false;
+                    aimApproach = false;
                     salvoActive = true;
                     salvoMinSpeed = flywheel.getVelocity();
                     long entriesNow = entries == null ? 0L : entries.entries();

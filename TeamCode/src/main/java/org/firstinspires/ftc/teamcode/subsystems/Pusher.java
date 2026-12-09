@@ -256,6 +256,8 @@ public class Pusher {
     private long lastUpdateNs = 0L;
     private double lastLoopS = 0.04;
     private String boostReport = null;
+    private boolean approachOnly = false;          // startApproachOnly: a forward move to the ready angle that stops there unless continueApproachAsSalvo makes it the salvo
+    private double approachHoldTicks = Double.NaN; // the HOLD the approach started from
     private double salvoTargetTicks = Double.NaN;   // the target of the salvo that started last (targetTicks changes during a jam back-off), for isInLaunchSweep
     private boolean stalling = false;
     // active hold (HOLD_SERVO_ENABLED)
@@ -550,6 +552,54 @@ public class Pusher {
         boostEndDeg = untilDegPastHold;
         boostStartNs = 0L;
         lastCommand += String.format(java.util.Locale.US, "; fast approach at %.2f to %.0f deg past HOLD (from %.0f)", APPROACH_BOOST_POWER, untilDegPastHold, startPast);
+    }
+
+    /**
+     * The aim-wait approach (2026-12-09, user; built, NOT run): the arm runs forward from the HOLD it rests at to untilDegPastHold the way a fast-approach salvo
+     * starts (APPROACH_BOOST_POWER, handed back to SWEEP_POWER by the pusher model, see boostThisLoop) and stops there, cut like a salvo's end. For a held
+     * launch of an all-pollen load on a full track while the robot turns to its aim: {@link #continueApproachAsSalvo} makes the running move the salvo
+     * without a stop; one that has stopped is followed by an ordinary salvo from where it rests. False (nothing done) unless the arm is idle at rest,
+     * calibrated, not faulted, and more than 15 deg short of the angle.
+     */
+    public boolean startApproachOnly(double untilDegPastHold) {
+        if (!isCalibrated() || state != State.HOLD || Math.abs(velocityRaw) >= STOP_SPEED_TICKS_PER_SEC) return false;
+        double ticksPerDeg = TICKS_PER_REV / 360.0;
+        double hold = nearestHoldTicks();
+        double target = hold + untilDegPastHold * ticksPerDeg;
+        double fromDeg = (getUnwrappedTicks() - hold) / ticksPerDeg;
+        if (getUnwrappedTicks() > target - 15.0 * ticksPerDeg) return false;
+        beginForwardMove(State.SALVO, target);
+        salvoTargetTicks = Double.NaN;   // not a launch sweep (isInLaunchSweep) until it becomes the salvo
+        approachOnly = true;
+        approachHoldTicks = hold;
+        if (APPROACH_BOOST_POWER > SWEEP_POWER) {
+            boostEndTicks = target;
+            boostEndDeg = untilDegPastHold;
+            boostStartNs = 0L;
+        }
+        lastCommand = String.format(java.util.Locale.US, "approach only from %.0f to %.0f deg past HOLD at %.2f (the aim wait)", fromDeg, untilDegPastHold, APPROACH_BOOST_POWER);
+        return true;
+    }
+
+    /** True while an aim-wait approach is still moving (it has not stopped at its angle). */
+    public boolean isApproachRunning() {
+        return approachOnly && state == State.SALVO;
+    }
+
+    /**
+     * Turns the running aim-wait approach into the salvo from the HOLD it started from, without stopping the arm: the target becomes that HOLD plus SALVO_DEG,
+     * the boost (if still on) carries on to its hand-back. False when no approach is running (start a salvo the usual way then).
+     */
+    public boolean continueApproachAsSalvo() {
+        if (!isApproachRunning() || jamBackoffActive) return false;
+        double ticksPerDeg = TICKS_PER_REV / 360.0;
+        double target = approachHoldTicks + SALVO_DEG * ticksPerDeg;
+        targetTicks = target;
+        salvoTargetTicks = target;
+        approachOnly = false;
+        lastCommand = String.format(java.util.Locale.US, "salvo continues the aim-wait approach without a stop at %.0f deg past HOLD (%.0f deg/s), target %.0f ticks%s",
+                (getUnwrappedTicks() - approachHoldTicks) / ticksPerDeg, getVelocityTicksPerSec() / ticksPerDeg, target, Double.isNaN(boostEndTicks) ? "" : "; fast approach still on");
+        return true;
     }
 
     /** One line about the last fast approach (its hand-back, or why it was not used) since the last call, else null; returns it once. For the run log. */
@@ -905,6 +955,7 @@ public class Pusher {
 
     private void beginForwardMove(State moveState, double target) {
         boostEndTicks = Double.NaN;
+        approachOnly = false;
         gaveUp = false;
         pidMode = false;
         targetTicks = target;
@@ -944,6 +995,7 @@ public class Pusher {
 
     private void stopHere() {
         boostEndTicks = Double.NaN;
+        approachOnly = false;
         pidMode = false;
         jamBackoffActive = false;
         jamStalling = false;
@@ -1110,7 +1162,9 @@ public class Pusher {
             case RETURN: {
                 double remainingDeg = (targetTicks - unwrapped) / ticksPerDeg;
                 double speedDegPerSec = Math.max(0.0, getVelocityTicksPerSec()) / ticksPerDeg;
-                if (remainingDeg <= STOP_EARLY_DEG + speedDegPerSec * COAST_LOOKAHEAD_S) {
+                // an aim-wait approach must come to rest AT its angle (past it the stack is carried forward, CS1 empties): it cuts early by the model's time constant times the speed (the robot's salvo ends: 7 to 10 deg of coast at 335 to 354 deg/s, 2026-12-09)
+                double coastDeg = approachOnly ? speedDegPerSec * MODEL_TAU_S : speedDegPerSec * COAST_LOOKAHEAD_S;
+                if (remainingDeg <= STOP_EARLY_DEG + coastDeg) {
                     recordFinish(remainingDeg, speedDegPerSec, 1.0);
                     stopHere();
                 } else if (boostThisLoop(unwrapped, ticksPerDeg, speedDegPerSec)) {
