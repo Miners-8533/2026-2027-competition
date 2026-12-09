@@ -10,7 +10,7 @@ import java.util.List;
  * (17.48 x 13.70 in, the heading turning evenly along each leg) off the hive's support rails, and report the least clearance on each leg. Red is the same turned 180 deg, so blue is enough.
  * Exit code 0 = no leg touches a support (and no leg touches a flower stand it is not meant to touch).
  * Run with tools/hive/run-check.cmd. The numbers below are COPIES of the poses in AutonSolo, AutonDuoDaryl, AutonBlasersGambit and DuoAutos: change both together. The legs are listed auto by auto in main(),
- * 49 in all (Solo 14, Daryl 12, Blaser's Gambit 14, Solo Hat Trick 9 legs of its own; Solo's garden is the slide since 2026-12-08). The six autos deleted 2026-12-07 (Garden Side, Flower Side, Primary, Cybugs, Boomerang, Triple Tip; tag autos-before-delete-2026-12-07) are no longer checked.
+ * 58 in all (Solo 14, Daryl 12, Blaser's Gambit 14, Solo Hat Trick 9 legs of its own, the Pinpoint Drift Test 9 checks including its spin circle; Solo's garden is the slide since 2026-12-08). The six autos deleted 2026-12-07 (Garden Side, Flower Side, Primary, Cybugs, Boomerang, Triple Tip; tag autos-before-delete-2026-12-07) are no longer checked.
  *
  * Which clearance is checked against what: a leg is checked against the supports AND the four flower stands grown by 2 in (the stands are 5.8 x 4.8 in; the robot's planned path should keep 2 in off
  * them), except the legs that end in, or start at, a flower on purpose (the rams and the back-outs, and the Gambit's start next to the audience flower), which are checked against the supports only.
@@ -180,6 +180,24 @@ public class DuoPathCheck {
         leg("H rear launch spot 1 -> wall flower pre", htRear, wallPre, withFlowers);
         leg("H wall flower back-out -> rear launch spot 2", wallBack, htRear, withFlowers);
         leg("H rear launch spot 2 -> park via point", htRear, via, withFlowers);
+
+        // ---- Pinpoint Drift Test (PinpointDriftTest defaults, 2026-12-08): corner (back to the rear wall, left side to the Blue Wall, heading 0), the spin spot, the laps ----
+        double cornerX = -(HALF - FROM_BACK), cornerY = HALF - WIDTH / 2.0;   // (-63.40, 64.15)
+        double[] pCornerPre = pose(cornerX + 3.0, cornerY - 3.0, 0.0), pSpin = pose(-48.0, 36.0, 0.0);
+        double[] pRear = pose(-48.0, 36.0, -30.6), pHelper = pose(36.0, 40.0, -142.09), pAud = pose(56.0, 36.0, -142.09), pEast = pose(36.0, 40.0, 180.0);
+        leg("P corner approach -> spin spot", pCornerPre, pSpin, withFlowers);
+        leg("P spin spot -> corner approach", pSpin, pCornerPre, withFlowers);
+        double spinR = Math.hypot(DEPTH - FROM_BACK, WIDTH / 2.0) + 0.5;   // the farthest corner of the footprint from the origin, plus 0.5 in
+        double spinClear = clearance(pSpin[0], pSpin[1], withFlowers) - spinR;
+        legs++;
+        if (spinClear <= 0.5) fails++;
+        System.out.printf("%s %-50s least clearance to a support rail %5.1f in%n", spinClear > 0.5 ? "pass:" : "FAIL:", "P spin in place at the spin spot (whole circle)", spinClear);
+        leg("P corner approach -> rear launch spot", pCornerPre, pRear, withFlowers);
+        leg("P rear launch spot -> helper", pRear, pHelper, withFlowers);
+        leg("P helper -> audience launch spot", pHelper, pAud, withFlowers);
+        leg("P audience launch spot -> east helper", pAud, pEast, withFlowers);
+        leg("P east helper -> rear launch spot", pEast, pRear, withFlowers);
+        leg("P rear launch spot -> corner approach", pRear, pCornerPre, withFlowers);
 
         System.out.println(fails == 0
                 ? "All " + legs + " Solo, Daryl, Blaser's Gambit and Solo Hat Trick legs clear of the supports (" + thin + " with a known thin margin to a flower stand, see the class comment)."

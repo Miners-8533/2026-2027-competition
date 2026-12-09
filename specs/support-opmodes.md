@@ -19,6 +19,7 @@ Opmodes that are not run in matches: checks, tuners, studies and build aids. Eac
 | Pollen Camera Calibration (a prototype, 2026-12-03) | Bring-up | yes | bringup |
 | Track Sensor Position Study (2026-12-07, built, not run) | Bring-up | yes | bringup |
 | Ramp and Flywheel Timing (2026-12-07, built, not run) | Bring-up | yes | bringup |
+| Pinpoint Drift Test (2026-12-08, built, not run; section 4.3) | Bring-up | yes | bringup |
 | Auto Waypoint Marker | Auto build | hidden | waypoints |
 | Auton Verify - Forward 48 and back, Lateral 48 and back | Auto verify | hidden | none |
 
@@ -251,6 +252,25 @@ All on gamepad 1.
 ### 4.2 Auton Verify
 
 - **Verify autos:** drive 48 in and back, forward or sideways, to confirm the drive-to-pose gains by the final error. They write no log. They stay for what they are good at: comparing the Pinpoint's answer with a tape mark on the floor. (The Tune - Axial, Lateral and Heading opmodes that tuned those gains were deleted 2026-12-07, section 7; the gains are still starting values for `ROBOT_1`.)
+
+### 4.3 Pinpoint Drift Test (`PinpointDriftTest`, 2026-12-08, the user; built, NOT run)
+
+**Why.** The five TeleOps of 2026-12-08 19:46 to 20:14 (hub clock) were reseeded at the start wall with heading errors of +1.0, +4.5, +19.5, +1.7, +3.1 and +12.3 deg, all positive, and up to 19 in of position error. All of them had adopted the device from the auto without recalibrating the IMU. Their misses followed the estimated heading drift: 28 % missed under 3 deg, 54 % at 8 deg and more. The test measures the drift against a physical truth. It does not correct the pose (the user's ruling of 2026-11 stands).
+
+**Setup.** An autonomous opmode, group Bring-up, log kind bringup, no mechanisms. The robot starts squared in the corner nearest the TeleOp default start, at the same heading (user): back against the rear wall, left side against the Blue Wall, facing the field; blue frame pose (-63.40, 64.15, 0). The red corner turned 180 deg works the same. In INIT, D-pad left picks **CALIBRATE** (reset the device and recalibrate its IMU, as an auto does) and D-pad right picks **ADOPT** (keep the IMU and write only the corner pose, as the TeleOp after an auto and the D-pad reseed do). Run it once each way.
+
+**The truth check.** A leg to 3 in off both walls, then a push back and to the left in the robot's frame with no turn command (0.3 power, 1.5 s), so the walls square the robot; the motors off, 0.5 s still; the Pinpoint's pose against the corner pose is logged as `DRIFT CHECK`. The corner pose is then written (position and heading, the IMU not recalibrated), so each check measures one phase (`RESEED_AFTER_CHECK`).
+
+**Phases.**
+
+1. Still in the corner for 30 s: the heading change is the gyro bias at rest (deg/min).
+2. To the spin spot (-48, 36), 5 turns counter-clockwise in place, back to the corner, check.
+3. The same clockwise.
+4. Three laps at 0.8 power: corner, rear launch spot (-48, 36), the Solo's helper (36, 40), audience launch spot (56, 36), the east helper (36, 40, heading 180), the rear launch spot, corner; a check after each.
+
+**Summary line** (`DRIFT SUMMARY`): the mode, the rest drift, the two spin errors split into the part that follows the turn direction (a scale error, given in % of the turn) and the part that does not, and each lap's heading and position error with the distance driven and the degrees turned. The sample rows carry the Pinpoint's status, raw pod counts, heading rate and loop figures (`PinpointLocalizer.SAMPLE_COLUMNS`) and the phase. About 2.5 minutes.
+
+**Path check.** The legs and the spin circle are in `tools/hive/DuoPathCheck.java` (the P legs; 58 legs pass). The thinnest are the rear launch spot to the helper, 1.4 in from a support rail, and the east helper to the rear launch spot, 2.0 in, under the check's evenly turning heading.
 
 ## 5. Auto Waypoint Marker
 
