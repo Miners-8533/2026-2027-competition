@@ -8,7 +8,7 @@ Opmodes that are not run in matches: checks, tuners, studies and build aids. Eac
 |---|---|---|---|
 | Pit Check (robot on blocks) | Bring-up | yes | pitcheck |
 | Launch Grid Tuner | Bring-up | yes (again from 2026-12-04, for the retune after the launch angle changed) | bringup |
-| Launch 1D Map Tuner | Bring-up | yes (2026-12-08; built, not run) | bringup |
+| Launch 1D Map Tuner | Bring-up | no (hidden 2026-12-08 late, user: the retune is back on the 2-D grid; it ran 2026-12-08) | bringup |
 | Intake Count Study (the CS Pass Study, renamed 2026-12-03) | Bring-up | hidden (2026-12-07) | bringup |
 | Flywheel Position Test (restored 2026-12-04) | Bring-up | hidden (2026-12-07) | bringup |
 | Launch Trim (2026-12-05) | Bring-up | hidden (2026-12-07, its job is done) | bringup |
@@ -144,6 +144,8 @@ Its own opmode, built from the Launch Grid Tuner, for two ONE-dimensional maps i
 ### 2.2 Launch Grid Tuner
 
 **Purpose.** Collect the data for the two-dimensional launch grid ([aiming.md](aiming.md)): aim and speed per field position for one hive cell.
+
+**Free mode, the retune (2026-12-08 late, user: back to the 2-D map, retuned with the add-a-point method; built, NOT run).** `FREE_MODE` true (default) visits no planned spots. After Start the operator drives by hand to a place, holds the left bumper and presses A: the robot's position becomes a spot (numbered 201, 202, ...), it turns to the start aim, and the usual work follows (load, Y fires, D-pad trims, A takes it, B no shot). Then the next place. The start values are today's TeleOp answer there (the bearing plus `LaunchMaps1D`'s residual, and `LaunchMaps1D.speedFor`); they are only a start, the result is the heading and speed that scored, stored as heading minus bearing. One cell per run, chosen at INIT (D-pad left NEAR, the default since `START_WITH_FAR` false; right FAR). The audience cell is measured on its own (`make_table.py` `AUDIENCE_MIRROR` False; with no audience data the mirror is used with a WARNING), and `make_table.py` `RETUNE_FROM` "2026-12-08" reads only the retune's CSVs (with no rear data it writes nothing). The TeleOp and the autos stay on the 1-D maps (`LAUNCH_MAPS_1D`) until the new table is made. `FREE_MODE` false restores the planned sweep below.
 
 **Procedure.** Choose the near or far cell at INIT; the alliance is assumed blue. While a trigger is held the robot drives itself to the next spot of the grid, already pointed at the cell with today's aim and at the launch map's speed. The operator loads, fires, and trims the angle (the robot re-aims by itself) and the speed until the salvo scores, then accepts the spot, or marks it as "no shot possible", or goes back one spot.
 

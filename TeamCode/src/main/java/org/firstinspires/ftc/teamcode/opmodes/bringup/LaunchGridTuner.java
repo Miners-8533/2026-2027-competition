@@ -12,6 +12,7 @@ import org.firstinspires.ftc.teamcode.drive.FieldGeometry;
 import org.firstinspires.ftc.teamcode.drive.HiveDash;
 import org.firstinspires.ftc.teamcode.drive.HiveRoute;
 import org.firstinspires.ftc.teamcode.drive.LaunchGrid;
+import org.firstinspires.ftc.teamcode.drive.LaunchMaps1D;
 import org.firstinspires.ftc.teamcode.drive.MecanumDrive;
 import org.firstinspires.ftc.teamcode.drive.TargetLock;
 import org.firstinspires.ftc.teamcode.math.Pose2d;
@@ -32,6 +33,13 @@ import java.util.List;
 import java.util.Locale;
 
 /**
+ * FREE MODE, THE RETUNE OF 2026-12-08 late (user: back to the 2-D map, retuned, with the add-a-point method; built, NOT run): FREE_MODE true (the default) visits NO planned spots. After Start drive the
+ * robot BY HAND to a place, HOLD THE LEFT BUMPER and press A (MARK A POINT HERE, below): the robot turns to the start aim, then load, Y fires, D-pad trims, A takes it (B: no shot from here). Then drive to
+ * the next place and mark again. Every point is one the operator chose. The START values of a marked point are today's TeleOp answer there (the 1-D maps: the bearing plus LaunchMaps1D's residual, and
+ * LaunchMaps1D.speedFor), only as a start: the result is the heading and speed that scored, and the table stores heading minus bearing (no launcher offset, no far-cell extra). One cell per run (INIT D-pad
+ * left NEAR = rear, right FAR = audience); the audience cell is measured on its own now (make_table.py AUDIENCE_MIRROR False), and make_table.py RETUNE_FROM keeps only the runs of the retune.
+ * FREE_MODE false: the planned sweep below, as before.
+ *
  * Launch Grid Tuner (2026-11-10, replaces the one-dimensional Launch Map Tuner): builds a TWO-dimensional grid of launch aim and speed. The robot drives to
  * each point of a grid of launching spots for ONE hive cell (the NEAR cell, the blue REAR cell on the start side, or the FAR cell, the blue AUDIENCE cell, picked at INIT; the
  * assumed alliance is BLUE for now, the usual start against the rear wall), already pointed at the cell with today's aim (TargetLock's aim heading with the launcher offset and the far-cell
@@ -101,7 +109,7 @@ public class LaunchGridTuner extends LinearOpMode {
     /** Start the sweep at this spot (0 = the first). */
     public static int START_INDEX = 0;
     /** The cell INIT starts on (true = FAR, the blue audience cell, as set 2026-11-18 when it was the one to measure next); the D-pad at INIT still chooses (left = NEAR, right = FAR), and the session checklist says D-pad left. Since 2026-12-07 the default sweep is mostly the NEAR cell (NEAR_SPOTS has six spots, FAR_SPOTS one: 23). */
-    public static boolean START_WITH_FAR = true;
+    public static boolean START_WITH_FAR = false;
     /**
      * RETEST (2026-11-13), an INIT setting: visit only these spots of the FULL grid, by their number in the full visiting order (the numbers in the GRID POINT log lines and on the
      * screen), as a comma list with ranges, for example "8-10,22-30" (the spots that need a second look). Empty: the cell's default sweep (NEAR_SPOTS / FAR_SPOTS). The spots keep their numbers and their sweep order.
@@ -142,6 +150,8 @@ public class LaunchGridTuner extends LinearOpMode {
      * Run order and the settings for each run: tools/logs/session-checklist.md.
      */
     public static String NEAR_SPOTS = "16,20,23,25,27,29", FAR_SPOTS = "23";
+    /** true (2026-12-08 late, user): no planned spots, every point is marked by hand (LB hold + A); NEAR_SPOTS, FAR_SPOTS, RETEST_SPOTS and the extra spots are not used. false: the planned sweep. */
+    public static boolean FREE_MODE = true;
     public static String NEAR_EXTRA_SPOTS = "", FAR_EXTRA_SPOTS = "";
     public static double ANGLE_STEP_DEG = 0.5;
     public static double SPEED_STEP = 20.0;
@@ -204,9 +214,9 @@ public class LaunchGridTuner extends LinearOpMode {
         return far ? HiveTarget.BLUE_AUDIENCE : HiveTarget.BLUE_REAR;
     }
 
+    /** The START aim of a spot (2026-12-08 late): the bearing to the cell's center plus the 1-D maps' residual there, what the TeleOp aims at today. Only a start: the heading that scored is the result. */
     private static LaunchGrid.Aim aimFor(HiveTarget cell) {
-        double extra = TargetLock.farCellExtraLeftIn(cell, true);   // blue alliance
-        return (x, y) -> TargetLock.aimHeadingRad(x, y, cell, extra);
+        return (x, y) -> Math.atan2(cell.y - y, cell.x - x) + Math.toRadians(LaunchMaps1D.residualFromBearingDeg(cell, x, y));
     }
 
     private static List<LaunchGrid.Point> buildGrid(HiveTarget cell, HiveRoute.Params p) {
@@ -273,6 +283,17 @@ public class LaunchGridTuner extends LinearOpMode {
 
     /** Applies the spot list (RETEST_SPOTS, or the cell's default sweep) and the extra spots to the full grid: sets pts, spotNo and planNote (and the results when the plan changed). */
     private void applyPlan(HiveTarget cell, HiveRoute.Params p) {
+        if (FREE_MODE) {
+            pts = new ArrayList<>();
+            spotNo = new int[0];
+            planNote = "FREE MODE: no planned spots";
+            String sig = cell + "|FREE";
+            if (!sig.equals(planSig)) {
+                planSig = sig;
+                resetResults();
+            }
+            return;
+        }
         StringBuilder note = new StringBuilder();
         final String list = spotList(cell), extras = extraList(cell);
         java.util.Set<Integer> want = LaunchGrid.parseSpotList(list, fullPts.size(), note);
@@ -344,9 +365,9 @@ public class LaunchGridTuner extends LinearOpMode {
         RunLog.event("PASS " + (nectar ? "NECTAR" : "POLLEN") + " (" + why + ")");
     }
 
+    /** The START speed of a spot (2026-12-08 late): the 1-D speed map's (what the TeleOp uses today; it was the old LaunchMap's). Only a start: the speed that scored is the result. */
     private static double mapSpeed(double distanceIn) {
-        double v = LaunchMap.velocityFor(distanceIn);
-        return Double.isNaN(v) ? FALLBACK_SETPOINT : v;
+        return LaunchMaps1D.speedFor(distanceIn);
     }
 
     private void runTuner() {
@@ -400,6 +421,7 @@ public class LaunchGridTuner extends LinearOpMode {
             telemetry.addLine(EntryCounter.CS5_PRESENT
                     ? "Data: each FIRE line logs the slot counter's count and the CS5 entry count; CS5 starts at Start (keep the intake EMPTY for the first second: CS5 takes its empty level then)."
                     : "Data: each FIRE line logs the slot counter's count (CS5 is switched off, so there is no entry count).");
+            if (FREE_MODE) telemetry.addLine("FREE MODE (FREE_MODE true): no planned spots. After Start drive by hand, HOLD LB + press A to add a point where the robot is, Y fire, D-pad trim, A take it (B no shot). Then the next place.");
             telemetry.addLine("Place the robot at the start pose and keep still while the Pinpoint calibrates. Then Start.");
             telemetry.update();
         }
@@ -542,7 +564,7 @@ public class LaunchGridTuner extends LinearOpMode {
                         current = null;
                         reaim = null;
                         drive.stop();
-                        RunLog.event("GRID COMPLETE: every spot visited");
+                        RunLog.event(FREE_MODE ? "POINT DONE: drive to the next place and mark it (LB hold + A)" : "GRID COMPLETE: every spot visited");
                     } else {
                         if (CARRY_TRIMS && status[next] == ' ') {
                             angleTrim[next] = angleTrim[idx];
@@ -772,9 +794,10 @@ public class LaunchGridTuner extends LinearOpMode {
             // ---- the screen ----
             if (pt != null && !finished && state != State.AT_POINT && !here) telemetry.addLine("*** HOLD THE RIGHT TRIGGER to drive to spot " + no(idx) + " (nothing moves by itself) ***");
             if (System.nanoTime() < noticeUntilNs) telemetry.addLine("*** " + notice + " ***");
+            if (FREE_MODE && (pt == null || finished)) telemetry.addLine("FREE MODE: drive by hand to a place, HOLD LB + press A to add a point there (it turns to the start aim)");
             if (pt != null) {
                 telemetry.addData("Spot", "%d%s (%d of %d to visit) at (%.1f, %.1f)%s   %.1f in from %s   %s", no(idx), no(idx) > MARK_NUMBER_BASE ? " MARKED" : "", idx + 1, pts.size(), pt.x, pt.y, pt.slid ? " (slid off a wall)" : "", pt.distanceIn, cell,
-                        finished ? "GRID COMPLETE" : state == State.AT_POINT ? "AT THE SPOT" : "hold RIGHT TRIGGER to drive here");
+                        finished ? (FREE_MODE ? "DONE: mark the next point" : "GRID COMPLETE") : state == State.AT_POINT ? "AT THE SPOT" : "hold RIGHT TRIGGER to drive here");
                 telemetry.addData("Route", routeNote);
                 telemetry.addData("Aim", "heading %.1f deg = geometric aim %.1f %+.1f trim; robot is at %.1f (error %.1f)", targetHeadingDeg, Math.toDegrees(pt.headingRad), angleTrim[idx],
                         pose.heading.toDegrees(), Math.toDegrees(Rotation2d.normalize(Math.toRadians(targetHeadingDeg) - pose.heading.toDouble())));

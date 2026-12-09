@@ -4,6 +4,7 @@ import com.acmerobotics.dashboard.FtcDashboard;
 import com.acmerobotics.dashboard.config.Config;
 import com.acmerobotics.dashboard.telemetry.MultipleTelemetry;
 import com.acmerobotics.dashboard.telemetry.TelemetryPacket;
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.util.ElapsedTime;
@@ -76,6 +77,7 @@ import java.util.Locale;
  * INIT: nothing to choose; the three sets are the switches RUN_ARC, RUN_SPEED and RUN_AUDIENCE (all on in the code), used only with RUN_PLAN. The INIT screen shows the plan, the rules check and the right trigger's value. The pusher is assumed to be where the last opmode left it.
  */
 @Config
+@Disabled   // 2026-12-08 late (user): hidden; the retune is back on the 2-D grid with the Launch Grid Tuner's free mode
 @TeleOp(name = "Launch 1D Map Tuner", group = "Bring-up")
 public class LaunchMapTuner1D extends LinearOpMode {
 

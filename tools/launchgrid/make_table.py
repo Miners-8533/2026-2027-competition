@@ -63,7 +63,10 @@ ANGLE_CHANGE_DATE = "2026-12-04"   # data files named before this date were meas
 # (2026-12-07, user) The blue audience cell is the MIRROR of the blue rear cell: no far-cell sweep is run. True: the audience table is seed_mirror of the rear table made from the data at the present
 # angle; audience CSVs from before ANGLE_CHANGE_DATE are not used (they are the old angle's); an audience CSV from after it (for example one verification spot at Solo's launch spot) REPLACES the
 # mirrored spots within MIRROR_REPLACE_IN of its spots and prints how far the mirror was from it (MIRROR CHECK). False: the audience cell is made from its own CSVs as before.
-AUDIENCE_MIRROR = True
+AUDIENCE_MIRROR = False   # 2026-12-08 late (user, the retune): the audience cell is measured on its own; with no audience data the mirror is still used, with a WARNING
+# (2026-12-08 late, user: back to the 2-D map, RETUNED with the Launch Grid Tuner's free mode) Only the CSVs named on or after this date are read; the older ones stay in the data folder unused.
+# "" reads every file again (the state before the retune).
+RETUNE_FROM = "2026-12-08"
 MIRROR_REPLACE_IN = 8.0
 PAIRS = []                          # (distance to the cell, new speed - old speed) of each spot re-measured after the angle change
 FILE_DATES = {}                     # cell name -> the dates (from the file names) of the CSVs read for it, in name order
@@ -75,6 +78,11 @@ def load(cell_name="BLUE_REAR"):
     old_speed = {}
     pairs = {}
     files = sorted(glob.glob(os.path.join(DATA_DIR, "*_%s_*.csv" % cell_name)))
+    if RETUNE_FROM:
+        skipped = [f for f in files if os.path.basename(f)[:10] < RETUNE_FROM]
+        files = [f for f in files if os.path.basename(f)[:10] >= RETUNE_FROM]
+        if skipped:
+            print("RETUNE_FROM %s: %d older %s files not used" % (RETUNE_FROM, len(skipped), cell_name))
     for path in files:
         new_file = os.path.basename(path)[:10] >= ANGLE_CHANGE_DATE
         with open(path, newline="") as fh:
@@ -295,6 +303,10 @@ def main():
         n_old = sum(1 for a in aud_spots if a["old"])
         aud_spots = [a for a in aud_spots if not a["old"]]
         print("AUDIENCE_MIRROR: the audience cell is the mirror of the rear cell; %d old-angle audience spots not used, %d spots measured at the present angle" % (n_old, len(aud_spots)))
+    if not [s for s in spots if s["good"]]:
+        sys.exit("No GOOD rear-cell spots in the data%s: run the Launch Grid Tuner on the NEAR cell, then log_to_csv.py. Nothing written." % (" from " + RETUNE_FROM if RETUNE_FROM else ""))
+    if not aud_spots and not AUDIENCE_MIRROR:
+        print("WARNING: no audience-cell data%s: the audience table is the MIRROR of the rear cell until the FAR cell is measured" % (" from " + RETUNE_FROM if RETUNE_FROM else ""))
     shift, shift_text = seed_shift_model()
     print("SEED " + shift_text)
     apply_seed(spots, CELLS["BLUE_REAR"], shift, "blue rear")
