@@ -14,7 +14,6 @@ import org.firstinspires.ftc.teamcode.drive.HiveRoute;
 import org.firstinspires.ftc.teamcode.drive.LaunchGrid;
 import org.firstinspires.ftc.teamcode.drive.LaunchGridMap;
 import org.firstinspires.ftc.teamcode.drive.LaunchMaps1D;
-import org.firstinspires.ftc.teamcode.drive.LaunchPriors;
 import org.firstinspires.ftc.teamcode.drive.MecanumDrive;
 import org.firstinspires.ftc.teamcode.drive.TargetLock;
 import org.firstinspires.ftc.teamcode.math.Pose2d;
@@ -40,7 +39,7 @@ import java.util.Locale;
  *
  *   1. THE ANGLE MAP (the ARC, rear cell, POLLEN only: the aim does not depend on the element): 11 points on a semicircle of ARC_RADIUS_IN 38 around the hive target, every 15 deg over +-75 deg of the cell's open side (the
  *      grid's own angle limit). 38 and not 40: at 40 the three points at the rear wall put the robot's back corner through the wall margin. The distance is the same at every point, so the SPEED TRIM IS ONE VALUE FOR THE WHOLE ARC:
- *      trim it once (D-pad up / down) and it stays for the points after it. Each point trims only its angle. The result is the aim residual (degrees from the geometric aim, which already holds the launcher offset) as a function of the angle.
+ *      trim it once (D-pad up / down) and it stays for the points after it. Each point trims only its angle. The result is the aim residual (degrees from the BEARING to the cell, since 2026-12-08 late; it was from the geometric aim, the launcher offset and the far-cell extra, before) as a function of the angle.
  *   2. THE SPEED MAP (rear cell, POLLEN and NECTAR at every point): a line straight out from the hive center (the axis y = 12.75, the cell's open normal, the best launch angle) at 38, 32, 26 and 20 in (the wall limits it to 38), then a line
  *      out at -120 deg from the target at 38, 44, 50, 56, 62 and 68 in. The two lines both measure 38 in: they must agree (the speed depends on the distance, not the direction). Each point has its own pollen speed trim and its own nectar
  *      delta (it starts at Mechanisms.NECTAR_SPEED_DELTA, the +100 the robot assumes, so the final delta says whether that holds at each distance). The aim at a speed point starts from the arc's result at the same angle (180 or -120).
@@ -86,7 +85,7 @@ public class LaunchMapTuner1D extends LinearOpMode {
 
     /** false (since 2026-12-08 late): no plan, FREE MODE (mark points by hand, see the class comment). true: the plan of the lists below. */
     public static boolean RUN_PLAN = false;
-    /** true: a marked point starts from what the TeleOp uses there (LaunchMaps1D), so its trims are corrections to the maps; false: from LaunchPriors or the old table, as before. */
+    /** true: a marked point starts from what the TeleOp uses there (LaunchMaps1D), so its trims are corrections to the maps; false: from the plan's start values (USE_PRIORS). */
     public static boolean MARKS_FROM_MAPS = true;
     /** Which sets to visit (all on by default). */
     public static boolean RUN_ARC = true, RUN_SPEED = true, RUN_AUDIENCE = true;
@@ -105,7 +104,10 @@ public class LaunchMapTuner1D extends LinearOpMode {
 
     /** The number of the first point of the plan (17: the first run did points 1 to 16 and the points keep one numbering). */
     public static int FIRST_POINT_NUMBER = 17;
-    /** true: the start values come from the first run's results (LaunchPriors); false: from the existing launch grid table. */
+    /**
+     * true: the start values come from the 1-D maps (LaunchMaps1D, what the TeleOp uses there); false: from the existing launch grid table. Both are degrees from the BEARING to the cell, the frame the tuner measures in
+     * since 2026-12-08 late (LaunchPriors, the first run's model, was in the geometric-aim frame and is no longer used).
+     */
     public static boolean USE_PRIORS = true;
     public static double WALL_MARGIN_IN = 3.0;
     public static double ANGLE_LIMIT_DEG = 90.0;
@@ -141,7 +143,7 @@ public class LaunchMapTuner1D extends LinearOpMode {
         HiveTarget cell;
         double x, y, thetaDeg, distIn, headingRad;
         int group = -1;                       // arc points share one speed trim per group (0 rear arc, 1 audience arc); -1 = own speed trim
-        double startResid, angleTrim;         // degrees from the geometric aim: the existing table's value to start with, the whole value after the operator's trims
+        double startResid, angleTrim;         // degrees from the bearing to the cell: the existing table's value to start with, the whole value after the operator's trims
         double startSpeed, speedTrim;
         double nectarDelta;
         double refTheta = Double.NaN;         // a speed point starts its aim from the done arc point at this angle (rear cell)
@@ -183,9 +185,9 @@ public class LaunchMapTuner1D extends LinearOpMode {
         return new Pose2d(START_X_IN, START_Y_IN, Math.toRadians(START_HEADING_DEG));
     }
 
+    /** The heading every point's aim is measured from: the BEARING to the cell's center, nothing else (no launcher offset, no far-cell extra: the maps hold all of it, 2026-12-08 late, user). */
     private static LaunchGrid.Aim aimFor(HiveTarget cell) {
-        double extra = TargetLock.farCellExtraLeftIn(cell, true);   // blue alliance
-        return (x, y) -> TargetLock.aimHeadingRad(x, y, cell, extra);
+        return (x, y) -> Math.atan2(cell.y - y, cell.x - x);
     }
 
     private static double[] parseList(String s) {
@@ -233,8 +235,8 @@ public class LaunchMapTuner1D extends LinearOpMode {
     private P finishPoint(P p, HiveRoute.Params params) {
         p.headingRad = aimFor(p.cell).headingRad(p.x, p.y);
         if (USE_PRIORS) {
-            p.startResid = LaunchPriors.startResidualDeg(p.cell, p.x, p.y, TargetLock.LAUNCHER_OFFSET_LEFT_IN, TargetLock.farCellExtraLeftIn(p.cell, true));
-            p.startSpeed = LaunchPriors.startSpeed(p.cell, p.thetaDeg, p.distIn);
+            p.startResid = LaunchMaps1D.residualFromBearingDeg(p.cell, p.x, p.y);
+            p.startSpeed = LaunchMaps1D.speedFor(p.distIn);
         } else {
             p.startResid = tableResidual(p.cell, p.x, p.y);
             p.startSpeed = tableSpeed(p.cell, p.x, p.y, p.distIn);
@@ -362,7 +364,7 @@ public class LaunchMapTuner1D extends LinearOpMode {
                 }
             }
             if (!RUN_PLAN) telemetry.addLine("FREE MODE (RUN_PLAN false): no plan. After Start drive by hand, HOLD LB + press A to mark a point where the robot is, Y fire, D-pad trim, A take it: it is logged as a MAP POINT.");
-            telemetry.addData("Plan", "%d points (numbers %d to %d): %d rear arc, %d rear speed, %d audience; start values %s", list.size(), FIRST_POINT_NUMBER, FIRST_POINT_NUMBER + list.size() - 1, arcN, speedN, audN, USE_PRIORS ? "from the first run (LaunchPriors)" : "from the old table");
+            telemetry.addData("Plan", "%d points (numbers %d to %d): %d rear arc, %d rear speed, %d audience; start values %s", list.size(), FIRST_POINT_NUMBER, FIRST_POINT_NUMBER + list.size() - 1, arcN, speedN, audN, USE_PRIORS ? "from the 1-D maps" : "from the old table");
             telemetry.addData("Rules check", bad == 0 ? "every point is inside the grid's rules (supports, flower stands, walls)" : "NOT valid:" + badList);
             telemetry.addData("Start pose to use", "X %.1f, Y %.2f in, heading %.0f deg", want.position.x, want.position.y, Math.toDegrees(want.heading.toDouble()));
             telemetry.addData("Pinpoint pose", "%.1f, %.1f, %.0f deg   %s", p.position.x, p.position.y, p.heading.toDegrees(), poseOk ? "OK" : "WARNING: not at the start pose");
@@ -453,7 +455,7 @@ public class LaunchMapTuner1D extends LinearOpMode {
                 np.label = String.format(Locale.US, "SPEED marked %s %+.0f deg %.0f in", c == HiveTarget.BLUE_REAR ? "rear" : "audience", np.thetaDeg, np.distIn);
                 finishPoint(np, params);
                 if (MARKS_FROM_MAPS) {
-                    np.startResid = LaunchMaps1D.residualFromGeometricDeg(c, mx, my);
+                    np.startResid = LaunchMaps1D.residualFromBearingDeg(c, mx, my);
                     np.startSpeed = LaunchMaps1D.speedFor(np.distIn);
                     np.angleTrim = np.startResid;
                 }
@@ -781,7 +783,7 @@ public class LaunchMapTuner1D extends LinearOpMode {
                         finished ? "PLAN COMPLETE" : state == State.AT_POINT ? "AT THE POINT" : "hold RIGHT TRIGGER to drive here");
                 if (!pt.verdict.isEmpty()) telemetry.addData("WARNING", "this point is outside the grid's rules: " + pt.verdict);
                 telemetry.addData("Route", routeNote);
-                telemetry.addData("Aim", "heading %.1f deg = geometric aim %.1f %+.1f residual (start %+.1f); robot is at %.1f (error %.1f)", targetHeadingDeg, Math.toDegrees(pt.headingRad), pt.angleTrim, pt.startResid,
+                telemetry.addData("Aim", "heading %.1f deg = bearing %.1f %+.1f residual (start %+.1f); robot is at %.1f (error %.1f)", targetHeadingDeg, Math.toDegrees(pt.headingRad), pt.angleTrim, pt.startResid,
                         pose.heading.toDegrees(), Math.toDegrees(Rotation2d.normalize(Math.toRadians(targetHeadingDeg) - pose.heading.toDouble())));
                 telemetry.addData("Pass (left bumper)", pt.kind == Kind.ARC ? "POLLEN only (the arc is the angle map)" : nectarMode ? "NECTAR: servo at the nectar position, aim LOCKED, D-pad up / down trim the nectar delta" : "POLLEN (left bumper = the nectar pass at this point)");
                 telemetry.addData("Speed", "%.0f ticks/s = pollen %.0f%s%s   (fly_vel %.0f)", setpoint, pollenSpeed(pt), pt.group >= 0 ? String.format(Locale.US, " (start %.0f %+.0f, ONE trim for the whole %s arc)", groupBase[pt.group], groupTrim[pt.group], pt.group == 0 ? "rear" : "audience")
@@ -831,14 +833,14 @@ public class LaunchMapTuner1D extends LinearOpMode {
     }
 
     private String mapPointLine(P q) {
-        return String.format(Locale.US, "MAP POINT point %d (%s, %d pollen salvo(s)%s): angle table %s speed point %s   (at (%.1f, %.1f) for %s; aim residual %+.2f deg from the geometric aim at %.1f in, the map %+.2f; pollen speed %.0f, the map %.0f)",
-                q.no, q.label, q.salvos, q.salvos == 0 ? ", UNVERIFIED" : "", angleEntry(q), speedEntry(q), q.x, q.y, q.cell, q.angleTrim, q.distIn, LaunchMaps1D.residualFromGeometricDeg(q.cell, q.x, q.y), q.doneSpeed, LaunchMaps1D.speedFor(q.distIn));
+        return String.format(Locale.US, "MAP POINT point %d (%s, %d pollen salvo(s)%s): angle table %s speed point %s   (at (%.1f, %.1f) for %s; aim residual %+.2f deg from the bearing at %.1f in, the map %+.2f; pollen speed %.0f, the map %.0f)",
+                q.no, q.label, q.salvos, q.salvos == 0 ? ", UNVERIFIED" : "", angleEntry(q), speedEntry(q), q.x, q.y, q.cell, q.angleTrim, q.distIn, LaunchMaps1D.residualFromBearingDeg(q.cell, q.x, q.y), q.doneSpeed, LaunchMaps1D.speedFor(q.distIn));
     }
 
     private String resultLine(P q, Pose2d pose) {
         String head = String.format(Locale.US, "%s POINT %d of %d (%s): spot (%.1f, %.1f), theta %.1f deg, %.1f in from %s, ", q.kind == Kind.ARC ? "ARC" : "SPEED", q.no, list.size(), q.label, q.x, q.y, q.thetaDeg, q.distIn, q.cell);
         if (q.status == 'S') return head + "SKIPPED (no shot scored)" + String.format(Locale.US, ", %d salvo(s) fired, pose (%.1f, %.1f, %.1f deg)", q.salvos + q.nectarSalvos, pose.position.x, pose.position.y, pose.heading.toDegrees());
-        String aim = String.format(Locale.US, "AIM RESIDUAL %+.2f deg from the geometric aim (the start value was %+.2f; heading %.1f deg)", q.angleTrim, q.startResid, q.doneHeadingDeg);
+        String aim = String.format(Locale.US, "AIM RESIDUAL %+.2f deg from the bearing (the start value was %+.2f; heading %.1f deg)", q.angleTrim, q.startResid, q.doneHeadingDeg);
         String speed = q.group >= 0 ? String.format(Locale.US, "pollen speed %.0f ticks/s (start %.0f %+.0f, the arc's one trim)", q.doneSpeed, groupBase[q.group], groupTrim[q.group])
                 : String.format(Locale.US, "pollen speed %.0f ticks/s (start %.0f %+.0f trim)", q.doneSpeed, q.startSpeed, q.speedTrim);
         String nectar = q.kind == Kind.ARC ? "" : q.nectarSalvos == 0 ? " | NECTAR not tested" : String.format(Locale.US, " | NECTAR speed %.0f ticks/s (pollen %.0f %+.0f delta, assumed %+.0f), %d nectar salvo(s)", q.doneNectar, q.doneSpeed, q.nectarDelta, Mechanisms.NECTAR_SPEED_DELTA, q.nectarSalvos);
@@ -849,7 +851,7 @@ public class LaunchMapTuner1D extends LinearOpMode {
     private List<String> tableLines() {
         List<String> out = new ArrayList<>();
         for (HiveTarget c : new HiveTarget[]{HiveTarget.BLUE_REAR, HiveTarget.BLUE_AUDIENCE}) {
-            StringBuilder arc = new StringBuilder("ARC TABLE " + c + " (angle around the target deg, distance in, aim residual deg from the geometric aim, pollen speed ticks/s, status G good / S skipped / - not done, pollen salvos; x, y):");
+            StringBuilder arc = new StringBuilder("ARC TABLE " + c + " (angle around the target deg, distance in, aim residual deg from the bearing, pollen speed ticks/s, status G good / S skipped / - not done, pollen salvos; x, y):");
             StringBuilder spd = new StringBuilder("SPEED TABLE " + c + " (angle around the target deg, distance in, pollen speed, nectar speed, nectar delta, pollen salvos, nectar salvos, status; x, y):");
             boolean anyArc = false, anySpeed = false;
             for (P q : list) {

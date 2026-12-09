@@ -14,11 +14,16 @@ import java.util.Locale;
  * 20 in 1385, 26 in 1365, 32 in 1376, 38 in 1375, 44 in 1403, 50 in 1437, 56 in 1470, 62 in 1532 (rear 1542, audience 1522), 68 in 1560. Under 38 in the results scatter 1365 to 1409 around the flat value; the values
  * from 50 in out are the start values the operator accepted without a trim (the scoring window is about +-25 ticks/s, so they score but are not pinned down). Held beyond {@link #MAX_DISTANCE_IN}.
  *
- * AIM: the residual is degrees from the GEOMETRIC aim ({@link TargetLock#aimHeadingRad}: the launcher's offset plus the cell's far-cell extra, as the tuner measured it), positive = counterclockwise. At the arc radius
+ * AIM (BEARING ONLY, 2026-12-08 late, user: "get rid of them both"; built, NOT run): the residual is degrees from the BEARING to the cell's center (the heading that launched minus the bearing), positive =
+ * counterclockwise. No other term: the launcher's sideways offset (TargetLock.LAUNCHER_OFFSET_LEFT_IN, 2.5 in right) is the same shape as the map (a sideways offset that stays the same in inches), so it is held IN the
+ * table, and the far-cell extra (TargetLock.FAR_CELL_EXTRA_LEFT_IN, 3 in more on the audience cell, a stopgap for pose drift) is gone from the maps. The table was converted from the geometric-aim values by adding
+ * asin(2.5 / 38) = +3.77 deg (the aim at every point changes by at most 0.55 deg, at 20 in); the three free-mode points were converted from their measured values exactly. At the arc radius
  * {@link #ARC_RADIUS_IN} it is {@link #ARC_RESIDUAL_DEG} by the angle around the cell (the rear arc, every 15 deg of the open side; linear between them, the end value held beyond them). The angle is measured in the
- * frame of a cell at x &lt; 0 (the blue rear and the red rear cell); for a cell at x &gt; 0 (the audience cells) the angle is turned 180 deg first. That is what the audience arc said: its one trimmed point (60 deg: -8.1)
- * sits 2.7 deg from the rear arc at -120 deg (-10.8), while a mirror (180 - angle) would have put it at +11; the three audience points that scored on the first salvo are within 6 deg of the turned rear arc too, inside the
- * scoring window. The red cells follow from the 180 deg symmetry of the field with the same rule. -120 deg holds the mean of the two measurements there (-10.8 rear, -8.1 audience turned).
+ * frame of a cell at x &lt; 0 (the blue rear and the red rear cell); for a cell at x &gt; 0 (the audience cells) the angle is turned 180 deg first (a rotation, NOT measured: see below). The red cells follow from the
+ * 180 deg symmetry of the field with the same rule. The table is the REAR cell's only: -120 deg is the rear arc's -10.8 (-7.03 from the bearing).
+ * THE AUDIENCE CELL IS NOT MEASURED in this frame: its one trimmed point (60 deg, 38 in, -8.1 from the geometric aim WITH the far-cell extra) is +0.22 deg from the bearing, 7.3 deg counterclockwise of the turned rear
+ * table there (-7.03). The far-cell extra gave about 4.5 of those degrees; without it the audience aim here is that far clockwise of the one point until audience points are taken with the tuner. (A mirror, 180 - angle
+ * with the residual's sign flipped, predicts -14.9 there: further off still.)
  * AWAY from the radius the residual scales as 1/distance (asin(sin(r) * R / d)): a sideways miss that stays the same in inches, which is what the "one effective aim point deeper in the cell" fit of the arc gives;
  * the -120 deg line from 38 to 68 in agrees (residual x distance = -411 +-12), and the axis from 20 to 38 in scored with it within the window. Capped at +-{@link #MAX_RESIDUAL_DEG}.
  *
@@ -47,8 +52,12 @@ public final class LaunchMaps1D {
     public static final double ARC_RADIUS_IN = 38.0;
     /** The angle around the cell, degrees, in the frame of a cell at x &lt; 0 (180 = straight out from the cell toward the rear wall; -120 = toward the south-west). In increasing order. */
     public static final double[] ARC_THETA_DEG = {-165, -150, -135, -120, -105, 105, 120, 128.8, 135, 139.4, 140.5, 150, 165, 180};
-    /** The aim residual at the arc radius, degrees from the geometric aim (rear arc of 2026-12-08 00:30; -120 also has the audience 60 deg point of 01:11, turned; 128.8, 139.4 and 140.5 from the free-mode points of 02:41, measured at 57.1, 52.0 and 54.4 in and turned into their 38 in values). */
-    public static final double[] ARC_RESIDUAL_DEG = {-6.86, -9.22, -10.68, -9.46, -8.16, 10.65, 11.10, 10.60, 10.24, 5.38, 6.45, 7.77, 3.03, -4.95};
+    /**
+     * The aim residual at the arc radius, degrees from the BEARING to the cell (rear arc of 2026-12-08 00:30; 128.8, 139.4 and 140.5 from the free-mode points of 02:41, measured at 57.1, 52.0 and 54.4 in and turned into
+     * their 38 in values). Converted 2026-12-08 late from the geometric-aim table {-6.86, -9.22, -10.68, -9.46, -8.16, 10.65, 11.10, 10.60, 10.24, 5.38, 6.45, 7.77, 3.03, -4.95} (-120 then held the mean with the audience point):
+     * +3.77 deg each, -120 the rear value alone, the free-mode points exactly.
+     */
+    public static final double[] ARC_RESIDUAL_DEG = {-3.09, -5.45, -6.91, -7.03, -4.39, 14.42, 14.87, 14.42, 14.01, 9.17, 10.24, 11.54, 6.80, -1.18};
     public static final double MAX_RESIDUAL_DEG = 25.0;
 
     /** The pollen speed, ticks/s, for a launch from this distance to the cell (inches). */
@@ -94,8 +103,8 @@ public final class LaunchMaps1D {
         return r[n - 1];
     }
 
-    /** The aim residual, degrees from the geometric aim, at (x, y) for the cell. */
-    public static double residualFromGeometricDeg(HiveTarget cell, double x, double y) {
+    /** The aim residual, degrees from the bearing to the cell, at (x, y) for the cell. */
+    public static double residualFromBearingDeg(HiveTarget cell, double x, double y) {
         double d = Math.max(1.0, Math.hypot(x - cell.x, y - cell.y));
         double r38 = Math.toRadians(arcResidualDeg(mapAngleDeg(cell, x, y)));
         double s = Math.max(-1.0, Math.min(1.0, Math.sin(r38) * ARC_RADIUS_IN / d));
@@ -104,16 +113,13 @@ public final class LaunchMaps1D {
     }
 
     /**
-     * The answer in the 2-D grid's form, so every user of the grid takes it unchanged: the speed, and the residual as the heading minus the BEARING to the cell (the geometric aim's offset and the far-cell
-     * extra for this alliance are folded in). The zone is always INTERPOLATED (no no-shot zones).
+     * The answer in the 2-D grid's form, so every user of the grid takes it unchanged: the speed, and the residual as the heading minus the BEARING to the cell (the map's value as it is: no launcher offset, no
+     * far-cell extra). The zone is always INTERPOLATED (no no-shot zones). blue is kept for the callers; the answer does not depend on it.
      */
     public static LaunchGridMap.Result lookup(HiveTarget cell, double x, double y, boolean blue) {
         double d = Math.hypot(x - cell.x, y - cell.y);
-        double bearing = Math.atan2(cell.y - y, cell.x - x);
-        double geo = TargetLock.aimHeadingRad(x, y, cell, TargetLock.farCellExtraLeftIn(cell, blue));
-        double fromGeo = residualFromGeometricDeg(cell, x, y);
-        double residual = wrapDeg(Math.toDegrees(geo - bearing) + fromGeo);
-        String note = String.format(Locale.US, "1-D maps: %.1f in, angle %.0f deg (map %.0f), %+.1f deg from the geometric aim", d, wrapDeg(Math.toDegrees(Math.atan2(y - cell.y, x - cell.x))), mapAngleDeg(cell, x, y), fromGeo);
+        double residual = residualFromBearingDeg(cell, x, y);
+        String note = String.format(Locale.US, "1-D maps: %.1f in, angle %.0f deg (map %.0f), %+.1f deg from the bearing", d, wrapDeg(Math.toDegrees(Math.atan2(y - cell.y, x - cell.x))), mapAngleDeg(cell, x, y), residual);
         return new LaunchGridMap.Result(LaunchGridMap.Zone.INTERPOLATED, speedFor(d), residual, false, false, false, note);
     }
 }
