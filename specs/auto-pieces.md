@@ -93,7 +93,7 @@ Aim at the cell (with the launch's aim trim), then launch one salvo and wait for
 
 1. **Pre-position** at the side-flush x + 0.5 in, y 35, heading 90 (blue (-63.65, 35.0)): the left side to the rear wall, the front (9.88 in ahead of the origin) short of the garden, which starts at about y 47. Tolerance 2.5 in, 5 deg.
 2. **Slide** along the wall into the corner, intake on, at power 0.5 (`GARDEN_SLIDE_POWER`), the target 3 in past the side-flush x (`GARDEN_SLIDE_INTO_WALL_IN`: a light push that keeps the side on the wall) and 2 in past the front-flush y (`GARDEN_SLIDE_OVERSHOOT_IN`), so the leg ends by its time limit of 2.0 s (`GARDEN_SLIDE_SEC`) pressed in the corner at about (-64.15, 61.12); TIMED OUT is expected, as at the seam.
-3. **Hold** in the corner, intake on, until full or 0.5 s (`GARDEN_SLIDE_HOLD_MAX_SEC`).
+3. **Hold** in the corner, intake on, until full or 0.5 s (`GARDEN_SLIDE_HOLD_MAX_SEC`). **Since 2026-12-09 late (user: the first jab gets the pollen; built, not run) the slide's time limit is 1.3 s (`GARDEN_SLIDE_SEC`, was 2.0) and the hold 0 (was 0.5):** the six 2026-12-08 slides reached the corner 0.94 to 1.04 s in and then spent 1.5 s there; about 1.2 s saved.
 
 No squaring follows: the robot is square on both walls. The next leg (to the helper) starts from the same squared pose as before. The path check lists the two new legs (49 legs pass, 2026-12-08). The log line `AUTO GARDEN SLIDE` gives the poses.
 

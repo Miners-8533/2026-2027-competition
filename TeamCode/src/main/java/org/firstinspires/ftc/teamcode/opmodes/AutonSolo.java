@@ -100,7 +100,7 @@ public class AutonSolo extends LinearOpMode {
 
     public static boolean GARDEN_SLIDE = true;
     public static double GARDEN_SLIDE_PRE_Y = 35.0, GARDEN_SLIDE_PRE_GAP_IN = 0.5, GARDEN_SLIDE_PRE_TOL_IN = 2.5, GARDEN_SLIDE_PRE_HEADING_TOL_DEG = 5.0;
-    public static double GARDEN_SLIDE_POWER = 0.5, GARDEN_SLIDE_INTO_WALL_IN = 3.0, GARDEN_SLIDE_OVERSHOOT_IN = 2.0, GARDEN_SLIDE_SEC = 2.0, GARDEN_SLIDE_HOLD_MAX_SEC = 0.5;
+    public static double GARDEN_SLIDE_POWER = 0.5, GARDEN_SLIDE_INTO_WALL_IN = 3.0, GARDEN_SLIDE_OVERSHOOT_IN = 2.0, GARDEN_SLIDE_SEC = 1.3, GARDEN_SLIDE_HOLD_MAX_SEC = 0.0;   // 1.3 and 0 since 2026-12-09 late (user: "we do not need the extra square anymore the first jab get the pollen"; built, not run): the six 12-08 slides reached the corner (y 59+) 0.94 to 1.04 s in, then pressed there to 2.0 s and held 0.5 s more (1.5 s spent in the corner); now 0.3 s of margin past arrival and no hold (it was 2.0 and 0.5)
 
     protected boolean quickGarden() {
         return false;
