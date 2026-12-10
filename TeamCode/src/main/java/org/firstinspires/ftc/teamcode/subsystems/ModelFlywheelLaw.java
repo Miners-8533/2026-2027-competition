@@ -25,10 +25,11 @@ public class ModelFlywheelLaw {
 
     /** The steady map: speed = KV x (drive volts - DEAD_VOLTS). PLACEHOLDER (the seed of 2026-12-05). */
     /** From the first Flywheel Characterization (2026-12-09 22:09; seeds were 235.2, 1.56, 1.6 s, 50 and 70): kV about 220, dead about 1.25 V, tau 3.25 s at the launch speeds (square wave),
-     * about 36 ticks/s lost per pollen and 33 per nectar with the power frozen. */
+     * about 36 ticks/s lost per pollen and 33 per nectar with the power frozen. Second run (22:29): kV 220, dead 1.18, tau 3.43 s, 42 and 38. The defaults are the two runs pooled
+     * (29 pollen and 21 nectar shots): tau 3.35 s, 39 per pollen and 35 per nectar (about 0.59 and 0.53 V s). */
     public static double KV = 220.0, DEAD_VOLTS = 1.25;
     /** The wheel's time constant, s. PLACEHOLDER. Used only to size the pulses when PULSE_VS_* are 0 (then from PULSE_LOSS_*). */
-    public static double TAU_SEC = 3.25;
+    public static double TAU_SEC = 3.35;
     /** Slow PI, volts per tick/s of error, and volts per (tick/s x s). */
     public static double KP = 0.004, KI = 0.004, I_MAX_VOLTS = 1.5;
     /** Far from the target: full power below, 0 above, by this fraction. */
@@ -49,7 +50,7 @@ public class ModelFlywheelLaw {
     public static int DROP_CONFIRM = 3;
     /** Volt-seconds per element; 0 = from PULSE_LOSS_* (ticks/s lost per element) x TAU_SEC / KV. PLACEHOLDERS: pollen 50 ticks/s (the TeleOp dips), nectar 70 (a guess). */
     public static double PULSE_VS_POLLEN = 0.0, PULSE_VS_NECTAR = 0.0;
-    public static double PULSE_LOSS_POLLEN = 36.0, PULSE_LOSS_NECTAR = 33.0;
+    public static double PULSE_LOSS_POLLEN = 39.0, PULSE_LOSS_NECTAR = 35.0;
     /** The pulse's extra volts (cut to what the battery has above the rest of the drive), and the shortest gap between two pulses. */
     public static double PULSE_VOLTS = 6.0, REFRACTORY_SEC = 0.10;
 
