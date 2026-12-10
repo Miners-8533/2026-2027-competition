@@ -101,6 +101,12 @@ public final class DuoAutos {
     public static double D2_FLOWER_Y = 24.3;
     /** Daryl's preload waits until the flywheel is within this many ticks/s below its setpoint (2026-12-10: released at 1352 of 1396 while still spinning up, 2 of 4 missed). Built, not run. */
     public static double D_PRELOAD_SPEED_WITHIN = 15.0;
+    /** Daryl's preload (user, 2026-12-10, after the 19:36-19:39 runs: the feed wheel ran at 0.90 against the arm at 141 deg for 1.5 s and the sensors lost 1 or 2 of the 4): the feed wheel stands still
+     *  from Start until the preload salvo begins. Built, not run. */
+    public static boolean D_PRELOAD_FEED_WHEEL_STILL = true;
+    /** Daryl's preload salvo assumes this load (user, 2026-12-10: "it was loaded with 4, we should not count but assume") for its count and predicted exits, whatever the track sensors read;
+     *  "" = the sensors decide (as before). Pollen only. Built, not run. */
+    public static String D_PRELOAD_ASSUMED_LOAD = "PPPP";
     /** The one long leg from the swoop end to the rear spot (it replaced the via leg at 1.0 and the spot leg at 0.85, 2026-12-10). */
     public static double D2_LONG_LEG_POWER = 1.0;
     /**

@@ -29,6 +29,8 @@ The user (2026-12-10): every lesson from the Daryl work of 2026-12-08 to 12-10 s
 | 12 | **Pre-positions without a settle** (the ram that follows corrects the rest) | `k.wallPreLegSettle(..., D2_PRE_SETTLE_SEC 0.0)`, a822e81 | `leg("flower pre-position")` and the wall pre-positions with the default settle | `wallPreLegSettle` with 0 s, Daryl's 2.5 in / 4 deg tolerances | `S2_PRE_SETTLE_SEC = 0.0` |
 | 13 | **Park right after the last salvo,** no time guard | 694542b | already: the park is tried after the last salvo, whatever the time | none (check it stays so) | none |
 | 14 | **Long legs at full power** | `D2_LONG_LEG_POWER` 1.0, 822aeb2 | `CROSS_FIELD_MAX_POWER` already 1.0 | none | none |
+| 15 | **Feed wheel still during the preload's wait** (user, 2026-12-10: the 19:36 to 19:39 Daryl runs had the wheel at 0.90 pushing the 4 pollen against the arm at 141 deg for about 1.5 s; the sensors lost 1 or 2 and one pollen was left after the salvo) | `m.holdFeedWheelUntilSalvo(...)` at Start when `DuoAutos.D_PRELOAD_FEED_WHEEL_STILL` (true); the wheel is free again when the salvo begins. Built, not run | the wheel runs with the intake from Start (`TELEOP_LOAD_CONTROL`) | the same call at Start, with item 3 | `S2_PRELOAD_FEED_WHEEL_STILL` |
+| 16 | **The preload assumed, not counted** (user, 2026-12-10: "it was loaded with 4, we should not count but assume") | `m.setNextSalvoLoad(DuoAutos.D_PRELOAD_ASSUMED_LOAD, ...)` ("PPPP"): the salvo's count, predicted exits and summary use it whatever the sensors read. Built, not run | the sensors' count (3 or 2 after the ready move) | the same call before the preload launch | `S2_PRELOAD_ASSUMED_LOAD` |
 
 ## 3. Daryl lessons that do not apply to Solo
 

@@ -1372,6 +1372,27 @@ public class Mechanisms {
         return lockState == LockState.LOCKED;
     }
 
+    // the preload (2026-12-10, user; Daryl): the feed wheel still until the next salvo begins, and the next salvo's load assumed instead of counted. Built, not run.
+    private boolean feedWheelStillUntilSalvo = false;
+    private String nextSalvoLoad = null;
+
+    /** Stops the feed wheel until the next salvo begins (the preload: the wheel pushed the 4 pollen against the arm at the ready angle). */
+    public void holdFeedWheelUntilSalvo(String why) {
+        feedWheelStillUntilSalvo = true;
+        RunLog.event("FEED WHEEL stands still until the next salvo begins (" + why + ")");
+    }
+
+    /** The next salvo's load, ASSUMED (pollen letters, first out first, for example "PPPP"): its count and predicted exits, whatever the track sensors read. Used once; null or "" clears it. */
+    public void setNextSalvoLoad(String letters, String why) {
+        nextSalvoLoad = letters == null || letters.isEmpty() ? null : letters.toUpperCase(Locale.US);
+        if (nextSalvoLoad != null && !nextSalvoLoad.matches("P+")) {
+            RunLog.event("NEXT SALVO LOAD " + nextSalvoLoad + " refused: pollen only (the sensors decide)");
+            nextSalvoLoad = null;
+            return;
+        }
+        RunLog.event("NEXT SALVO LOAD " + (nextSalvoLoad == null ? "none (the sensors decide)" : nextSalvoLoad + " ASSUMED, not counted (" + why + ")"));
+    }
+
     /** False stops the feed wheel whatever the intake does (the Intake Count Study's D-pad); true (the default) lets it follow the intake. */
     public void setFeedWheelEnabled(boolean on) {
         feedWheelEnabled = on;
@@ -3219,6 +3240,15 @@ public class Mechanisms {
                             RunLog.event("MIXED SALVO refused (" + why + "): the load " + queuedMixed + " is launched in one sweep as before");
                         }
                     }
+                    if (nextSalvoLoad != null) {   // the preload: assumed, not counted (setNextSalvoLoad)
+                        RunLog.event(String.format(Locale.US, "NEXT SALVO LOAD used: %s assumed (the sensors read %s)", nextSalvoLoad, counter != null && counter.isValid() ? counter.slotsCompact() : "-"));
+                        if (!startedMixed && !forcedNectar) carriedUsed = nextSalvoLoad;
+                        nextSalvoLoad = null;
+                    }
+                    if (feedWheelStillUntilSalvo) {
+                        feedWheelStillUntilSalvo = false;
+                        RunLog.event("FEED WHEEL free again: the salvo begins");
+                    }
                     sumPending = true;
                     sumNo++;
                     sumKind = forcedNectar ? "EJECT" : startedMixed ? "MIXED" : "ONE-SWEEP";
@@ -3401,9 +3431,9 @@ public class Mechanisms {
                 prevIntakeMode = mode;
             }
             double keeperWheel = keeperAllowed && !manualLoadControl ? keeper.feedWheelOverride() : Double.NaN;
-            if (feedWheel != null && manualLoadControl) feedWheel.drive(mode == Intake.Mode.IN, mode == Intake.Mode.OUT, false, feedWheelEnabled, mode != Intake.Mode.IN);   // forward only with the intake IN, still otherwise
+            if (feedWheel != null && manualLoadControl) feedWheel.drive(mode == Intake.Mode.IN, mode == Intake.Mode.OUT, false, feedWheelEnabled, mode != Intake.Mode.IN || feedWheelStillUntilSalvo);   // forward only with the intake IN, still otherwise
             else if (feedWheel != null && !Double.isNaN(keeperWheel)) feedWheel.runSigned(keeperWheel);   // a clear: the wheel backward, then stopped
-            else if (feedWheel != null) { boolean slowWheel = feedWheelSlow(); feedWheel.drive(mode == Intake.Mode.IN, mode == Intake.Mode.OUT, lockState == LockState.LOCKED, feedWheelEnabled, fifthOut || feedWheelStill() || (slowWheel && feedWheelBiasPower() <= 0.0), slowWheel, feedWheelBiasPower()); }   // the wheel runs all the time toward the hold (reversed while the intake is OUT; it only stops with feedWheelEnabled false or STOP_WHEN_PUSHER_LOCKED)
+            else if (feedWheel != null) { boolean slowWheel = feedWheelSlow(); feedWheel.drive(mode == Intake.Mode.IN, mode == Intake.Mode.OUT, lockState == LockState.LOCKED, feedWheelEnabled, fifthOut || feedWheelStillUntilSalvo || feedWheelStill() || (slowWheel && feedWheelBiasPower() <= 0.0), slowWheel, feedWheelBiasPower()); }   // the wheel runs all the time toward the hold (reversed while the intake is OUT; it only stops with feedWheelEnabled false or STOP_WHEN_PUSHER_LOCKED)
         }
 
         long profiledIntake = LoopProfiler.start();

@@ -171,6 +171,9 @@ public class AutonDuoDaryl extends AutonDuoBase {
                 ready(m),
                 new InstantAction(() -> {
                     m.setNextLaunchWithin(DuoAutos.D_PRELOAD_SPEED_WITHIN);
+                    // 2026-12-10 (user, after the 19:36-19:39 runs): the wheel still while the arm waits at 141 deg, and the preload's 4 assumed, not counted
+                    if (DuoAutos.D_PRELOAD_FEED_WHEEL_STILL) m.holdFeedWheelUntilSalvo("the preload: the arm waits at the ready angle");
+                    m.setNextSalvoLoad(DuoAutos.D_PRELOAD_ASSUMED_LOAD, "the preload, loaded by hand");
                     // the arm to the launch-ready 141 deg AT ONCE with the fast move, during the spin-up and the aim (time review 2026-12-10; was the plain move after the aim); the old approach if refused
                     if (!m.requestPollenReadyNow(Pusher.LAUNCH_READY_DEG, "the preload, at Start")) m.setNextLaunchApproach();
                 }),
