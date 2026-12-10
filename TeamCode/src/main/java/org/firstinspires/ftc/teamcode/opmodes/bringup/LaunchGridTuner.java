@@ -112,7 +112,7 @@ public class LaunchGridTuner extends LinearOpMode {
     /** Start the sweep at this spot (0 = the first). */
     public static int START_INDEX = 0;
     /** The cell INIT starts on (true = FAR, the blue audience cell, as set 2026-11-18 when it was the one to measure next); the D-pad at INIT still chooses (left = NEAR, right = FAR), and the session checklist says D-pad left. Since 2026-12-07 the default sweep is mostly the NEAR cell (NEAR_SPOTS has six spots, FAR_SPOTS one: 23). */
-    public static boolean START_WITH_FAR = false;
+    public static boolean START_WITH_FAR = true;   // true from 2026-12-10: the audience cell for Solo's launch spot (REVISIT_SPOTS); D-pad left in INIT for the rear cell
     /**
      * RETEST (2026-11-13), an INIT setting: visit only these spots of the FULL grid, by their number in the full visiting order (the numbers in the GRID POINT log lines and on the
      * screen), as a comma list with ranges, for example "8-10,22-30" (the spots that need a second look). Empty: the cell's default sweep (NEAR_SPOTS / FAR_SPOTS). The spots keep their numbers and their sweep order.
@@ -166,7 +166,9 @@ public class LaunchGridTuner extends LinearOpMode {
      * +6.5 deg and +20 ticks/s; its pollen pass was taken and the nectar pass was lost (Y was ignored on the taken point). Format "x,y[,angle trim deg[,speed trim ticks/s]];..." (the trims are optional
      * and start the spot where the earlier run left it). DONE in the 23:08 run (nectar +100 there); back to "" (pure free mode) for the audience cell's calibration, 2026-12-09 late.
      */
-    public static String REVISIT_SPOTS = "";
+    // 2026-12-10 (user: "add this launch point to the grid tuner by itself for the far side and I will tune it in"): Solo's audience launch spot (56, 36), where the 01:27 Solo run made only 6 of
+    // about 10 pollen; it starts from the grid (seeded there: 1440 ticks/s, residual +1.5 deg); the 1-D maps of 12-08 aimed about 3.5 deg clockwise and 45 ticks/s slower there
+    public static String REVISIT_SPOTS = "56,36";
     /**
      * true (2026-12-08 late): a spot's START aim and speed come from the 2-D launch grid (LaunchGridMap, the table made from the 22:49 run seeded with the new-angle runs of 23:23 and 23:29, and the estimates
      * around them) where it has values, else from the 1-D maps. false: the 1-D maps everywhere. Only a start: the result is what scored.
