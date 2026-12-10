@@ -10,7 +10,7 @@ import java.util.List;
  * (17.48 x 13.70 in, the heading turning evenly along each leg) off the hive's support rails, and report the least clearance on each leg. Red is the same turned 180 deg, so blue is enough.
  * Exit code 0 = no leg touches a support (and no leg touches a flower stand it is not meant to touch).
  * Run with tools/hive/run-check.cmd. The numbers below are COPIES of the poses in AutonSolo, AutonDuoDaryl, AutonBlasersGambit and DuoAutos: change both together. The legs are listed auto by auto in main(),
- * 58 in all (Solo 14, Daryl 12, Blaser's Gambit 14, Solo Hat Trick 9 legs of its own, the Pinpoint Drift Test 9 checks including its spin circle; Solo's garden is the slide since 2026-12-08). The six autos deleted 2026-12-07 (Garden Side, Flower Side, Primary, Cybugs, Boomerang, Triple Tip; tag autos-before-delete-2026-12-07) are no longer checked.
+ * 64 in all (Solo 14, Daryl 18 (the 2026-12-10 plan), Blaser's Gambit 14, Solo Hat Trick 9 legs of its own, the Pinpoint Drift Test 9 checks including its spin circle; Solo's garden is the slide since 2026-12-08). The six autos deleted 2026-12-07 (Garden Side, Flower Side, Primary, Cybugs, Boomerang, Triple Tip; tag autos-before-delete-2026-12-07) are no longer checked.
  *
  * Which clearance is checked against what: a leg is checked against the supports AND the four flower stands grown by 2 in (the stands are 5.8 x 4.8 in; the robot's planned path should keep 2 in off
  * them), except the legs that end in, or start at, a flower on purpose (the rams and the back-outs, and the Gambit's start next to the audience flower), which are checked against the supports only.
@@ -136,15 +136,26 @@ public class DuoPathCheck {
         leg("S wall flower back-out -> third launch spot", wallBack, aud, withFlowers);
         leg("S third launch spot -> park (22, 55.1, 90)", aud, soloPark, withFlowers);
 
-        // ---- Duo Daryl (DuoAutos D_* defaults) ----
-        leg("D start -> garden pre-position", rearStart, gardenPre, withFlowers);
-        leg("D garden pickup", gardenPre, gardenEnd, withFlowers);
-        leg("D garden end -> square approach", gardenEnd, squarePre, withFlowers);
-        thinLeg("D squared on the wall -> east helper", flush, eastHelper, withFlowers, withRealStands, real);
+        // ---- Duo Daryl, the 2026-12-10 plan (AutonDuoDaryl, DuoAutos D2_*: the garden slide, the audience flower on y 24.3 at +5 deg, the nectar swoop, the rear via point, the wall flower
+        // at 95 deg, the park). The old plan's legs (garden squaring, east helper -> wall flower) went with it. NOTE: the legs are checked as straight lines turning evenly; the 02:41 run's long leg
+        // from the swoop ran a diagonal and then along x (both axes saturated) and its front corner rode the hive's foot bar where the straight line cleared it: a pass here is "probably clear" ----
+        double[] dFlowerPre = pose(38.0, 24.3, 5.0), dFlowerRam = pose(67.3, 24.3, 5.0), dFlowerAt = pose(55.3, 24.3, 0.0), dFlowerBack = pose(46.3, 24.3, 0.0);   // D2_FLOWER_Y 24.3, D_FLOWER_APPROACH_DEG 5
+        double[] swoopStart = pose(44.0, 61.0, 180.0), swoopEnd = pose(14.0, 61.0, 180.0), rearVia = pose(-20.0, 44.0, 180.0);   // D2_SWOOP_*, D2_REAR_VIA at heading 180
+        double[] dWallPre = pose(-26.3, 38.0, 95.0), dWallRam = pose(-26.3, 67.3, 95.0);   // the wall flower at +5 deg (rotated: 95)
+        leg("D start -> garden slide pre-position (heading 90)", rearStart, slidePre, withFlowers);
+        leg("D garden slide along the rear wall into the corner", slidePre, flush, withFlowers);
+        thinLeg("D squared in the corner -> east helper", flush, eastHelper, withFlowers, withRealStands, real);
         leg("D east helper -> audience launch spot", eastHelper, aud, withFlowers);
-        leg("D audience launch spot -> east helper", aud, eastHelper, withFlowers);
-        leg("D east helper -> wall flower pre", eastHelper, wallPre, withFlowers);
-        leg("D wall flower pre -> ram target (supports only)", wallPre, wallRam, real);
+        leg("D audience launch spot -> flower pre (y 24.3, +5 deg)", aud, dFlowerPre, withFlowers);
+        leg("D flower pre -> ram target (supports only)", dFlowerPre, dFlowerRam, real);
+        leg("D flower back-out (supports only)", dFlowerAt, dFlowerBack, real);
+        leg("D flower back-out -> audience launch spot", dFlowerBack, aud, withFlowers);
+        leg("D audience launch spot -> swoop start", aud, swoopStart, withFlowers);
+        leg("D nectar swoop", swoopStart, swoopEnd, withFlowers);
+        leg("D swoop end -> rear via point", swoopEnd, rearVia, withFlowers);
+        leg("D rear via point -> rear launch spot", rearVia, rear, withFlowers);
+        leg("D rear launch spot -> wall flower pre (95 deg)", rear, dWallPre, withFlowers);
+        leg("D wall flower pre -> ram target (supports only)", dWallPre, dWallRam, real);
         leg("D wall flower back-out (supports only)", wallAt, wallBack, real);
         leg("D wall flower back-out -> rear launch spot", wallBack, rear, withFlowers);
         leg("D rear launch spot -> park via point", rear, via, withFlowers);

@@ -69,8 +69,17 @@ public class SpotAudit {
         return c == HiveTarget.BLUE_AUDIENCE && LaunchGridData.BLUE_AUDIENCE_SEEDED;
     }
 
+    /** This row of a mirrored audience table is a rear-cell spot mirrored (a BLUE_REAR row at (-x, y) with the same speed), not one measured on this side (2026-12-10: the table has 11 measured rows). */
+    static boolean mirroredRow(HiveTarget c, double[] r) {
+        if (!mirrored(c)) return false;
+        for (double[] q : LaunchGridData.BLUE_REAR) {
+            if (Math.abs(q[0] + r[0]) < 0.15 && Math.abs(q[1] - r[1]) < 0.15 && q[2] == r[2]) return true;
+        }
+        return false;
+    }
+
     static String kind(HiveTarget c, double[] r) {
-        return (r[4] == 1 ? "good" : "NO SHOT") + ", " + (r[5] == 1 ? "SEEDED/ESTIMATED" : mirrored(c) ? "mirrored from the rear cell" : "measured");
+        return (r[4] == 1 ? "good" : "NO SHOT") + ", " + (r[5] == 1 ? "SEEDED/ESTIMATED" : mirroredRow(c, r) ? "mirrored from the rear cell" : "measured");
     }
 
     static void audit(String label, HiveTarget cell, double x, double y) {
@@ -87,11 +96,15 @@ public class SpotAudit {
         if (tri == null) verdict = "OUTSIDE (the grid holds its nearest edge)";
         else {
             boolean anyNo = false, anySeed = false;
+            int nMirrored = 0;
             for (int i : tri) {
                 anyNo |= t[i][4] != 1;
                 anySeed |= t[i][5] == 1;
+                if (mirroredRow(cell, t[i])) nMirrored++;
             }
-            verdict = anyNo ? "NO SHOT (a corner is a no-shot spot)" : (anySeed ? "SEEDED (a corner is seeded or estimated: a guess until measured)" : mirrored(cell) ? "MIRRORED (every corner is a rear-cell spot measured at the present angle, mirrored)" : "MEASURED");
+            verdict = anyNo ? "NO SHOT (a corner is a no-shot spot)" : (anySeed ? "SEEDED (a corner is seeded or estimated: a guess until measured)"
+                    : nMirrored == 3 ? "MIRRORED (every corner is a rear-cell spot measured at the present angle, mirrored)"
+                    : nMirrored > 0 ? "MEASURED/MIRRORED (" + (3 - nMirrored) + " corner(s) measured on this side, " + nMirrored + " mirrored from the rear cell)" : "MEASURED");
         }
         double nearestNo = 1e9, nearestMeasured = 1e9;
         for (double[] r : t) {
@@ -134,7 +147,7 @@ public class SpotAudit {
                     else if (r[5] == 1) seeded[k]++;
                     else measured[k]++;
                 }
-                System.out.println(String.format(Locale.US, "%s: %d %s good, %d seeded or estimated good, %d no shot", cells[k], measured[k], mirrored(cells[k]) ? "mirrored or measured" : "measured", seeded[k], no[k]));
+                System.out.println(String.format(Locale.US, "%s: %d %s good, %d seeded or estimated good, %d no shot", cells[k], measured[k], mirrored(cells[k]) ? "measured or mirrored" : "measured", seeded[k], no[k]));
             }
         } else if (a[0].equals("spot") && a.length == 4) {
             audit("one place", HiveTarget.valueOf(a[1]), Double.parseDouble(a[2]), Double.parseDouble(a[3]));

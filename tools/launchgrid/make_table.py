@@ -312,7 +312,7 @@ def run_dates_text():
 
 
 def java_table(name, spots, seeded):
-    lines = ["    /** %s: x, y (in), flywheel speed (ticks/s), aim residual (deg), status (1 a shot works, 0 no shot), estimated (1 = estimated from the nearest measured spots, not measured). %s */" % (name, "MIRROR of BLUE_REAR (the cells are mirrors, 2026-12-07; a spot measured on this side replaces the mirrored ones nearby)" if seeded else "MEASURED with the Launch Grid Tuner (tools/launchgrid/data)"),
+    lines = ["    /** %s: x, y (in), flywheel speed (ticks/s), aim residual (deg), status (1 a shot works, 0 no shot), estimated (1 = estimated from the nearest measured spots, not measured). %s */" % (name, "the MIRROR of BLUE_REAR (the cells are mirrors, 2026-12-07) with the spots MEASURED on this side in place of the mirrored ones within MIRROR_REPLACE_IN: rows marked 'spot N' are measured, 'mirror of rear spot N' mirrored" if seeded else "MEASURED with the Launch Grid Tuner (tools/launchgrid/data)"),
              "    public static final double[][] %s = {" % name]
     for s in spots:
         if s["good"]:

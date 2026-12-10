@@ -103,7 +103,7 @@ public final class LaunchGridData {
             {8, 3, 10},
     };
 
-    /** BLUE_AUDIENCE: x, y (in), flywheel speed (ticks/s), aim residual (deg), status (1 a shot works, 0 no shot), estimated (1 = estimated from the nearest measured spots, not measured). MIRROR of BLUE_REAR (the cells are mirrors, 2026-12-07; a spot measured on this side replaces the mirrored ones nearby) */
+    /** BLUE_AUDIENCE: x, y (in), flywheel speed (ticks/s), aim residual (deg), status (1 a shot works, 0 no shot), estimated (1 = estimated from the nearest measured spots, not measured). the MIRROR of BLUE_REAR (the cells are mirrors, 2026-12-07) with the spots MEASURED on this side in place of the mirrored ones within MIRROR_REPLACE_IN: rows marked 'spot N' are measured, 'mirror of rear spot N' mirrored */
     public static final double[][] BLUE_AUDIENCE = {
             {63.2, 16.0, 1396, 5.77, 1, 0},  // mirror of rear spot 137116
             {53.3, -48.0, 0, 0.00, 0, 0},  // mirror of rear spot 147052 no shot
