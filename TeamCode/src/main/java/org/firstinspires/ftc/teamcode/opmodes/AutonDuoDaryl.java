@@ -39,7 +39,7 @@ import org.firstinspires.ftc.teamcode.util.RunLog;
  *
  * REPLACED 2026-12-10 (user; built, NOT run): preload; Solo's garden slide + jam kick and the garden salvo into the audience cell from (56, 36); the audience flower as Solo (angled ram) and a PARTIAL salvo
  * of 2 (Mechanisms.requestPartialLaunch); the nectar swoop across the loading zone's inner corner (2 nectar, intake leading, not stopping); straight to the rear launch spot (the via point dropped the same day) and a MIXED salvo of the
- * ASSUMED load PPNN (Mechanisms.setAssumedLoad); the Blue Wall flower and its salvo into the rear cell; no park, no partner wait. See DuoAutos.D2_*. The steps above are the plan before that day.
+ * ASSUMED load PPNN (Mechanisms.setAssumedLoad); the Blue Wall flower and its salvo into the rear cell; the park (added back 2026-12-10, no guard), no partner wait. See DuoAutos.D2_*. The steps above are the plan before that day.
  */
 @Autonomous(name = "Auton - Duo Daryl", group = "Auto")
 public class AutonDuoDaryl extends AutonDuoBase {
@@ -250,7 +250,12 @@ public class AutonDuoDaryl extends AutonDuoBase {
                 k.readyWhenClose(k.launchLeg("rear launch spot (wall flower)", drive, rearSpot), drive, m, rearSpot,
                         DuoAutos.D2_READY_AIM_SEC, DuoAutos.D2_READY_MOVE_SEC, DuoAutos.D2_READY_BUFFER_SEC, DuoAutos.D2_POLLEN_READY_DEG),   // the arm at the HOLD while intaking, to the four-pollen launch-ready as late as possible (user)
                 // no wait for the ramp to stow (user, 2026-12-10: the ramp does not block a shot; the 02:41 run stood 0.39 s here): it stows during the aim and the salvo
-                k.launchOnGridFull(drive, m, rearCell, blue, "wall flower pollen (rear cell)", DuoAutos.D_REAR_TRIM_DEG),   // the last salvo: the whole sweep before the final stow and the flywheel stop
+                k.launchOnGrid(drive, m, rearCell, blue, "wall flower pollen (rear cell)", DuoAutos.D_REAR_TRIM_DEG),   // ends once the last pollen is out: the park starts while the arm finishes
+
+                // 8. the park (user, 2026-12-10, no time guard): the hive-side corner of the loading zone (22, 55.1) at heading 30 through the via point (-20, 44), not stopping there; full power
+                k.note("Park through the via point (clear of the hive's foot bar), full power"),
+                k.crossPassLeg("park via point (not stopping)", drive, parkVia, DuoAutos.D2_PASS_TOL_IN),
+                k.parkLeg("park (full power)", drive, park),
                 k.timed("ramp stow (final)", k.rampTo(m, false)),
                 new InstantAction(m::stopFlywheel)
         );
