@@ -46,7 +46,7 @@ Counting elements as they arrive was a means to this, not the goal (the user, 20
 
 The automatic clear (section 5.3) is the workaround for that artifact, not a goal in itself.
 
-**Temporary test, a pollen last allowed (2026-12-08, user; built, NOT run): `LoadKeeper.ALLOW_TWO_NECTARS_LAST_POLLEN` true.** To check on the robot whether NNPP, NPNP and PNNP launch in the competition TeleOp: two nectars and one pollen (any order) are not full, so the intake keeps running for a fourth, and two nectars with a pollen fourth is not a problem load, so the automatic clear leaves that pollen in. A fourth nectar after two nectars and a pollen is still a problem load and is cleared; two and two is full once the fourth is in. False restores the as-built answer above. Watch the first loads of these three orders for the pollen pushed out into the intake or a jam.
+**Temporary test, a pollen last allowed (2026-12-08, user; in the TeleOp builds from 2026-12-08 19:15, hub clock; without effect while manual load control is on, section 6): `LoadKeeper.ALLOW_TWO_NECTARS_LAST_POLLEN` true.** To check on the robot whether NNPP, NPNP and PNNP launch in the competition TeleOp: two nectars and one pollen (any order) are not full, so the intake keeps running for a fourth, and two nectars with a pollen fourth is not a problem load, so the automatic clear leaves that pollen in. A fourth nectar after two nectars and a pollen is still a problem load and is cleared; two and two is full once the fourth is in. False restores the as-built answer above. Watch the first loads of these three orders for the pollen pushed out into the intake or a jam.
 
 **What this does to full.** As built, three elements with two nectars are full: a fourth pollen would be pushed out, and a fourth nectar would make three nectars. The 270 deg is the number that gives that answer. If a pollen last were made to work, as intended, those loads would no longer be full for a pollen, the limit would be about 285 deg, and the only loads full with three elements would be NNN.
 
@@ -84,10 +84,10 @@ Each loop, each sensor says what is under it: pollen, red nectar, blue nectar, o
 
 - **The count** is the number of sensors that see an element, steady for a moment.
 - **A nectar is wider than the sensor spacing:** three nectar light all four sensors. Four nectar letters are read as three nectars (`ElementCounter.normalizeLetters`).
-- **An "other" reading beside a nectar is that nectar's edge** and not an element, unless all four sensors hold something (`ElementCounter.NECTAR_EDGE_RULE`, 2026-12-07; built, not run on the robot). Before, such an edge was held as an undecided element for seconds: a pollen and a nectar were launched as PNN, which reads full with room for two more pollen.
-- **An "other" reading with the empty track's colour is nothing,** at every sensor (`ElementCounter.OTHER_MIN_SHIFT` 0.05, 2026-12-07; built, not run on the robot): two thirds of the "other" readings in the test logs were of this kind.
-- **A pollen just under the pollen limit is read as a pollen** at CS1 to CS3 (`POLLEN_RELAXED_CS1_TO_CS3`, green from 1.40 times blue, 2026-12-07; built, not run on the robot): a pollen squeezed beside a blue nectar read "other".
-- **An "other" reading at CS3 alone is nothing** (`LONE_CS3_OTHER_RULE`, 2026-12-07; built, not run on the robot). CS3 also no longer uses its distance reading, whose empty value wanders ([element-counting.md](element-counting.md) sections 1.2, 1.4 and 1.6).
+- **An "other" reading beside a nectar is that nectar's edge** and not an element, unless all four sensors hold something (`ElementCounter.NECTAR_EDGE_RULE`, 2026-12-07; in the TeleOp builds from 2026-12-07 22:16, hub clock). Before, such an edge was held as an undecided element for seconds: a pollen and a nectar were launched as PNN, which reads full with room for two more pollen.
+- **An "other" reading with the empty track's colour is nothing,** at every sensor (`ElementCounter.OTHER_MIN_SHIFT` 0.05, 2026-12-07; in the TeleOp builds from 2026-12-07 22:16, hub clock): two thirds of the "other" readings in the test logs were of this kind.
+- **A pollen just under the pollen limit is read as a pollen** at CS1 to CS3 (`POLLEN_RELAXED_CS1_TO_CS3`, green from 1.40 times blue, 2026-12-07; in the TeleOp builds from 2026-12-07 22:16, hub clock): a pollen squeezed beside a blue nectar read "other".
+- **An "other" reading at CS3 alone is nothing** (`LONE_CS3_OTHER_RULE`, 2026-12-07; in the TeleOp builds from 2026-12-07 22:16, hub clock). CS3 also no longer uses its distance reading, whose empty value wanders ([element-counting.md](element-counting.md) sections 1.2, 1.4 and 1.6).
 - **This is a snapshot.** It cannot see an element that has not reached CS1, and a sensor that misses its element makes the load one short.
 
 ### 5.2 The load tracker (`subsystems/LoadTracker`)
@@ -112,7 +112,7 @@ Source: replayed on the 20:13 TeleOp log and the labelled Mixed Salvo Test logs 
 | **Track full by width** | the load's width plus one more pollen passes `TRACK_CAPACITY_DEG`: the intake stops (`TRACK FULL BY WIDTH` in the log). The operator's intake controls override it |
 | **Automatic clear** | a problem load (four read, with three nectars, or with two nectars in the first three and a pollen last: the arm would push that pollen out into the intake, section 2) that has stood `AUTO_CLEAR_HOLD_SEC` 0.5 s with the arm at rest: the feed wheel runs backward 2.0 s with the intake stopped, the intake runs out 0.10 s, the wheel runs forward again. One try per load; the other elements stay for the launch |
 
-### 5.4 Full, as built: one rule (2026-12-07, the user; built, not run on the robot)
+### 5.4 Full, as built: one rule (2026-12-07, the user; in the TeleOp builds from 2026-12-07 22:16, hub clock)
 
 **The rule** (`LoadKeeper.fitsNoMore`, switch `Mechanisms.FULL_BY_FIT`): the width of the load plus one pollen passes `TRACK_CAPACITY_DEG`. Anything not known to be nectar counts as a pollen, the narrower element, so doubt delays full. (For launching, the same doubt counts as nectar: section 3.)
 
@@ -128,7 +128,7 @@ Source: replayed on the 20:13 TeleOp log and the labelled Mixed Salvo Test logs 
 - The 1.0 s is the time the four-sensor rule waited since 2026-11-04: a pack of elements sliding along the track lit all four sensors for 0.5 to 1 s at a time.
 - Without the load tracker the confirmed answer reads the sensors as they are on each loop, so in an auto with pollen it is what it was before: all four sensors lit for 1.0 s. A salvo ends it as the elements leave.
 - With the load tracker both answers keep their value while a launch is queued or a salvo runs, and drop when the track reads empty after it.
-- **An arm move restarts the confirmation** (`Mechanisms.FULL_RECONFIRM_AFTER_ARM_MOVE`, 2026-12-07, the user; built, not run on the robot; with the load tracker only, so the autos are as before): while the arm moves, and until the rule has held for `FULL_CONFIRM_SEC` with the arm still afterwards, "full, confirmed" is false. "Full now" is not touched. In the log: `FULL confirmation restarted: the arm moves ...`. The reason is section 5.6.
+- **An arm move restarts the confirmation** (`Mechanisms.FULL_RECONFIRM_AFTER_ARM_MOVE`, 2026-12-07, the user; in the TeleOp builds from 2026-12-07 22:16, hub clock; with the load tracker only, so the autos are as before): while the arm moves, and until the rule has held for `FULL_CONFIRM_SEC` with the arm still afterwards, "full, confirmed" is false. "Full now" is not touched. In the log: `FULL confirmation restarted: the arm moves ...`. The reason is section 5.6.
 - In the log: `FULL by fit: the load ... takes w deg ...`, `FULL by fit over`, `FULL CONFIRMED ...`, `FULL no longer confirmed`; columns `full_now` and `full`.
 
 **Replayed on the TeleOp logs of 2026-12-05 22:00 and 2026-12-06 01:00** (the tracker's kinds on every loop): the rule is never true where the earlier pre-ready rule was false. It is later in 94 of 648 loops and 6 of 171 loops, all with an undecided element; 87 of them are one load read as nectar, pollen and one undecided for about 3 s.
@@ -169,7 +169,7 @@ From the four TeleOp runs that log the load tracker (2026-12-05 21:29, 21:57, 22
 
 ## 6. Automatic actions
 
-**Since 2026-12-09 late the competition TeleOp switches these off** (`TeleOpCompetition.MANUAL_LOAD_CONTROL`, user; built, not run): the load keeper, the fifth-element outtake, and the feed wheel's full-track stop do not act there (the pusher checks stay); the intake is IN unless the operator outtakes and the feed wheel follows it forward only. See [teleop.md](teleop.md) section 7.1. The autos keep what this section describes.
+**Since 2026-12-09 late the competition TeleOp switches these off** (`TeleOpCompetition.MANUAL_LOAD_CONTROL`, user; ran 2026-12-10 00:19 and 01:47, hub clock; the Solo, Solo Hat Trick and Daryl autos call the same `Mechanisms.setManualLoadControl` since 2026-12-10, where the load keeper never acted anyway and the call governs the feed wheel): the load keeper, the fifth-element outtake, and the feed wheel's full-track stop do not act there (the pusher checks stay); the intake is IN unless the operator outtakes and the feed wheel follows it forward only. See [teleop.md](teleop.md) section 7.1. The autos keep what this section describes.
 
 The user, 2026-12-06: the actions that do not act yet "do not need to be actioned yet". They stay on the list as what the answers are for.
 
@@ -188,7 +188,7 @@ The user, 2026-12-06: the actions that do not act yet "do not need to be actione
 | Lock the pusher when full | full | **off** (`FULL_LOCKS_PUSHER` false) |
 | Outtake when over the limit | over the limit | **not built** ([idea-queue.md](idea-queue.md) item 1); not to be actioned yet |
 
-What is marked on in the TeleOp ran in the practice TeleOps of 2026-12-05 20:13 to 2026-12-06 01:00 in the form it had then (the load keeper, the nectar wait, the width stop, the automatic clear, the load type hold, the launch gate, pre-ready and the mixed salvo all have lines in four to six of those logs). What was changed on 2026-12-06 and 2026-12-07 is built, not run: full by the one rule (`FULL_BY_FIT`; no `FULL by fit` line is in any log), the confirmation restart on an arm move, the exclusion of an aim lock from pre-ready, and the slot count as the count (CS5 off). The end of a gather in an auto by the confirmed full has not run in any auto (the newest auto log is 2026-12-01). None of it has run in a match.
+What is marked on in the TeleOp ran in the practice TeleOps of 2026-12-05 20:13 to 2026-12-06 01:00 in the form it had then (the load keeper, the nectar wait, the width stop, the automatic clear, the load type hold, the launch gate, pre-ready and the mixed salvo all have lines in four to six of those logs). What was changed on 2026-12-06 and 2026-12-07 has been in the TeleOp builds since 2026-12-07 22:16 (hub clock; 31 TeleOp logs from then to 2026-12-10), and its evidence has not been gathered from those logs on this page: full by the one rule (`FULL_BY_FIT`), the confirmation restart on an arm move, the exclusion of an aim lock from pre-ready, and the slot count as the count (CS5 off). The end of a gather in an auto by the confirmed full was in the autos run on 2026-12-08 and 2026-12-10 (Solo, Solo Hat Trick, Daryl); whether a jostle ended by it has not been read from those logs. None of it has run in a match.
 
 ## 7. Evidence being gathered
 
@@ -199,7 +199,7 @@ There is no truth yet for what the robot really held: 29 hand-typed loads, hand 
 | **Video of matches** (the user, 2026-12-06) | to be taken; a view of the intake lets arrivals be counted |
 | **The beam break thread** | in the competition TeleOp's log from 2026-12-06 (15 ms; [element-counting.md](element-counting.md) section 2.9) |
 | **The CS1 full flag** | in the competition TeleOp's log from 2026-12-06 (section 2.9a there) |
-| **The salvo sweep** | an idea: the arm pushes the whole load past CS4 during a salvo, so the log already holds a scan of every launched load ([idea-queue.md](idea-queue.md) item 11). From 2026-12-07 CS4 is read more often during the sweep and every read is logged raw ([element-counting.md](element-counting.md) section 1.1; built, not run on the robot), and `tools/logs/load_fit.py sweep` reads the load from it ([tools.md](tools.md) section 4.1): the kinds in order and the counts behind the first change of kind; the count of the first run is not in the sweep. Waits for the video |
+| **The salvo sweep** | an idea: the arm pushes the whole load past CS4 during a salvo, so the log already holds a scan of every launched load ([idea-queue.md](idea-queue.md) item 11). From 2026-12-07 CS4 is read more often during the sweep and every read is logged raw ([element-counting.md](element-counting.md) section 1.1; in the TeleOp logs from 2026-12-07 22:16, hub clock, and from 2026-12-08 18:46 as the CS4 burst read on every sweep loop), and `tools/logs/load_fit.py sweep` reads the load from it ([tools.md](tools.md) section 4.1): the kinds in order and the counts behind the first change of kind; the count of the first run is not in the sweep. Waits for the video |
 
 ### 7.1 The load fit: a PC replay, not on the robot (2026-12-07)
 

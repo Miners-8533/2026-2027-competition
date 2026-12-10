@@ -105,7 +105,7 @@ Log lines mark the lock coming on (and why), becoming aligned, and going off.
 
 There are four ways a salvo is requested. Each logs a full aim line: pose, cell, distance, bearing, predicted miss, setpoint and trim, lock state, the remembered correction, and what the launch grid, the formula aim and the launch map say.
 
-1. **Driver A.** Launches at once, with any number of elements, locked or not. If the lock is on but not yet aligned, the launch **waits** for aligned, at most 1.5 s; it is dropped if the lock is released or the time passes. **Getting ready while aligning (2026-12-09, user; `LAUNCH_READIES_WHILE_ALIGNING`, built, NOT run):** the waiting launch is handed to the coordinator at the press with its **start held** (`Mechanisms.requestLaunchHeld`), so the launch gate or the pollen-only flag, the servo, the flywheel's band and a mixed salvo's ready move happen while the robot turns; at aligned only the start is released (`releaseLaunchStart`); a dropped wait drops the launch (`cancelHeldLaunch`). Before, nothing started until aligned: in the TeleOps of 2026-12-08 evening 85 of 218 launches waited for the lock (24 s), 45 of them then waited on the gate too (about 11 s that could overlap). A second press while held changes nothing (50 second presses during the wait in the TeleOps of 2026-12-05 to 12-08, a median 0.21 s after the first). The screen still says WAITING FOR AIM. See [mechanisms.md](mechanisms.md) section 3 for the load being fixed again during the hold. A launch from a no-shot zone of the launch grid is refused ([aiming.md](aiming.md) section 4.3). **Every press counts:** a press while a salvo is running is ignored, and a press after it has ended starts another salvo, whatever is held.
+1. **Driver A.** Launches at once, with any number of elements, locked or not. If the lock is on but not yet aligned, the launch **waits** for aligned, at most 1.5 s; it is dropped if the lock is released or the time passes. **Getting ready while aligning (2026-12-09, user; `LAUNCH_READIES_WHILE_ALIGNING`; ran from 2026-12-09 19:01, hub clock, build 727b33f: 5 held launches in that day's TeleOp logs and 5 on 2026-12-10):** the waiting launch is handed to the coordinator at the press with its **start held** (`Mechanisms.requestLaunchHeld`), so the launch gate or the pollen-only flag, the servo, the flywheel's band and a mixed salvo's ready move happen while the robot turns; at aligned only the start is released (`releaseLaunchStart`); a dropped wait drops the launch (`cancelHeldLaunch`). Before, nothing started until aligned: in the TeleOps of 2026-12-08 evening 85 of 218 launches waited for the lock (24 s), 45 of them then waited on the gate too (about 11 s that could overlap). A second press while held changes nothing (50 second presses during the wait in the TeleOps of 2026-12-05 to 12-08, a median 0.21 s after the first). The screen still says WAITING FOR AIM. See [mechanisms.md](mechanisms.md) section 3 for the load being fixed again during the hold. A launch from a no-shot zone of the launch grid is refused ([aiming.md](aiming.md) section 4.3). **Every press counts:** a press while a salvo is running is ignored, and a press after it has ended starts another salvo, whatever is held.
 2. **Hive Dash**, on arrival ([dashes.md](dashes.md)).
 3. **Auto-launch**, when armed (section 6).
 4. From a FULL robot, by way of auto-launch being armed (section 7). With CS5 switched off, as it was from 2026-11-20 to 2026-12-03 ([element-counting.md](element-counting.md)), the robot is never FULL and this way never happens; it was on from 2026-12-03 to 2026-12-06 and is off again since (the user dropped CS5 as a count), so this way does not happen now.
@@ -113,6 +113,8 @@ There are four ways a salvo is requested. Each logs a full aim line: pose, cell,
 > **Seen at the Novi Qualifier (2026-11-21).** The driver presses A several times for one launch, so 5 to 15 salvos a match were second salvos that started 0.1 to 0.2 s after the first had ended. Each holds the drive for the sweep again (about 0.85 s from HOLD, 0.65 s from launch-ready), and in about two thirds of them the driver was already at full stick. By the flywheel's speed about half of them launched nothing and about a quarter launched a leftover element. Nothing was changed for it.
 
 What happens after the request is the coordinator's queued launch ([mechanisms.md](mechanisms.md)).
+
+**A nectar load's speed (2026-12-09 late, user; `NECTAR_DELTA_BY_DISTANCE` true; in the TeleOp of 2026-12-10 01:47, hub clock, build 1f77514).** The TeleOp calls `Mechanisms.setNectarDeltaByDistance`: a nectar load, and a nectar element of a mixed salvo, is launched at the grid's pollen speed plus 18.5 + 2.21 x the distance to the cell in inches, kept between 60 and 200 ticks/s, instead of the flat +100 ([aiming.md](aiming.md) section 4.1; [mechanisms.md](mechanisms.md) section 2). The autos keep +100.
 
 ### 5.1 Operator reports
 
@@ -158,9 +160,9 @@ Not chosen at INIT any more (removed 2026-11-18, user): the TeleOp always runs C
 
 COUNT ONLY reproduced how the robot behaved at Hartland until 2026-12-05. Since then the load keeper stops the intake while the track is full, in either mode, so the intake is no longer IN the whole time. The INIT screen, the `SETUP CS5 FULL mode` log line and the screen's small `COUNT ONLY (no CS5 FULL sequence)` line say so (worded 2026-12-07; before, they read "nothing acts on FULL"); the INIT screen and the log line also say whether the stop on a full track is switched on (`LoadKeeper.ENABLED` and `CAPACITY_STOP_ENABLED`).
 
-### 7.1 Manual load control (2026-12-09 late, user; built, not run)
+### 7.1 Manual load control (2026-12-09 late, user; ran 2026-12-10 00:19 and 01:47, hub clock, builds ab41d8b and 1f77514)
 
-`TeleOpCompetition.MANUAL_LOAD_CONTROL` (true) calls `Mechanisms.setManualLoadControl`. The user: get rid of the fifth-element outtake and rely on the drive team's manual control; the pusher stays at HOLD until a launch is commanded; the intake always runs unless the operator outtakes; the feed wheel runs forward when the intake runs forward and is stopped while the intake runs out. While it is on, in the TeleOp only (the autos never set it):
+`TeleOpCompetition.MANUAL_LOAD_CONTROL` (true) calls `Mechanisms.setManualLoadControl`. The user: get rid of the fifth-element outtake and rely on the drive team's manual control; the pusher stays at HOLD until a launch is commanded; the intake always runs unless the operator outtakes; the feed wheel runs forward when the intake runs forward and is stopped while the intake runs out. While it is on (the TeleOp; since 2026-12-10 the Solo, Solo Hat Trick and Daryl autos set it too, `AutonSolo.TELEOP_LOAD_CONTROL` and `DuoAutos.D_TELEOP_LOAD_CONTROL`, where it governs the feed wheel and the autos make no launch-ready request; Blaser's Gambit does not):
 
 - **No fifth-element outtake** (`BEAM_FIFTH_OUTTAKE_ENABLED` is not acted on).
 - **The load keeper does nothing** ([load.md](load.md)): no nectar wait position, no intake stop by the full rule or by width, no automatic clear of a fourth element. The table above (intake stop while full) does not apply.
@@ -212,15 +214,15 @@ The match screen uses the Driver Station's HTML display mode, which is the only 
 |---|---|
 | Alerts | at most three, red first. Blank when all is well |
 | Alliance | `BLUE` or `RED`, the largest text, in the alliance color |
-| Flywheel and count | `READY` (green), `SPIN UP` or `SLOWING` (yellow), `NO FLY` (red); then `N HELD` (since 2026-12-07, built, not run: the length of the load the tracker holds, white when firm; `~N HELD` in yellow while the tracker settles, a salvo runs or it has been frozen over 4 s), green when the robot is full (one more pollen would not fit, [load.md](load.md) section 5.4: the same answer that stops the intake, so a load that is full with three elements is green too; from 2026-12-07, built, not run), or `? HELD` in yellow when the count is not reading |
+| Flywheel and count | `READY` (green), `SPIN UP` or `SLOWING` (yellow), `NO FLY` (red); then `N HELD` (since 2026-12-07, in the TeleOp builds from 23:15 that day, hub clock: the length of the load the tracker holds, white when firm; `~N HELD` in yellow while the tracker settles, a salvo runs or it has been frozen over 4 s), green when the robot is full (one more pollen would not fit, [load.md](load.md) section 5.4: the same answer that stops the intake, so a load that is full with three elements is green too; from 2026-12-07, in the TeleOp builds from 2026-12-07 22:16, hub clock), or `? HELD` in yellow when the count is not reading |
 | Activity | only when there is one (below) |
 | Target | `REAR 36 in` or `AUDIENCE 34 in`; `FIXED 42 in` in backup mode |
 | Pose | x, y, heading |
 | Small lines | `N SHOT`; `PUSHER LOCKED`; `COUNT ONLY`; the speed trim when not zero; `aim REAR +3  AUD -6 deg`, the remembered aim of each of the alliance's cells, while either is not zero (built 2026-11-17; in every TeleOp build since, the logs do not show the screen) |
 
 - `READY` means the flywheel is in the launch band.
-- `N HELD` is the count in use: from 2026-12-07 (user, built, not run) the number of letters of the load the tracker holds (`Mechanisms.getDriverCount`; a small line `load PNPP` under the pose shows them, `?` for an undecided element), because the raw slot count read a full four as 1 to 3 (TeleOp 2026-12-07 22:52: 42 % right while FULL by fit); before that the slot count (CS1 to CS4) from 2026-12-06 (the user dropped CS5 as a count; [element-counting.md](element-counting.md)); it was the CS5 entry count from 2026-11-15. Built, not run.
-- `DRIVE HELD` during a mixed salvo ends when the last element has left, about a third of a second before the arm ends its travel (2026-12-06, the user; `Mechanisms.DRIVE_HOLD_ENDS_AT_LAST_ELEMENT`; built, not run). A one-sweep salvo is unchanged.
+- `N HELD` is the count in use: from 2026-12-07 (user; in the TeleOp builds from 23:15 that day, hub clock) the number of letters of the load the tracker holds (`Mechanisms.getDriverCount`; a small line `load PNPP` under the pose shows them, `?` for an undecided element), because the raw slot count read a full four as 1 to 3 (TeleOp 2026-12-07 22:52: 42 % right while FULL by fit); before that the slot count (CS1 to CS4) from 2026-12-06 (the user dropped CS5 as a count; [element-counting.md](element-counting.md)); it was the CS5 entry count from 2026-11-15.
+- `DRIVE HELD` during a mixed salvo ends when the last element has left, about a third of a second before the arm ends its travel (2026-12-06, the user; `Mechanisms.DRIVE_HOLD_ENDS_AT_LAST_ELEMENT`; in the TeleOp builds from 2026-12-07 22:16, hub clock). A one-sweep salvo is unchanged.
 
 **Activity**, first match wins: `DASH: REAR` / `DASH: AUDIENCE`, `DASH: AIMING`, `DASH: LAUNCHING`; `PARK DASH`, `PARKED`; `LAUNCHING`; `WAITING FOR AIM`; `REJECTING`; `LOCKING`, `LOCK ALIGNED` (green).
 
@@ -256,7 +258,7 @@ On stop: stop the drive, then stop all mechanisms (not a final mechanisms update
 
 ## 13. Logging
 
-Kind TELEOP ([logging.md](logging.md)). Sample columns: pose; the driver's stick; the drive command; drive mode (field, robot or backup); lock error; the coordinator's columns; the four wheel currents; the launch grid's zone, speed and residual; the Pinpoint's own state (`pp_*`, [logging.md](logging.md) section 1.5, from 2026-12-07, not run). A crash is written to the log before it is re-thrown.
+Kind TELEOP ([logging.md](logging.md)). Sample columns: pose; the driver's stick; the drive command; drive mode (field, robot or backup); lock error; the coordinator's columns; the four wheel currents; the launch grid's zone, speed and residual; the Pinpoint's own state (`pp_*`, [logging.md](logging.md) section 1.5, in the TeleOp logs from 2026-12-07 22:16, hub clock). A crash is written to the log before it is re-thrown.
 
 ## 14. Parameters
 
@@ -274,6 +276,9 @@ Kind TELEOP ([logging.md](logging.md)). Sample columns: pose; the driver's stick
 | Drive hold during the sweep / fail-safe | on / 6.0 s (2.0 s until 2026-12-05) |
 | Auto-launch armed by FULL (`AUTO_LAUNCH_WHEN_FULL`) | on; with CS5 off nothing declares the CS5 FULL, so it never arms (section 7) |
 | Automatic lock when full (slot count) | off |
+| Manual load control (`MANUAL_LOAD_CONTROL`) | on (section 7.1) |
+| Nectar speed by distance (`NECTAR_DELTA_BY_DISTANCE`) | on: 18.5 + 2.21 x in, 60 to 200 ticks/s (section 5) |
+| Launch data (`LAUNCH_MAPS_1D`) | false: the 2-D launch grid (true from 2026-12-08 to 2026-12-09: the 1-D maps) |
 | Sample period | 100 ms |
 
 ## 15. Status

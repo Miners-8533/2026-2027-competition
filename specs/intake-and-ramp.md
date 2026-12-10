@@ -14,6 +14,8 @@ Hardware: [robot_design/mechanisms.md](../robot_design/mechanisms.md).
 | OUT | -0.5 |
 | OFF | 0 (brake) |
 
+**OUT power override** (`setOutPowerOverride`, 2026-12-10; ran in Solo 2026-12-10 01:27 and 01:52 and in Daryl 02:19 to 02:41, hub clock): a caller can give another OUT power in place of -0.5 until it sets it back (NaN). The coordinator's intake kick uses it for the autos' garden jam kick, -1.0 for 0.10 s ([mechanisms.md](mechanisms.md) section 5; [auto-pieces.md](auto-pieces.md) section 2.3).
+
 **Current watch.** Added after the intake failed mechanically in a run and the log showed nothing.
 
 - While the intake is commanded, its motor current is read every 100 ms. While it is OFF nothing is read and the value is 0.
@@ -37,7 +39,7 @@ Hardware: [robot_design/mechanisms.md](../robot_design/mechanisms.md).
 
 **Rules.**
 
-- With no feedback, **settled** means the travel time (0.9 s since 2026-12-07, from the video of the Ramp and Flywheel Timing: deploy about 0.6 s, stow about 0.7 to 0.75 s; it was 0.8 s; built, not run) has passed since the last command.
+- With no feedback, **settled** means the travel time (0.9 s since 2026-12-07, from the video of the Ramp and Flywheel Timing: deploy about 0.6 s, stow about 0.7 to 0.75 s; it was 0.8 s; in the builds run from 2026-12-08 01:34, hub clock) has passed since the last command.
 - If any of the four positions is not set in the chassis profile, the ramp never moves.
 - **Built for an auto or a test opmode:** the stowed positions are commanded at INIT. The robot must start stowed to fit the starting cube.
 - **Built for the competition TeleOp:** nothing is commanded at INIT. The servos sag when an auto ends and the ramp may be stuck or down, and rule G403 forbids powered movement in the transition between auto and TeleOp. The position is reported as unknown until the first command, which is a stow at Start.

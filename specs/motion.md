@@ -38,6 +38,7 @@ The building blocks the autos (and a few TeleOp features) use to move the chassi
 | Distance timeout | cap = max(minimum, base + distance / speed), plus an extra for a turn over 120 deg, never above a maximum; worked out when the leg starts |
 | Tolerance | a coarser position and heading tolerance, for pass-through points |
 | Settle time | 0 ends the leg the moment it is inside tolerance |
+| Maximum turn power (`withMaxTurn`, 2026-12-09 late; ran in Solo 2026-12-10 01:27 and 01:52 and in Daryl 02:19 to 02:41, hub clock) | caps the turn command of this leg: the drive still steers toward its heading, but weakly enough that a wall the robot is pushed against can turn it square. The angled flower ram uses 0.15 (`AutonSolo.FLOWER_RAM_MAX_TURN`, the value of the jostle's and the squaring's `HEADING_MAX_TURN`; [auto-pieces.md](auto-pieces.md) section 2.4) |
 | Maximum power | a lower per-axis clamp, for a slow leg |
 | Slow zone | within a given distance of the target the translation power magnitude is limited to a given value |
 | Stiction | adds the static friction term below |
@@ -119,15 +120,16 @@ The thin margins: the strafe stops 0.73 to 0.87 in short of its target every tim
 **Behavior.**
 
 - Uses the same turn law and launcher offset as the TeleOp target lock ([aiming.md](aiming.md)), with no translation. The far-cell extra is the lock's own rule unless the caller gives an explicit sideways extra; every auto gives 0.0, so the far-cell extra is not applied in the autos.
-- **With the launch grid (`withGrid`, 2026-11-19):** the aim is the bearing plus the 2-D launch grid's residual at the pose the robot is really at, where the grid has data for that cell and spot, otherwise the formula aim. The `AIM` log line ends with `grid residual +x deg` or `formula aim`. The autos pass it for their launches on the grid ([auto-pieces.md](auto-pieces.md) section 2.2); the legacy `AimAtCell` calls without it use the formula aim.
+- **With the launch grid (`withGrid`, 2026-11-19; `withMaps1D`, 2026-12-08, the same with the two 1-D launch maps' residual, used by Blaser's Gambit):** the aim is the bearing plus the 2-D launch grid's residual at the pose the robot is really at, where the grid has data for that cell and spot, otherwise the formula aim. The `AIM` log line ends with `grid residual +x deg` or `formula aim`. The autos pass it for their launches on the grid ([auto-pieces.md](auto-pieces.md) section 2.2); the legacy `AimAtCell` calls without it use the formula aim.
 - Takes an aim trim in degrees (positive counterclockwise) for that launch, and optionally an explicit sideways extra that replaces the far-cell rule.
 - **Breakaway:** while the error is outside the turn law's dead band, the commanded turn is smaller than the breakaway power and the robot is turning slower than the stall rate, the command is raised to the breakaway power. Once the robot moves, the normal law takes over.
 - Done when the error has been within the aligned angle and the turn rate below the target lock's aligned rate for the hold time, or when the time cap passes. The launch goes ahead either way.
-- One log line: `AIM aligned` or `AIM TIMED OUT`, the error, the trim, how many loops used the breakaway, and the pose.
+- **Options of one aim (2026-12-10, Daryl; built, not run):** `withAlignedDeg(deg)` gives this aim its own aligned angle in place of `ALIGNED_DEG` (Daryl 1.3 deg, `DuoAutos.D2_AIM_ALIGNED_DEG`). `withAcceptOnArrival()`: when, on the aim's first loop, the error is already within the aligned angle and the turn rate below the aligned rate, the aim ends at once, the drive stopped, with no nudges and no hold time; the log line is `AIM aligned ON ARRIVAL`. Why: in Daryl's 02:41 run of 2026-12-10 the robot arrived 0.4 deg off, the breakaway nudges rocked it across the 1.0 deg edge three times and the aim timed out after 0.6 s. The duo autos set both through `AutonDuoBase.aimAlignedDeg()` and `aimAcceptOnArrival()` (`DuoKit.withAimOptions`); only Daryl overrides them. Solo and Blaser's Gambit use neither.
+- One log line: `AIM aligned`, `AIM aligned ON ARRIVAL` or `AIM TIMED OUT`, the error, the trim, how many loops used the breakaway, and the pose.
 
 | Name | Value |
 |---|---|
-| Aligned angle | 1.0 deg |
+| Aligned angle | 1.0 deg (Daryl's aims 1.3 deg) |
 | Hold time | 0.15 s |
 | Time cap | 0.6 s |
 | Breakaway power | 0.14 (0 = off) |

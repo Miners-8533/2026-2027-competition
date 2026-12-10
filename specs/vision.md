@@ -1,6 +1,6 @@
 # Pollen vision (prototype)
 
-**Status: a prototype, started 2026-12-03. Nothing it finds changes what the robot does. The Limelight 3A is on the robot and switched on in the code since 2026-12-06 (`PollenCamera.LIMELIGHT_PRESENT` true); its mount values are FITTED from calibration runs, not measured. The calibration has run on the robot (2026-12-06). The floor map of section 7 is built (2026-12-06) and logs in every auto; it has NOT run on the robot.** The geometry, the calibration plan, the fit and the floor map are checked on a PC ([tools.md](tools.md) section 7).
+**Status: a prototype, started 2026-12-03. Nothing it finds changes what the robot does. The Limelight 3A is on the robot and switched on in the code since 2026-12-06 (`PollenCamera.LIMELIGHT_PRESENT` true); its mount values are FITTED from calibration runs, not measured. The calibration has run on the robot (2026-12-06). The floor map of section 7 is built (2026-12-06) and logs in every auto; it was in the autos run on 2026-12-08 (13 logs with `MAPSETUP`, 4998 `MAPF` picture lines) and 2026-12-10 (7 logs with `MAPSETUP` and `MAP` lines, no `MAPF` line: no pictures); what it mapped has not been examined.** The geometry, the calibration plan, the fit and the floor map are checked on a PC ([tools.md](tools.md) section 7).
 
 ## 1. The aim
 
@@ -121,7 +121,7 @@ With the assumed 25 deg tilt, 25 of the 30 looks have the pollen at least 4 deg 
 ## 6. What comes next
 
 1. Done: the camera is mounted and its pipelines are set up; the calibration has run and the fitted mount is entered. Still open: the lens position measured with a tape (NOT RECORDED) in [robot_design/](../robot_design/README.md).
-2. Done (built, not run): the floor map, log only (section 7).
+2. Done (built; in the auto logs of 2026-12-08 and 2026-12-10, not examined): the floor map, log only (section 7).
 3. Run an auto, photograph the field when it ends, and hold the photo against the picture `map-log.cmd` draws from the log. Refine the map's numbers on the PC from the logged pictures.
 4. Drive to the best mapped cluster in a test opmode, re-aiming from the live picture on the way.
 5. A use in an auto. Every auto that finished at the Novi Qualifier took 26.9 to 29.1 s, so this replaces a step or rescues a short one; it is not extra time.
@@ -130,7 +130,7 @@ With the assumed 25 deg tilt, 25 of the 30 looks have the pollen at least 4 deg 
 
 ## 7. The floor map (log only)
 
-**Status: built 2026-12-06, the app builds, the PC self test passes, NOT run on the robot. It only logs: nothing it finds changes what an auto does.**
+**Status: built 2026-12-06, the app builds, the PC self test passes. It ran in the autos of 2026-12-08 (13 logs, with camera pictures: 4998 `MAPF` lines) and 2026-12-10 (7 logs, no `MAPF` line); its reports have not been examined against what was on the floor. It only logs: nothing it finds changes what an auto does.**
 
 ### 7.1 The aim and the user's rulings (2026-12-06)
 
@@ -206,7 +206,7 @@ Reports are written every 5 s (`periodic`), when the auto's actions finish (`act
 
 ### 7.6 Open
 
-- The mapper itself has not run on the robot. The pose at the picture is checked on real turning and driving (section 7.5), but with one pollen and the calibration opmode's 8 ms loop; an auto loops at about 20 ms, so its pose history is coarser. What makes the 1.8 in while driving fast is not found (the pitch of a robot speeding up or braking is one candidate, not checked).
+- The mapper itself ran in the autos of 2026-12-08 and 2026-12-10, and its output has not been examined (use `map-log.cmd`, section 7). The pose at the picture is checked on real turning and driving (section 7.5), but with one pollen and the calibration opmode's 8 ms loop; an auto loops at about 20 ms, so its pose history is coarser. What makes the 1.8 in while driving fast is not found (the pitch of a robot speeding up or braking is one candidate, not checked).
 - Far pollen is placed 2 to 3 in too far beyond 50 in (section 7.5); the map only confirms a cluster from sightings within about 58 in, and a nearer look corrects it.
 - Whether the camera sees parts of the robot or elements in its own intake (they would be mapped just ahead of the robot; the PC tool notes blobs that sit at one place in the picture).
 - The cost in loop time of the camera's polling thread and of the mapper (read `floor_map` and the loop times of the first run).

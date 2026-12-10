@@ -88,7 +88,7 @@ Each is about 34 in from its cell, straight out along the cell's axis, and 8 in 
 
 **Route points** used by the route planner: helper corners at (±36, ±40) and lane gates at (±34, 0).
 
-**Auto launch spots away from the walls:** (56, 36) for the audience cell (Solo, Daryl and Blaser's Gambit) and (-55.6, 26.2) for the rear cell (Daryl and Blaser's Gambit). The earlier spots on the line of the flower pickups, (50, 26.3) and (-50, 26.3), were used by the programs deleted on 2026-12-07; (50, 26.3) is a no-shot spot in the launch grid ([auto-pieces.md](auto-pieces.md) section 1).
+**Auto launch spots away from the walls:** (56, 36) for the audience cell (Solo, Solo Hat Trick, Daryl and Blaser's Gambit), (-55.6, 26.2) for the rear cell (Daryl and Blaser's Gambit) and (-48, 36) for the rear cell (Solo Hat Trick, 2026-12-08). The earlier spots on the line of the flower pickups, (50, 26.3) and (-50, 26.3), were used by the programs deleted on 2026-12-07; (50, 26.3) was a no-shot spot in the launch grid to 2026-12-07 and reads as a shot on the retuned table of 2026-12-10 ([auto-pieces.md](auto-pieces.md) section 1). Other auto places added 2026-12-08 to 12-10 are in that table too: the garden slide along the rear wall, Daryl's audience flower line at y 24.3, the seam pickup at x = 0, and the nectar swoop along y 61 from x 44 to 14.
 
 ## 5. Driver orientation
 
