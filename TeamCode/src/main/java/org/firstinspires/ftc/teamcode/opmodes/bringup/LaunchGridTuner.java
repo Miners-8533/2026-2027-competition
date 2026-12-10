@@ -63,6 +63,8 @@ import java.util.Locale;
  * In nectar mode the flywheel position servo goes to its NECTAR position (FlywheelPosition.NECTAR_POSITION), the speed is the spot's pollen speed + a NECTAR DELTA (D-pad up / down trims the delta, which starts at
  * 0), the AIM IS LOCKED to the pollen aim (D-pad left / right is refused: only the speed is trimmed), and Y fires a nectar salvo (load a nectar, red or blue: they fly the same). A takes both the pollen and the nectar
  * results (the nectar's only when a nectar salvo was fired here) and goes to the next spot; the servo goes back to POLLEN. The GRID POINT line gets a NECTAR segment and a GRID TABLE NECTAR line carries the speeds.
+ * Since 2026-12-09 (built, not run): a left bumper tap right after A (before anything is done at the next spot) REOPENS the spot just taken for its nectar pass (a REOPEN line); A takes it again
+ * with the nectar result. A Y that cannot fire says why on the screen and in a `Y ignored` line (it was silent: the 22:58 run of 2026-12-09 lost its nectar pass that way).
  *
  * MARK A POINT HERE (2026-12-07, the user: pick points that are very specific, near the flower or at the edge of the launchable range): drive the robot BY HAND to the place, then HOLD THE LEFT BUMPER
  * and press A. That position becomes a spot of its own, put in front of the spot the screen showed (so the sweep goes on with that one after it): the robot turns in place to the aim at the cell
@@ -160,8 +162,11 @@ public class LaunchGridTuner extends LinearOpMode {
      * (-59.6, -37.0); the last scored at the new angle 4.8 in away). DROPPED 2026-12-09 (user: "drop the location points we have in the grid tuner, I want to pick new points"): "" = pure free mode,
      * every point is marked by hand. The 13 places were: "-59.6,58.3;-41.0,50.9;-35.4,50.1;-29.7,49.1;-44.9,34.7;-59.8,35.8;-63.1,16.0;-41.5,15.2;-44.3,15.4;-45.9,15.5;-59.2,-16.0;-41.2,-14.0;-59.6,-37.0".
      * START_FROM_GRID stays on (the user: keep the seeded grid so a marked point starts from a good estimate).
+     * 2026-12-09 late (user: "start with that 1 spot we had loaded up, I want to shoot nectar from there"): spot 201 of the 22:58 run (robot-logs/2026-12-09/225827_bringup.log), GOOD at
+     * +6.5 deg and +20 ticks/s; its pollen pass was taken and the nectar pass was lost (Y was ignored on the taken point). Format "x,y[,angle trim deg[,speed trim ticks/s]];..." (the trims are optional
+     * and start the spot where the earlier run left it). "" = pure free mode again.
      */
-    public static String REVISIT_SPOTS = "";
+    public static String REVISIT_SPOTS = "-38.8,54.7,6.5,20";
     /**
      * true (2026-12-08 late): a spot's START aim and speed come from the 2-D launch grid (LaunchGridMap, the table made from the 22:49 run seeded with the new-angle runs of 23:23 and 23:29, and the estimates
      * around them) where it has values, else from the 1-D maps. false: the 1-D maps everywhere. Only a start: the result is what scored.
@@ -307,12 +312,14 @@ public class LaunchGridTuner extends LinearOpMode {
             pts = new ArrayList<>();
             List<Integer> rn = new ArrayList<>();
             StringBuilder rnote = new StringBuilder();
+            List<double[]> rtrim = new ArrayList<>();   // the optional angle and speed trims of each revisit spot (2026-12-09)
             if (REVISIT_SPOTS != null) for (String tok : REVISIT_SPOTS.split(";")) {
                 String t = tok.trim();
                 if (t.isEmpty()) continue;
                 try {
                     String[] xy = t.split(",");
                     pts.add(LaunchGrid.spotAt(Double.parseDouble(xy[0].trim()), Double.parseDouble(xy[1].trim()), cell, aimFor(cell)));
+                    rtrim.add(new double[] {xy.length > 2 ? Double.parseDouble(xy[2].trim()) : 0.0, xy.length > 3 ? Double.parseDouble(xy[3].trim()) : 0.0});
                     rn.add(MARK_NUMBER_BASE + rn.size() + 1);
                 } catch (RuntimeException e) {
                     rnote.append("cannot read the revisit spot \"").append(t).append("\"; ");
@@ -325,6 +332,10 @@ public class LaunchGridTuner extends LinearOpMode {
             if (!sig.equals(planSig)) {
                 planSig = sig;
                 resetResults();
+                for (int i = 0; i < rtrim.size() && i < pts.size(); i++) {
+                    angleTrim[i] = rtrim.get(i)[0];
+                    speedTrim[i] = rtrim.get(i)[1];
+                }
             }
             return;
         }
@@ -502,6 +513,7 @@ public class LaunchGridTuner extends LinearOpMode {
         ElapsedTime backHold = new ElapsedTime();
         boolean lbWas = false, lbChord = false;   // the left bumper: a tap is the nectar pass, held with A or X it marks or removes a point (2026-12-07)
         int markCount = FREE_MODE ? pts.size() : 0;   // marked points are numbered after the revisit spots
+        int lastTaken = -1;   // the spot A took last: a left bumper tap right after reopens it for its nectar pass (2026-12-09)
 
         while (opModeIsActive()) {
             drive.updatePoseEstimate();
@@ -524,6 +536,7 @@ public class LaunchGridTuner extends LinearOpMode {
                 LaunchGrid.Point np = LaunchGrid.spotAt(mx, my, cell, aimFor(cell));
                 int at = finished || pts.isEmpty() ? pts.size() : idx;
                 markCount++;
+                lastTaken = -1;   // the spot numbers moved or the operator went back: no reopen
                 insertSpot(at, np, MARK_NUMBER_BASE + markCount);
                 idx = at;
                 finished = false;
@@ -552,6 +565,7 @@ public class LaunchGridTuner extends LinearOpMode {
                 if (pt != null && !finished && spotNo[idx] > MARK_NUMBER_BASE && status[idx] == ' ' && salvos[idx] == 0 && nectarSalvos[idx] == 0) {
                     if (nectarMode) setNectarMode(mechanisms, false, "a marked point was removed");
                     RunLog.event("MARK removed: spot " + no(idx));
+                    lastTaken = -1;   // the spot numbers moved or the operator went back: no reopen
                     removeSpot(idx);
                     current = null;
                     reaim = null;
@@ -596,6 +610,7 @@ public class LaunchGridTuner extends LinearOpMode {
                     doneSpeed[idx] = mapSpeed(pt) + speedTrim[idx];
                     doneNectarSpeed[idx] = !noShot && nectarSalvos[idx] > 0 ? doneSpeed[idx] + nectarDelta[idx] : Double.NaN;
                     RunLog.event(resultLine(idx, pose));
+                    lastTaken = noShot ? -1 : idx;
                     if (nectarMode) setNectarMode(mechanisms, false, "the spot is done");
                     int next = idx + 1;
                     if (next >= pts.size()) {
@@ -625,10 +640,27 @@ public class LaunchGridTuner extends LinearOpMode {
                     reaim = null;
                     pt = pts.get(idx);
                     RunLog.event("BACK to spot " + no(idx));
+                    lastTaken = -1;   // the spot numbers moved or the operator went back: no reopen
                 }
             }
             if (pt != null) {
                 // speed trim (always) and angle trim (turns the robot when it is at the spot)
+                if (lbTap && !nectarMode && lastTaken >= 0 && status[lastTaken] == 'G'
+                        && (finished || (idx == lastTaken + 1 && status[idx] == ' ' && salvos[idx] == 0 && nectarSalvos[idx] == 0))) {
+                    // 2026-12-09 (the 22:58 run: A took spot 201, then the nectar pass was started on the taken point and Y did nothing):
+                    // a tap right after A reopens the point just taken for its nectar pass; A takes it again with the nectar result.
+                    idx = lastTaken;
+                    pt = pts.get(idx);
+                    finished = false;
+                    current = null;
+                    reaim = null;
+                    planned = false;
+                    drive.stop();
+                    state = Math.hypot(pose.position.x - pt.x, pose.position.y - pt.y) < HERE_IN ? State.AT_POINT : State.DRIVING;
+                    lastTaken = -1;
+                    RunLog.event(String.format(Locale.US, "REOPEN spot %d for its nectar pass (A had taken it; A takes it again with the nectar result)%s",
+                            no(idx), state == State.AT_POINT ? "" : ": the robot is away from it, hold the right trigger to drive back"));
+                }
                 if (lbTap) {
                     setNectarMode(mechanisms, !nectarMode, nectarMode ? "left bumper" : "left bumper, spot " + no(idx));
                     notice = nectarMode ? "NECTAR pass: load a nectar; D-pad up / down trim its speed, the aim is locked to the pollen aim; Y fires; left bumper = back to pollen" : "POLLEN pass";
@@ -684,7 +716,16 @@ public class LaunchGridTuner extends LinearOpMode {
             } else {
                 backDown = false;
             }
-            if (pt != null && gamepad1.yWasPressed() && here) {
+            boolean yEdge = gamepad1.yWasPressed();
+            if (yEdge && !(pt != null && here)) {
+                // 2026-12-09: Y used to be ignored without a word (the 22:58 run's nectar pass on a taken point)
+                String why = pt == null || finished ? "no spot is open (the last one was taken with A): mark a point (LB hold + A), or tap the left bumper right after A for that spot's nectar pass"
+                        : "the robot is not at spot " + no(idx) + ": hold the right trigger to drive there";
+                notice = "Y ignored: " + why;
+                noticeUntilNs = System.nanoTime() + 6_000_000_000L;
+                RunLog.event("Y ignored: " + why + (nectarMode ? " (nectar pass)" : ""));
+            }
+            if (pt != null && yEdge && here) {
                 if (nectarMode) nectarSalvos[idx]++;
                 else salvos[idx]++;
                 int salvoNo = salvos[idx] + nectarSalvos[idx];
