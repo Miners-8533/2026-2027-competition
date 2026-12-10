@@ -650,13 +650,34 @@ public class Mechanisms {
         double past = (pusher.getUnwrappedTicks() - salvoHoldTicks) * 360.0 / Pusher.TICKS_PER_REV;
         double release = (salvoLastNectar ? MixedSalvo.C_NECTAR_DEG : MixedSalvo.C_POLLEN_DEG) + MixedSalvo.OFFSET_DEG + marginDeg;
         boolean out = past >= release;
+        String also = "";
+        if (out && salvoLastNectar && NECTAR_OUT_BY_CS4 && past < NECTAR_OUT_MAX_DEG && counter != null && counter.isValid()) {
+            // a last nectar can leave late (Daryl 19:48: a hang-up at 190-206 deg, still at CS4 at 346 deg where the predicted rule had moved on): wait until CS4 no longer sees a nectar
+            char cs4 = counter.slotsCompact().charAt(3);
+            if (cs4 == 'B' || cs4 == 'R') {
+                if (!salvoNectarWaitLogged) {
+                    salvoNectarWaitLogged = true;
+                    RunLog.event(String.format(Locale.US, "SALVO last nectar still at CS4 at %.0f deg past the HOLD (predicted out at %.0f): the auto waits until CS4 no longer sees it, at most to %.0f deg", past, release, NECTAR_OUT_MAX_DEG));
+                }
+                return false;
+            }
+            also = salvoNectarWaitLogged ? ", and CS4 no longer sees it" : ", CS4 agrees";
+        } else if (out && salvoLastNectar && NECTAR_OUT_BY_CS4 && past >= NECTAR_OUT_MAX_DEG && salvoNectarWaitLogged) {
+            also = String.format(Locale.US, ", the arm at the %.0f deg limit (CS4 may still read it)", NECTAR_OUT_MAX_DEG);
+        }
         if (out && !salvoOutLogged) {
             salvoOutLogged = true;
-            RunLog.event(String.format(Locale.US, "SALVO last element out: the arm is %.0f deg past the HOLD, past the rearmost %s's predicted exit + %.0f (%.0f); the auto moves on while the arm finishes",
-                    past, salvoLastNectar ? "nectar" : "pollen", marginDeg, release));
+            RunLog.event(String.format(Locale.US, "SALVO last element out: the arm is %.0f deg past the HOLD, past the rearmost %s's predicted exit + %.0f (%.0f)%s; the auto moves on while the arm finishes",
+                    past, salvoLastNectar ? "nectar" : "pollen", marginDeg, release, also));
         }
         return out;
     }
+
+    /** launchUntilOut with a nectar last (a mixed load ending in N; user, 2026-12-10 after the Daryl run of 19:48): the step also waits until CS4 no longer reads a nectar, at most until the arm is
+     *  NECTAR_OUT_MAX_DEG past the HOLD (the mixed salvo's last move ends at 380). Built, not run. */
+    public static boolean NECTAR_OUT_BY_CS4 = true;
+    public static double NECTAR_OUT_MAX_DEG = 375.0;
+    private boolean salvoNectarWaitLogged = false;
 
     /** Action: launch as launch() does, and finish as soon as the last element is out (isLastElementOut), not when the arm has finished its sweep; a launch that never starts or stops short ends as launch() does. */
     public Action launchUntilOut(double marginDeg) {
@@ -3289,6 +3310,7 @@ public class Mechanisms {
                     salvoHoldTicks = pusher.getNearestHoldTicks();   // launchUntilOut: the HOLD this salvo's angles count from
                     salvoLastNectar = startedMixed && sumLoad != null && sumLoad.endsWith("N");
                     salvoOutLogged = false;
+                    salvoNectarWaitLogged = false;
                     salvoMinSpeed = flywheel.getVelocity();
                     long entriesNow = entries == null ? 0L : entries.entries();
                     int counterHeldNow = counter != null && counter.isValid() ? counter.count() : 0;
