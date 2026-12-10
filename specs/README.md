@@ -25,6 +25,7 @@ Start with [architecture.md](architecture.md). It explains the layers, the contr
 | [dashes.md](dashes.md) | route planner, Hive Dash, Park Dash, grid routes |
 | [teleop.md](teleop.md) | the competition TeleOp: INIT, controls, automatic behavior, backup mode, the screen |
 | [autos.md](autos.md) | the autonomous programs, each as a sequence of pieces, with its status |
+| [auto-harmonization.md](auto-harmonization.md) | the plan (2026-12-10, not built) to bring Solo, Hat Trick and Blaser's Gambit up to Daryl's lessons: every change, where it goes, the switches, the concerns |
 | [auto-pieces.md](auto-pieces.md) | the catalog the autos are built from: places, pieces, what each costs, lessons, parameters, and what the six programs deleted on 2026-12-07 (Cybugs, Duo Primary, Duo Garden Side, Duo Flower Side, Boomerang, Triple Tip; tag `autos-before-delete-2026-12-07`) knew |
 | [support-opmodes.md](support-opmodes.md) | Pit Check, tuners, studies, build aids |
 | [logging.md](logging.md) | run log, settings dump, loop profiler, build stamp |

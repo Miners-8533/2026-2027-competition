@@ -172,6 +172,8 @@ Moved on 2026-12-07 to [auto-pieces.md](auto-pieces.md) section 5.
 
 ## 9. Status
 
+The plan to carry Daryl's 2026-12-08..10 lessons into Solo, Hat Trick and Blaser's Gambit (not built; Daryl is tested first) is [auto-harmonization.md](auto-harmonization.md).
+
 - Solo, Daryl (its plan of that time) and Cybugs (deleted 2026-12-07) ran at or just before Hartland and are in the tested build. In one Hartland match Daryl lost its park after colliding with the partner, and one Solo run started very late; neither is a reason to change the programs.
 - **The Novi Qualifier (2026-11-21), on `integration`.** Solo ran in six matches (Q9, Q17, Q23, Q28, Q40 and playoff match 3): it finished in 27.6 to 29.1 s in three of them and was cut off by the 30 s in the other three (Q9, Q17, M3). Boomerang (deleted 2026-12-07) ran in five playoff matches and finished and parked every time (26.9 to 28.5 s); in its first (M7) the garden gather came up short (two held, the squaring ended 1.8 in from the wall) and the second cell was not tipped in the auto. In every run the preload salvo waited about 0.8 s for the flywheel to reach its band.
 - Run outside a match that day: Daryl's new finish (three runs, one finished, in 27.0 s) and Blaser's Gambit (three runs, none finished).
