@@ -5,6 +5,7 @@ import org.firstinspires.ftc.teamcode.util.RunLog;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.Supplier;
 
 /**
  * The per-element speed record and the boost windows of one salvo, from the arm's angle (2026-12-06; used by {@link MixedSalvo} and by the one-sweep salvos of {@link Mechanisms}).
@@ -17,6 +18,21 @@ public class ElementTracker {
     private double[] pre = new double[0], low = new double[0], target = new double[0];
     private boolean[] set = new boolean[0], closed = new boolean[0];
     private boolean active = false;
+    // the per-element EXIT lines (2026-12-10, launch consistency study; logging only): one line as the arm passes each element's predicted exit
+    private boolean[] crossed = new boolean[0];
+    private double lastExitT = Double.NaN;
+    private Supplier<String> context = null;
+    private String label = "SALVO";
+
+    /** Extra text for the EXIT lines (the arm speed, battery, heading: what the owner knows), or null. */
+    public void setExitContext(Supplier<String> context) {
+        this.context = context;
+    }
+
+    /** The name in the EXIT lines ("SALVO", "MIXED SALVO"). */
+    public void setLabel(String label) {
+        this.label = label;
+    }
 
     public ElementTracker(Flywheel fly) {
         this.fly = fly;
@@ -35,6 +51,8 @@ public class ElementTracker {
         target = new double[n];
         set = new boolean[n];
         closed = new boolean[n];
+        crossed = new boolean[n];
+        lastExitT = Double.NaN;
         active = n > 0;
     }
 
@@ -52,6 +70,15 @@ public class ElementTracker {
                 set[k] = true;
                 pre[k] = filt;
                 low[k] = vel;
+            }
+            if (!crossed[k] && angleDeg >= e) {
+                crossed[k] = true;
+                double t = RunLog.seconds();
+                String ctx = context == null ? null : context.get();
+                RunLog.event(String.format(Locale.US, "%s EXIT %d %c at the predicted %.0f deg (arm %.1f): flywheel raw %.0f, filtered %.0f, target %.0f (%+.0f raw), read %.0f ms before this line, %s since the last exit%s",
+                        label, k + 1, nectar ? 'N' : 'P', e, angleDeg, vel, filt, target[k], vel - target[k], fly.getReadAgeMs(),
+                        Double.isNaN(lastExitT) ? "first" : String.format(Locale.US, "%.3f s", t - lastExitT), ctx == null ? "" : " | " + ctx));
+                lastExitT = t;
             }
             if (set[k] && !closed[k]) {
                 low[k] = Math.min(low[k], vel);

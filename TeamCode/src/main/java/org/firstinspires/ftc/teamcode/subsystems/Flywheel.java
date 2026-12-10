@@ -344,6 +344,11 @@ public class Flywheel {
         boostNectar = nectar;
     }
 
+    /** How long ago this loop's encoder read was (ms), from now (2026-12-10, logging: the sample rows' fly_read_ms). */
+    public double getReadAgeMs() {
+        return Double.isNaN(readSeconds) ? Double.NaN : (System.nanoTime() * 1e-9 - readSeconds) * 1000.0;
+    }
+
     /** The time of this loop's encoder read, System.nanoTime seconds (the midpoint of the call). */
     public double getReadSeconds() {
         return readSeconds;

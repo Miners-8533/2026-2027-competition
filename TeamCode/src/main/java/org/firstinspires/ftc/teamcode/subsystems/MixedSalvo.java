@@ -179,11 +179,17 @@ public class MixedSalvo {
     private String result = "-";
     private final ElementTracker elements;
 
+    /** The per-element record, for its EXIT lines' context (Mechanisms). */
+    public ElementTracker elementTracker() {
+        return elements;
+    }
+
     public MixedSalvo(Pusher pusher, Flywheel fly, FlywheelPosition position) {
         this.pusher = pusher;
         this.fly = fly;
         this.position = position;
         this.elements = new ElementTracker(fly);
+        this.elements.setLabel("MIXED SALVO");
     }
 
     /** The track sensors, for the CS4 gate (CS4_GATE); null = no gate. */

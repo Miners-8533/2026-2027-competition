@@ -746,6 +746,8 @@ public class Mechanisms {
     private MixedSalvo mixed;                      // built when the pusher, the flywheel and the position servo are all there
     private boolean mixedAllowed = false, mixedActive = false;
     private boolean seededAllowed = false, seededLogged = false;
+    private boolean sweepBoost = false;            // the one-sweep record may set the boost (seeded band only); false = it only logs
+    private Pose2d exitPose = null;                // this loop's pose, for the EXIT lines
     private ElementTracker sweepElements;          // boost windows and the per-element speed log of a one-sweep salvo (seeded band only)
     private String steadyLetters = "", pendingLetters = "";
     private final ElapsedTime lettersClock = new ElapsedTime();
@@ -850,6 +852,8 @@ public class Mechanisms {
         this.mixed = pusher != null && flywheel != null && flywheelPosition != null ? new MixedSalvo(pusher, flywheel, flywheelPosition) : null;
         if (this.mixed != null) this.mixed.setCounter(counter);
         this.sweepElements = flywheel != null ? new ElementTracker(flywheel) : null;
+        if (sweepElements != null) sweepElements.setExitContext(this::exitContext);
+        if (mixed != null) mixed.elementTracker().setExitContext(this::exitContext);
     }
 
     /** Starts the firm HOLD move: the arm goes to the nearest HOLD, and again until it rests within the tolerance; with checkAfter the pusher check is wanted when it is firm. */
@@ -2461,6 +2465,7 @@ public class Mechanisms {
     // ---- per-loop update ----
 
     public void update(Pose2d pose) {
+        exitPose = pose;
         long profiled = LoopProfiler.start();
         try {
             updateAll(pose);
@@ -3242,7 +3247,8 @@ public class Mechanisms {
                     int launchedNow = Math.min(ENTRY_CAPACITY, COUNT_BY_ENTRIES ? heldByEntries : Math.max(counterHeldNow, carriedUsed.length()));   // COUNT_BY_ENTRIES false (2026-12-06): the counter alone (CS5 is dropped as a count), or the carried load when larger (CARRY_LOAD_AT_READY: the counter reads one fewer at the ready angle); true: the entry count alone (2026-11-17); at most ENTRY_CAPACITY
                     carriedUsed = "";
                     launchedTotal += launchedNow;
-                    if (seededAllowed && SEEDED_BAND_IN_TELEOP && !startedMixed && !forcedNectar && sweepElements != null && flywheelPosition != null) {
+                    sweepBoost = seededAllowed && SEEDED_BAND_IN_TELEOP;   // the boost only with the seeded band; the record and its lines for every one-sweep salvo (2026-12-10: bang-bang too, logging only)
+                    if (!startedMixed && !forcedNectar && sweepElements != null && flywheelPosition != null) {
                         boolean mixedLoad = sumLoad != null && sumLoad.indexOf('P') >= 0 && (sumLoad.indexOf('N') >= 0 || sumLoad.indexOf('?') >= 0);
                         FlywheelPosition.Element kind = flywheelPosition.target();
                         if (!mixedLoad && kind != null && launchedNow > 0) {
@@ -3430,7 +3436,7 @@ public class Mechanisms {
             if (pusher.takeJamResolvedNotice()) notice("Pusher jam cleared");
             if (mixedActive) mixed.update(mixedPollenSp, mixedNectarSp);
             if (sweepElements != null && sweepElements.isActive()) {
-                if (salvoActive && !mixedActive) sweepElements.update(pusher.getSalvoProgressDeg(), lastSetpoint, lastSetpoint, true);
+                if (salvoActive && !mixedActive) sweepElements.update(pusher.getSalvoProgressDeg(), lastSetpoint, lastSetpoint, sweepBoost);
                 else sweepElements.finish("SALVO");
             }
         }
@@ -3772,7 +3778,14 @@ public class Mechanisms {
     }
 
     /** The column names of {@link #sampleRow()}, for {@link RunLog#setSampler}. */
-    public static final String SAMPLE_COLUMNS = "setpoint,fly_target,fly_vel,fly_ready,pusher_state,pusher_deg,pusher_vel,pusher_amps,intake_mode,ramp,count,slots,launch,warnings,overrides,check,fly_power,fly_amps,pusher_lock,pusher_hold,intake_amps,cs5_entries,cs5_held,cs5_full,cs5_prox,cs5f,launched_total,cs5_load,beam_blocked,beam_count,cs5s,fly_pos,load_type,trk,trk_kinds,trk_state,gate,fly_jam,eject,mixed,pre_ready,keeper,aim_lock,beam_thr,beam_thr_raw,cs1_occ,cs1_raw,cs1_full,cs1_conf,full_now,full,pusher_power,feed_wheel,pusher_plan_err_deg,pusher_plan_dps,pusher_ff,fly_ticks";
+    public static final String SAMPLE_COLUMNS = "setpoint,fly_target,fly_vel,fly_ready,pusher_state,pusher_deg,pusher_vel,pusher_amps,intake_mode,ramp,count,slots,launch,warnings,overrides,check,fly_power,fly_amps,pusher_lock,pusher_hold,intake_amps,cs5_entries,cs5_held,cs5_full,cs5_prox,cs5f,launched_total,cs5_load,beam_blocked,beam_count,cs5s,fly_pos,load_type,trk,trk_kinds,trk_state,gate,fly_jam,eject,mixed,pre_ready,keeper,aim_lock,beam_thr,beam_thr_raw,cs1_occ,cs1_raw,cs1_full,cs1_conf,full_now,full,pusher_power,feed_wheel,pusher_plan_err_deg,pusher_plan_dps,pusher_ff,fly_ticks,fly_read_ms";
+
+    /** The EXIT lines' context (2026-12-10): the arm speed, the flywheel power, battery and heading this loop. */
+    private String exitContext() {
+        return String.format(Locale.US, "arm %.0f deg/s, flywheel power %.2f, battery %.2f V, heading %.1f deg",
+                pusher == null ? Double.NaN : pusher.getVelocityTicksPerSec() * 360.0 / Pusher.TICKS_PER_REV, flywheel == null ? Double.NaN : flywheel.getLastPower(),
+                RunLog.batteryVolts(), exitPose == null ? Double.NaN : Math.toDegrees(exitPose.heading.toDouble()));
+    }
 
     /** One log row of the mechanisms' state, from values already read this loop (no hub reads). */
     public String sampleRow() {
@@ -3828,7 +3841,8 @@ public class Mechanisms {
                 pusher == null || !pusher.isPositionMoveActive() ? "" : String.format(Locale.US, "%.1f", pusher.getPidTrackingErrDeg()),
                 pusher == null || !pusher.isPositionMoveActive() ? "" : String.format(Locale.US, "%.0f", pusher.getPidProfileSpeedDegS()),
                 pusher == null || !pusher.isPositionMoveActive() ? "" : String.format(Locale.US, "%.3f", pusher.getPidFeedForward()),
-                flywheel == null ? "" : String.valueOf(flywheel.getPositionTicks()));
+                flywheel == null ? "" : String.valueOf(flywheel.getPositionTicks()),
+                flywheel == null || Double.isNaN(flywheel.getReadAgeMs()) ? "" : String.format(Locale.US, "%.1f", flywheel.getReadAgeMs()));   // how old the flywheel read is when the row is made (2026-12-10)
     }
 
     public void log(Telemetry telemetry) {
