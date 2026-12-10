@@ -53,6 +53,11 @@ abstract class AutonDuoBase extends LinearOpMode {
         return false;
     }
 
+    /** NaN: each launch step waits for the whole salvo; a number: it ends once the last element is out, this many degrees past its predicted exit (DuoKit.releaseMarginDeg; Daryl, 2026-12-10). */
+    protected double releaseMarginDeg() {
+        return Double.NaN;
+    }
+
     /** The name of the switch launchMaps1D() reads, for the log. */
     protected String launchMapsSwitch() {
         return "DuoAutos.LAUNCH_MAPS_1D";
@@ -96,6 +101,8 @@ abstract class AutonDuoBase extends LinearOpMode {
         DuoKit.maps1D = launchMaps1D();
         DuoKit.aimAlignedDeg = aimAlignedDeg();
         DuoKit.aimAcceptOnArrival = aimAcceptOnArrival();
+        DuoKit.releaseMarginDeg = releaseMarginDeg();
+        RunLog.event("AUTO launch steps end " + (Double.isNaN(DuoKit.releaseMarginDeg) ? "when the whole salvo has finished" : String.format(java.util.Locale.US, "once the last element is out (%.0f deg past its predicted exit)", DuoKit.releaseMarginDeg)));
         RunLog.event(String.format(java.util.Locale.US, "AUTO aim options: aligned window %s, accept on arrival %s", Double.isNaN(DuoKit.aimAlignedDeg) ? "AimAtCell.ALIGNED_DEG" : String.format(java.util.Locale.US, "%.1f deg", DuoKit.aimAlignedDeg),
                 DuoKit.aimAcceptOnArrival ? "ON" : "off"));   // the launch data of this auto (DuoKit's lookups and aim steps read it)
         mechanisms.setLaunchMaps1D(DuoKit.maps1D, getClass().getSimpleName() + ", " + launchMapsSwitch());   // the grid's answers (switched on at Start) come from the 1-D maps

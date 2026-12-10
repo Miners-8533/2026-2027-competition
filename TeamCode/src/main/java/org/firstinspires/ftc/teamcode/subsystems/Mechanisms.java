@@ -620,6 +620,44 @@ public class Mechanisms {
         RunLog.event("LAUNCH APPROACH for the next launch: the arm goes ahead while the flywheel spins up");
     }
 
+    // launchUntilOut (2026-12-10): the HOLD a salvo started from, whether its rearmost element is a nectar (a mixed load ending in N), and the one log line
+    private double salvoHoldTicks = 0.0;
+    private boolean salvoLastNectar = false, salvoOutLogged = false;
+
+    /**
+     * True while a salvo runs and the arm has passed the rearmost element's predicted exit (MixedSalvo.C_POLLEN_DEG or C_NECTAR_DEG + OFFSET_DEG: the element resting on the arm, whatever the count) plus
+     * marginDeg: the last element is out, the arm only finishes its sweep (user, 2026-12-10).
+     */
+    public boolean isLastElementOut(double marginDeg) {
+        if (!salvoActive || pusher == null) return false;
+        double past = (pusher.getUnwrappedTicks() - salvoHoldTicks) * 360.0 / Pusher.TICKS_PER_REV;
+        double release = (salvoLastNectar ? MixedSalvo.C_NECTAR_DEG : MixedSalvo.C_POLLEN_DEG) + MixedSalvo.OFFSET_DEG + marginDeg;
+        boolean out = past >= release;
+        if (out && !salvoOutLogged) {
+            salvoOutLogged = true;
+            RunLog.event(String.format(Locale.US, "SALVO last element out: the arm is %.0f deg past the HOLD, past the rearmost %s's predicted exit + %.0f (%.0f); the auto moves on while the arm finishes",
+                    past, salvoLastNectar ? "nectar" : "pollen", marginDeg, release));
+        }
+        return out;
+    }
+
+    /** Action: launch as launch() does, and finish as soon as the last element is out (isLastElementOut), not when the arm has finished its sweep; a launch that never starts or stops short ends as launch() does. */
+    public Action launchUntilOut(double marginDeg) {
+        return new Action() {
+            private boolean started = false;
+
+            @Override
+            public boolean run(TelemetryPacket packet) {
+                if (!started) {
+                    started = true;
+                    requestLaunch();
+                }
+                if (isLastElementOut(marginDeg)) return false;
+                return launchQueued || salvoActive;
+            }
+        };
+    }
+
     /** False: no pusher check after a salvo, the encoder re-home instead (setPusherCheckAfterSalvo). */
     private boolean checkAfterSalvo = true;
 
@@ -3125,6 +3163,9 @@ public class Mechanisms {
                     pollenFastLaunch = false;
                     aimApproach = false;
                     salvoActive = true;
+                    salvoHoldTicks = pusher.getNearestHoldTicks();   // launchUntilOut: the HOLD this salvo's angles count from
+                    salvoLastNectar = startedMixed && sumLoad != null && sumLoad.endsWith("N");
+                    salvoOutLogged = false;
                     salvoMinSpeed = flywheel.getVelocity();
                     long entriesNow = entries == null ? 0L : entries.entries();
                     int counterHeldNow = counter != null && counter.isValid() ? counter.count() : 0;

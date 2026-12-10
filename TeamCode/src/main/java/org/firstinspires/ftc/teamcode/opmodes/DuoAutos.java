@@ -112,6 +112,13 @@ public final class DuoAutos {
      * first touched a four-pollen stack (125 to 138 in the 12-07 ready moves); the TeleOp's four-pollen ready is 85 (READY_MAX_DEG, CS1 covered past about 100). Built, not run.
      */
     public static double D2_POLLEN_READY_DEG = 110.0;
+    /**
+     * Pass-through legs that do not stop (user, 2026-12-10; the 02:41 run settled at each): both flower back-outs end the moment they are within D2_BACKOUT_PASS_TOL_IN of the back-out point (0.81 and
+     * 0.70 s, settled at 1.5 / 2.5 in), the east helper within D2_PASS_TOL_IN (1.98 s, settled within 3 in). No settle time on any of them. Built, not run.
+     */
+    /** Daryl's launch steps end once the last element is out: the arm this far past the rearmost element's predicted exit (338 pollen, 320 nectar); the arm finishes its sweep while the robot moves on (user, 2026-12-10). NaN = wait for the whole salvo. Built, not run. */
+    public static double D2_RELEASE_MARGIN_DEG = 15.0;
+    public static double D2_BACKOUT_PASS_TOL_IN = 2.5, D2_PASS_TOL_IN = 4.0;
     public static double D2_READY_AIM_SEC = 0.2, D2_READY_MOVE_SEC = 0.5, D2_READY_BUFFER_SEC = 0.2;
     /**
      * Daryl's aims (user, 2026-12-10, after the 02:41 run: the aim at the audience spot arrived 0.4 deg off, the breakaway nudges rocked it across the 1.0 deg edge and it timed out after 0.6 s; 0.48 s on 02:24):

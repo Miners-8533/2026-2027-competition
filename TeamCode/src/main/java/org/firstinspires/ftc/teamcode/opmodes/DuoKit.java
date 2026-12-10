@@ -203,6 +203,20 @@ final class DuoKit {
         return timed("drive: " + label, baseDrive(drive, target).withTolerance(tolIn, DuoAutos.COARSE_HEADING_DEG));
     }
 
+    /** A straight back-out that does not stop: done the moment it is within tolIn (no settle), so the next leg starts while moving (2026-12-10, Daryl, user). */
+    Action backOutPassLeg(String label, MecanumDrive drive, Pose2d target, double tolIn) {
+        return timed("drive: " + label, baseDrive(drive, target).withTolerance(tolIn, DuoAutos.COARSE_HEADING_DEG).withSettle(0.0));
+    }
+
+    /** A cross-field pass-through point that does not stop: done the moment it is within tolIn (no settle) (2026-12-10, Daryl's east helper, user). */
+    Action crossPassLeg(String label, MecanumDrive drive, Pose2d target, double tolIn) {
+        double maxPower = Double.isNaN(crossPower) ? DuoAutos.CROSS_FIELD_MAX_POWER : crossPower;
+        DriveToPose d = new DriveToPose(drive, target).withMaxOutput(maxPower).withDistanceTimeout(DuoAutos.TIMEOUT_BASE_SEC, DuoAutos.TIMEOUT_IN_PER_S * maxPower / 0.6,
+                DuoAutos.TIMEOUT_MIN_SEC, DuoAutos.TIMEOUT_TURN_EXTRA_SEC, DuoAutos.TIMEOUT_MAX_SEC);
+        d.withTolerance(tolIn, DuoAutos.COARSE_HEADING_DEG).withSettle(0.0);
+        return timed("drive: " + label, d);
+    }
+
     /** Drives hard at a target beyond an obstacle for a fixed time (the flower ram). */
     /** The garden slide's pre-position (Solo's tolerances, AutonSolo.GARDEN_SLIDE_PRE_*): a pass-through leg (2026-12-10, Daryl at parity with Solo). */
     Action slidePreLeg(String label, MecanumDrive drive, Pose2d target) {
@@ -362,7 +376,7 @@ final class DuoKit {
         return new SequentialAction(
                 note("Aim (grid) and launch: " + label),
                 timed("aim: " + label, withLaunchData(new AimAtCell(drive, cell, blue, trimDeg, 0.0))),
-                timed("launch (wait + salvo): " + label, mechanisms.launch()));
+                timed("launch (wait + salvo): " + label, launchStep(mechanisms)));
     }
 
     /**
@@ -386,6 +400,22 @@ final class DuoKit {
         return new SequentialAction(
                 note("Aim and launch: " + label),
                 timed("aim: " + label, withAimOptions(new AimAtCell(drive, cell, blue, trimDeg, extraLeftIn))),
+                timed("launch (wait + salvo): " + label, launchStep(mechanisms)));
+    }
+
+    /** The running auto's early release (set by AutonDuoBase at INIT; Daryl from 2026-12-10): NaN = each launch step waits for the whole salvo; a number = it ends once the last element is out, this margin past its exit. */
+    static double releaseMarginDeg = Double.NaN;
+
+    /** The launch step: the whole salvo, or until the last element is out (releaseMarginDeg). */
+    static Action launchStep(Mechanisms mechanisms) {
+        return Double.isNaN(releaseMarginDeg) ? mechanisms.launch() : mechanisms.launchUntilOut(releaseMarginDeg);
+    }
+
+    /** As launchOnGrid, waiting for the whole salvo whatever releaseMarginDeg says (the last salvo of an auto). */
+    Action launchOnGridFull(MecanumDrive drive, Mechanisms mechanisms, HiveTarget cell, boolean blue, String label, double trimDeg) {
+        return new SequentialAction(
+                note("Aim (grid) and launch: " + label),
+                timed("aim: " + label, withLaunchData(new AimAtCell(drive, cell, blue, trimDeg, 0.0))),
                 timed("launch (wait + salvo): " + label, mechanisms.launch()));
     }
 

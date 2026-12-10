@@ -60,6 +60,11 @@ public class AutonDuoDaryl extends AutonDuoBase {
     }
 
     @Override
+    protected double releaseMarginDeg() {
+        return DuoAutos.D2_RELEASE_MARGIN_DEG;
+    }
+
+    @Override
     protected String launchMapsSwitch() {
         return "DuoAutos.DARYL_LAUNCH_MAPS_1D";
     }
@@ -181,7 +186,7 @@ public class AutonDuoDaryl extends AutonDuoBase {
 
                 // 3. around the hive to the audience launch spot (56, 36): the garden pollen into the audience cell, as Solo
                 k.note("Around the outside of the hive support rails, intake still ON so every element gets in"),
-                k.crossLeg("east helper (outside the support rails)", drive, eastHelper, true),
+                k.crossPassLeg("east helper (outside the support rails, not stopping)", drive, eastHelper, DuoAutos.D2_PASS_TOL_IN),
                 new InstantAction(() -> m.setOpenCell(audCell)),
                 ready(m),
                 k.readyWhenClose(k.launchLeg("audience launch spot", drive, audSpot), drive, m, audSpot,
@@ -199,7 +204,7 @@ public class AutonDuoDaryl extends AutonDuoBase {
                 k.flowerRamLeg("ram the flower", drive, flowerRam, DuoAutos.D_FLOWER_APPROACH_DEG != 0.0 ? AutonSolo.FLOWER_RAM_MAX_TURN : Double.NaN),
                 k.timed("flower jostle", new Jostle(drive, k.jostleDone(m, DuoAutos.D2_FLOWER_JOSTLE_DEADLINE_SEC),
                         () -> m.counter == null ? 0 : m.counter.count(), DuoAutos.FLOWER_PAUSE_MAX_SEC)),
-                k.backOutLeg("flower back-out (straight)", drive, flowerBack),
+                k.backOutPassLeg("flower back-out (straight, not stopping)", drive, flowerBack, DuoAutos.D2_BACKOUT_PASS_TOL_IN),
                 ready(m),
                 k.stowWhenTurned(k.launchLeg("audience launch spot (after the flower)", drive, audSpot), drive, m, flowerAimTurn),
                 // no wait for the ramp to stow (user, 2026-12-10: the ramp does not block a shot; the 02:41 run stood 0.39 s here): it stows during the aim and the salvo
@@ -239,13 +244,13 @@ public class AutonDuoDaryl extends AutonDuoBase {
                 k.flowerRamLeg("ram the wall flower", drive, wallRam, DuoAutos.D_FLOWER_APPROACH_DEG != 0.0 ? AutonSolo.FLOWER_RAM_MAX_TURN : Double.NaN),
                 k.timed("wall flower jostle", new Jostle(drive, k.jostleDone(m, DuoAutos.D2_WALL_JOSTLE_DEADLINE_SEC),
                         () -> m.counter == null ? 0 : m.counter.count(), DuoAutos.FLOWER_PAUSE_MAX_SEC)),
-                k.backOutLeg("wall flower back-out (straight)", drive, wallBack, DuoAutos.WALL_BACKOUT_TOL_IN),
+                k.backOutPassLeg("wall flower back-out (straight, not stopping)", drive, wallBack, DuoAutos.D2_BACKOUT_PASS_TOL_IN),
                 new InstantAction(m::requestStowNow),
                 ready(m),
                 k.readyWhenClose(k.launchLeg("rear launch spot (wall flower)", drive, rearSpot), drive, m, rearSpot,
                         DuoAutos.D2_READY_AIM_SEC, DuoAutos.D2_READY_MOVE_SEC, DuoAutos.D2_READY_BUFFER_SEC, DuoAutos.D2_POLLEN_READY_DEG),   // the arm at the HOLD while intaking, to the four-pollen launch-ready as late as possible (user)
                 // no wait for the ramp to stow (user, 2026-12-10: the ramp does not block a shot; the 02:41 run stood 0.39 s here): it stows during the aim and the salvo
-                k.launchOnGrid(drive, m, rearCell, blue, "wall flower pollen (rear cell)", DuoAutos.D_REAR_TRIM_DEG),
+                k.launchOnGridFull(drive, m, rearCell, blue, "wall flower pollen (rear cell)", DuoAutos.D_REAR_TRIM_DEG),   // the last salvo: the whole sweep before the final stow and the flywheel stop
                 k.timed("ramp stow (final)", k.rampTo(m, false)),
                 new InstantAction(m::stopFlywheel)
         );
