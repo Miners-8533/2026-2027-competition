@@ -113,6 +113,14 @@ public class Mechanisms {
      */
     public static boolean AIM_WAIT_APPROACH = true;
     /**
+     * BOOST FOR FOUR (2026-12-09, user; built, NOT run): a one-sweep POLLEN salvo sets its flywheel boost windows for four pollen whatever the count says (the count can be one short, or 0,
+     * and before, the windows then shifted one pollen late or there was no boost at all). A packed row leaves from the back of the track, so a shorter row's pollen leave in the last windows
+     * of the four; the earlier windows only hold the wheel at its target (the boost acts only at or below it). The windows stay at MixedSalvo.predictedExitDeg: in 126 four-pollen salvos of
+     * 2026-12-06..09 the hub's flywheel speed dropped at about 195, 255, 315 and 360 deg, inside the windows 151-216, 209-274, 266-331, 313-378 (the exit check's 140/198/255/313 are where
+     * the PUSHER feels each pollen, about 50 deg before the wheel's dip shows). The SALVO elements line then lists four; a shorter row's first elements show no dip. false: the count, as before.
+     */
+    public static boolean BOOST_ASSUME_FOUR_POLLEN = true;
+    /**
      * The LOAD TYPE (the flywheel position servo and the speed delta) changes only when the load is CONFIDENT (2026-12-05, user): the tracker is firm and has an element, and the track is full (the width stop, or ElementCounter.CAPACITY elements)
      * or an aim lock is held (the driver's target lock, a Hive Dash). Before, it followed every flicker (113 servo moves in the 20:48 run). A launch request still fixes it at the gate.
      */
@@ -2801,10 +2809,13 @@ public class Mechanisms {
                     if (seededAllowed && SEEDED_BAND_IN_TELEOP && !startedMixed && !forcedNectar && sweepElements != null && flywheelPosition != null) {
                         boolean mixedLoad = sumLoad != null && sumLoad.indexOf('P') >= 0 && (sumLoad.indexOf('N') >= 0 || sumLoad.indexOf('?') >= 0);
                         FlywheelPosition.Element kind = flywheelPosition.target();
-                        if (!mixedLoad && kind != null && launchedNow > 0) {
+                        boolean four = BOOST_ASSUME_FOUR_POLLEN && kind == FlywheelPosition.Element.POLLEN;
+                        if (!mixedLoad && kind != null && (launchedNow > 0 || four)) {
+                            int windows = four ? 4 : launchedNow;
                             List<FlywheelPosition.Element> sweepLoad = new ArrayList<>();
-                            for (int i = 0; i < launchedNow; i++) sweepLoad.add(kind);
+                            for (int i = 0; i < windows; i++) sweepLoad.add(kind);
                             sweepElements.begin(sweepLoad);
+                            if (four && launchedNow != 4) RunLog.event(String.format(Locale.US, "SALVO BOOST: windows for four pollen (the count says %d; BOOST_ASSUME_FOUR_POLLEN)", launchedNow));
                         }
                     }
                     RunLog.event(String.format(Locale.US, "SALVO started: flywheel %.0f of %.0f ticks/s, %s | %s%s | LAUNCHED %d (the entry count %d, the counter %d): %d in all",

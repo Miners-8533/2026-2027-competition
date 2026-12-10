@@ -42,7 +42,7 @@ public class ElementTracker {
     public void update(double angleDeg, double pollenSpeed, double nectarSpeed, boolean boostAllowed) {
         if (!active || Double.isNaN(angleDeg)) return;
         double vel = fly.getVelocity(), filt = fly.getFilteredVelocity();
-        boolean boostOn = false;
+        boolean boostOn = false, boostNectar = false;
         double margin = Double.NaN;
         for (int k = 0; k < order.size(); k++) {
             double e = MixedSalvo.predictedExitDeg(order, k);
@@ -62,12 +62,14 @@ public class ElementTracker {
             if (!MixedSalvo.BOOST_BEFORE_DOWN_STEP && nectar && k + 1 < order.size() && order.get(k + 1) == FlywheelPosition.Element.POLLEN) continue;   // a nectar followed by a pollen: no boost
             if (angleDeg >= e - before && angleDeg <= e + after) {
                 boostOn = true;
+                boostNectar |= nectar;
                 double m = nectar ? MixedSalvo.BOOST_MARGIN_NECTAR : MixedSalvo.BOOST_MARGIN_POLLEN;
                 if (Double.isNaN(margin) || m > margin) margin = m;
             }
         }
         boolean boost = MixedSalvo.BOOST_ENABLED && boostAllowed && boostOn;
         fly.setBoostMargin(boost ? margin : Double.NaN);
+        fly.setBoostKind(boostNectar);
         fly.setBoost(boost);
     }
 

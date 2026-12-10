@@ -326,7 +326,8 @@ class Run:
     def __init__(self, path):
         self.path = path
         self.head, self.rows, self.events = read_log(path)
-        self.kind = "test" if "Mixed Salvo Test" in self.head else "teleop" if "pusher_deg" in (self.rows[0] if self.rows else {}) else "other"
+        self.kind = ("test" if "Mixed Salvo Test" in self.head else "flytest" if ("Model Flywheel Test" in self.head or "Flywheel Characterization" in self.head)
+                     else "teleop" if "pusher_deg" in (self.rows[0] if self.rows else {}) else "other")
         self.raws = raw_timeline(self.events)
         self.readings = self._readings()
 
@@ -947,6 +948,24 @@ def same_order(a, b):
 def find_launches(run):
     """The launches of a run: dict(t0, t1, what, believed, truth). t0 is the last standing reading at the HOLD or the wait before it; truth is True for a load typed in full before the launch."""
     out = []
+    if run.kind == "flytest":
+        # the flywheel test opmodes (2026-12-09): Model Flywheel Test "MFT SALVO #n start: ..., sensors XXXX, ..." to "MFT SALVO #n done"; Flywheel Characterization "CHAR SHOT #n sweep: ..., sensors XXXX" to
+        # "CHAR SHOT #n done". The believed load is the track sensors' letters at the start (or the typed count of pollen); a jam or an abort ends it 6 s on, marked failed.
+        starts = {}
+        for t, e in run.events:
+            m = re.match(r"(MFT SALVO|CHAR SHOT) #(\d+) (start|sweep):", e)
+            if m:
+                ms = re.search(r"sensors (\S+?)[,;]", e)
+                starts[(m.group(1), m.group(2))] = (t, ms.group(1) if ms and ms.group(1) not in ("-", "none") else "?")
+                continue
+            m = re.match(r"(MFT SALVO|CHAR SHOT) #(\d+) done:", e) or re.match(r"(MFT|CHAR) JAM (?:shot )?#(\d+)", e)
+            if m:
+                key = ("MFT SALVO" if m.group(1).startswith("MFT") else "CHAR SHOT", m.group(2))
+                if key in starts:
+                    ts, believed = starts.pop(key)
+                    jam = "JAM" in e[:12]
+                    out.append(dict(t0=ts - 0.5, t1=t if not jam else ts + 6.0, ts=ts, what="#%s %s%s" % (key[1], key[0], " [JAM]" if jam else ""), believed=believed, truth=False))
+        return out
     if run.kind == "test":
         typed = {t_launch: load for load, t_label, t_launch in labelled_loads(run)}
         req = started = None
@@ -1201,7 +1220,7 @@ def cmd_sweep(args):
                 print("  %8.1f  %s of %s: no CS4 readings in its window" % (L["t0"], L["what"], L["believed"]))
                 continue
             # the arm's angle as degrees from the HOLD the SALVO started at: between two launches the arm can go a whole turn (an auto's gather), which would put the salvo a turn on
-            ts = next((t for t, e in run.events if L["t0"] <= t <= L["t1"] and (e.startswith("SALVO started") or e.startswith("MIXED SALVO started"))), None)
+            ts = L.get("ts") or next((t for t, e in run.events if L["t0"] <= t <= L["t1"] and (e.startswith("SALVO started") or e.startswith("MIXED SALVO started"))), None)
             before = [x for x in raw if ts is not None and x[3] <= ts]
             if before:
                 turns = round((before[-1][0] - norm_arm(before[-1][0])) / 360.0)

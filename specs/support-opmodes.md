@@ -20,6 +20,8 @@ Opmodes that are not run in matches: checks, tuners, studies and build aids. Eac
 | Track Sensor Position Study (2026-12-07, built, not run) | Bring-up | yes | bringup |
 | Ramp and Flywheel Timing (2026-12-07, built, not run) | Bring-up | yes | bringup |
 | Pinpoint Drift Test (2026-12-08, built, not run; section 4.3) | Bring-up | yes | bringup |
+| Flywheel Characterization (2026-12-09, built, not run; section 3.4) | Bring-up | yes | bringup |
+| Model Flywheel Test (2026-12-09, built, not run; section 3.5) | Bring-up | yes | bringup |
 | Auto Waypoint Marker | Auto build | hidden | waypoints |
 | Auton Verify - Forward 48 and back, Lateral 48 and back | Auto verify | hidden | none |
 
@@ -250,6 +252,115 @@ All on gamepad 1.
 **Hidden since 2026-12-07 (`@Disabled`, the user), not removed:** the code stays and is restored by removing the marker line. It is a support opmode of the studies kind, moved here from section 7 ("Removed opmodes") on 2026-12-07.
 
 **Shot Consistency Test** (`ShotConsistencyTest`, TeleOp, group Bring-up, 2026-12-05; ran eight times, 2026-12-05 23:14 to 2026-12-06 00:26). How alike are the ELEMENTS of one salvo with the flywheel OPEN LOOP at a hand-set power? The flywheel runs `Flywheel.setManualPower` (the written power is the set power, no speed control or encoder-lost check; the encoder is read and logged; `isInLaunchBand` is true once the power has not changed for `MANUAL_STEADY_SEC` 2.5 s and the speed is above 200 ticks/s: a timer, since the speed readout is too coarse to judge "steady" from). The rest is the real `Mechanisms` (intake always in, the pusher salvo; the load keeper, pre-ready and jam recovery are off as in the other bring-ups). Driving is field-oriented as in the TeleOp (BLUE assumed, the Launch Grid Tuner start pose), the cell is the closer of blue's two, and the target lock (driver right bumper) aims with the 2-D launch grid's residual where it has data. The lock only aims the robot: the pusher does not park forward by itself (the 23:21 run re-parked it at 152 deg after the first salvo with the lock still on, and the intake could not load), so a pollen salvo starts from the HOLD (a nectar launch parks forward first: PARK FORWARD, below). The screen shows the grid's saved speed and aim for the spot as a reference only. Controls (power ones from either pad): D-pad up/down set power +-0.05 (`COARSE_STEP`), right/left +-0.01 (`FINE_STEP`), X spin/stop, Y POWER or VOLTS mode (VOLTS writes set power x 12 V / battery), B flywheel servo POLLEN or NECTAR (for an all-pollen or all-nectar group), driver A fire (waits for ALIGNED with the lock on), LB outtake, Back clears a pusher fault (hold 1 s reseeds the pose); power capped at `MAX_POWER` 0.90 and ramped at `RAMP_PER_SEC` 1.0. No tagging: shots are judged by eye. CLOSED-LOOP MODES and POWER MAP (2026-12-05; ran from the 23:49 run): Y (either pad) cycles OPEN LOOP / BANG-BANG / SEEDED BAND (not during a salvo; POWER / VOLTS moved to gamepad 2 right bumper), and the right trigger (either pad) toggles the element boost for the run (`BOOST_ENABLED` is where it starts; the SHOT key says "boost" or "noboost" so the SHOT TABLE keeps them apart). In the closed modes the flywheel runs `Flywheel`'s own control to a TARGET SPEED (`START_TARGET_SPEED` 1500; D-pad up/down 50, right/left 10 ticks/s, capped at `MAX_TARGET_SPEED`), the launch waits for the normal launch band, the 2-D launch grid is switched off in `Mechanisms` (it would override the target; the aim is read from the grid directly as before), and `Flywheel.setControlModeOverride` picks the law (cleared at the end). In SEEDED BAND with the boost on the upper command is raised (`Flywheel.setBoost`) per kind (2026-12-06): margin 0.35 / 0.40 (pollen / nectar, `BOOST_MARGIN_POLLEN` / `BOOST_MARGIN_NECTAR`, passed with `Flywheel.setBoostMargin`; the center is about 0.62, so 0.40 is full power), from 25 / 30 deg before each element's predicted exit to 40 deg after it (the last element's dip bottoms out 20 to 45 deg after its exit). The SHOT key and line carry the mode, the target, the mean speed met minus the target and the trim; the sample rows add `fly_target,fly_trim,fly_seed`. PARK FORWARD (gamepad 2 left bumper, `PARK_FORWARD_DEFAULT` true; built 2026-12-06; ran in the runs of 2026-12-06 00:13 and 00:26, hub clock: of 11 nectar launches 10 locked at 134 to 145 deg past the HOLD after 0.70 to 2.80 s and launched from there, and one did not lock in 3 s, with the arm 69 deg behind the HOLD, and launched from the HOLD): a NECTAR launch first calls `Mechanisms.requestLaunchReady()` (the autos' forward-only pusher lock to `Pusher.LAUNCH_READY_DEG` 141), waits for `isPusherLocked()` (at most `PARK_WAIT_SEC` 3 s, then launches from the HOLD with a notice), then requests the launch; the lock request is held open until the salvo starts. Why: in the 2026-12-06 00:00 run all three nectar sweeps from the HOLD stalled at 108 deg (3 A, 0 ticks/s) while the one TeleOp nectar sweep that worked started with the arm already at 130 deg. SHOT keys of salvos that started past 60 deg get " parked". POWER MAP: gamepad 2 Back (or `RUN_POWER_MAP` in the Dashboard; Back again aborts; blocked during a salvo) runs the wheel open loop from `MAP_START` 0.40 to `MAP_END` 0.90 in `MAP_STEP` 0.05 (3 s settle, 1 s measure each), fits speed = a x (power x volts) + c by least squares, and applies `Flywheel.SEED_TICKS_PER_VOLT` = a and `SEED_DEAD_VOLTS` = -c / a for the run if they are in range (100 to 400, -1 to 4 V); the POWER MAP lines in the log hold every point and the fit, to be copied into `Flywheel.java`. Run it at two battery voltages to check the volts scaling. The first screen line is a STATUS that says why a launch is not going (flywheel off, power ramping, wheel settling with the seconds, waiting for ALIGNED, servo or pusher moving, pusher faulted), and the last Mechanisms notice (for example "Launch dropped: the flywheel was not ready in time") stays on screen for 12 s as LAST PROBLEM; a fire with the flywheel off is logged. Per element, from the pusher angle and the mixed salvo's predicted exits (the number of elements the track sensors read, else `ASSUME_ELEMENTS` 4; the angle is counted from the HOLD the salvo started from, not wrapped): the wheel's filtered speed `PRE_DEG` 25 before the exit (the speed the element meets) and the lowest speed to `POST_DEG` 30 after it (its dip). The log has a SHOT line per salvo (per element speed met and dip, mean, spread, range, last less first), one sample row per loop during a salvo, and a SHOT TABLE at the end (per setting and element position: mean speed met and dip; mean spread within a salvo; spread of the salvo means).
+
+### 3.4 Flywheel Characterization (`FlywheelCharacterization`, 2026-12-09, the user; built, NOT run)
+
+**Why.** The first step toward a model-based flywheel controller (the user's plan of 2026-12-09): feedforward from the battery, a slow PI, and an energy pulse per element. It measures the wheel itself, then the energy each pollen and each nectar takes out of it. The fit is `tools/logs/fly_char.py` (tools.md section 4).
+
+**Fast and light.** The opmode drives the flywheel motor itself, with no `Flywheel` class, no speed control, no drive, no colour sensors and telemetry 5 times a second. Every loop it reads three things and writes one sample row: the encoder COUNT with the time of that read (`t_rd`, the midpoint of the call, RunLog seconds), the battery, and the motor current (`CURRENT_EVERY_LOOP`). The PC works the speed out from the counts and their read times, so it is not held to the hub's 20 ticks/s velocity steps or to the row time (the `fly_ticks` problem of 2026-12-09). The arm must rest at the HOLD at INIT: its zero is taken there.
+
+**Part 1, the wheel (A; the track empty; B aborts).** About 1.5 to 2 minutes:
+- **MAP.** The drive volts (power x battery) step through `MAP_VOLTS` 3 to 11. At each step the wheel settles: the speed changes less than `STEADY_DELTA` 12 ticks/s over 1 s, after at least 2.5 s and at most 8 s. Then 1 s is averaged and a `CHAR MAP step` line is written. A step that needs more than `MAX_POWER` 0.98 is skipped.
+- **SQUARE.** Around `SQUARE_CENTER_SPEED` 1400, the drive volts go +-1 V every 1.5 s for 4 cycles.
+- **COAST.** From 10 V, the power goes to 0 (FLOAT) for up to 8 s.
+
+The map's line is fitted on the robot (`CHAR FIT`), and the shots of this run use it.
+
+**Part 2, the elements** (pollen first, then nectar):
+- **X** picks the kind, and the flywheel servo follows. **D-pad left / right** picks the speed level (`ELEMENT_SPEEDS` 1200, 1400, 1600, 1800). **D-pad up / down** sets the number loaded (1 to 4), the truth for the log.
+- **Right trigger** (hold) runs the intake in with the feed wheel; the **left trigger** runs it out. The feed wheel runs only while a trigger is held, so nothing extra reaches the track during a shot.
+- **Y fires a shot:**
+  - The wheel goes to the level's volts and waits until steady (3 to 10 s). A nectar load first moves the arm to its launch-ready angle.
+  - The POWER is then FROZEN (no compensation at all) and the arm makes one salvo sweep.
+  - 1.5 s more is recorded, and a `CHAR SHOT` line gives the speed before, the lowest and the speed after.
+- A speed below `JAM_FRACTION` 0.6 of the start cuts the wheel and stops the arm (`CHAR JAM`).
+- The wheel stays at the level's volts between shots; B stops it.
+- One element per shot is the cleanest; 2 to 4 give more per load. Aim at a net.
+
+**Auto shots (2026-12-09, the user: "Auto fire is fine"; `AUTO_SHOTS`, needs CS1 to CS4; built, not run).** Y (after part 1) starts them; B stops them. The person only feeds elements:
+- the intake runs until the track sensors hold the wanted count (D-pad up / down, default 1), unchanged for `TrackLoad.STEADY_SEC` 1.0 s; then the shot fires with no button;
+- the kind comes from the sensors (all pollen or all nectar); a mixed or unclear load holds it (push it out with the left trigger); the flywheel servo moves to the kind;
+- the shot's count in the log is the sensed count, except for ONE element (the default), which is always logged as 1;
+- **one element (2026-12-09, the user: its reading will not be "stable", but nectar against pollen should be easy):** the intake stops as soon as anything is seen, and the shot fires when the KIND (`TrackLoad.kind`: nectar if any sensor reads nectar and none pollen, pollen if only pollen) has stood 1 s, wherever the element is on the track. A lone nectar reads on two sensors and its edge can read unclear; neither matters. Pollen and nectar read together hold it; only unclear reads for 3 s hold it;
+- `AUTO_LEVELS`: the speed level moves on after every shot, so every level gets as many shots;
+- A (part 1) is refused while auto shots are on.
+
+**Starts right away** (`AUTO_START`, 2026-12-09, the user): part 1 starts at Start (the track must be empty) and the auto shots start when it ends; no A or Y needed.
+
+Keep clear of the launcher while it runs. Without the track sensors, Y is one shot as typed.
+
+**Buttons.** Gamepad 1 only; no Start, no Back, no stick buttons. A part 1; Y auto shots (or one shot); B abort, then auto off, then wheel off; X kind by hand; D-pad level and count; triggers intake.
+
+**Log.** Kind bringup, "Flywheel Characterization". A row every loop while a part runs, every 50 ms when idle. Columns:
+- `t_rd, ticks, power, bat_v, fly_amps, arm_ticks, salvo_deg, phase, step, shot, kind, n`;
+- `rd_ms`: how long the encoder read took (the uncertainty of `t_rd`, its midpoint);
+- `hub_v`: the hub's own velocity (`HUB_VELOCITY_EVERY_LOOP`, one more read a loop), to check the count-based speed against it.
+
+Also TR lines (every track sensor read) and `TRACK LOAD a -> b` lines. The track sensors are not read in part 1, nor during a shot unless `TRACK_IN_SHOT` (a CS4 burst read takes about 7 ms and would thin the wheel's samples); the shot's load is then the letters that stood before it.
+
+### 3.5 Model Flywheel Test (`ModelFlywheelTest`, 2026-12-09, the user; built, NOT run)
+
+**Why.** Step 2 of the model controller plan: compare control modes on pollen-only salvos, with the law in the main loop and in its own paced thread.
+
+**Modes.** `MODES` default `SEEDED,THREAD10,MODEL` (the first comparison; `THREAD5`, `THREAD20` and `*_NOPULSE` are for a later session):
+- `SEEDED`: the TeleOp's seeded band with its boost.
+- `MODEL`: `ModelFlywheelLaw` in the main loop, through `Flywheel` CONTROL_MODE MODEL.
+- `THREADn`: the same law in `FlywheelThread`, paced at n ms; the main loop then does not touch the flywheel.
+- A name with `NOPULSE` runs the law without its pulse.
+
+`AUTO_ALTERNATE` (on) moves to the next mode after every salvo, so the modes alternate in one session. After a mode change the wheel runs `MODE_SETTLE_SEC` 2 s under the new mode before a salvo may start.
+
+**Element windows.** The TeleOp's: an `ElementTracker` with four pollen at MixedSalvo's predicted exits. They arm the boost (SEEDED) and the pulse (MODEL, THREAD).
+
+**Hardware.** Bulk caching is set OFF on every hub. The arm must rest at the HOLD at INIT. Aim at a net.
+
+**Buttons.** Gamepad 1 only; no Start, no Back, no stick buttons.
+- **Y** starts AUTO FIRE (below). Without it, Y fires once: the intake stops, and the wheel must hold within `READY_BAND` 1.5 % of `TARGET` (1400) for 0.5 s (at most 6 s). Then one salvo sweep from the HOLD.
+- **B** aborts a salvo; else turns auto fire off; else turns the wheel off and on.
+- **X** moves to the next mode by hand. **Right bumper** turns auto-alternate on and off.
+- **D-pad up / down** types the pollen loaded (it overrides the sensors for the next salvo); **D-pad left / right** moves the target by 25.
+- **Right trigger** (hold) runs the intake in with the feed wheel; the **left trigger** runs it out. Both override the auto intake.
+- A speed under 60 % of the target stops the arm and turns the wheel off (`MFT JAM`).
+
+**Auto fire (2026-12-09, the user: "Auto fire is fine"; `AUTO_FIRE`, needs CS1 to CS4; built, not run).** The person only feeds pollen:
+- the intake runs until the track sensors hold `AUTO_FIRE_COUNT` 4 pollen, unchanged for `TrackLoad.STEADY_SEC` 1.0 s (or at least one for `AUTO_FIRE_PARTIAL_SEC` 8 s); then the salvo fires with no button;
+- the salvo's count is the sensed count unless typed;
+- a nectar or an unclear read holds it (`MFT AUTO HELD`; push it out with the left trigger);
+- **spin-up test:** before every `SPINUP_EVERY` 3rd salvo of a mode, the wheel is off for `SPINUP_OFF_SEC` 4 s and back on (`MFT WHEEL ON (spin-up test)`), so every mode gets spin-up data; that salvo's ready wait is left out of the ready-wait measure.
+
+Keep clear of the launcher while it runs.
+
+**Log** (kind bringup):
+- A row every loop: `t_rd` and `ticks` from the loop's own read in the loop modes, the mode, the salvo, the arm's progress, the speed, the target and the power; `ctl_bat`, the battery the controller used (SEEDED, MODEL); in MODEL the law's own columns `law_speed, law_ff, law_pi, law_drive, law_power, law_armed, law_pulse_v`.
+- `FT` lines with the thread's samples (the same law columns).
+- An `MFT PULSE` line per pulse fired (the law's time, why, the speed and how far below the target, the volts and how long, the battery); the done line gives the pulses in the salvo.
+- TR lines (every track sensor read, CS4 every loop in a sweep) and `TRACK LOAD a -> b` lines; the start line gives the sensed letters, so the CS4 sweep check (`load_fit.py sweep`) can check each salvo's load. It cannot count a one-kind load past the first run (salvo-sweep-truth), so for pollen-only salvos the count stays the sensors' at the press.
+- An `MFT SALVO #n done` line per salvo: the speed before, the lowest, the speed met at each of the four predicted exits less `MEAS_PRE_DEG`, and the spread of the loaded ones.
+- An `MFT MODE ... end` line per mode stretch: the main loop's mean and worst time, and the thread's real period, late share and encoder read time.
+
+**Assessment settings (2026-12-09, the user):**
+- **Target rotation** (`ROTATE_TARGETS`, `TARGETS` 1375, 1450, 1525, 1600): when every mode has had a turn, the target moves on, so every mode sees every speed the TeleOp uses (`MFT TARGET` line).
+- **A TeleOp-like loop** (`LOOP_PAD_MS` 40, `PAD_WITH_HUB_READS`): every loop, in every mode, is padded to 40 ms with real hub reads (the pusher's encoder on the expansion hub, the battery on the control hub, in turn). The thread then competes for the hub link as in a match, and the main-loop MODEL runs at TeleOp speed. The `MFT MODE` line gives the work before the padding.
+- **Score entry** (`SCORE_ENTRY`): OFF since 2026-12-09 (the user: a characterization, not launching into a hive cell, so nothing is marked). When on: after a salvo, A once per pollen that scored, left bumper for none, logged as `MFT SCORED #n`.
+- **Starts right away** (`AUTO_START`, 2026-12-09, the user): auto fire is on from Start; B stops it, Y starts it again.
+
+**Compare.** `tools/logs/model_fly_compare.py`. Every mode is measured the same way: the encoder counts over one fixed 50 ms window, from the loop's rows or the thread's samples. The robot's own speed numbers are not used.
+
+**THE ADOPTION RULE (2026-12-09, the user; decided before any data).** A mode becomes a candidate for the TeleOp only if, against SEEDED in the same sessions, ALL of these hold:
+1. at least 12 salvos each (with four pollen as the usual load);
+2. a smaller share of loaded pollen outside +-1.8 % of the target;
+3. a smaller median |met error|;
+4. a spread within a salvo no more than 0.1 point larger;
+5. recovery after the salvo, the ready wait and a spin-up from a wheel ON no more than 10 % slower (plus 0.02 / 0.05 / 0.05 s);
+6. steady at idle: the speed's sd at most 0.5 % or 1.5 x SEEDED's, whichever is larger;
+7. an overshoot after the salvo no more than 1.8 %, or SEEDED's + 0.5;
+8. main loop work no more than 2 ms longer;
+9. a thread late in under 5 % of its periods;
+10. no more jams.
+
+The script prints PASS, FAIL or "no data" per item and ADOPT CANDIDATE or NOT YET. A candidate then goes to a TeleOp practice comparison against the seeded band, the same count-based measure on both. (A scoring check was planned and dropped the same day, the user: this is a characterization, nothing is marked.)
+
+**What the measurement can resolve.** The flywheel encoder gives about 1 count per 0.7 ms at 1400 ticks/s, so a speed over 50 ms is in steps of about 20 ticks/s (1.4 %). One salvo's numbers are coarse; the per-mode medians over 50+ pollen are not, because read times vary and the steps average out.
 
 ## 4. Drive and odometry
 

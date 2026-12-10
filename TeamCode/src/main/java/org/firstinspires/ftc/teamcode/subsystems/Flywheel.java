@@ -316,8 +316,55 @@ public class Flywheel {
         return "SEEDED_BAND".equals(getControlMode());
     }
 
+    /**
+     * MODEL (2026-12-09, user; built, NOT run): CONTROL_MODE "MODEL" runs {@link ModelFlywheelLaw} in this class's update (the main loop): feedforward from the battery, a slow PI and an energy pulse
+     * per element, from the encoder COUNT and the time of its read. The element windows are the boost windows (setBoost: armed; setBoostKind: the kind of the element whose window it is).
+     * No opmode selects it yet but the Model Flywheel Test.
+     */
+    /** The battery volts the controller last used (set by setBatteryVolts; NaN before the first). */
+    public double getBatteryVolts() {
+        return batteryVolts;
+    }
+
+    public boolean isModel() {
+        return "MODEL".equals(getControlMode());
+    }
+
+    private final ModelFlywheelLaw model = new ModelFlywheelLaw();
+    private boolean boostNectar = false;
+    private double readSeconds = Double.NaN;
+
+    /** The law of the MODEL mode, for the log (its row and describe). */
+    public ModelFlywheelLaw getModel() {
+        return model;
+    }
+
+    /** The kind of element whose window the boost is (true = nectar), for the MODEL mode's pulse size. */
+    public void setBoostKind(boolean nectar) {
+        boostNectar = nectar;
+    }
+
+    /** The time of this loop's encoder read, System.nanoTime seconds (the midpoint of the call). */
+    public double getReadSeconds() {
+        return readSeconds;
+    }
+
     public void setBoost(boolean on) {
         boost = on;
+    }
+
+    /** The boost (element window) as last set, and its kind: for a caller that runs the law elsewhere (FlywheelThread). */
+    public boolean isBoost() {
+        return boost;
+    }
+
+    public boolean isBoostNectar() {
+        return boostNectar;
+    }
+
+    /** The motor, for a FlywheelThread that drives it while this class's update is NOT called. */
+    public DcMotorEx getMotor() {
+        return motor;
     }
 
     private double boostMarginOverride = Double.NaN;
@@ -472,7 +519,9 @@ public class Flywheel {
 
     /** Call once per loop. Reads the encoder once, up front; getVelocity() and the filter use that reading. */
     public void update() {
+        long readStart = System.nanoTime();
         velocity = ENCODER_SIGN * motor.getVelocity();
+        readSeconds = 0.5e-9 * (readStart + System.nanoTime());
         positionTicks = (int) Math.round(ENCODER_SIGN * motor.getCurrentPosition());   // the same bulk read as the speed (AUTO bulk caching): no extra hub call
         if (jamPhase != 0) {
             lostWindowActive = false;
@@ -520,6 +569,9 @@ public class Flywheel {
             setPower(Math.max(0.0, Math.min(1.0, encoderLost ? lostPower() : targetVelocity / OPEN_LOOP_TOP_SPEED)));
         } else if (isSeededBand()) {
             setPower(seededPower(velocity));
+        } else if (isModel()) {
+            model.setArmed(boost, boostNectar);
+            setPower(model.step(readSeconds, positionTicks, batteryVolts, targetVelocity));
         } else if (velocity > targetVelocity) {
             setPower(Math.max(0.0, Math.min(1.0, FEED_FORWARD)));
         } else {
