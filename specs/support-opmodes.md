@@ -294,7 +294,9 @@ Keep clear of the launcher while it runs. Without the track sensors, Y is one sh
 **Log.** Kind bringup, "Flywheel Characterization". A row every loop while a part runs, every 50 ms when idle. Columns:
 - `t_rd, ticks, power, bat_v, fly_amps, arm_ticks, salvo_deg, phase, step, shot, kind, n`;
 - `rd_ms`: how long the encoder read took (the uncertainty of `t_rd`, its midpoint);
-- `hub_v`: the hub's own velocity (`HUB_VELOCITY_EVERY_LOOP`, one more read a loop), to check the count-based speed against it.
+- `hub_v`: the hub's own velocity (`HUB_VELOCITY_EVERY_LOOP`, OFF since the first run: it agreed with the count-based speed), to check the count-based speed against it.
+
+**Light loop (2026-12-09, after the first run, the user).** The first run's loops were 21 to 24 ms (each hub read or write is about 2.6 ms), so a 0.08 s element loss got about 4 samples. Now: no current or hub velocity read each loop (`CURRENT_EVERY_LOOP`, `HUB_VELOCITY_EVERY_LOOP` off), the battery every `BATTERY_MS` 50, and the power (rounded to 0.001) written only when it changes. Aim for about 10 shots per kind per speed level.
 
 Also TR lines (every track sensor read) and `TRACK LOAD a -> b` lines. The track sensors are not read in part 1, nor during a shot unless `TRACK_IN_SHOT` (a CS4 burst read takes about 7 ms and would thin the wheel's samples); the shot's load is then the letters that stood before it.
 

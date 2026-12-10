@@ -69,10 +69,15 @@ def main():
         run("fly_char.py", [p], buf)
     if mft:
         run("model_fly_compare.py", mft, buf)
-    if char or mft:
-        run("load_fit.py", ["sweep"] + char + mft, buf)
-    else:
-        buf.write("nothing to analyse: no log of either opmode\n")
+    # the CS4 sweep check needs CS4 read DURING the sweep: a characterization log only has that with TRACK_IN_SHOT on (off by default, the wheel's samples come first)
+    swept = [p for p in char if "track sensors in a shot true" in open(p, encoding="utf-8", errors="replace").read(200000)] + mft
+    if swept:
+        run("load_fit.py", ["sweep"] + swept, buf)
+    if len(swept) < len(char) + len(mft):
+        buf.write("\n(the CS4 sweep check skipped for %d characterization log(s): the track sensors were not read during the shots, TRACK_IN_SHOT off)\n" % (len(char) + len(mft) - len(swept)))
+    if not (char or mft):
+        print(buf.getvalue() + "nothing to analyse: no log of either opmode")
+        return
     text = buf.getvalue()
     print(text)
     day = os.path.basename(os.path.normpath(targets[0])) if os.path.isdir(targets[0]) else "selected"

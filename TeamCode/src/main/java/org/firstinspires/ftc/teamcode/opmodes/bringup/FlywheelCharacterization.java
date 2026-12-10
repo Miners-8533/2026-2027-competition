@@ -77,13 +77,17 @@ public class FlywheelCharacterization extends LinearOpMode {
     public static String ELEMENT_SPEEDS = "1200,1400,1600,1800";
     public static double ELEMENT_MIN_STEADY_SEC = 3.0, ELEMENT_MAX_WAIT_SEC = 10.0, RECORD_AFTER_SEC = 1.5;
     public static double JAM_FRACTION = 0.6;
-    /** Reads per loop: the current costs one more hub command. */
-    public static boolean CURRENT_EVERY_LOOP = true;
+    /**
+     * LIGHT LOOP (2026-12-09, after the first run's loops of 21 to 24 ms, user): the current and the hub velocity are no longer read every loop (the hub velocity agreed with the count-based
+     * speed), the battery is read every BATTERY_MS, and the power is written only when it changes. Each read or write is about 2.6 ms.
+     */
+    public static boolean CURRENT_EVERY_LOOP = false;
+    public static double BATTERY_MS = 50.0;
     /** Sample rows while idle (ms); every loop while a part runs. */
     public static long IDLE_SAMPLE_MS = 50;
     public static double TELEMETRY_SEC = 0.2;
     /** The hub's own velocity every loop (column hub_v): one more hub command a loop. */
-    public static boolean HUB_VELOCITY_EVERY_LOOP = true;
+    public static boolean HUB_VELOCITY_EVERY_LOOP = false;
     /** AUTO SHOTS (the class note) and the levels moving on after each shot. */
     public static boolean AUTO_SHOTS = true, AUTO_LEVELS = true;
     /**
@@ -107,6 +111,8 @@ public class FlywheelCharacterization extends LinearOpMode {
     private int ticks;
     private double readT, batV = 12.0, amps = Double.NaN, power = 0.0, readMs = 0.0, hubV = Double.NaN;
     private TrackLoad track;
+    private double lastWritten = Double.NaN;
+    private final ElapsedTime batteryClock = new ElapsedTime();
     private boolean autoOn = false, holdWarned = false;
     private String shotLetters = "";
     // speed from the counts: a ring of (time, count)
@@ -396,8 +402,11 @@ public class FlywheelCharacterization extends LinearOpMode {
             }
 
             // ---- the wheel's power ----
-            if (!freeze) power = driveVolts <= 0.0 ? 0.0 : Math.min(MAX_POWER, driveVolts / Math.max(6.0, batV));
-            motor.setPower(power);
+            if (!freeze) power = driveVolts <= 0.0 ? 0.0 : Math.round(1000.0 * Math.min(MAX_POWER, driveVolts / Math.max(6.0, batV))) / 1000.0;   // to 0.001: fewer writes
+            if (power != lastWritten) {   // a write only at a change (the power is frozen in a shot)
+                motor.setPower(power);
+                lastWritten = power;
+            }
             RunLog.tick();
 
             if (telemetryClock.seconds() >= TELEMETRY_SEC) {
@@ -503,7 +512,8 @@ public class FlywheelCharacterization extends LinearOpMode {
         ringT[ringHead] = readT;
         ringC[ringHead] = ticks;
         ringN = Math.min(ringN + 1, ringT.length);
-        if (battery != null) {
+        if (battery != null && batteryClock.milliseconds() >= BATTERY_MS) {
+            batteryClock.reset();
             try {
                 double v = battery.getVoltage();
                 if (v > 5.0) batV = v;
