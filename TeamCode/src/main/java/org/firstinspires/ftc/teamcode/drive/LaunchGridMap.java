@@ -44,8 +44,16 @@ public final class LaunchGridMap {
         /** True when the answer rests on an estimated spot or was held from the outline (not on measured spots alone). */
         public final boolean estimated;
         public final String note;
+        /** The speed as tuned (not converted for the law in force), and the speed SEEDED_V2 would use (converted when tuned under the bang-bang), whatever the law: the Shot Consistency Test seeds each mode from these (2026-12-10). */
+        public final double tableSpeed, v2Speed;
 
         Result(Zone zone, double speed, double residualDeg, boolean seeded, boolean rotated, boolean estimated, String note) {
+            this(zone, speed, residualDeg, seeded, rotated, estimated, note, speed, speed);
+        }
+
+        Result(Zone zone, double speed, double residualDeg, boolean seeded, boolean rotated, boolean estimated, String note, double tableSpeed, double v2Speed) {
+            this.tableSpeed = tableSpeed;
+            this.v2Speed = v2Speed;
             this.zone = zone;
             this.speed = speed;
             this.residualDeg = residualDeg;
@@ -149,7 +157,7 @@ public final class LaunchGridMap {
         double sum = w[0] + w[1] + w[2];
         for (int i = 0; i < 3; i++) w[i] /= sum;
         Result r = resolve(d, bestT, w, qx, qy, Zone.EXTRAPOLATED, rotated, true);
-        return new Result(r.zone, r.speed, r.residualDeg, r.seeded, r.rotated, true, String.format(Locale.US, "%.1f in outside the spots, nearest edge held", outsideBy));
+        return new Result(r.zone, r.speed, r.residualDeg, r.seeded, r.rotated, true, String.format(Locale.US, "%.1f in outside the spots, nearest edge held", outsideBy), r.tableSpeed, r.v2Speed);
     }
 
     /** Spot column: 0 x, 1 y, 2 speed, 3 residual, 4 status (1 a shot works), 5 estimated. */
@@ -157,13 +165,15 @@ public final class LaunchGridMap {
         int dominant = 0;
         for (int i = 1; i < 3; i++) if (w[i] > w[dominant]) dominant = i;
         boolean noShot = d.spots[t[dominant]][4] < 0.5;
-        double ws = 0.0, speed = 0.0, resid = 0.0;
+        double ws = 0.0, speed = 0.0, resid = 0.0, table = 0.0, v2 = 0.0;
         boolean est = held;
         for (int i = 0; i < 3; i++) {
             double[] s = d.spots[t[i]];
             if (s[4] < 0.5) continue;
             ws += w[i];
             speed += w[i] * LaunchLaw.mapSpeed(s[2], LaunchGridData.TUNED_LAW);   // converted per spot when the map was tuned under the bang-bang and SEEDED_V2 runs (2026-12-10)
+            table += w[i] * s[2];
+            v2 += w[i] * LaunchLaw.v2MapSpeed(s[2], LaunchGridData.TUNED_LAW);
             resid += w[i] * s[3];
             if (w[i] > 1e-9 && s[5] > 0.5) est = true;
         }
@@ -171,10 +181,10 @@ public final class LaunchGridMap {
             // no good spot in the triangle: the nearest good spot's values
             double[] g = nearestGood(d, qx, qy);
             if (g == null) return new Result(Zone.NO_DATA, Double.NaN, Double.NaN, d.seeded, rotated, false, "no good spot in the cell's data");
-            return new Result(Zone.NO_SHOT, LaunchLaw.mapSpeed(g[2], LaunchGridData.TUNED_LAW), g[3], d.seeded, rotated, true, "no shot here; the nearest good spot's values");
+            return new Result(Zone.NO_SHOT, LaunchLaw.mapSpeed(g[2], LaunchGridData.TUNED_LAW), g[3], d.seeded, rotated, true, "no shot here; the nearest good spot's values", g[2], LaunchLaw.v2MapSpeed(g[2], LaunchGridData.TUNED_LAW));
         }
         Zone z = noShot ? Zone.NO_SHOT : zone;
-        return new Result(z, speed / ws, resid / ws, d.seeded, rotated, est, noShot ? "no shot here; the nearby good spots' values" : "");
+        return new Result(z, speed / ws, resid / ws, d.seeded, rotated, est, noShot ? "no shot here; the nearby good spots' values" : "", table / ws, v2 / ws);
     }
 
     private static double[] nearestGood(Data d, double x, double y) {

@@ -58,7 +58,12 @@ public final class LaunchLaw {
 
     /** A map speed for the launch law in force: converted when the map was tuned under the bang-bang and V2 runs; as tuned otherwise. */
     public static double mapSpeed(double tableSpeed, String tunedLaw) {
-        if (isV2() && CONVERT_BANG_MAP && TUNED_BANG.equals(tunedLaw)) return bangToTrue(tableSpeed);
+        return isV2() ? v2MapSpeed(tableSpeed, tunedLaw) : tableSpeed;
+    }
+
+    /** The map speed SEEDED_V2 uses, whatever law is in force (converted when the map was tuned under the bang-bang): the Shot Consistency Test seeds its V2 mode with it (2026-12-10). */
+    public static double v2MapSpeed(double tableSpeed, String tunedLaw) {
+        if (CONVERT_BANG_MAP && TUNED_BANG.equals(tunedLaw)) return bangToTrue(tableSpeed);
         return tableSpeed;
     }
 
