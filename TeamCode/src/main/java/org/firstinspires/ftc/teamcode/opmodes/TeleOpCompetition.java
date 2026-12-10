@@ -195,8 +195,11 @@ public class TeleOpCompetition extends LinearOpMode {
      * (2026-12-08, user; built, NOT run) The speed and the aim of every launch come from the TWO 1-D LAUNCH MAPS ({@link LaunchMaps1D}: speed by the distance to the cell, aim by the angle around it, fitted from the
      * Launch 1D Map Tuner's runs of 2026-12-08) instead of the 2-D grid's spots. They have no no-shot zones, so BLOCK_LAUNCH_IN_NO_SHOT never refuses a launch while this is on (the drive team decides). The remembered-aim
      * trims and the nudge add on top as before. False: the 2-D grid as at the Novi Qualifier.
+     * FALSE since 2026-12-09 late (user: "finish updating our whole map, then integrate it into the teleOp"; built, not run): the 2-D grid retuned at the new launch angle (the free-mode Launch Grid
+     * Tuner runs of 2026-12-08 late and 2026-12-09: rear 15 measured good and 4 no shot, audience 10 measured over the rear's mirror). BLOCK_LAUNCH_IN_NO_SHOT refuses launches in its no-shot zones again.
+     * The autos stay on the 1-D maps (AutonSolo / DuoAutos LAUNCH_MAPS_1D).
      */
-    public static boolean LAUNCH_MAPS_1D = true;
+    public static boolean LAUNCH_MAPS_1D = false;
     public static double LAUNCH_ALIGN_WAIT_SEC = 1.5;
     /**
      * A launch pressed before the lock is ALIGNED (2026-12-09, user; built, NOT run): true queues it in the mechanisms at the press with the start held (Mechanisms.requestLaunchHeld), so the launch gate or the

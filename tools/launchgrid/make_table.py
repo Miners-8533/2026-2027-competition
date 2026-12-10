@@ -71,7 +71,7 @@ AIM_PAIRS = []                      # (distance, new residual - old residual) of
 # (2026-12-07, user) The blue audience cell is the MIRROR of the blue rear cell: no far-cell sweep is run. True: the audience table is seed_mirror of the rear table made from the data at the present
 # angle; audience CSVs from before ANGLE_CHANGE_DATE are not used (they are the old angle's); an audience CSV from after it (for example one verification spot at Solo's launch spot) REPLACES the
 # mirrored spots within MIRROR_REPLACE_IN of its spots and prints how far the mirror was from it (MIRROR CHECK). False: the audience cell is made from its own CSVs as before.
-AUDIENCE_MIRROR = False   # 2026-12-08 late (user, the retune): the audience cell is measured on its own; with no audience data the mirror is still used, with a WARNING
+AUDIENCE_MIRROR = True    # 2026-12-09 late (the audience retune run of 23:38, 10 spots): the rear mirror with the measured audience spots replacing it within MIRROR_REPLACE_IN; the 10 alone have no no-shot spot and leave the x = 36 column extrapolated (MIRROR CHECK: speeds within 16 ticks/s at 8 of 10, aims within 3.2 deg). Was False (2026-12-08 late: measured on its own)
 # (2026-12-08 late, user: back to the 2-D map, RETUNED with the Launch Grid Tuner's free mode) Only the CSVs named on or after this date are read; the older ones stay in the data folder unused.
 # "" reads every file again (the state before the retune).
 RETUNE_FROM = "2026-12-08"
