@@ -116,6 +116,8 @@ public final class DuoAutos {
     public static boolean D2_AIM_ACCEPT_ON_ARRIVAL = true;
     public static int D2_PARTIAL_COUNT = 2;
     public static String D2_ASSUMED_LOAD = "PPNN";
+    /** Check the assumed load against the track sensors just before the arm leaves the HOLD, and use their clear reading instead (user, 2026-12-10: trust the sensors; 2 of 2 runs read PPNN). Built, not run. */
+    public static boolean D2_CHECK_LOAD = true;
     /** D2_SWOOP_POWER 0.5 -> 0.65 (user, 2026-12-10: the pickup worked at 0.5 in the 02:24 run; faster to save about 0.2 s). Built, not run. */
     public static double D2_SWOOP_Y = 61.0, D2_SWOOP_START_X = 44.0, D2_SWOOP_END_X = 14.0, D2_SWOOP_POWER = 0.65, D2_SWOOP_MAX_SEC = 2.5;
     /** D2_WALL_JOSTLE_DEADLINE_SEC 99 = no deadline (user, 2026-12-10 after the 02:24 run: the robot reached the wall flower at 29.6 s, past the old 27.5, and the jostle ended at once with 0 held); the one jostle cycle runs in full. */

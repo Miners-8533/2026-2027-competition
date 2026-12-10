@@ -602,6 +602,8 @@ public class Mechanisms {
     private double partialHoldTicks = 0.0, partialT0 = 0.0, partialStageT0 = 0.0;
     /** The load the next launch assumes (setAssumedLoad), or null: the sensors decide. */
     private String assumedLoad = null;
+    /** setAssumedLoad(letters, true): the sensors' reading is still to be checked against it. */
+    private boolean assumedCheck = false;
     /** The queued mixed load came from setAssumedLoad: its launch-ready move uses the mixed salvo's fast move (the 02:24 run: the default move took 0.74 s for 51 deg). */
     private boolean queuedFromAssumed = false;
     /** setNextLaunchWithin: the next launch also waits until the filtered speed is within this many ticks/s BELOW the setpoint (NaN = the band only). */
@@ -631,6 +633,7 @@ public class Mechanisms {
      * assumed mixed load is set, the arm rests at a HOLD and nothing else runs.
      */
     public boolean requestAssumedReadyNow(String why) {
+        if (assumedLoad != null && assumedCheck && pusher != null && pusher.isStopped() && !launchQueued && !salvoActive && partialStage == 0) checkAssumedLoad("before the early ready move");
         String no = assumedLoad == null || !isMixedLetters(assumedLoad) ? "no assumed mixed load" : pusher == null || !pusher.isCalibrated() ? "the pusher is missing or not calibrated"
                 : pusher.isStalled() ? "the pusher is faulted" : launchQueued || salvoActive || rejectActive || partialStage != 0 ? "the robot is busy"
                 : pusherCheck != null && pusherCheck.isActive() ? "a pusher check runs" : !pusher.isStopped() ? "the pusher is moving" : null;
@@ -866,8 +869,45 @@ public class Mechanisms {
      * a mixed load is launched as a MIXED SALVO in that order. Used once; null clears it.
      */
     public void setAssumedLoad(String letters) {   // set it early (Daryl: before the nectar swoop): the load type follows its first element from then on
+        setAssumedLoad(letters, false);
+    }
+
+    /**
+     * As setAssumedLoad, and with checkWithSensors the track sensors' steady reading REPLACES the assumption when it is clear (user, 2026-12-10: "trust the sensors"): read once, just before the arm
+     * leaves the HOLD for the launch (requestAssumedReadyNow, or the launch itself), as the arm's own move disturbs the sensors after that. A mixed reading is launched in the order read, all pollen as a
+     * pollen sweep, all nectar as a nectar sweep; an empty, unknown or changing reading keeps the assumption.
+     */
+    public void setAssumedLoad(String letters, boolean checkWithSensors) {
         assumedLoad = letters;
-        RunLog.event("ASSUMED LOAD for the next launch: " + (letters == null ? "none (the sensors decide)" : letters));
+        assumedCheck = checkWithSensors && letters != null;
+        RunLog.event("ASSUMED LOAD for the next launch: " + (letters == null ? "none (the sensors decide)" : letters + (assumedCheck ? ", CHECKED against the track sensors before the launch" : "")));
+    }
+
+    /** setAssumedLoad with the sensor check: reads the sensors once and makes the assumed load what they read when the reading is clear. */
+    private void checkAssumedLoad(String when) {
+        if (!assumedCheck || assumedLoad == null) return;
+        assumedCheck = false;
+        boolean valid = counter != null && counter.isValid();
+        String sensed = valid ? counter.sensedLetters() : "";
+        boolean steady = valid && (trackerOn ? tracker.isSteady() : sensed.equals(steadyLetters));
+        String read = steady ? steadyLetters : "";
+        String why;
+        String use;
+        if (!valid) {
+            use = assumedLoad;
+            why = "no valid track sensors: the ASSUMPTION is kept";
+        } else if (!steady) {
+            use = assumedLoad;
+            why = "the reading is changing (steady " + (steadyLetters.isEmpty() ? "-" : steadyLetters) + ", now " + (sensed.isEmpty() ? "-" : sensed) + "): the ASSUMPTION is kept";
+        } else if (read.isEmpty() || !read.matches("[PN]+")) {
+            use = assumedLoad;
+            why = "the reading " + (read.isEmpty() ? "is empty" : read + " is not all P/N") + ": the ASSUMPTION is kept";
+        } else {
+            use = read;
+            why = read.equals(assumedLoad) ? "the sensors AGREE" : "the sensors DISAGREE: their reading is used" + (isMixedLetters(read) ? " (a mixed salvo in that order)" : read.indexOf('N') < 0 ? " (a pollen sweep)" : " (a nectar sweep)");
+        }
+        RunLog.event(String.format(Locale.US, "LOAD CHECK %s: assumed %s, sensors read %s (stack %s) -> %s; %s", when, assumedLoad, sensed.isEmpty() ? "-" : sensed, valid ? counter.slotsCompact() : "-", use, why));
+        assumedLoad = use;
     }
 
     private void updatePartial() {
@@ -1166,12 +1206,16 @@ public class Mechanisms {
         } else if (gatePending) {
             RunLog.event(String.format(Locale.US, "LAUNCH GATE: the load is fixed when the tracker is firm (now %s, kinds %s, %s, %d element(s) not firm), at most %.1f s of running tracker", tracker.decided().isEmpty() ? "-" : tracker.decided(), tracker.kinds().isEmpty() ? "-" : tracker.kinds(), tracker.isSteady() ? "count settled" : "count NOT settled", tracker.unfirmCount(), LAUNCH_GATE_MAX_SEC));
         } else if (assumedLoad != null) {
-            // an auto's assumed load (setAssumedLoad, 2026-12-10): the order is known, the sensors are not asked
-            if (mixedUsableNow && isMixedLetters(assumedLoad)) {
+            // an auto's assumed load (setAssumedLoad, 2026-12-10): the order is known; with the sensor check, the sensors' clear reading replaces it (checked here unless it was before the early ready move)
+            checkAssumedLoad("at the launch");
+            if (assumedLoad.matches("P+") || assumedLoad.matches("N+")) {
+                nectarLoad = assumedLoad.charAt(0) == 'N';
+                RunLog.event("LOAD " + assumedLoad + " is one kind: one sweep at the " + (nectarLoad ? "NECTAR" : "POLLEN") + " position and speed");
+            } else if (mixedUsableNow && isMixedLetters(assumedLoad)) {
                 queuedMixed = assumedLoad;
                 queuedFromAssumed = true;
                 nectarLoad = assumedLoad.charAt(0) != 'P';
-                RunLog.event("MIXED SALVO of the ASSUMED load " + assumedLoad + " (the sensors read " + (counter != null && counter.isValid() ? counter.sensedLetters() : "-") + ")");
+                RunLog.event("MIXED SALVO of the load " + assumedLoad + " (the sensors read " + (counter != null && counter.isValid() ? counter.sensedLetters() : "-") + ")");
             } else {
                 RunLog.event("ASSUMED LOAD " + assumedLoad + " not used: " + (mixedUsableNow ? "it is not mixed" : "mixed salvos are not usable here (setMixedSalvoAllowed, nectar mode, the servo)"));
             }

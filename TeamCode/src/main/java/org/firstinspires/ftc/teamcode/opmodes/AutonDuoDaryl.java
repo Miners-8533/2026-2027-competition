@@ -208,7 +208,7 @@ public class AutonDuoDaryl extends AutonDuoBase {
 
                 // 5. the nectar swoop across the loading zone's inner corner nearest the garden, the intake leading, never stopping
                 // the assumed load from here: the flywheel stays at the POLLEN speed for its first element while the nectar come in (the 02:24 run: it went to the nectar speed and the salvo waited ~0.7 s)
-                new InstantAction(() -> m.setAssumedLoad(DuoAutos.D2_ASSUMED_LOAD)),
+                new InstantAction(() -> m.setAssumedLoad(DuoAutos.D2_ASSUMED_LOAD, DuoAutos.D2_CHECK_LOAD)),   // checked against the track sensors before the launch (user: trust the sensors)
                 k.note("Nectar swoop: across the loading zone corner, intake ON, not stopping"),
                 k.passLeg("nectar swoop start", drive, swoopStart),
                 k.timed("drive: nectar swoop (through the nectar)", new DriveToPose(drive, swoopEnd).withMaxOutput(DuoAutos.D2_SWOOP_POWER)
