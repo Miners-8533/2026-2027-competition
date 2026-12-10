@@ -94,6 +94,11 @@ public final class DuoAutos {
      * a MIXED salvo of the ASSUMED load D2_ASSUMED_LOAD (first out first) into the rear cell (no partner wait, user); the Blue Wall flower (jostle to D2_WALL_JOSTLE_DEADLINE_SEC) and its salvo into the rear
      * cell; NO park (user: "I am already cutting the park and I want to run it as is to see the time").
      */
+    /**
+     * The audience flower's approach line for Daryl only (blue y; DuoAutos.FLOWER_AT_Y 26.3 stays for the others and for the wall flower): 2 in toward the centre line (user, 2026-12-10 after the 02:19 run:
+     * on contact the robot turned +13 deg instead of squaring, the jostle walked it to y 31.0 and the ramp missed the flower; Solo picked up on 26.3). Built, not run.
+     */
+    public static double D2_FLOWER_Y = 24.3;
     public static int D2_PARTIAL_COUNT = 2;
     public static String D2_ASSUMED_LOAD = "PPNN";
     public static double D2_SWOOP_Y = 61.0, D2_SWOOP_START_X = 44.0, D2_SWOOP_END_X = 14.0, D2_SWOOP_POWER = 0.5, D2_SWOOP_MAX_SEC = 2.5;

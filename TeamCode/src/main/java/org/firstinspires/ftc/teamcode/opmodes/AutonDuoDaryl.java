@@ -128,9 +128,9 @@ public class AutonDuoDaryl extends AutonDuoBase {
 
         // ---- THE 2026-12-10 PLAN (user; built, NOT run): see DuoAutos.D2_* ----
         // the audience flower as in Solo: the pre-position and the ram turned D_FLOWER_APPROACH_DEG on the straight-in path, the back-out square
-        Pose2d flowerPre = DuoKit.forAlliance(DuoKit.pose(DuoAutos.FLOWER_PRE_X, DuoAutos.FLOWER_PRE_Y, flowerHeading), blue);
-        Pose2d flowerRam = DuoKit.forAlliance(DuoKit.pose(DuoAutos.FLOWER_AT_X + DuoAutos.FLOWER_RAM_OVERSHOOT_IN, DuoAutos.FLOWER_AT_Y, flowerHeading), blue);
-        Pose2d flowerBack = DuoKit.forAlliance(DuoKit.pose(DuoAutos.FLOWER_AT_X - DuoAutos.FLOWER_BACKOFF_IN, DuoAutos.FLOWER_AT_Y, DuoAutos.FLOWER_HEADING_DEG), blue);
+        Pose2d flowerPre = DuoKit.forAlliance(DuoKit.pose(DuoAutos.FLOWER_PRE_X, DuoAutos.D2_FLOWER_Y, flowerHeading), blue);
+        Pose2d flowerRam = DuoKit.forAlliance(DuoKit.pose(DuoAutos.FLOWER_AT_X + DuoAutos.FLOWER_RAM_OVERSHOOT_IN, DuoAutos.D2_FLOWER_Y, flowerHeading), blue);
+        Pose2d flowerBack = DuoKit.forAlliance(DuoKit.pose(DuoAutos.FLOWER_AT_X - DuoAutos.FLOWER_BACKOFF_IN, DuoAutos.D2_FLOWER_Y, DuoAutos.FLOWER_HEADING_DEG), blue);
         // the nectar swoop: across the loading zone's inner corner nearest the garden, heading 180 (the intake leading), at limited power, never stopping
         Pose2d swoopStart = DuoKit.forAlliance(DuoKit.pose(DuoAutos.D2_SWOOP_START_X, DuoAutos.D2_SWOOP_Y, 180.0), blue);
         Pose2d swoopEnd = DuoKit.forAlliance(DuoKit.pose(DuoAutos.D2_SWOOP_END_X, DuoAutos.D2_SWOOP_Y, 180.0), blue);
