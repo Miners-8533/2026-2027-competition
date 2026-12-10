@@ -100,7 +100,24 @@ public class ShotConsistencyTest extends LinearOpMode {
     /** 2026-12-10 (the user): in the closed modes the target is the map's best expected shot at the pose for the mode (BANG and SEEDED: as tuned; V2: converted) plus a per-mode D-pad trim. False: the D-pad sets the target from START_TARGET_SPEED as before. */
     public static boolean SEED_FROM_MAP = true;
     /** The same warm-up for every closed mode: the wheel in the launch band this long before a salvo, FIRST_WARMUP_SEC on the mode's first use (its learning settles), STEADY_WAIT_SEC after. */
-    public static double FIRST_WARMUP_SEC = 10.0, STEADY_WAIT_SEC = 2.0;
+    public static double FIRST_WARMUP_SEC = 6.0, STEADY_WAIT_SEC = 1.0;   // 6 and 1 from 10 and 2 (user, 2026-12-10: quick); V2 settles 0.6 s, its trim time constant is 2 s
+    /**
+     * THE STUDY (2026-12-10, the user: "cycle through the modes ... with less intervention"; built, not run). True: at Start the opmode runs the comparison by itself: the wheel spins up at once, the kind is
+     * STUDY_KIND (the servo set to match), the modes come in the order of STUDY_MODES (1 BANG, 2 SEEDED, 3 V2), STUDY_SALVOS_PER_MODE each, and the mode moves on after every COMPLETE salvo (every element
+     * measured, no pusher fault; an incomplete one is repeated in the same mode). The operator only loads and presses A: the launch waits for the warm-ups (STUDY_PREWARM_SEC of spin before the first salvo, then
+     * the usual ones); fewer than STUDY_ELEMENTS sensed asks for a second A. Y, B, the D-pad and the triggers are ignored (no mode or trim by mistake); X still stops and restarts the wheel. Nothing fires
+     * by itself: hands are at the intake. Part 1: POLLEN with 3,1,2 (V2, BANG, SEEDED); part 2 (nectar, one law) is set here after the pollen run is reviewed.
+     */
+    public static boolean STUDY = true;
+    public static String STUDY_KIND = "POLLEN";
+    public static String STUDY_MODES = "3,1,2";
+    public static int STUDY_SALVOS_PER_MODE = 5, STUDY_ELEMENTS = 4;   // 5 (user, 2026-12-10)
+    public static double STUDY_PREWARM_SEC = 20.0, STUDY_CONFIRM_SEC = 5.0;   // 20 s from 60 (user, 2026-12-10: as quick as possible)
+    /** AUTO FIRE in the study (2026-12-10, the user: the robot does not move or aim, the loader stands clear): once STUDY_ELEMENTS are sensed and the count has held STUDY_AUTO_FIRE_SEC (hands clear: the
+     *  intake and the launcher are both at the front), the salvo is requested by itself (it still waits for the warm-ups). B (either pad) pauses and resumes it; A still fires by hand. It re-arms only after
+     *  the track has read fewer than STUDY_ELEMENTS since the last salvo. */
+    public static boolean STUDY_AUTO_FIRE = true;
+    public static double STUDY_AUTO_FIRE_SEC = 0.5;   // 0.5 from 3 (user, 2026-12-10: no hands-clear wait needed, the loader stands safe): only lets the count settle
     /** SEEDED BAND's expected wheel speed, for the log only: about the reading step below the target plus this (the 2026-12-10 study). */
     public static double SEEDED_ABOVE_STEP = 10.0;
     public static double START_TARGET_SPEED = 1500.0, TARGET_COARSE = 50.0, TARGET_FINE = 10.0, MAX_TARGET_SPEED = 2100.0;
@@ -201,6 +218,28 @@ public class ShotConsistencyTest extends LinearOpMode {
                 s.headStart, s.headEnd, Double.isNaN(s.bandSec) ? "-" : String.format(Locale.US, "%.1f s", s.bandSec), ex);
     }
 
+    private static int[] studyModes() {
+        List<Integer> m = new ArrayList<>();
+        for (String t : STUDY_MODES.split(",")) {
+            try {
+                int c = Integer.parseInt(t.trim());
+                if (c >= 1 && c <= 3) m.add(c);
+            } catch (NumberFormatException ignored) {
+            }
+        }
+        if (m.isEmpty()) m.add(3);
+        int[] a = new int[m.size()];
+        for (int i = 0; i < a.length; i++) a[i] = m.get(i);
+        return a;
+    }
+
+    private static String studyModeNames() {
+        final String[] names = {"OPEN", "BANG", "SEEDED", "V2"};
+        StringBuilder b = new StringBuilder();
+        for (int c : studyModes()) b.append(b.length() > 0 ? ", " : "").append(names[c]);
+        return b.toString();
+    }
+
     private static Pose2d startPose() {
         return new Pose2d(START_X_IN, START_Y_IN, Math.toRadians(START_HEADING_DEG));
     }
@@ -264,6 +303,8 @@ public class ShotConsistencyTest extends LinearOpMode {
             telemetry.addData("Flywheel servo", servoOk ? "present" : "NOT configured: B does nothing");
             telemetry.addData("Mechanisms present", mechanisms.describe());
             telemetry.addLine("Open loop: the flywheel gets the POWER you set, no speed control. X spins up, D-pad sets the power, A fires when STEADY.");
+            if (STUDY) telemetry.addLine(String.format(Locale.US, "STUDY: %s, modes %s, %d salvos each. At Start the wheel SPINS UP AT ONCE. Start the video first. You only load %d and press A; the screen says the mode.",
+                    STUDY_KIND, studyModeNames(), STUDY_SALVOS_PER_MODE, STUDY_ELEMENTS));
             telemetry.addLine("Put the robot at the start pose and keep still while the Pinpoint calibrates; the pusher at its HOLD, the track empty. Then Start.");
             telemetry.update();
         }
@@ -273,6 +314,8 @@ public class ShotConsistencyTest extends LinearOpMode {
                 START_POWER, COARSE_STEP, FINE_STEP, MAX_POWER, RAMP_PER_SEC, REFERENCE_VOLTS, Flywheel.MANUAL_STEADY_SEC, PRE_DEG, POST_DEG,
                 START_X_IN, START_Y_IN, START_HEADING_DEG, battery(batterySensor), mechanisms.describe()));
         if (servoOk) servo.set(FlywheelPosition.Element.POLLEN);
+        final boolean studyNectar = STUDY && STUDY_KIND.trim().toUpperCase(Locale.US).startsWith("N");
+        if (studyNectar && servoOk) servo.set(FlywheelPosition.Element.NECTAR);
 
         // what the sample rows show
         final double[] logPower = new double[2];   // set, written
@@ -320,11 +363,26 @@ public class ShotConsistencyTest extends LinearOpMode {
         ElapsedTime bandClock = new ElapsedTime();    // how long the wheel has been in the launch band (reset outside it, in a salvo, on a mode or trim change)
         boolean warmWaiting = false;                  // A pressed before the warm-up was done: the launch waits for it
         double bandAtFire = Double.NaN;
+        // THE STUDY (2026-12-10)
+        final int[] studyOrder = studyModes();
+        final int[] studyDone = new int[studyOrder.length];
+        int studyIdx = 0;
+        boolean studyFinished = false, confirmPending = false;
+        boolean autoFireOn = STUDY_AUTO_FIRE, autoArmed = true;
+        ElapsedTime fullClock = new ElapsedTime();   // how long the count has held at STUDY_ELEMENTS or more
+        ElapsedTime studyClock = new ElapsedTime(), confirmClock = new ElapsedTime();
+        if (STUDY) {
+            ctrl = studyOrder[0];
+            nectar = studyNectar;
+            spinOn = true;
+            RunLog.event(String.format(Locale.US, "STUDY started: %s, modes %s, %d salvos each, %d elements per salvo, %.0f s of spin before the first salvo; first mode %s",
+                    studyNectar ? "NECTAR" : "POLLEN", studyModeNames(), STUDY_SALVOS_PER_MODE, STUDY_ELEMENTS, STUDY_PREWARM_SEC, ctrlNames[ctrl]));
+        }
         boolean rtWas = false;
         boolean parkOn = PARK_FORWARD_DEFAULT;      // gamepad 2 left bumper toggles it
         boolean parkWaiting = false, parkActive = false;   // waiting for the lock to finish before the launch is requested / the launch-ready request is open (until the salvo starts)
         ElapsedTime parkClock = new ElapsedTime();
-        boolean boostOn = BOOST_ENABLED;            // right trigger toggles it for the run (BOOST_ENABLED is where it starts)
+        boolean boostOn = BOOST_ENABLED || STUDY;   // the study holds the boost/pulses on            // right trigger toggles it for the run (BOOST_ENABLED is where it starts)
         // the power map run
         boolean mapActive = false;
         int mapStep = 0, mapPhase = 0, mapN = 0;
@@ -396,13 +454,19 @@ public class ShotConsistencyTest extends LinearOpMode {
 
             // ---- the control mode (Y, either pad), the element boost (right trigger, either pad), and the set power or target speed (D-pad, either pad) ----
             boolean rtNow = gamepad1.right_trigger > TRIGGER_THRESHOLD || gamepad2.right_trigger > TRIGGER_THRESHOLD;
-            if (rtNow && !rtWas) {
+            if (STUDY && rtNow && !rtWas) {
+                notice = "the study holds the boost/pulses on";
+                noticeClock.reset();
+            } else if (rtNow && !rtWas) {
                 boostOn = !boostOn;
                 RunLog.event(String.format(Locale.US, "COMMAND element boost -> %s (counts in SEEDED BAND only; control mode %s)", boostOn ? "ON" : "off", ctrlNames[ctrl]));
             }
             rtWas = rtNow;
             if (gamepad1.yWasPressed() | gamepad2.yWasPressed()) {
-                if (mechanisms.isSalvoActive() || mapActive) {
+                if (STUDY) {
+                    notice = "the study chooses the mode";
+                    noticeClock.reset();
+                } else if (mechanisms.isSalvoActive() || mapActive) {
                     notice = "mode cannot change during a salvo or the power map run";
                     noticeClock.reset();
                 } else {
@@ -419,6 +483,11 @@ public class ShotConsistencyTest extends LinearOpMode {
             boolean dDown = gamepad1.dpadDownWasPressed() | gamepad2.dpadDownWasPressed();
             boolean dRight = gamepad1.dpadRightWasPressed() | gamepad2.dpadRightWasPressed();
             boolean dLeft = gamepad1.dpadLeftWasPressed() | gamepad2.dpadLeftWasPressed();
+            if (STUDY && (dUp || dDown || dRight || dLeft)) {
+                dUp = dDown = dRight = dLeft = false;
+                notice = "the study holds the targets (no trims)";
+                noticeClock.reset();
+            }
             if (ctrl == 0) {
                 if (dUp) setPower += COARSE_STEP;
                 if (dDown) setPower -= COARSE_STEP;
@@ -462,7 +531,12 @@ public class ShotConsistencyTest extends LinearOpMode {
                 RunLog.event(String.format(Locale.US, "COMMAND mode -> %s (reference %.1f V, battery %.2f V)", voltsMode ? "VOLTS" : "POWER", REFERENCE_VOLTS, volts));
             }
             if (gamepad1.bWasPressed() | gamepad2.bWasPressed()) {
-                if (!servoOk) {
+                if (STUDY) {
+                    autoFireOn = !autoFireOn;
+                    notice = "AUTO FIRE " + (autoFireOn ? "ON" : "PAUSED") + " (B); the study holds the kind (" + (nectar ? "NECTAR" : "POLLEN") + ")";
+                    noticeClock.reset();
+                    RunLog.event("STUDY auto fire " + (autoFireOn ? "ON" : "PAUSED") + " (B)");
+                } else if (!servoOk) {
                     notice = "no flywheel servo configured";
                     noticeClock.reset();
                 } else {
@@ -480,7 +554,7 @@ public class ShotConsistencyTest extends LinearOpMode {
                 RunLog.event(String.format(Locale.US, "COMMAND flywheel %s at set power %.3f (%s mode, battery %.2f V)", spinOn ? "SPIN UP" : "STOP", setPower, voltsMode ? "VOLTS" : "POWER", volts));
             }
             // ---- the power map run (gamepad 2 Back, or RUN_POWER_MAP) ----
-            boolean mapBack = gamepad2.backWasPressed();
+            boolean mapBack = gamepad2.backWasPressed() && !STUDY;   // no power map run during the study
             if ((RUN_POWER_MAP || mapBack) && !mapActive && !mechanisms.isSalvoActive()) {
                 RUN_POWER_MAP = false;
                 mapActive = true;
@@ -575,6 +649,10 @@ public class ShotConsistencyTest extends LinearOpMode {
             if (closed && bandClock.seconds() >= FIRST_WARMUP_SEC) warmed[ctrl] = true;
             double warmNeed = closed && !warmed[ctrl] ? FIRST_WARMUP_SEC : STEADY_WAIT_SEC;
             boolean warm = !closed || bandClock.seconds() >= warmNeed;
+            boolean prewarmed = !STUDY || studyClock.seconds() >= STUDY_PREWARM_SEC;
+            if (!spinOn) studyClock.reset();   // the study's spin before the first salvo counts from the last spin-up
+            if (salvoNo > 0) prewarmed = true;   // only before the first salvo
+            warm = warm && prewarmed;
             if (!closed) {
                 if (steady && !mechanisms.isSalvoActive()) latchedSpeed = fly.getFilteredVelocity();
                 mechanisms.setManualSetpoint(latchedSpeed > 0.0 ? latchedSpeed : Math.max(1.0, written * Flywheel.OPEN_LOOP_TOP_SPEED));
@@ -608,6 +686,42 @@ public class ShotConsistencyTest extends LinearOpMode {
                 notice = "the power map run is going: wait for it, or gamepad 2 Back aborts it";
                 noticeClock.reset();
                 fire = false;
+            }
+            int sensedLoop = 0;
+            if (STUDY && mechanisms.counter != null && mechanisms.counter.isValid()) {
+                for (char ch : mechanisms.counter.sensedLetters().toCharArray()) if (ch != '.' && ch != 'A') sensedLoop++;
+            }
+            boolean fullNow = sensedLoop >= STUDY_ELEMENTS && !mechanisms.isSalvoActive();
+            if (!fullNow) {
+                fullClock.reset();
+                if (sensedLoop < STUDY_ELEMENTS && !mechanisms.isSalvoActive()) autoArmed = true;
+            }
+            double autoLeft = STUDY_AUTO_FIRE_SEC - fullClock.seconds();
+            if (STUDY && autoFireOn && autoArmed && fullNow && autoLeft <= 0.0 && !studyFinished && spinOn && !warmWaiting && !fireOutstanding) {
+                fire = true;
+                RunLog.event(String.format(Locale.US, "STUDY AUTO FIRE: %d sensed for %.1f s", sensedLoop, fullClock.seconds()));
+            }
+            if (fire && STUDY) autoArmed = false;   // one launch per load
+            if (fire && STUDY && studyFinished) {
+                fire = false;
+                notice = "the study is DONE: stop the opmode and pull the logs";
+                noticeClock.reset();
+            }
+            if (fire && STUDY && !warmWaiting) {
+                int sensedNow = 0;
+                if (mechanisms.counter != null && mechanisms.counter.isValid()) {
+                    for (char ch : mechanisms.counter.sensedLetters().toCharArray()) if (ch != '.' && ch != 'A') sensedNow++;
+                }
+                if (sensedNow < STUDY_ELEMENTS && !(confirmPending && confirmClock.seconds() < STUDY_CONFIRM_SEC)) {
+                    fire = false;
+                    confirmPending = true;
+                    confirmClock.reset();
+                    notice = String.format(Locale.US, "only %d of %d sensed: load %d, or press A again within %.0f s to fire anyway", sensedNow, STUDY_ELEMENTS, STUDY_ELEMENTS, STUDY_CONFIRM_SEC);
+                    noticeClock.reset();
+                    RunLog.event("STUDY launch held: " + notice);
+                } else {
+                    confirmPending = false;
+                }
             }
             if (fire && spinOn && !warm) {
                 // the same warm-up for every mode (2026-12-10): the launch waits until the wheel has been in the band long enough
@@ -757,6 +871,36 @@ public class ShotConsistencyTest extends LinearOpMode {
                         current.mode, Double.isNaN(current.target) ? "" : String.format(Locale.US, ", target %.0f, mean met minus target %+.0f, trim %+.3f", current.target, mean(v) - current.target, ctrl == 3 ? fly.getV2Trim() : fly.getTrim())) + pulseText
                         + seedText(current));
                 pulseText = "";
+                if (STUDY && !studyFinished) {
+                    int measured = 0;
+                    for (int k = 0; k < current.n; k++) if (current.preSet[k]) measured++;
+                    boolean fault = mechanisms.pusher != null && mechanisms.pusher.isStalled();
+                    boolean complete = current.n >= STUDY_ELEMENTS && measured >= STUDY_ELEMENTS && !fault;
+                    if (complete) studyDone[studyIdx]++;
+                    int total = 0, need = studyOrder.length * STUDY_SALVOS_PER_MODE;
+                    for (int d : studyDone) total += d;
+                    if (total >= need) {
+                        studyFinished = true;
+                    } else if (complete) {
+                        int next = studyIdx;
+                        for (int i = 1; i <= studyOrder.length; i++) {
+                            int j = (studyIdx + i) % studyOrder.length;
+                            if (studyDone[j] < STUDY_SALVOS_PER_MODE) {
+                                next = j;
+                                break;
+                            }
+                        }
+                        studyIdx = next;
+                        ctrl = studyOrder[studyIdx];
+                        bandClock.reset();
+                    }
+                    RunLog.event(String.format(Locale.US, "STUDY salvo %d %s (%d of %d elements measured%s); %d of %d done; %s", current.no, complete ? "COUNTED" : "NOT counted, repeated in the same mode",
+                            measured, current.n, fault ? ", pusher fault" : "", total, need, studyFinished ? "the study is DONE" : "next " + ctrlNames[ctrl]));
+                    if (!complete) {
+                        notice = "last salvo incomplete: repeat it in " + ctrlNames[ctrl];
+                        noticeClock.reset();
+                    }
+                }
                 current = null;
                 bandAtFire = Double.NaN;
             }
@@ -793,7 +937,8 @@ public class ShotConsistencyTest extends LinearOpMode {
             else if (closed && !steady) why.add(String.format(Locale.US, "the wheel is outside the launch band (%.0f of target %.0f ticks/s)", fly.getFilteredVelocity(), targetSpeed));
             else if (!closed && Math.abs(written - wanted) > 0.001) why.add(String.format(Locale.US, "the power is still ramping (%.2f of %.2f)", written, wanted));
             else if (!closed && !steady) why.add(String.format(Locale.US, "the wheel is settling (%.1f of %.1f s since the power changed, speed %.0f, needs 200)", fly.getSteadySeconds(), Flywheel.MANUAL_STEADY_SEC, fly.getFilteredVelocity()));
-            if (closed && spinOn && steady && !warm) why.add(String.format(Locale.US, "%s %s (%.1f of %.1f s in the band)", ctrlNames[ctrl], warmed[ctrl] ? "settling" : "FIRST WARM-UP", bandClock.seconds(), warmNeed));
+            if (STUDY && spinOn && !prewarmed) why.add(String.format(Locale.US, "the first spin (%.0f of %.0f s)", studyClock.seconds(), STUDY_PREWARM_SEC));
+            if (closed && spinOn && steady && !warm && prewarmed) why.add(String.format(Locale.US, "%s %s (%.1f of %.1f s in the band)", ctrlNames[ctrl], warmed[ctrl] ? "settling" : "FIRST WARM-UP", bandClock.seconds(), warmNeed));
             if (launchWaiting) why.add("waiting for the target lock to be ALIGNED");
             if (parkWaiting) why.add(String.format(Locale.US, "parking the arm at the launch-ready position (%.1f of %.1f s)", parkClock.seconds(), PARK_WAIT_SEC));
             if (servoOk && !servo.isSettled()) why.add("the flywheel servo is still moving");
@@ -803,6 +948,17 @@ public class ShotConsistencyTest extends LinearOpMode {
                     : warmWaiting ? "LAUNCH QUEUED until the warm-up is done: " + String.join("; ", why)
                     : fireOutstanding && sinceFire.seconds() < 6.0 ? (why.isEmpty() ? "LAUNCH QUEUED, starting" : "LAUNCH QUEUED, held: " + String.join("; ", why))
                     : why.isEmpty() ? "READY: A fires" : "NOT READY: " + String.join("; ", why);
+            if (STUDY) {
+                int total = 0;
+                for (int d : studyDone) total += d;
+                telemetry.addLine(studyFinished ? "STUDY DONE: stop the opmode, stop the video, pull the logs"
+                        : String.format(Locale.US, ">>> MODE CARD: %s <<<   %s salvo %d of %d in this mode, %d of %d in all", ctrlNames[ctrl], nectar ? "NECTAR" : "POLLEN",
+                        studyDone[studyIdx] + 1, STUDY_SALVOS_PER_MODE, total + 1, studyOrder.length * STUDY_SALVOS_PER_MODE));
+                if (!studyFinished) telemetry.addLine(!autoFireOn ? "AUTO FIRE PAUSED (B resumes; A fires by hand)"
+                        : !autoArmed ? "AUTO FIRE: launched; re-arms when the track is reloaded"
+                        : fullNow ? String.format(Locale.US, "AUTO FIRE in %.1f s: HANDS CLEAR (B pauses)", Math.max(0.0, autoLeft))
+                        : String.format(Locale.US, "AUTO FIRE: waiting for %d loaded (%d sensed)", STUDY_ELEMENTS, sensedLoop));
+            }
             telemetry.addData("STATUS", status);
             if (!lastMechNotice.isEmpty() && mechNoticeClock.seconds() < 12.0) telemetry.addData("LAST PROBLEM (" + (int) mechNoticeClock.seconds() + " s ago)", lastMechNotice);
 
