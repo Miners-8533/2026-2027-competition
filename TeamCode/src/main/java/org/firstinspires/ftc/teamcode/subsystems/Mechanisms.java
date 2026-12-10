@@ -597,6 +597,13 @@ public class Mechanisms {
     private boolean manualLoadControl = false;
     /** See NECTAR_DELTA_A (the competition TeleOp sets it; the autos keep the flat NECTAR_SPEED_DELTA). */
     private boolean nectarDeltaByDistance = false;
+    // the partial salvo (requestPartialLaunch, 2026-12-10): 0 idle, 1 waiting for the flywheel's band, 2 the arm forward past the n-th element's exit, 3 the arm back to the HOLD
+    private int partialStage = 0, partialN = 0;
+    private double partialHoldTicks = 0.0, partialT0 = 0.0, partialStageT0 = 0.0;
+    /** The load the next launch assumes (setAssumedLoad), or null: the sensors decide. */
+    private String assumedLoad = null;
+    /** The partial salvo: the longest wait for the flywheel's band, and the longest a move may take, before it goes on / gives up. */
+    public static double PARTIAL_BAND_WAIT_SEC = 1.5, PARTIAL_MOVE_MAX_SEC = 2.0;
     // the intake jam kick (scheduleIntakeKick, 2026-12-10): a brief full-speed reverse at a set time, whatever else the intake is doing
     private long kickStartNs = 0L, kickEndNs = 0L, kickCheckNs = 0L;
     private boolean kickPending = false, kickActive = false, kickCheckPending = false;
@@ -750,6 +757,92 @@ public class Mechanisms {
         kickCheckPending = true;
         kickWhy = why;
         RunLog.event(String.format(Locale.US, "INTAKE KICK scheduled (%s): in %.2f s, OUT at %.2f for %.2f s; intake %.2f A now (%s)", why, delaySec, power, kickSec, intakeAmpsNow(), heldText()));
+    }
+
+    /**
+     * THE PARTIAL SALVO (2026-12-10, user: Daryl launches "just 2 pollen" from the flower and keeps 2 for a mixed salvo; built, NOT run): with the flywheel at its (pollen) speed, the arm moves forward
+     * just past the predicted exit of the n-th element of a four-pollen load (MixedSalvo.predictedExitDeg + MARGIN_DEG, the mixed salvo's group stop and its fast moves), then goes BACK to the HOLD it
+     * started from. The arm only pushes forward, so the elements behind the n-th stay at the front of the track and the back of the track is free for what comes in next. Refused unless the arm rests at a
+     * HOLD and nothing else runs. The intake and the feed wheel go on as they are.
+     */
+    public void requestPartialLaunch(int n) {
+        String why = flywheel == null || pusher == null ? "needs the flywheel and the pusher" : !pusher.isCalibrated() ? "the pusher is not calibrated" : pusher.isStalled() ? "the pusher is faulted"
+                : partialStage != 0 ? "a partial salvo is already running" : launchQueued || salvoActive || rejectActive ? "the robot is busy" : n < 1 || n > 3 ? "n must be 1 to 3" : null;
+        if (why != null) {
+            RunLog.event("PARTIAL SALVO refused (" + why + ")");
+            return;
+        }
+        if (pusherCheck != null && pusherCheck.isActive()) pusherCheck.abort("a partial salvo was requested");
+        partialN = n;
+        partialStage = 1;
+        partialT0 = RunLog.seconds();
+        partialStageT0 = partialT0;
+        RunLog.event(String.format(Locale.US, "PARTIAL SALVO of %d requested: flywheel %.0f of %.0f ticks/s, arm %.1f deg past the HOLD (%s)", n, flywheel.getFilteredVelocity(), lastSetpoint, pusher.getAnglePastHoldDeg(), heldText()));
+    }
+
+    /** True while a partial salvo runs (requestPartialLaunch). */
+    public boolean isPartialActive() {
+        return partialStage != 0;
+    }
+
+    /** Action: a partial salvo of n elements; finishes when the arm is back at the HOLD. */
+    public Action launchPartial(int n) {
+        return new Action() {
+            private boolean started = false;
+
+            @Override
+            public boolean run(TelemetryPacket packet) {
+                if (!started) {
+                    started = true;
+                    requestPartialLaunch(n);
+                }
+                return partialStage != 0;
+            }
+        };
+    }
+
+    /**
+     * The next launch assumes this load (first out first, for example "PPNN") instead of the track sensors' reading (2026-12-10, Daryl's mixed salvo after the partial salvo and the nectar pickup):
+     * a mixed load is launched as a MIXED SALVO in that order. Used once; null clears it.
+     */
+    public void setAssumedLoad(String letters) {
+        assumedLoad = letters;
+        RunLog.event("ASSUMED LOAD for the next launch: " + (letters == null ? "none (the sensors decide)" : letters));
+    }
+
+    private void updatePartial() {
+        if (partialStage == 0 || pusher == null) return;
+        double now = RunLog.seconds();
+        if (partialStage == 1) {
+            boolean inBand = flywheel != null && flywheel.isInLaunchBand();
+            if (inBand || now - partialStageT0 >= PARTIAL_BAND_WAIT_SEC) {
+                if (!pusher.isStopped()) return;
+                partialHoldTicks = pusher.getNearestHoldTicks();
+                double deg = MixedSalvo.predictedExitDeg(fourPollen(), partialN - 1) + MixedSalvo.MARGIN_DEG;
+                pusher.startPositionMove(partialHoldTicks + deg * Pusher.TICKS_PER_REV / 360.0, MixedSalvo.MOVE_SPEED_DEG_S, MixedSalvo.MOVE_ACCEL_DEG_S2, MixedSalvo.MOVE_MAX_POWER,
+                        MixedSalvo.STOP_TOL_DEG, MixedSalvo.STOP_DONE_SPEED_DEG_S);
+                partialStage = 2;
+                partialStageT0 = now;
+                RunLog.event(String.format(Locale.US, "PARTIAL SALVO forward to %.0f deg past the HOLD (element %d's predicted exit + %.0f): flywheel %.0f of %.0f ticks/s%s", deg, partialN, MixedSalvo.MARGIN_DEG,
+                        flywheel.getFilteredVelocity(), lastSetpoint, inBand ? "" : " (NOT in the band: waited " + PARTIAL_BAND_WAIT_SEC + " s)"));
+            }
+        } else if (partialStage == 2) {
+            boolean late = now - partialStageT0 >= PARTIAL_MOVE_MAX_SEC;
+            if (!pusher.isPositionMoveActive() || late) {
+                RunLog.event(String.format(Locale.US, "PARTIAL SALVO %s at %.1f deg past the HOLD after %.2f s; back to the HOLD", late ? "move TIMED OUT" : "forward done", pusher.getAnglePastHoldDeg(), now - partialStageT0));
+                pusher.startPositionMove(partialHoldTicks);
+                partialStage = 3;
+                partialStageT0 = now;
+            }
+        } else if (partialStage == 3) {
+            boolean late = now - partialStageT0 >= PARTIAL_MOVE_MAX_SEC;
+            if (!pusher.isPositionMoveActive() || late) {
+                partialStage = 0;
+                launchedTotal += partialN;
+                RunLog.event(String.format(Locale.US, "PARTIAL SALVO done%s: %d launched, the arm %.1f deg from the HOLD, %.2f s in all (%s)", late ? " (the return TIMED OUT)" : "", partialN,
+                        pusher.getAnglePastHoldDeg(), now - partialT0, heldText()));
+            }
+        }
     }
 
     /** The intake current as of its last refresh (0 while it is off; NaN without an intake). */
@@ -1011,6 +1104,16 @@ public class Mechanisms {
             resolvePollenOnly("at the press");
         } else if (gatePending) {
             RunLog.event(String.format(Locale.US, "LAUNCH GATE: the load is fixed when the tracker is firm (now %s, kinds %s, %s, %d element(s) not firm), at most %.1f s of running tracker", tracker.decided().isEmpty() ? "-" : tracker.decided(), tracker.kinds().isEmpty() ? "-" : tracker.kinds(), tracker.isSteady() ? "count settled" : "count NOT settled", tracker.unfirmCount(), LAUNCH_GATE_MAX_SEC));
+        } else if (assumedLoad != null) {
+            // an auto's assumed load (setAssumedLoad, 2026-12-10): the order is known, the sensors are not asked
+            if (mixedUsableNow && isMixedLetters(assumedLoad)) {
+                queuedMixed = assumedLoad;
+                nectarLoad = assumedLoad.charAt(0) != 'P';
+                RunLog.event("MIXED SALVO of the ASSUMED load " + assumedLoad + " (the sensors read " + (counter != null && counter.isValid() ? counter.sensedLetters() : "-") + ")");
+            } else {
+                RunLog.event("ASSUMED LOAD " + assumedLoad + " not used: " + (mixedUsableNow ? "it is not mixed" : "mixed salvos are not usable here (setMixedSalvoAllowed, nectar mode, the servo)"));
+            }
+            assumedLoad = null;
         } else if (!forcedNectar && mixedUsableNow && isMixedLetters(steadyLetters)) {
             if (counter != null && counter.isValid() && (trackerOn ? tracker.isSteady() : counter.sensedLetters().equals(steadyLetters))) queuedMixed = steadyLetters;
             else RunLog.event("MIXED SALVO not used: the sensors' reading is changing (steady " + steadyLetters + ", now " + (counter != null && counter.isValid() ? (trackerOn ? "tracker count not settled, sensors " : "") + counter.sensedLetters() : "NOT READ") + "): launched in one sweep as before");
@@ -1066,7 +1169,7 @@ public class Mechanisms {
     private String lockRefusal(boolean fromRestingArm) {
         if (pusher == null || !pusher.isCalibrated()) return "the pusher is missing or not calibrated";
         if (counter == null) return "there is no element counter";
-        if (launchQueued || salvoActive || rejectActive || manualOuttake || manualCalibration || rehoming) return "the robot is busy";
+        if (partialStage != 0 || launchQueued || salvoActive || rejectActive || manualOuttake || manualCalibration || rehoming) return "the robot is busy";
         if (pusher.isStalled()) return "the pusher is faulted";
         // a move that gave up (a jam, or the timeout) leaves the arm where it stuck: a lock seek from there goes into the same jam, and with the count put back after a salvo that gave up
         // (salvoNotCompleted) FULL would start one after another; the next salvo or reject clears it
@@ -1390,7 +1493,7 @@ public class Mechanisms {
         double now = RunLog.seconds();
         int beamCount = beamThread != null && beamThreadAllowed && beamThreadAnnounced ? beamThread.mergedCount() : beamBreak != null ? beamBreak.count() : 0;
         boolean beamBlocked = beamBreak != null && beamBreak.isBlocked();
-        boolean busy = salvoActive || launchQueued || rejectActive || manualIntake || manualOuttake || manualCalibration || (keeperAllowed && keeper.isClearing()) || preReadyMoving || readyMoving || (pusher != null && !pusher.isStopped());
+        boolean busy = partialStage != 0 || salvoActive || launchQueued || rejectActive || manualIntake || manualOuttake || manualCalibration || (keeperAllowed && keeper.isClearing()) || preReadyMoving || readyMoving || (pusher != null && !pusher.isStopped());
         boolean full = isFullNow() || (keeperAllowed && keeper.isWidthFull());
         boolean possible = BEAM_FIFTH_OUTTAKE_ENABLED && !manualLoadControl && keeperAllowed && beamBreak != null && !busy && full;
         if (!possible && !fifthOut) {
@@ -1907,7 +2010,7 @@ public class Mechanisms {
         if (counterOverride) why = "the element counter is overridden";
         else if (counter == null || !counter.isValid()) why = "the element counter is not reading";
         else if (counter.count() > 0) why = counter.count() + " element(s) held: the sweep would launch them (launch or reject them first)";
-        else if (launchQueued || salvoActive || rejectActive || manualOuttake) why = "the robot is busy";
+        else if (partialStage != 0 || launchQueued || salvoActive || rejectActive || manualOuttake) why = "the robot is busy";
         else if (intakeRequested || (ramp != null && ramp.isDeployedTarget())) why = "the intake is running (a sweep could push a new element out); turn it off first";
         if (why == null) why = pusherCheck.startRefusal();
         if (why != null) {
@@ -2212,7 +2315,7 @@ public class Mechanisms {
                 RunLog.event(String.format(Locale.US, "CS1 FULL FLAG on (logged only, nothing acts on it): dwell %.1f s, gate mask %d, not judged in a launch, a reject, a clear, an outtake, an arm move, with the arm more than %.0f deg past the HOLD, nor %.1f s after; the feed wheel %s",
                         Cs1FullFlag.DWELL_SEC, Cs1FullFlag.GATE_MASK, CS1_FLAG_MAX_ARM_DEG, CS1_FLAG_IGNORE_AFTER_SEC, feedWheel != null ? "runs with the intake" : "is NOT there"));
             }
-            boolean busy = salvoActive || launchQueued || rejectActive || preReadyActive || preReadyMoving || (keeperAllowed && keeper.isClearing()) || (intake != null && intake.getMode() == Intake.Mode.OUT)
+            boolean busy = partialStage != 0 || salvoActive || launchQueued || rejectActive || preReadyActive || preReadyMoving || (keeperAllowed && keeper.isClearing()) || (intake != null && intake.getMode() == Intake.Mode.OUT)
                     || pusher == null || !pusher.isCalibrated() || pusher.getState() != Pusher.State.HOLD || pusher.getAnglePastHoldDeg() > CS1_FLAG_MAX_ARM_DEG;
             if (busy) cs1BusyClock.reset();
             boolean gate = true;
@@ -2559,7 +2662,7 @@ public class Mechanisms {
                 }
             }
             // the intake may be running (the operator's toggle, or the ramp deployed): the check still runs, and aborts if an element shows up
-            boolean busy = launchQueued || salvoActive || rejectActive || manualOuttake || counterOverride || pusher.isStalled();
+            boolean busy = partialStage != 0 || launchQueued || salvoActive || rejectActive || manualOuttake || counterOverride || pusher.isStalled();
             boolean counterOk = counter != null && counter.isValid();
             counter.ignoreArmSensorCount(pusherCheck.isActive() || rehoming);
             counter.ignoreAllCount(pusherCheck.isSweeping());   // the arm passes CS1 to CS3 in a sweep and reads as an element there
@@ -2918,6 +3021,7 @@ public class Mechanisms {
             }
         }
 
+        updatePartial();
         updateLock(full);
 
         if (launchQueued || salvoActive) burstTimer.reset();

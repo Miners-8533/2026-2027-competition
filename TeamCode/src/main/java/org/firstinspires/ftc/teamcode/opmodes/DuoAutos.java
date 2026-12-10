@@ -76,6 +76,28 @@ public final class DuoAutos {
      * zones, 6.2 and 10.2 in from measured spots). Blaser's Gambit keeps LAUNCH_MAPS_1D above.
      */
     public static boolean DARYL_LAUNCH_MAPS_1D = false;
+    /**
+     * DARYL AT PARITY WITH SOLO (2026-12-10, user: "update Daryl with all our new auto considerations so it is at parity with Solo"; built, NOT run). Each takes Solo's values (AutonSolo), so the two stay in step:
+     * D_GARDEN_SLIDE: the garden slide along the rear wall into the corner (AutonSolo.GARDEN_SLIDE_*: pre-position at heading 90, 1.3 s slide, no hold) instead of the angled pickup and the squaring;
+     * D_GARDEN_KICK: the jam kick 0.5 s after the slide, while driving on (AutonSolo.GARDEN_KICK_*; only with the slide);
+     * D_FLOWER_APPROACH_DEG: the Blue Wall flower approached turned this far counterclockwise on the straight-in path, the ram's turn capped at AutonSolo.FLOWER_RAM_MAX_TURN so the wall squares the robot;
+     * D_TELEOP_LOAD_CONTROL: the pusher and the feed wheel as the competition TeleOp (Mechanisms.setManualLoadControl, no launch-ready requests: the arm at HOLD until each salvo).
+     * Blaser's Gambit is unchanged. False / 0: Daryl as before.
+     */
+    public static boolean D_GARDEN_SLIDE = true, D_GARDEN_KICK = true, D_TELEOP_LOAD_CONTROL = true;
+    public static double D_FLOWER_APPROACH_DEG = 5.0;
+    /**
+     * DARYL'S 2026-12-10 PLAN (user; built, NOT run; the old steps 3 to 6 are in git before this change): preload; Solo's garden and its salvo into the audience cell from (56, 36); the AUDIENCE flower as Solo
+     * (angled ram, jostle to D2_FLOWER_JOSTLE_DEADLINE_SEC); a PARTIAL salvo of D2_PARTIAL_COUNT pollen into the audience cell (Mechanisms.requestPartialLaunch: the arm stops past the 2nd exit and goes back,
+     * the other 2 stay at the front); the NECTAR SWOOP: 2 nectar placed side by side along x at the loading zone's inner corner nearest the garden (blue x 23.9, y 59.1), driven over heading 180 with the intake
+     * leading at D2_SWOOP_POWER from D2_SWOOP_START_X to D2_SWOOP_END_X along D2_SWOOP_Y (GUESSES: set them from where the nectar really sit), never stopping; via the park's via point to the rear launch spot;
+     * a MIXED salvo of the ASSUMED load D2_ASSUMED_LOAD (first out first) into the rear cell (no partner wait, user); the Blue Wall flower (jostle to D2_WALL_JOSTLE_DEADLINE_SEC) and its salvo into the rear
+     * cell; NO park (user: "I am already cutting the park and I want to run it as is to see the time").
+     */
+    public static int D2_PARTIAL_COUNT = 2;
+    public static String D2_ASSUMED_LOAD = "PPNN";
+    public static double D2_SWOOP_Y = 61.0, D2_SWOOP_START_X = 44.0, D2_SWOOP_END_X = 14.0, D2_SWOOP_POWER = 0.5, D2_SWOOP_MAX_SEC = 2.5;
+    public static double D2_FLOWER_JOSTLE_DEADLINE_SEC = 16.0, D2_WALL_JOSTLE_DEADLINE_SEC = 27.5;
     /** The DARYL auto's park from 2026-11-20 (user, as the Solo auto's): blue (22, 55.1), 4 in nearer the field center in x and 2 in farther from it in y than the hive-side park (26, 53.1) the deleted duo autos kept; red the same turned 180 deg. */
     public static double D_PARK_X = 22.0, D_PARK_Y = 55.1;
     /**

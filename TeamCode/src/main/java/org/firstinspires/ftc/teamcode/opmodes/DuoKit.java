@@ -204,6 +204,25 @@ final class DuoKit {
     }
 
     /** Drives hard at a target beyond an obstacle for a fixed time (the flower ram). */
+    /** The garden slide's pre-position (Solo's tolerances, AutonSolo.GARDEN_SLIDE_PRE_*): a pass-through leg (2026-12-10, Daryl at parity with Solo). */
+    Action slidePreLeg(String label, MecanumDrive drive, Pose2d target) {
+        DriveToPose d = baseDrive(drive, target).withTolerance(AutonSolo.GARDEN_SLIDE_PRE_TOL_IN, AutonSolo.GARDEN_SLIDE_PRE_HEADING_TOL_DEG);
+        if (!Double.isNaN(passSettleSec)) d.withSettle(passSettleSec);
+        return timed("drive: " + label, d);
+    }
+
+    /** The garden slide into the corner (Solo's power and time limit): ends by its time limit pressed in the corner, TIMED OUT is expected. */
+    Action slideLeg(String label, MecanumDrive drive, Pose2d target) {
+        return timed("drive: " + label, new DriveToPose(drive, target).withMaxOutput(AutonSolo.GARDEN_SLIDE_POWER).withTolerance(0.5, 5.0).withTimeout(AutonSolo.GARDEN_SLIDE_SEC));
+    }
+
+    /** A flower ram with the turn capped (the angled approach, 2026-12-10): the wall can square the robot. maxTurn NaN: the plain ram. */
+    Action flowerRamLeg(String label, MecanumDrive drive, Pose2d target, double maxTurn) {
+        DriveToPose d = new DriveToPose(drive, target).withMaxOutput(DuoAutos.FLOWER_RAM_POWER).withTolerance(0.5, 5.0).withTimeout(DuoAutos.FLOWER_RAM_SEC);
+        if (!Double.isNaN(maxTurn)) d.withMaxTurn(maxTurn);
+        return timed("drive: " + label + (Double.isNaN(maxTurn) ? "" : String.format(java.util.Locale.US, " (turn capped %.2f)", maxTurn)), d);
+    }
+
     Action ramLeg(String label, MecanumDrive drive, Pose2d target) {
         return timed("drive: " + label, new DriveToPose(drive, target).withMaxOutput(DuoAutos.FLOWER_RAM_POWER).withTolerance(0.5, 5.0).withTimeout(DuoAutos.FLOWER_RAM_SEC));
     }
