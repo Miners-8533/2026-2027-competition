@@ -39,6 +39,16 @@ abstract class AutonDuoBase extends LinearOpMode {
     /** The name written in the log and the INIT text. */
     protected abstract String autoName();
 
+    /** True: this auto takes its launch data from the two 1-D maps; false: the 2-D grid. DuoAutos.LAUNCH_MAPS_1D unless the auto has its own switch (Daryl, 2026-12-09 late). */
+    protected boolean launchMaps1D() {
+        return DuoAutos.LAUNCH_MAPS_1D;
+    }
+
+    /** The name of the switch launchMaps1D() reads, for the log. */
+    protected String launchMapsSwitch() {
+        return "DuoAutos.LAUNCH_MAPS_1D";
+    }
+
     /** The blue-frame start pose for this chassis. */
     protected abstract Pose2d blueStart(ChassisProfile profile);
 
@@ -74,7 +84,8 @@ abstract class AutonDuoBase extends LinearOpMode {
         MecanumDrive drive = new MecanumDrive(hardwareMap, start);
         PinpointLocalizer loc = (PinpointLocalizer) drive.localizer;
         Mechanisms mechanisms = Mechanisms.fromHardware(hardwareMap, Pusher.Reference.ASSUME_AT_HOLD);
-        mechanisms.setLaunchMaps1D(DuoAutos.LAUNCH_MAPS_1D, getClass().getSimpleName() + ", DuoAutos.LAUNCH_MAPS_1D");   // the grid's answers (switched on at Start) come from the 1-D maps
+        DuoKit.maps1D = launchMaps1D();   // the launch data of this auto (DuoKit's lookups and aim steps read it)
+        mechanisms.setLaunchMaps1D(DuoKit.maps1D, getClass().getSimpleName() + ", " + launchMapsSwitch());   // the grid's answers (switched on at Start) come from the 1-D maps
         floorMapper = FloorMapper.tryCreate(hardwareMap, profile);   // starts the camera on its own thread; null without one
 
         while (!isStarted() && !isStopRequested()) {

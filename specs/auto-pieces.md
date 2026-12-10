@@ -235,7 +235,7 @@ The wait rows come from the `AUTO WAIT` lines, which `auto_piece_times.py` and `
 | `FINAL_FLOWER_ENABLED` | true | the final gather of the Blue Wall flower and the hive-side park; false: the plain park at (51.1, 54.0, 180 deg) |
 | `THIRD_SALVO_ENABLED` | true | the third salvo from (56, 36) before the park; false: the park straight after the final gather and the jostle deadline 26.5 s |
 | `PRELOAD_GRID_SPEED` | true | the preload takes the grid's flywheel speed from Start (the aim stays the formula's) |
-| `LAUNCH_MAPS_1D` | true | (2026-12-08, built, not run) the launch spots' headings, the aim step and the flywheel speed come from the two 1-D launch maps ([aiming.md](aiming.md) section 4.6) instead of the 2-D grid's spots; at (56, 36) for the audience cell 1392 ticks/s and 2.7 deg clockwise of the grid, the preload 1394 instead of 1422 |
+| `LAUNCH_MAPS_1D` | **false** since 2026-12-09 late (user; built, not run: the retuned 2-D grid; spot-audit puts every Solo launch spot in a GOOD zone, 0.2 to 10 in from a measured spot; Daryl too, `DuoAutos.DARYL_LAUNCH_MAPS_1D`; Blaser's Gambit stays on `DuoAutos.LAUNCH_MAPS_1D` true). With true: (2026-12-08) the launch spots' headings, the aim step and the flywheel speed come from the two 1-D launch maps ([aiming.md](aiming.md) section 4.6) instead of the 2-D grid's spots; at (56, 36) for the audience cell 1392 ticks/s and 2.7 deg clockwise of the grid, the preload 1394 instead of 1422 |
 | `GARDEN_ONE_LEG` | true | the garden in one leg; false: pre-position and slow pickup as two legs |
 | `GARDEN_SQUARING` | true | the squaring after the garden, limited to `GARDEN_SQUARING_MAX_SEC` 0.8 s |
 | `GARDEN_DEEPER_PUSH` | false | a further push into the garden corner after the pickup leg |

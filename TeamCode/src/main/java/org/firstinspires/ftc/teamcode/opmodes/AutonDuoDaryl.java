@@ -38,6 +38,16 @@ import org.firstinspires.ftc.teamcode.subsystems.Mechanisms;
 public class AutonDuoDaryl extends AutonDuoBase {
 
     @Override
+    protected boolean launchMaps1D() {
+        return DuoAutos.DARYL_LAUNCH_MAPS_1D;
+    }
+
+    @Override
+    protected String launchMapsSwitch() {
+        return "DuoAutos.DARYL_LAUNCH_MAPS_1D";
+    }
+
+    @Override
     protected String autoName() {
         return "Auton - Duo Daryl";
     }

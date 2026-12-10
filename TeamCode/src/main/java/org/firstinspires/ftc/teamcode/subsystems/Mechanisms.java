@@ -248,6 +248,13 @@ public class Mechanisms {
     public static int FIRM_HOLD_TRIES = 3;
     /** Ticks/s added to the launch speed (map or grid, and the operator's trim) for a NECTAR load. 100 from the Launch Grid Tuner run of 2026-12-05 (14:29): spots 1 to 6 gave +60, +120, +100, +100, +100, +100 over pollen (3, 7, 2, 2, 3, 2 nectar salvos), so one flat value; a per-spot table only if later spots disagree. */
     public static double NECTAR_SPEED_DELTA = 100.0;
+    /**
+     * NECTAR DELTA BY DISTANCE (2026-12-09 late, user: "we need the distance based nectar in teleOp"; built, not run): where the opmode allows it (setNectarDeltaByDistance; the competition TeleOp), a nectar
+     * load (and the nectar elements of a mixed salvo) adds NECTAR_DELTA_A + NECTAR_DELTA_PER_IN x the distance to the cell instead of the flat NECTAR_SPEED_DELTA. The fit of the Launch Grid Tuner's nectar
+     * results of 2026-12-09 23:08 (rear, 10 spots, rms 10 ticks/s, spot 203 by the wall at +180 left out), the same as LaunchGridTuner's start; the audience run of 23:38 scored at it untrimmed at 8 spots.
+     * About +80 at 28 in, +100 at 37 in, +120 at 46 in, +140 at 55 in, +160 at 64 in. Kept between NECTAR_DELTA_MIN and NECTAR_DELTA_MAX.
+     */
+    public static double NECTAR_DELTA_A = 18.5, NECTAR_DELTA_PER_IN = 2.21, NECTAR_DELTA_MIN = 60.0, NECTAR_DELTA_MAX = 200.0;
     /** True: while a launch is queued or a salvo runs, and for BURST_LOG_AFTER_SEC after it, the log writes a sample row on every loop (see RunLog.setBurst). */
     public static boolean BURST_LOG_SALVOS = true;
     public static double BURST_LOG_AFTER_SEC = 0.6;
@@ -588,6 +595,8 @@ public class Mechanisms {
      *   2026-12-09 late: "I do want the pusher check and calibrations to still happen"), as do the firm HOLD move after a mixed salvo and the reject.
      */
     private boolean manualLoadControl = false;
+    /** See NECTAR_DELTA_A (the competition TeleOp sets it; the autos keep the flat NECTAR_SPEED_DELTA). */
+    private boolean nectarDeltaByDistance = false;
     private MixedSalvo mixed;                      // built when the pusher, the flywheel and the position servo are all there
     private boolean mixedAllowed = false, mixedActive = false;
     private boolean seededAllowed = false, seededLogged = false;
@@ -720,6 +729,20 @@ public class Mechanisms {
      * True lets {@link LoadKeeper} act (the competition TeleOp, 2026-12-05): the arm waits 30 deg forward of the HOLD while a nectar is in the track, the intake stops when the track is full by width, and a fourth element that
      * does not fit is cleared by itself. False, the default, leaves all three out (autos, tuners).
      */
+    /** See NECTAR_DELTA_A (2026-12-09 late). */
+    public void setNectarDeltaByDistance(boolean on) {
+        nectarDeltaByDistance = on;
+        RunLog.event(on ? String.format(Locale.US, "SETUP nectar speed by distance: +%.1f + %.2f x distance (in), kept between %.0f and %.0f ticks/s (about +%.0f at 30 in, +%.0f at 45 in, +%.0f at 60 in)",
+                NECTAR_DELTA_A, NECTAR_DELTA_PER_IN, NECTAR_DELTA_MIN, NECTAR_DELTA_MAX, nectarDeltaAt(30.0), nectarDeltaAt(45.0), nectarDeltaAt(60.0))
+                : String.format(Locale.US, "SETUP nectar speed: flat +%.0f ticks/s", NECTAR_SPEED_DELTA));
+    }
+
+    /** The ticks/s a nectar adds to the pollen speed at this distance to the cell: the distance fit where allowed, else the flat NECTAR_SPEED_DELTA. */
+    public double nectarDeltaAt(double distanceIn) {
+        if (!nectarDeltaByDistance || Double.isNaN(distanceIn) || distanceIn <= 0.0) return NECTAR_SPEED_DELTA;
+        return Math.max(NECTAR_DELTA_MIN, Math.min(NECTAR_DELTA_MAX, NECTAR_DELTA_A + NECTAR_DELTA_PER_IN * distanceIn));
+    }
+
     /** See manualLoadControl (the competition TeleOp, 2026-12-09 late). */
     public void setManualLoadControl(boolean on) {
         manualLoadControl = on;
@@ -2354,8 +2377,9 @@ public class Mechanisms {
         if (nectarModeOn && !mixedActive && flywheelPosition != null && flywheelPosition.isConfigured()) {
             flywheelPosition.set(nectarLoad || (flyJamNectarTry && flyJam == FlyJam.VERIFY) ? FlywheelPosition.Element.NECTAR : FlywheelPosition.Element.POLLEN);   // moves only when the load type (or its position) changed; FLY_JAM_NO_REVERSE holds NECTAR during its try
         }
-        double nectarDelta = nectarModeOn && nectarLoad ? NECTAR_SPEED_DELTA : 0.0;
         lastDistance = fixedDistanceIn > 0.0 ? fixedDistanceIn : dashDistanceIn > 0.0 ? dashDistanceIn : openCell.distanceFrom(pose);
+        double nectarDeltaHere = nectarDeltaAt(lastDistance);   // flat, or by the distance where allowed (2026-12-09 late)
+        double nectarDelta = nectarModeOn && nectarLoad ? nectarDeltaHere : 0.0;
         boolean mapAvailable = useLaunchMap && !LaunchMap.isEmpty();
         lastSetpoint = mapAvailable ? Math.max(0.0, LaunchMap.velocityFor(lastDistance) + speedTrim + nectarDelta) : manualSetpoint;
         // the 2-D launch grid: looked up every loop (so its answer can be logged beside the map's), used only when the switch is on and it has a speed for this spot
@@ -2374,7 +2398,7 @@ public class Mechanisms {
         }
         // the speeds of the two types for a mixed salvo
         mixedPollenSp = Math.max(0.0, lastSetpoint - nectarDelta);
-        mixedNectarSp = mixedPollenSp + (nectarModeOn ? NECTAR_SPEED_DELTA : 0.0);
+        mixedNectarSp = mixedPollenSp + (nectarModeOn ? nectarDeltaHere : 0.0);
         // a dead flywheel encoder: no closed loop, so every launch is the same base power (Flywheel.LOST_BASE_SETPOINT) moved only by the speed trim
         if (flywheel != null && flywheel.isEncoderLost()) {
             lastSetpoint = Math.max(0.0, Flywheel.LOST_BASE_SETPOINT + speedTrim);

@@ -71,6 +71,11 @@ public final class DuoAutos {
      * (LaunchMaps1D, as the TeleOp and the Solo auto) instead of the 2-D grid's spots. False: the 2-D grid as at the Novi Qualifier.
      */
     public static boolean LAUNCH_MAPS_1D = true;
+    /**
+     * (2026-12-09 late, user: "Update Daryl with the map as well"; built, not run) Daryl's own switch: false = the retuned 2-D grid (spot-audit: Daryl's spots (56, 36) and (-55.6, 26.2) are inside GOOD
+     * zones, 6.2 and 10.2 in from measured spots). Blaser's Gambit keeps LAUNCH_MAPS_1D above.
+     */
+    public static boolean DARYL_LAUNCH_MAPS_1D = false;
     /** The DARYL auto's park from 2026-11-20 (user, as the Solo auto's): blue (22, 55.1), 4 in nearer the field center in x and 2 in farther from it in y than the hive-side park (26, 53.1) the deleted duo autos kept; red the same turned 180 deg. */
     public static double D_PARK_X = 22.0, D_PARK_Y = 55.1;
     /**

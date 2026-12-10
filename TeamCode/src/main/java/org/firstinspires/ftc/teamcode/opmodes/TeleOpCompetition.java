@@ -197,7 +197,7 @@ public class TeleOpCompetition extends LinearOpMode {
      * trims and the nudge add on top as before. False: the 2-D grid as at the Novi Qualifier.
      * FALSE since 2026-12-09 late (user: "finish updating our whole map, then integrate it into the teleOp"; built, not run): the 2-D grid retuned at the new launch angle (the free-mode Launch Grid
      * Tuner runs of 2026-12-08 late and 2026-12-09: rear 15 measured good and 4 no shot, audience 10 measured over the rear's mirror). BLOCK_LAUNCH_IN_NO_SHOT refuses launches in its no-shot zones again.
-     * The autos stay on the 1-D maps (AutonSolo / DuoAutos LAUNCH_MAPS_1D).
+     * The autos: Solo and Daryl moved to the 2-D grid the same night (AutonSolo.LAUNCH_MAPS_1D, DuoAutos.DARYL_LAUNCH_MAPS_1D); Blaser's Gambit stays on the 1-D maps.
      */
     public static boolean LAUNCH_MAPS_1D = false;
     /**
@@ -207,6 +207,8 @@ public class TeleOpCompetition extends LinearOpMode {
      * calibration sweep (left bumper + Y) stay (user, 2026-12-09 late). False: as before.
      */
     public static boolean MANUAL_LOAD_CONTROL = true;
+    /** (2026-12-09 late, user; built, not run) A nectar adds Mechanisms.NECTAR_DELTA_A + NECTAR_DELTA_PER_IN x distance to the pollen speed instead of the flat +100. False: the flat +100. */
+    public static boolean NECTAR_DELTA_BY_DISTANCE = true;
     public static double LAUNCH_ALIGN_WAIT_SEC = 1.5;
     /**
      * A launch pressed before the lock is ALIGNED (2026-12-09, user; built, NOT run): true queues it in the mechanisms at the press with the start held (Mechanisms.requestLaunchHeld), so the launch gate or the
@@ -499,6 +501,7 @@ public class TeleOpCompetition extends LinearOpMode {
         mechanisms.setBeamThreadAllowed(true);    // the beam break on its own thread, its count logged only (Mechanisms.BEAM_THREAD_ENABLED), 2026-12-06
         mechanisms.setFullFlagLogAllowed(true);   // the CS1 full flag, logged only (Mechanisms.CS1_FLAG_IGNORE_AFTER_SEC), 2026-12-06
         mechanisms.setManualLoadControl(MANUAL_LOAD_CONTROL);   // 2026-12-09 late (user): the load by hand, the arm at HOLD until a launch, the feed wheel with the intake
+        mechanisms.setNectarDeltaByDistance(NECTAR_DELTA_BY_DISTANCE);   // 2026-12-09 late (user): the nectar speed by the distance (Mechanisms.NECTAR_DELTA_A)
         mechanisms.setLoadKeeperAllowed(true);   // the nectar wait position, the intake stop by width and the clear of a fourth element that does not fit (LoadKeeper), 2026-12-05
         mechanisms.setMixedSalvoAllowed(true);   // a load the track sensors read as mixed pollen and nectar is launched element by element (Mechanisms.MIXED_SALVO_ENABLED), 2026-12-05
         mechanisms.setSeededBandAllowed(true);   // the flywheel runs the seeded band law with the element boost and the per-element speed log (Mechanisms.SEEDED_BAND_IN_TELEOP), 2026-12-06

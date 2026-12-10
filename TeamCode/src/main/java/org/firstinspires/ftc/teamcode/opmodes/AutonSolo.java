@@ -218,7 +218,9 @@ public class AutonSolo extends LinearOpMode {
      * 2.7 deg clockwise of the grid's (the grid's audience data there is the mirror of 2026-12-07, never run; the maps' audience arc point at 35 deg, 38 in, scored on 2026-12-08); at the start pose for the preload
      * (rear cell, 42 in) 1394 ticks/s instead of 1422. The trims stay 0. False: the 2-D grid as at the Novi Qualifier.
      */
-    public static boolean LAUNCH_MAPS_1D = true;
+    // FALSE since 2026-12-09 late (user: "Autos should be the 2 d map as well. Lets update solo"; built, not run): Solo and Solo Hat Trick aim and set the speed from the retuned 2-D grid
+    // (spot-audit: every Solo launch spot is inside a GOOD zone, 0.2 to 10 in from a measured spot). Daryl too (DuoAutos.DARYL_LAUNCH_MAPS_1D); Blaser's Gambit stays on the 1-D maps (DuoAutos.LAUNCH_MAPS_1D).
+    public static boolean LAUNCH_MAPS_1D = false;
     public static double GARDEN_AIM_TRIM_DEG = 0.0, FLOWER_AIM_TRIM_DEG = 0.0;   // 0 with the grid aim (the old -2.5 belonged to the formula aim at the old spot); a standing correction on top of the grid's residual, degrees, + = counterclockwise   // 2 deg clockwise from 2026-11-03, 1 more on 2026-11-04 (the launch was still a little left), 1.5 more on 2026-11-07 (the red run's rear-cell salvos landed left), and 1.5 more later that day, then 2 more (-8.0) together with the aim breakaway, which removes the stall that left the robot about 1 deg short of the trimmed aim (the blue runs still landed left; the aim step stops about 1 deg short of the trimmed aim, so the real shift is about 1 deg less than the trim)
     /**
      * After the jostle the robot first backs STRAIGHT out (heading held 0) to FLOWER_AT_X - FLOWER_BACKOFF_IN (x 46.3, ending within BACKOUT_TOL_IN) and only then does the turn move to the launch spot (false, the default).

@@ -267,14 +267,17 @@ final class DuoKit {
         return launch(drive, mechanisms, cell, blue, label, trimDeg, 0.0);
     }
 
-    /** The aim step on the launch data: the 1-D maps while DuoAutos.LAUNCH_MAPS_1D (2026-12-08), else the 2-D grid. */
+    /** The launch data of the running duo auto (set by AutonDuoBase at INIT from its switch: DuoAutos.LAUNCH_MAPS_1D, or Daryl's DARYL_LAUNCH_MAPS_1D since 2026-12-09 late). */
+    static boolean maps1D = DuoAutos.LAUNCH_MAPS_1D;
+
+    /** The aim step on the launch data: the 1-D maps while maps1D (2026-12-08), else the 2-D grid. */
     static AimAtCell withLaunchData(AimAtCell aim) {
-        return DuoAutos.LAUNCH_MAPS_1D ? aim.withMaps1D() : aim.withGrid();
+        return maps1D ? aim.withMaps1D() : aim.withGrid();
     }
 
-    /** The launch data for a cell and a spot: the two 1-D maps while DuoAutos.LAUNCH_MAPS_1D, else the 2-D grid. */
+    /** The launch data for a cell and a spot: the two 1-D maps while maps1D, else the 2-D grid. */
     static LaunchGridMap.Result launchData(HiveTarget cell, double x, double y, boolean blue) {
-        return DuoAutos.LAUNCH_MAPS_1D ? LaunchMaps1D.lookup(cell, x, y, blue) : LaunchGridMap.lookup(cell, x, y);
+        return maps1D ? LaunchMaps1D.lookup(cell, x, y, blue) : LaunchGridMap.lookup(cell, x, y);
     }
 
     /** Aim with the 2-D launch grid (the bearing plus the grid's residual at the pose the robot is really at; AimAtCell.withGrid) and launch: the Daryl auto from 2026-11-20, as the Solo auto's audience-cell salvos. */
