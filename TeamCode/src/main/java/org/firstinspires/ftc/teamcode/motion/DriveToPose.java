@@ -83,6 +83,7 @@ public final class DriveToPose implements Action {
     private double slowZoneIn = Double.NaN, slowZonePower = Double.NaN;   // NaN: no slow zone
     private boolean distanceTimeout = false;
     private double maxOutputOverride = Double.NaN;   // NaN: MAX_OUTPUT
+    private double maxTurnOverride = Double.NaN;     // NaN: the turn is capped only by the max output
     private double dtBaseSec, dtInPerSec, dtMinSec, dtTurnExtraSec, dtMaxSec;
     private boolean stiction = STICTION_ALL_LEGS;
     // the robot's own speed from successive poses, for the stalled test
@@ -151,6 +152,15 @@ public final class DriveToPose implements Action {
      */
     public DriveToPose withMaxOutput(double maxOutput) {
         maxOutputOverride = maxOutput;
+        return this;
+    }
+
+    /**
+     * Caps the turn power of this drive (2026-12-09 late, for the angled flower ram): the drive still steers toward its heading, but weakly enough that a wall the robot is pushed
+     * against can turn it square (as Jostle.HEADING_MAX_TURN and SquareOnWall.HEADING_MAX_TURN, 0.15).
+     */
+    public DriveToPose withMaxTurn(double maxTurn) {
+        maxTurnOverride = maxTurn;
         return this;
     }
 
@@ -259,6 +269,7 @@ public final class DriveToPose implements Action {
             robotVel = new Vector2d(fwd, left);
             omega = om;
         }
+        if (!Double.isNaN(maxTurnOverride)) omega = Math.max(-maxTurnOverride, Math.min(maxTurnOverride, omega));
         drive.setDrivePowers(new PoseVelocity2d(robotVel, omega));
 
         boolean inTolerance = posError < posTol && Math.abs(errH) < headTolRad;
