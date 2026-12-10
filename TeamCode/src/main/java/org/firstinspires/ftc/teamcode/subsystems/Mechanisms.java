@@ -597,6 +597,11 @@ public class Mechanisms {
     private boolean manualLoadControl = false;
     /** See NECTAR_DELTA_A (the competition TeleOp sets it; the autos keep the flat NECTAR_SPEED_DELTA). */
     private boolean nectarDeltaByDistance = false;
+    // the intake jam kick (scheduleIntakeKick, 2026-12-10): a brief full-speed reverse at a set time, whatever else the intake is doing
+    private long kickStartNs = 0L, kickEndNs = 0L, kickCheckNs = 0L;
+    private boolean kickPending = false, kickActive = false, kickCheckPending = false;
+    private double kickPower = -1.0;
+    private String kickWhy = "";
     private MixedSalvo mixed;                      // built when the pusher, the flywheel and the position servo are all there
     private boolean mixedAllowed = false, mixedActive = false;
     private boolean seededAllowed = false, seededLogged = false;
@@ -729,6 +734,29 @@ public class Mechanisms {
      * True lets {@link LoadKeeper} act (the competition TeleOp, 2026-12-05): the arm waits 30 deg forward of the HOLD while a nectar is in the track, the intake stops when the track is full by width, and a fourth element that
      * does not fit is cleared by itself. False, the default, leaves all three out (autos, tuners).
      */
+    /**
+     * THE INTAKE JAM KICK (2026-12-10, user; built, NOT run): in delaySec from now the intake runs OUT at power (full speed, -1.0) for kickSec, then goes back to whatever it was doing (IN in the
+     * autos). It wins over the always-IN intake and the flower's forced IN; under manual load control the feed wheel stands still while it runs. The intake current is logged when it is
+     * scheduled, when it starts and checkAfterSec after it ends (to learn what a jam reads and whether the kick freed it). The auto drives on meanwhile: nothing waits for it.
+     */
+    public void scheduleIntakeKick(double delaySec, double kickSec, double power, double checkAfterSec, String why) {
+        long now = Clock.nanoTime();
+        kickStartNs = now + (long) (delaySec * 1e9);
+        kickEndNs = kickStartNs + (long) (kickSec * 1e9);
+        kickCheckNs = kickEndNs + (long) (checkAfterSec * 1e9);
+        kickPower = power;
+        kickPending = true;
+        kickActive = false;
+        kickCheckPending = true;
+        kickWhy = why;
+        RunLog.event(String.format(Locale.US, "INTAKE KICK scheduled (%s): in %.2f s, OUT at %.2f for %.2f s; intake %.2f A now (%s)", why, delaySec, power, kickSec, intakeAmpsNow(), heldText()));
+    }
+
+    /** The intake current as of its last refresh (0 while it is off; NaN without an intake). */
+    public double intakeAmpsNow() {
+        return intake != null ? intake.getCachedCurrentAmps() : Double.NaN;
+    }
+
     /** See NECTAR_DELTA_A (2026-12-09 late). */
     public void setNectarDeltaByDistance(boolean on) {
         nectarDeltaByDistance = on;
@@ -2950,6 +2978,23 @@ public class Mechanisms {
                 else if (keeper.isWidthFull() && !manualIntake && !forcedIntakeIn && mode == Intake.Mode.IN) mode = Intake.Mode.OFF;   // the track is full by width: the last element would be forced out
             }
             if (updateFifthOuttake() && !rejectActive && !manualOuttake && !manualCalibration) mode = Intake.Mode.OUT;   // a fifth element at the beam with the track full: out, the feed wheel stands still
+            // the jam kick (scheduleIntakeKick): a brief full-speed OUT at its time, whatever the rules above say
+            long kickNow = Clock.nanoTime();
+            if (kickPending && kickNow >= kickStartNs) {
+                kickPending = false;
+                kickActive = true;
+                RunLog.event(String.format(Locale.US, "INTAKE KICK start (%s): OUT at %.2f, intake %.2f A before (%s)", kickWhy, kickPower, intakeAmpsNow(), heldText()));
+            }
+            if (kickActive && kickNow >= kickEndNs) {
+                kickActive = false;
+                RunLog.event(String.format(Locale.US, "INTAKE KICK end: back to %s (%s)", mode, heldText()));
+            }
+            if (kickCheckPending && !kickPending && !kickActive && kickNow >= kickCheckNs) {
+                kickCheckPending = false;
+                RunLog.event(String.format(Locale.US, "INTAKE KICK after: intake %.2f A (%s)", intakeAmpsNow(), heldText()));
+            }
+            if (kickActive) mode = Intake.Mode.OUT;
+            intake.setOutPowerOverride(kickActive ? kickPower : Double.NaN);
             intake.setMode(mode);
             if (mode != prevIntakeMode) {
                 RunLog.event("INTAKE mode " + prevIntakeMode + " -> " + mode);

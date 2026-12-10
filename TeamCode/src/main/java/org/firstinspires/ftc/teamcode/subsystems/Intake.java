@@ -43,6 +43,7 @@ public class Intake {
     private final DcMotorEx motor;
     private Mode mode = Mode.OFF;
     private double powerScale = 1.0;
+    private double outPowerOverride = Double.NaN;   // NaN: OUT_POWER (setOutPowerOverride)
     // the current watch
     private double currentA = 0.0;
     private long currentAtNs = 0L;
@@ -76,6 +77,13 @@ public class Intake {
         apply();
     }
 
+    /** The OUT power to use instead of OUT_POWER (for example -1.0: the auto's full-speed jam kick, 2026-12-10); NaN: OUT_POWER again. */
+    public void setOutPowerOverride(double power) {
+        if (Double.compare(power, outPowerOverride) == 0) return;
+        outPowerOverride = power;
+        apply();
+    }
+
     /** Call once per loop, like the other subsystems. Reapplies the power and refreshes the current watch. */
     public void update() {
         apply();
@@ -85,7 +93,7 @@ public class Intake {
     public double getCommandedPower() {
         switch (mode) {
             case IN: return IN_POWER * powerScale;
-            case OUT: return OUT_POWER * powerScale;
+            case OUT: return (Double.isNaN(outPowerOverride) ? OUT_POWER : outPowerOverride) * powerScale;
             default: return 0.0;
         }
     }

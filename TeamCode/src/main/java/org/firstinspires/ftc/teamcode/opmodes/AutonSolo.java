@@ -253,6 +253,14 @@ public class AutonSolo extends LinearOpMode {
      */
     public static boolean TELEOP_LOAD_CONTROL = true;
     /**
+     * THE GARDEN JAM KICK (2026-12-10, user: a jam at the intake in the 00:46 run held from the garden to the first flower; "do it 0.5 s after the garden gather ... while moving", no trigger,
+     * every run; built, NOT run): GARDEN_KICK_AFTER_SEC after the garden slide ends, while the robot already drives the helper leg, the intake runs OUT at full speed (GARDEN_KICK_POWER) for
+     * GARDEN_KICK_SEC and then IN again; no time is added. The current before and GARDEN_KICK_CHECK_SEC after are logged (the 00:46 jam read about 1.2 A against about 0.8 A normal).
+     * Test with a full load first: it must not lose a pollen. False: no kick. Solo's slide garden only.
+     */
+    public static boolean GARDEN_KICK = true;
+    public static double GARDEN_KICK_AFTER_SEC = 0.5, GARDEN_KICK_SEC = 0.10, GARDEN_KICK_POWER = -1.0, GARDEN_KICK_CHECK_SEC = 0.5;
+    /**
      * The flower is RAMMED: the drive's target is FLOWER_RAM_OVERSHOOT_IN past FLOWER_AT_X, so the error stays large and the power stays at FLOWER_RAM_POWER until the robot
      * meets the flower, and the leg ends after FLOWER_RAM_SEC (it never reaches the target: the log says TIMED OUT, which is expected). The normal drive uses 0.05 x the
      * error, so a 12 in leg never passed 0.6.
@@ -817,7 +825,8 @@ public class AutonSolo extends LinearOpMode {
                                 note("Intake ON: garden slide along the rear wall into the corner"),
                                 mechanisms.setIntake(true),
                                 ramLeg("garden slide (along the wall into the corner)", drive, slidePress, GARDEN_SLIDE_POWER, GARDEN_SLIDE_SEC),   // ends by its time limit pressed in the corner: TIMED OUT is expected
-                                waitUntilFull("garden hold (in the corner)", mechanisms, GARDEN_SLIDE_HOLD_MAX_SEC))
+                                waitUntilFull("garden hold (in the corner)", mechanisms, GARDEN_SLIDE_HOLD_MAX_SEC),
+                                new InstantAction(() -> { if (GARDEN_KICK) mechanisms.scheduleIntakeKick(GARDEN_KICK_AFTER_SEC, GARDEN_KICK_SEC, GARDEN_KICK_POWER, GARDEN_KICK_CHECK_SEC, "garden jam kick"); }))   // fires while the robot drives on (2026-12-10)
                 : GARDEN_ONE_LEG
                         ? new SequentialAction(
                                 note("Intake ON: garden in ONE leg from the start to the end of the pickup at the angled heading, the last " + GARDEN_SLOW_ZONE_IN + " in at limited power"),
