@@ -169,6 +169,8 @@ From the four TeleOp runs that log the load tracker (2026-12-05 21:29, 21:57, 22
 
 ## 6. Automatic actions
 
+**Since 2026-12-09 late the competition TeleOp switches these off** (`TeleOpCompetition.MANUAL_LOAD_CONTROL`, user; built, not run): the load keeper, the fifth-element outtake, and the feed wheel's full-track stop do not act there (the pusher checks stay); the intake is IN unless the operator outtakes and the feed wheel follows it forward only. See [teleop.md](teleop.md) section 7.1. The autos keep what this section describes.
+
 The user, 2026-12-06: the actions that do not act yet "do not need to be actioned yet". They stay on the list as what the answers are for.
 
 | Action | Needs | State |

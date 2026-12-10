@@ -200,6 +200,13 @@ public class TeleOpCompetition extends LinearOpMode {
      * The autos stay on the 1-D maps (AutonSolo / DuoAutos LAUNCH_MAPS_1D).
      */
     public static boolean LAUNCH_MAPS_1D = false;
+    /**
+     * (2026-12-09 late, user; built, not run) MANUAL LOAD CONTROL (Mechanisms.setManualLoadControl): the drive team handles the load by hand. No fifth-element outtake; no load keeper actions (no nectar wait
+     * position, no intake stop when full, no automatic clear of a fourth element); the intake is IN unless the operator outtakes (left trigger), a reject or an eject runs; the feed wheel runs forward only while
+     * the intake runs IN and stands still otherwise; the arm stays at HOLD until a launch (no nectar wait position, no pre-ready move). The pusher checks after a salvo and at Start and the operator's
+     * calibration sweep (left bumper + Y) stay (user, 2026-12-09 late). False: as before.
+     */
+    public static boolean MANUAL_LOAD_CONTROL = true;
     public static double LAUNCH_ALIGN_WAIT_SEC = 1.5;
     /**
      * A launch pressed before the lock is ALIGNED (2026-12-09, user; built, NOT run): true queues it in the mechanisms at the press with the start held (Mechanisms.requestLaunchHeld), so the launch gate or the
@@ -491,6 +498,7 @@ public class TeleOpCompetition extends LinearOpMode {
         mechanisms.setIntakeAlwaysOn(true);        // the intake is always IN, whatever the count and the pusher lock say; only the operator's left trigger and a reject run it OUT (and, since 2026-12-05, the load keeper below: it stops it on a full track and runs it OUT for a moment to clear a fourth element that does not fit)
         mechanisms.setBeamThreadAllowed(true);    // the beam break on its own thread, its count logged only (Mechanisms.BEAM_THREAD_ENABLED), 2026-12-06
         mechanisms.setFullFlagLogAllowed(true);   // the CS1 full flag, logged only (Mechanisms.CS1_FLAG_IGNORE_AFTER_SEC), 2026-12-06
+        mechanisms.setManualLoadControl(MANUAL_LOAD_CONTROL);   // 2026-12-09 late (user): the load by hand, the arm at HOLD until a launch, the feed wheel with the intake
         mechanisms.setLoadKeeperAllowed(true);   // the nectar wait position, the intake stop by width and the clear of a fourth element that does not fit (LoadKeeper), 2026-12-05
         mechanisms.setMixedSalvoAllowed(true);   // a load the track sensors read as mixed pollen and nectar is launched element by element (Mechanisms.MIXED_SALVO_ENABLED), 2026-12-05
         mechanisms.setSeededBandAllowed(true);   // the flywheel runs the seeded band law with the element boost and the per-element speed log (Mechanisms.SEEDED_BAND_IN_TELEOP), 2026-12-06
@@ -1012,7 +1020,7 @@ public class TeleOpCompetition extends LinearOpMode {
             telemetry.addData("Hold position (from the launch request to the end of the salvo)", hold.status());
             mechanisms.log(telemetry);
             telemetry.addLine("GP1: stick drive, hold LT precision, hold RB target lock, A launch, hold D-pad left / right = HIVE DASH (drive to a cell's launch spot and launch), hold D-pad up / down = PARK DASH (drive to the left / right park corner), hold LB + RT = reseed pose, hold LB + X 1 s = BACKUP MODE (no way back)");
-            telemetry.addLine("GP2: intake automatic (IN, stops when full), hold RT = force in, hold LT = force out, RB auto-launch on/off, hold LB + B reject, hold LB + A eject (one full nectar sweep), X deploy, Y stow, D-pad = report the last salvo (left / right = aim, down = low, up = high = speed trim; hold LB to clear), hold LB + Y pusher calibration sweep");
+            telemetry.addLine((MANUAL_LOAD_CONTROL ? "GP2: intake always IN (feed wheel with it), " : "GP2: intake automatic (IN, stops when full), ") + "hold RT = force in, hold LT = force out, RB auto-launch on/off, hold LB + B reject, hold LB + A eject (one full nectar sweep), X deploy, Y stow, D-pad = report the last salvo (left / right = aim, down = low, up = high = speed trim; hold LB to clear), hold LB + Y pusher calibration sweep");
             telemetry.addLine("BACKUP MODE (no way back): GP1 hold LB + X for 1 s, or a Pinpoint fault");
             }
             long profiledTelemetry = LoopProfiler.start();

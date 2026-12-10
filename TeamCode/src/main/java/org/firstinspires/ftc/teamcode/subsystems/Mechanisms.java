@@ -576,6 +576,18 @@ public class Mechanisms {
     private boolean firmHold = false, firmCheckAfter = false;
     private int firmTries = 0;
     private boolean keeperAllowed = false;
+    /**
+     * MANUAL LOAD CONTROL (2026-12-09 late, user: "get rid of the 5th element outtake and only rely on manual control from the drive team ... the pusher to stay in the hold position until the launch
+     * button is commanded ... the intake to always run unless we are doing a manual outtake ... the feed wheel would run forward when the intake runs forward and should be stopped when the intake is
+     * outtaking"; built, not run). Set by the competition TeleOp (TeleOpCompetition.MANUAL_LOAD_CONTROL); the autos never set it. While on:
+     * - no fifth-element outtake (BEAM_FIFTH_OUTTAKE_ENABLED is not acted on);
+     * - the load keeper does nothing (no nectar wait position, no intake stop by width or by the full rule, no automatic clear of a fourth element);
+     * - the intake is IN unless the operator's outtake (left trigger), a reject or an eject runs it OUT (a manual calibration sweep still stops it while it runs);
+     * - the feed wheel runs forward exactly while the intake runs IN and stands still otherwise (no full-track stop or slow bias, no backward run);
+     * - the arm stays at HOLD until a launch is commanded: no nectar wait position and no pre-ready move. The pusher checks (after a salvo, at Start) and the operator's calibration sweep stay (user,
+     *   2026-12-09 late: "I do want the pusher check and calibrations to still happen"), as do the firm HOLD move after a mixed salvo and the reject.
+     */
+    private boolean manualLoadControl = false;
     private MixedSalvo mixed;                      // built when the pusher, the flywheel and the position servo are all there
     private boolean mixedAllowed = false, mixedActive = false;
     private boolean seededAllowed = false, seededLogged = false;
@@ -708,6 +720,17 @@ public class Mechanisms {
      * True lets {@link LoadKeeper} act (the competition TeleOp, 2026-12-05): the arm waits 30 deg forward of the HOLD while a nectar is in the track, the intake stops when the track is full by width, and a fourth element that
      * does not fit is cleared by itself. False, the default, leaves all three out (autos, tuners).
      */
+    /** See manualLoadControl (the competition TeleOp, 2026-12-09 late). */
+    public void setManualLoadControl(boolean on) {
+        manualLoadControl = on;
+        RunLog.event("SETUP manual load control " + (on ? "ON: no fifth-element outtake, no load keeper actions, intake IN unless the operator outtakes, the feed wheel forward only with the intake IN, "
+                + "the arm at HOLD until a launch (no nectar wait, no pre-ready; the pusher checks stay)" : "off"));
+    }
+
+    public boolean isManualLoadControl() {
+        return manualLoadControl;
+    }
+
     public void setLoadKeeperAllowed(boolean allowed) {
         keeperAllowed = allowed;
     }
@@ -1318,7 +1341,7 @@ public class Mechanisms {
         boolean beamBlocked = beamBreak != null && beamBreak.isBlocked();
         boolean busy = salvoActive || launchQueued || rejectActive || manualIntake || manualOuttake || manualCalibration || (keeperAllowed && keeper.isClearing()) || preReadyMoving || readyMoving || (pusher != null && !pusher.isStopped());
         boolean full = isFullNow() || (keeperAllowed && keeper.isWidthFull());
-        boolean possible = BEAM_FIFTH_OUTTAKE_ENABLED && keeperAllowed && beamBreak != null && !busy && full;
+        boolean possible = BEAM_FIFTH_OUTTAKE_ENABLED && !manualLoadControl && keeperAllowed && beamBreak != null && !busy && full;
         if (!possible && !fifthOut) {
             fifthEligibleSinceT = -1.0;
             fifthSeenCount = beamCount;
@@ -2561,7 +2584,7 @@ public class Mechanisms {
 
         // PRE-READY: a confident load on a full track (or with an aim lock held, PRE_READY_ON_AIM_LOCK) takes the arm to its launch-ready angle before the launch is asked for
         if (keeperAllowed && pusher != null && counter != null) {
-            boolean preIdle = PRE_READY_ENABLED && trackerOn && !launchQueued && !salvoActive && !rejectActive && !manualOuttake && !manualCalibration && !counterOverride && lockState == LockState.NONE && !rehoming && !checkPending
+            boolean preIdle = PRE_READY_ENABLED && !manualLoadControl && trackerOn && !launchQueued && !salvoActive && !rejectActive && !manualOuttake && !manualCalibration && !counterOverride && lockState == LockState.NONE && !rehoming && !checkPending
                     && !firmHold && !readyMoving && (pusherCheck == null || !pusherCheck.isActive()) && flyJam == FlyJam.NONE && !forcedNectar && pusher.isCalibrated() && !pusher.isStalled() && !pusher.isGaveUp();
             if (!preIdle) {
                 if (preReadyActive && !preReadyMoving) preReadyActive = false;   // a launch or another job has the arm now: it is theirs
@@ -2610,7 +2633,7 @@ public class Mechanisms {
         }
 
         // the load keeper (the competition TeleOp): the nectar wait position, the width stop, the clear of a fourth element
-        if (keeperAllowed && counter != null && pusher != null) {
+        if (keeperAllowed && !manualLoadControl && counter != null && pusher != null) {
             boolean armTaken = rejectActive || manualCalibration || lockState != LockState.NONE || rehoming || (pusherCheck != null && pusherCheck.isActive());
             if (armTaken) keeper.onArmTaken("another job has the arm (a reject, a check, a re-home or a lock)");
             boolean idleK = !launchQueued && !salvoActive && !rejectActive && !manualOuttake && !manualCalibration && !counterOverride && lockState == LockState.NONE;
@@ -2897,7 +2920,7 @@ public class Mechanisms {
                 RunLog.event("COMMAND pusher calibration sweep over: the intake runs again");
             }
             if (manualCalibration) mode = Intake.Mode.OFF;   // a manual calibration sweep needs a still track (a launch or reject aborts it first)
-            if (keeperAllowed && !rejectActive && !manualOuttake && !manualCalibration) {
+            if (keeperAllowed && !manualLoadControl && !rejectActive && !manualOuttake && !manualCalibration) {
                 Intake.Mode keeperMode = keeper.intakeOverride();
                 if (keeperMode != null) mode = keeperMode;   // a clear of the fourth element: the intake stops, then runs out a moment
                 else if (keeper.isWidthFull() && !manualIntake && !forcedIntakeIn && mode == Intake.Mode.IN) mode = Intake.Mode.OFF;   // the track is full by width: the last element would be forced out
@@ -2914,8 +2937,9 @@ public class Mechanisms {
                 }
                 prevIntakeMode = mode;
             }
-            double keeperWheel = keeperAllowed ? keeper.feedWheelOverride() : Double.NaN;
-            if (feedWheel != null && !Double.isNaN(keeperWheel)) feedWheel.runSigned(keeperWheel);   // a clear: the wheel backward, then stopped
+            double keeperWheel = keeperAllowed && !manualLoadControl ? keeper.feedWheelOverride() : Double.NaN;
+            if (feedWheel != null && manualLoadControl) feedWheel.drive(mode == Intake.Mode.IN, mode == Intake.Mode.OUT, false, feedWheelEnabled, mode != Intake.Mode.IN);   // forward only with the intake IN, still otherwise
+            else if (feedWheel != null && !Double.isNaN(keeperWheel)) feedWheel.runSigned(keeperWheel);   // a clear: the wheel backward, then stopped
             else if (feedWheel != null) { boolean slowWheel = feedWheelSlow(); feedWheel.drive(mode == Intake.Mode.IN, mode == Intake.Mode.OUT, lockState == LockState.LOCKED, feedWheelEnabled, fifthOut || feedWheelStill() || (slowWheel && feedWheelBiasPower() <= 0.0), slowWheel, feedWheelBiasPower()); }   // the wheel runs all the time toward the hold (reversed while the intake is OUT; it only stops with feedWheelEnabled false or STOP_WHEN_PUSHER_LOCKED)
         }
 

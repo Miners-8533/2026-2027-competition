@@ -158,6 +158,18 @@ Not chosen at INIT any more (removed 2026-11-18, user): the TeleOp always runs C
 
 COUNT ONLY reproduced how the robot behaved at Hartland until 2026-12-05. Since then the load keeper stops the intake while the track is full, in either mode, so the intake is no longer IN the whole time. The INIT screen, the `SETUP CS5 FULL mode` log line and the screen's small `COUNT ONLY (no CS5 FULL sequence)` line say so (worded 2026-12-07; before, they read "nothing acts on FULL"); the INIT screen and the log line also say whether the stop on a full track is switched on (`LoadKeeper.ENABLED` and `CAPACITY_STOP_ENABLED`).
 
+### 7.1 Manual load control (2026-12-09 late, user; built, not run)
+
+`TeleOpCompetition.MANUAL_LOAD_CONTROL` (true) calls `Mechanisms.setManualLoadControl`. The user: get rid of the fifth-element outtake and rely on the drive team's manual control; the pusher stays at HOLD until a launch is commanded; the intake always runs unless the operator outtakes; the feed wheel runs forward when the intake runs forward and is stopped while the intake runs out. While it is on, in the TeleOp only (the autos never set it):
+
+- **No fifth-element outtake** (`BEAM_FIFTH_OUTTAKE_ENABLED` is not acted on).
+- **The load keeper does nothing** ([load.md](load.md)): no nectar wait position, no intake stop by the full rule or by width, no automatic clear of a fourth element. The table above (intake stop while full) does not apply.
+- **The intake is IN** unless the operator's left trigger, a reject (LB + B) or an eject (LB + A) runs it OUT; a manual calibration sweep (LB + Y) still stops it while it runs.
+- **The feed wheel runs forward exactly while the intake runs IN** and stands still otherwise: no full-track stop or slow bias, no backward run with the outtake.
+- **The arm stays at HOLD until a launch is commanded:** no nectar wait position (the load keeper's) and no pre-ready move. The pusher checks stay (after a salvo once the track is empty, and at Start when the zero is unverified), as do the operator's calibration sweep (LB + Y), the firm HOLD move after a mixed salvo and the reject (the user, 2026-12-09 late: "I do want the pusher check and calibrations to still happen"). A flywheel jam during a salvo can still end in its automatic eject.
+
+Full detection still runs and is still shown and logged (the FULL warning, the load type); nothing above acts on it.
+
 ## 8. Automatic motion control around a salvo
 
 **Drive hold during the sweep.** From the start of a salvo until the pusher has turned 360 deg past the HOLD it started from (about 1.0 to 1.3 s):
