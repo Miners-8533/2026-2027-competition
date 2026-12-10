@@ -109,9 +109,11 @@ public class ShotConsistencyTest extends LinearOpMode {
      * by itself: hands are at the intake. Part 1: POLLEN with 3,1,2 (V2, BANG, SEEDED); part 2 (nectar, one law) is set here after the pollen run is reviewed.
      */
     public static boolean STUDY = true;
-    public static String STUDY_KIND = "POLLEN";
-    public static String STUDY_MODES = "3,1,2";
-    public static int STUDY_SALVOS_PER_MODE = 5, STUDY_ELEMENTS = 4;   // 5 (user, 2026-12-10)
+    // part 2 (user, 2026-12-10, after the pollen study 191730: V2 chosen): NECTAR with V2 only, 3 per salvo (a full nectar load);
+    // the pollen part was POLLEN, "3,1,2", 4 elements
+    public static String STUDY_KIND = "NECTAR";
+    public static String STUDY_MODES = "3";
+    public static int STUDY_SALVOS_PER_MODE = 5, STUDY_ELEMENTS = 3;   // 5 (user, 2026-12-10)
     public static double STUDY_PREWARM_SEC = 20.0, STUDY_CONFIRM_SEC = 5.0;   // 20 s from 60 (user, 2026-12-10: as quick as possible)
     /** AUTO FIRE in the study (2026-12-10, the user: the robot does not move or aim, the loader stands clear): once STUDY_ELEMENTS are sensed and the count has held STUDY_AUTO_FIRE_SEC (hands clear: the
      *  intake and the launcher are both at the front), the salvo is requested by itself (it still waits for the warm-ups). B (either pad) pauses and resumes it; A still fires by hand. It re-arms only after
