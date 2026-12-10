@@ -131,7 +131,7 @@ public class ShotConsistencyTest extends LinearOpMode {
         final double[] low = new double[MAX_ELEMENTS];
         final double[] exit = new double[MAX_ELEMENTS];
         final boolean[] preSet = new boolean[MAX_ELEMENTS];
-        double tableSpeed = Double.NaN, v2Speed = Double.NaN, seed = Double.NaN, trimSpeed, expected = Double.NaN, headStart, headEnd = Double.NaN, bandSec = Double.NaN;
+        double tableSpeed = Double.NaN, v2Speed = Double.NaN, seed = Double.NaN, nectarAdd, trimSpeed, expected = Double.NaN, headStart, headEnd = Double.NaN, bandSec = Double.NaN;
         final double[] exitMs = new double[MAX_ELEMENTS];
         final ElapsedTime clock = new ElapsedTime();
         double holdBaseTicks;   // the HOLD this salvo started from, as an unwrapped tick count: the angle past it keeps growing through the whole salvo (the pusher's own angle wraps at 180 deg)
@@ -195,8 +195,8 @@ public class ShotConsistencyTest extends LinearOpMode {
             if (k > 0) ex.append(", ");
             ex.append(Double.isNaN(s.exitMs[k]) ? "-" : String.format(Locale.US, "%.0f", s.exitMs[k]));
         }
-        String seed = Double.isNaN(s.tableSpeed) ? "" : String.format(Locale.US, " | map as tuned %.0f, converted for V2 %.1f, seed %s, trim %+.0f, target %.0f, expected wheel about %.0f",
-                s.tableSpeed, s.v2Speed, Double.isNaN(s.seed) ? "off (D-pad target)" : String.format(Locale.US, "%.1f", s.seed), s.trimSpeed, s.target, s.expected);
+        String seed = Double.isNaN(s.tableSpeed) ? "" : String.format(Locale.US, " | map as tuned %.0f, converted for V2 %.1f, nectar %+.0f, seed %s, trim %+.0f, target %.0f, expected wheel about %.0f",
+                s.tableSpeed, s.v2Speed, s.nectarAdd, Double.isNaN(s.seed) ? "off (D-pad target)" : String.format(Locale.US, "%.1f", s.seed), s.trimSpeed, s.target, s.expected);
         return seed + String.format(Locale.US, " | heading %.1f -> %.1f deg | %s in the band before the launch | exits at ms after the start: %s",
                 s.headStart, s.headEnd, Double.isNaN(s.bandSec) ? "-" : String.format(Locale.US, "%.1f s", s.bandSec), ex);
     }
@@ -243,7 +243,8 @@ public class ShotConsistencyTest extends LinearOpMode {
         mechanisms.setIntakeAlwaysOn(true);         // IN whatever the count; only the left bumper runs it OUT
         mechanisms.setOpenCell(HiveTarget.BLUE_REAR);
         mechanisms.setSpinRequested(true);
-        mechanisms.setLaunchGrid(false, "Shot Consistency Test");   // the grid would override the target speed in the closed-loop modes; the aim here is read from the grid directly
+        mechanisms.setLaunchGrid(false, "Shot Consistency Test");
+        mechanisms.setNectarDeltaByDistance(TeleOpCompetition.NECTAR_DELTA_BY_DISTANCE);   // a nectar seed adds the TeleOp's nectar speed (by the distance), 2026-12-10   // the grid would override the target speed in the closed-loop modes; the aim here is read from the grid directly
         FlywheelPosition servo = mechanisms.flywheelPosition;
         boolean servoOk = servo != null && servo.isConfigured();
 
@@ -429,7 +430,8 @@ public class ShotConsistencyTest extends LinearOpMode {
                 // the target is the map's best expected shot for this mode plus the mode's own trim (2026-12-10)
                 double tableSpeed = grid.hasValues() ? grid.tableSpeed : LaunchMap.velocityFor(distance);
                 double v2Seed = grid.hasValues() ? grid.v2Speed : LaunchLaw.v2MapSpeed(tableSpeed, LaunchLaw.TUNED_BANG);
-                if (!mechanisms.isSalvoActive()) seedSpeed = ctrl == 3 ? v2Seed : tableSpeed;
+                // a NECTAR group (B) adds the TeleOp's nectar speed, as competition does for every law (V2 adds it to the converted pollen speed)
+                if (!mechanisms.isSalvoActive()) seedSpeed = (ctrl == 3 ? v2Seed : tableSpeed) + (nectar ? mechanisms.nectarDeltaAt(distance) : 0.0);
                 double beforeTrim = modeTrim[ctrl];
                 if (dUp) modeTrim[ctrl] += TARGET_COARSE;
                 if (dDown) modeTrim[ctrl] -= TARGET_COARSE;
@@ -687,6 +689,7 @@ public class ShotConsistencyTest extends LinearOpMode {
                     current.tableSpeed = grid.hasValues() ? grid.tableSpeed : LaunchMap.velocityFor(distance);
                     current.v2Speed = grid.hasValues() ? grid.v2Speed : LaunchLaw.v2MapSpeed(current.tableSpeed, LaunchLaw.TUNED_BANG);
                     current.seed = SEED_FROM_MAP ? seedSpeed : Double.NaN;
+                    current.nectarAdd = nectar ? mechanisms.nectarDeltaAt(distance) : 0.0;
                     current.trimSpeed = SEED_FROM_MAP ? modeTrim[ctrl] : 0.0;
                     current.expected = ctrl == 1 ? LaunchLaw.bangToTrue(targetSpeed)
                             : ctrl == 2 ? Math.ceil(targetSpeed / LaunchLaw.BANG_STEP) * LaunchLaw.BANG_STEP - LaunchLaw.BANG_STEP + SEEDED_ABOVE_STEP
@@ -811,7 +814,8 @@ public class ShotConsistencyTest extends LinearOpMode {
             if (ctrl == 0) {
                 telemetry.addData("SET POWER", "%.2f   (%s mode%s)   written %.3f   battery %.2f V   servo %s", setPower, voltsMode ? "VOLTS" : "POWER", voltsMode ? String.format(Locale.US, ", at %.0f V", REFERENCE_VOLTS) : "", written, volts, nectar ? "NECTAR" : "POLLEN");
             } else {
-                if (SEED_FROM_MAP) telemetry.addData("TARGET = MAP + TRIM", "%.0f = %.0f (%s) %+.0f (D-pad, this mode's own)", targetSpeed, seedSpeed, ctrl == 3 ? "map converted for V2" : "map as tuned", modeTrim[ctrl]);
+                if (SEED_FROM_MAP) telemetry.addData("TARGET = MAP + TRIM", "%.0f = %.0f (%s%s) %+.0f (D-pad, this mode's own)", targetSpeed, seedSpeed, ctrl == 3 ? "map converted for V2" : "map as tuned",
+                        nectar ? String.format(Locale.US, " + nectar %.0f", mechanisms.nectarDeltaAt(distance)) : "", modeTrim[ctrl]);
                 telemetry.addData("TARGET SPEED", "%.0f ticks/s   command %.2f%s   battery %.2f V   servo %s", targetSpeed, fly.getLastPower(),
                         ctrl == 2 ? String.format(Locale.US, " (seed %.2f, trim %+.3f)", fly.getSeedPower(), fly.getTrim()) : ctrl == 3 ? String.format(Locale.US, " (seed %.2f, trim %+.3f, averaged error %+.0f)", fly.getSeedPower(), fly.getV2Trim(), fly.getV2AvgError()) : "", volts, nectar ? "NECTAR" : "POLLEN");
             }
