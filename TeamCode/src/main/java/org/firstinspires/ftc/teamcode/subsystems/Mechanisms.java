@@ -602,6 +602,21 @@ public class Mechanisms {
     private double partialHoldTicks = 0.0, partialT0 = 0.0, partialStageT0 = 0.0;
     /** The load the next launch assumes (setAssumedLoad), or null: the sensors decide. */
     private String assumedLoad = null;
+    /** The queued mixed load came from setAssumedLoad: its launch-ready move uses the mixed salvo's fast move (the 02:24 run: the default move took 0.74 s for 51 deg). */
+    private boolean queuedFromAssumed = false;
+    /** setNextLaunchWithin: the next launch also waits until the filtered speed is within this many ticks/s BELOW the setpoint (NaN = the band only). */
+    private double nextLaunchWithin = Double.NaN;
+    /** The longest the setNextLaunchWithin wait holds a launch (from the request); after it the band alone decides, well inside LAUNCH_TIMEOUT_SEC, so the launch is never dropped by it. */
+    public static double NEXT_LAUNCH_WITHIN_MAX_SEC = 2.0;
+
+    /**
+     * The next launch is released only when the flywheel is also within ticksBelow of its setpoint (2026-12-10, Daryl's preload: the salvo started at the band's bottom edge while the flywheel was still
+     * spinning up, 1352 of 1396, and 2 of 4 missed). Used once (cleared when that salvo starts); the launch's own longest band wait still applies.
+     */
+    public void setNextLaunchWithin(double ticksBelow) {
+        nextLaunchWithin = ticksBelow;
+        RunLog.event(String.format(Locale.US, "LAUNCH SPEED for the next launch: released only within %.0f ticks/s of the setpoint", ticksBelow));
+    }
     /** The partial salvo: the longest wait for the flywheel's band, and the longest a move may take, before it goes on / gives up. */
     public static double PARTIAL_BAND_WAIT_SEC = 1.5, PARTIAL_MOVE_MAX_SEC = 2.0;
     // the intake jam kick (scheduleIntakeKick, 2026-12-10): a brief full-speed reverse at a set time, whatever else the intake is doing
@@ -785,7 +800,7 @@ public class Mechanisms {
         return partialStage != 0;
     }
 
-    /** Action: a partial salvo of n elements; finishes when the arm is back at the HOLD. */
+    /** Action: a partial salvo of n elements; finishes when the forward move is done (the 2 out): the arm goes back to the HOLD (the mixed salvo's fast move) while the robot drives on (user, 2026-12-10). */
     public Action launchPartial(int n) {
         return new Action() {
             private boolean started = false;
@@ -796,7 +811,7 @@ public class Mechanisms {
                     started = true;
                     requestPartialLaunch(n);
                 }
-                return partialStage != 0;
+                return partialStage == 1 || partialStage == 2;
             }
         };
     }
@@ -805,7 +820,7 @@ public class Mechanisms {
      * The next launch assumes this load (first out first, for example "PPNN") instead of the track sensors' reading (2026-12-10, Daryl's mixed salvo after the partial salvo and the nectar pickup):
      * a mixed load is launched as a MIXED SALVO in that order. Used once; null clears it.
      */
-    public void setAssumedLoad(String letters) {
+    public void setAssumedLoad(String letters) {   // set it early (Daryl: before the nectar swoop): the load type follows its first element from then on
         assumedLoad = letters;
         RunLog.event("ASSUMED LOAD for the next launch: " + (letters == null ? "none (the sensors decide)" : letters));
     }
@@ -830,7 +845,7 @@ public class Mechanisms {
             boolean late = now - partialStageT0 >= PARTIAL_MOVE_MAX_SEC;
             if (!pusher.isPositionMoveActive() || late) {
                 RunLog.event(String.format(Locale.US, "PARTIAL SALVO %s at %.1f deg past the HOLD after %.2f s; back to the HOLD", late ? "move TIMED OUT" : "forward done", pusher.getAnglePastHoldDeg(), now - partialStageT0));
-                pusher.startPositionMove(partialHoldTicks);
+                pusher.startPositionMove(partialHoldTicks, MixedSalvo.MOVE_SPEED_DEG_S, MixedSalvo.MOVE_ACCEL_DEG_S2, MixedSalvo.MOVE_MAX_POWER, MixedSalvo.STOP_TOL_DEG, MixedSalvo.STOP_DONE_SPEED_DEG_S);
                 partialStage = 3;
                 partialStageT0 = now;
             }
@@ -1089,6 +1104,7 @@ public class Mechanisms {
             RunLog.event("FIRM HOLD dropped: a launch was requested");
         }
         queuedMixed = null;
+        queuedFromAssumed = false;
         gateLogged = false;
         gateActiveSec = 0.0;
         gateLastT = Double.NaN;
@@ -1108,6 +1124,7 @@ public class Mechanisms {
             // an auto's assumed load (setAssumedLoad, 2026-12-10): the order is known, the sensors are not asked
             if (mixedUsableNow && isMixedLetters(assumedLoad)) {
                 queuedMixed = assumedLoad;
+                queuedFromAssumed = true;
                 nectarLoad = assumedLoad.charAt(0) != 'P';
                 RunLog.event("MIXED SALVO of the ASSUMED load " + assumedLoad + " (the sensors read " + (counter != null && counter.isValid() ? counter.sensedLetters() : "-") + ")");
             } else {
@@ -2498,7 +2515,15 @@ public class Mechanisms {
             RunLog.event("EJECT over: the load type follows the sensors again");
         }
         boolean typeConfident = !(trackerOn && LOAD_TYPE_CONFIDENT_ONLY) || (tracker.isFirm() && tracker.size() > 0 && (aimLockHeld || (FULL_BY_FIT ? fullFast : keeper.isWidthFull() || tracker.size() >= ElementCounter.CAPACITY)));
-        if (nectarModeOn && !launchQueued && !salvoActive && counter != null && counter.isValid() && typeConfident) {
+        if (nectarModeOn && !launchQueued && !salvoActive && assumedLoad != null && !assumedLoad.isEmpty()) {
+            // an auto's assumed load (setAssumedLoad, 2026-12-10): the flywheel and the servo get ready for its FIRST element from the moment it is set (the 02:24 Daryl run: the nectar read during the swoop sent
+            // the flywheel to the nectar speed, and the mixed salvo then waited about 0.7 s for it to come down to the pollen speed)
+            boolean nectarNow = assumedLoad.charAt(0) != 'P';
+            if (nectarNow != nectarLoad) {
+                nectarLoad = nectarNow;
+                RunLog.event("LOAD TYPE -> " + (nectarLoad ? "NECTAR" : "POLLEN") + " (the ASSUMED load " + assumedLoad + ")");
+            }
+        } else if (nectarModeOn && !launchQueued && !salvoActive && counter != null && counter.isValid() && typeConfident) {
             boolean nectarNow = mixedLoadNow ? steadyLetters.charAt(0) != 'P' : trackerOn ? steadyLetters.indexOf('N') >= 0 : counter.hasNectar();   // a mixed load starts with the type of its FIRST element
             if (nectarNow != nectarLoad) {
                 nectarLoad = nectarNow;
@@ -2813,6 +2838,7 @@ public class Mechanisms {
             } else {
                 flywheel.setTargetVelocity(lastSetpoint);
                 boolean inBand = flywheel.isInLaunchBand();
+                if (inBand && !Double.isNaN(nextLaunchWithin) && launchTimer.seconds() < NEXT_LAUNCH_WITHIN_MAX_SEC && flywheel.getFilteredVelocity() < lastSetpoint - nextLaunchWithin) inBand = false;   // setNextLaunchWithin: this launch waits for a truer speed, at most NEXT_LAUNCH_WITHIN_MAX_SEC (then the band alone: never a dropped launch)
                 if (!inBand && forcedNectar) {
                     String why = flywheel.isEncoderLost() ? "the flywheel is lost (open loop)" : flywheel.isOpenLoop() ? "the flywheel is in open loop" : flyJam == FlyJam.GAVE_UP ? "the flywheel jam could not be freed" : launchTimer.seconds() >= EJECT_SPINUP_MAX_SEC ? "the flywheel did not reach the band in " + EJECT_SPINUP_MAX_SEC + " s" : null;
                     if (why != null) {
@@ -2877,7 +2903,12 @@ public class Mechanisms {
                     if (nowAngle < ready - 3.0) {
                         RunLog.event(String.format(Locale.US, "LAUNCH READY: the arm goes from %.1f to %.0f deg past the HOLD (load %s: first exit predicted at %.0f, less READY_MARGIN %.0f, at most %.0f)", nowAngle, ready, queuedMixed,
                                 MixedSalvo.predictedExitDeg(readyLoad, 0), MixedSalvo.READY_MARGIN_DEG, Pusher.LAUNCH_READY_DEG));
-                        pusher.startPositionMove(pusher.getNearestHoldTicks() + ready * Pusher.TICKS_PER_REV / 360.0);
+                        if (queuedFromAssumed) {
+                            pusher.startPositionMove(pusher.getNearestHoldTicks() + ready * Pusher.TICKS_PER_REV / 360.0, MixedSalvo.MOVE_SPEED_DEG_S, MixedSalvo.MOVE_ACCEL_DEG_S2, MixedSalvo.MOVE_MAX_POWER,
+                                    MixedSalvo.STOP_TOL_DEG, MixedSalvo.STOP_DONE_SPEED_DEG_S);
+                        } else {
+                            pusher.startPositionMove(pusher.getNearestHoldTicks() + ready * Pusher.TICKS_PER_REV / 360.0);
+                        }
                         readyMoving = pusher.isPositionMoveActive();
                     } else {
                         RunLog.event(String.format(Locale.US, "LAUNCH READY: the arm stays at %.1f deg (the load's launch-ready angle is %.0f)", nowAngle, ready));
@@ -2922,6 +2953,10 @@ public class Mechanisms {
                     // the servo was only just commanded (the first launch after the safety net): wait out its travel
                 } else if (inBand && armReadyForStart) {
                     if (bandWaitLogged) RunLog.event(String.format(Locale.US, "LAUNCH released: the flywheel is inside the band after %.2f s of waiting", launchTimer.seconds()));
+                    if (!Double.isNaN(nextLaunchWithin)) {
+                        RunLog.event(String.format(Locale.US, "LAUNCH SPEED met: filtered %.0f of %.0f ticks/s (within %.0f) after %.2f s", flywheel.getFilteredVelocity(), lastSetpoint, nextLaunchWithin, launchTimer.seconds()));
+                        nextLaunchWithin = Double.NaN;
+                    }
                     releaseLockForSalvo();
                     if (lockOnceForLaunch) {
                         lockOnceForLaunch = false;

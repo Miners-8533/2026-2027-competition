@@ -99,10 +99,16 @@ public final class DuoAutos {
      * on contact the robot turned +13 deg instead of squaring, the jostle walked it to y 31.0 and the ramp missed the flower; Solo picked up on 26.3). Built, not run.
      */
     public static double D2_FLOWER_Y = 24.3;
+    /** Daryl's preload waits until the flywheel is within this many ticks/s below its setpoint (2026-12-10: released at 1352 of 1396 while still spinning up, 2 of 4 missed). Built, not run. */
+    public static double D_PRELOAD_SPEED_WITHIN = 15.0;
+    /** The one long leg from the swoop end to the rear spot (it replaced the via leg at 1.0 and the spot leg at 0.85, 2026-12-10). */
+    public static double D2_LONG_LEG_POWER = 1.0;
     public static int D2_PARTIAL_COUNT = 2;
     public static String D2_ASSUMED_LOAD = "PPNN";
-    public static double D2_SWOOP_Y = 61.0, D2_SWOOP_START_X = 44.0, D2_SWOOP_END_X = 14.0, D2_SWOOP_POWER = 0.5, D2_SWOOP_MAX_SEC = 2.5;
-    public static double D2_FLOWER_JOSTLE_DEADLINE_SEC = 16.0, D2_WALL_JOSTLE_DEADLINE_SEC = 27.5;
+    /** D2_SWOOP_POWER 0.5 -> 0.65 (user, 2026-12-10: the pickup worked at 0.5 in the 02:24 run; faster to save about 0.2 s). Built, not run. */
+    public static double D2_SWOOP_Y = 61.0, D2_SWOOP_START_X = 44.0, D2_SWOOP_END_X = 14.0, D2_SWOOP_POWER = 0.65, D2_SWOOP_MAX_SEC = 2.5;
+    /** D2_WALL_JOSTLE_DEADLINE_SEC 99 = no deadline (user, 2026-12-10 after the 02:24 run: the robot reached the wall flower at 29.6 s, past the old 27.5, and the jostle ended at once with 0 held); the one jostle cycle runs in full. */
+    public static double D2_FLOWER_JOSTLE_DEADLINE_SEC = 16.0, D2_WALL_JOSTLE_DEADLINE_SEC = 99.0;
     /** The DARYL auto's park from 2026-11-20 (user, as the Solo auto's): blue (22, 55.1), 4 in nearer the field center in x and 2 in farther from it in y than the hive-side park (26, 53.1) the deleted duo autos kept; red the same turned 180 deg. */
     public static double D_PARK_X = 22.0, D_PARK_Y = 55.1;
     /**

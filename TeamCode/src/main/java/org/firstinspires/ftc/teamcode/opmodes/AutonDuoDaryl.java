@@ -38,7 +38,7 @@ import org.firstinspires.ftc.teamcode.util.RunLog;
  * Measured in the one run that finished (2026-11-21 17:05): aimed at the rear launch spot at 16.9 s, the wait ended at 23.8 s, parked at 27.0 s.
  *
  * REPLACED 2026-12-10 (user; built, NOT run): preload; Solo's garden slide + jam kick and the garden salvo into the audience cell from (56, 36); the audience flower as Solo (angled ram) and a PARTIAL salvo
- * of 2 (Mechanisms.requestPartialLaunch); the nectar swoop across the loading zone's inner corner (2 nectar, intake leading, not stopping); via (-20, 44) to the rear launch spot and a MIXED salvo of the
+ * of 2 (Mechanisms.requestPartialLaunch); the nectar swoop across the loading zone's inner corner (2 nectar, intake leading, not stopping); straight to the rear launch spot (the via point dropped the same day) and a MIXED salvo of the
  * ASSUMED load PPNN (Mechanisms.setAssumedLoad); the Blue Wall flower and its salvo into the rear cell; no park, no partner wait. See DuoAutos.D2_*. The steps above are the plan before that day.
  */
 @Autonomous(name = "Auton - Duo Daryl", group = "Auto")
@@ -134,17 +134,17 @@ public class AutonDuoDaryl extends AutonDuoBase {
         // the nectar swoop: across the loading zone's inner corner nearest the garden, heading 180 (the intake leading), at limited power, never stopping
         Pose2d swoopStart = DuoKit.forAlliance(DuoKit.pose(DuoAutos.D2_SWOOP_START_X, DuoAutos.D2_SWOOP_Y, 180.0), blue);
         Pose2d swoopEnd = DuoKit.forAlliance(DuoKit.pose(DuoAutos.D2_SWOOP_END_X, DuoAutos.D2_SWOOP_Y, 180.0), blue);
-        Pose2d swoopVia = DuoKit.forAlliance(DuoKit.pose(DuoAutos.D_PARK_VIA_X, DuoAutos.D_PARK_VIA_Y, 180.0), blue);   // the park's via point, clear of the hive's foot bar, the other way
         double flowerAimTurn = DuoKit.forAlliance(DuoKit.pose(0, 0, DuoAutos.FLOWER_HEADING_DEG), blue).heading.toDouble();
         RunLog.event(String.format(java.util.Locale.US, "AUTO DARYL 2026-12-10 plan: garden slide, %s, audience flower (turned %+.0f deg), a PARTIAL salvo of %d, the nectar swoop at y %.1f from x %.1f to %.1f (power %.2f), "
-                + "via (%.0f, %.0f), the ASSUMED load %s into the rear cell, the Blue Wall flower, its salvo into the rear cell; no park (blue frame)", DuoAutos.D_GARDEN_KICK ? "jam kick" : "no kick",
+                + "straight to the rear spot (no via), the ASSUMED load %s into the rear cell, the Blue Wall flower, its salvo into the rear cell; no park (blue frame)", DuoAutos.D_GARDEN_KICK ? "jam kick" : "no kick",
                 DuoAutos.D_FLOWER_APPROACH_DEG, DuoAutos.D2_PARTIAL_COUNT, DuoAutos.D2_SWOOP_Y, DuoAutos.D2_SWOOP_START_X, DuoAutos.D2_SWOOP_END_X, DuoAutos.D2_SWOOP_POWER,
-                DuoAutos.D_PARK_VIA_X, DuoAutos.D_PARK_VIA_Y, DuoAutos.D2_ASSUMED_LOAD));
+                DuoAutos.D2_ASSUMED_LOAD));
 
         return new SequentialAction(
                 // 1. the preload into the rear cell (formula aim, the grid's speed), from HOLD
                 new InstantAction(() -> m.setLaunchGrid(true, "Auton - Duo Daryl, from Start (the preload: the grid's flywheel speed only)")),
                 ready(m),
+                new InstantAction(() -> m.setNextLaunchWithin(DuoAutos.D_PRELOAD_SPEED_WITHIN)),
                 k.launch(drive, m, rearCell, blue, "preload", DuoAutos.D_PRELOAD_TRIM_DEG),
 
                 // 2. the garden: Solo's slide and the jam kick while driving on (D_GARDEN_SLIDE); else the old pre-position, slow pickup and squaring
@@ -177,7 +177,7 @@ public class AutonDuoDaryl extends AutonDuoBase {
                 // 4. the audience flower as Solo (angled ram, jostle, straight back-out, the ramp stowing in the turn), then a PARTIAL salvo: 2 pollen out, 2 kept at the front of the track
                 new InstantAction(m::requestDeploy),
                 k.note("To the audience flower pre-position, turning to the flower"),
-                k.leg("flower pre-position", drive, flowerPre),
+                k.wallPreLeg("flower pre-position", drive, flowerPre),   // the wall flower's tolerances (2.5 in / 4 deg): the 02:24 run sat still 1.0 in short until the 2.2 s timeout; the ram corrects the rest
                 k.timed("ramp deploy (wait)", k.rampTo(m, true)),
                 k.note("Intake ON: audience flower (held IN)"),
                 m.setIntake(true),
@@ -194,20 +194,19 @@ public class AutonDuoDaryl extends AutonDuoBase {
                 k.timed("partial salvo: flower pollen", m.launchPartial(DuoAutos.D2_PARTIAL_COUNT)),
 
                 // 5. the nectar swoop across the loading zone's inner corner nearest the garden, the intake leading, never stopping
+                // the assumed load from here: the flywheel stays at the POLLEN speed for its first element while the nectar come in (the 02:24 run: it went to the nectar speed and the salvo waited ~0.7 s)
+                new InstantAction(() -> m.setAssumedLoad(DuoAutos.D2_ASSUMED_LOAD)),
                 k.note("Nectar swoop: across the loading zone corner, intake ON, not stopping"),
                 k.passLeg("nectar swoop start", drive, swoopStart),
                 k.timed("drive: nectar swoop (through the nectar)", new DriveToPose(drive, swoopEnd).withMaxOutput(DuoAutos.D2_SWOOP_POWER)
                         .withTolerance(DuoAutos.COARSE_POS_IN, DuoAutos.COARSE_HEADING_DEG).withSettle(0.0).withTimeout(DuoAutos.D2_SWOOP_MAX_SEC)),
-                k.crossLeg("via point (clear of the hive's foot bar)", drive, swoopVia, true),
+                // no via point (user, 2026-12-10): (-20, 44) lies on the straight line from the swoop end to the rear spot; one leg, turning on the way
 
                 // 6. the mixed salvo into the rear cell from the rear launch spot, in the ASSUMED order (the kept pollen first, the nectar last)
                 new InstantAction(() -> m.setOpenCell(rearCell)),
                 ready(m),
-                k.launchLeg("rear launch spot", drive, rearSpot),
-                new InstantAction(() -> {
-                    m.setMixedSalvoAllowed(true);
-                    m.setAssumedLoad(DuoAutos.D2_ASSUMED_LOAD);
-                }),
+                k.launchLeg("rear launch spot (straight from the swoop)", drive, rearSpot, DuoAutos.D2_LONG_LEG_POWER),
+                new InstantAction(() -> m.setMixedSalvoAllowed(true)),
                 k.launchOnGrid(drive, m, rearCell, blue, "MIXED " + DuoAutos.D2_ASSUMED_LOAD + " (kept pollen + nectar)", DuoAutos.D_REAR_TRIM_DEG),
                 new InstantAction(() -> m.setMixedSalvoAllowed(false)),
 
