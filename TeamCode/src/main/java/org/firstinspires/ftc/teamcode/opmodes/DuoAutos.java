@@ -107,6 +107,11 @@ public final class DuoAutos {
      * The early launch-ready move during the long leg to the rear spot (user, 2026-12-10: as late as possible, from the predicted salvo start, with a buffer): it starts once the predicted time to the
      * salvo start (time to the spot + D2_READY_AIM_SEC, the aim took 0.20 to 0.21 s) is no more than D2_READY_MOVE_SEC (the fast move took 0.51 s for 49 deg in the 02:41 run) + D2_READY_BUFFER_SEC. Built, not run.
      */
+    /**
+     * Daryl's garden and wall flower salvos: the arm stays at the HOLD while intaking and goes to this angle as late as the predicted launch allows (user, 2026-12-10): about 15 deg short of where the arm
+     * first touched a four-pollen stack (125 to 138 in the 12-07 ready moves); the TeleOp's four-pollen ready is 85 (READY_MAX_DEG, CS1 covered past about 100). Built, not run.
+     */
+    public static double D2_POLLEN_READY_DEG = 110.0;
     public static double D2_READY_AIM_SEC = 0.2, D2_READY_MOVE_SEC = 0.5, D2_READY_BUFFER_SEC = 0.2;
     /**
      * Daryl's aims (user, 2026-12-10, after the 02:41 run: the aim at the audience spot arrived 0.4 deg off, the breakaway nudges rocked it across the 1.0 deg edge and it timed out after 0.6 s; 0.48 s on 02:24):

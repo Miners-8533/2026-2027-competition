@@ -260,6 +260,11 @@ final class DuoKit {
      * the drive ends (the launch's own ready move is the last fallback).
      */
     Action readyWhenClose(Action inner, MecanumDrive drive, Mechanisms mechanisms, Pose2d target, double aimSec, double moveSec, double bufferSec) {
+        return readyWhenClose(inner, drive, mechanisms, target, aimSec, moveSec, bufferSec, Double.NaN);
+    }
+
+    /** pollenReadyDeg a number: the arm to that angle for an all-pollen salvo (Mechanisms.requestPollenReadyNow) instead of the assumed mixed load's ready (2026-12-10, Daryl's garden and wall flower salvos, 110). */
+    Action readyWhenClose(Action inner, MecanumDrive drive, Mechanisms mechanisms, Pose2d target, double aimSec, double moveSec, double bufferSec, double pollenReadyDeg) {
         return new Action() {
             private boolean fired = false;
             private double lastT = Double.NaN, lastX, lastY, speed = 0.0;
@@ -267,7 +272,8 @@ final class DuoKit {
 
             private void fire(String why) {
                 fired = true;
-                mechanisms.requestAssumedReadyNow(why);
+                if (!Double.isNaN(pollenReadyDeg)) mechanisms.requestPollenReadyNow(pollenReadyDeg, why);
+                else mechanisms.requestAssumedReadyNow(why);
             }
 
             @Override

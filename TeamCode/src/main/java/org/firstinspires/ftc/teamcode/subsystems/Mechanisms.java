@@ -650,6 +650,28 @@ public class Mechanisms {
         return true;
     }
 
+    /**
+     * Sends the arm NOW from the HOLD to readyDeg past it (Daryl: 110, about 15 deg short of where the arm first touched a four-pollen stack in the 12-07 ready moves, 125 to 138; the TeleOp's
+     * four-pollen value is MixedSalvo.launchReadyDeg(PPPP) = 85 by READY_MAX_DEG), the mixed salvo's fast move, for an all-pollen salvo (user, 2026-12-10, Daryl's garden and wall flower salvos: the arm stays at the HOLD while the robot intakes and moves as LATE as the predicted launch allows). The plain salvo then
+     * sweeps from there. Refused (false) when the track reads a nectar, the arm is not at a HOLD, or anything else runs.
+     */
+    public boolean requestPollenReadyNow(double readyDeg, String why) {
+        String no = pusher == null || !pusher.isCalibrated() ? "the pusher is missing or not calibrated" : pusher.isStalled() ? "the pusher is faulted"
+                : launchQueued || salvoActive || rejectActive || partialStage != 0 ? "the robot is busy" : pusherCheck != null && pusherCheck.isActive() ? "a pusher check runs"
+                : !pusher.isStopped() ? "the pusher is moving" : counter != null && counter.isValid() && counter.hasNectar() ? "the track reads a nectar (" + counter.sensedLetters() + ")" : null;
+        double now = pusher == null ? Double.NaN : pusher.getAnglePastHoldDeg();
+        if (no == null && Math.abs(now) > Pusher.HOLD_TOLERANCE_DEG) no = String.format(Locale.US, "the arm rests %.1f deg from the HOLD", now);
+        if (no != null) {
+            RunLog.event("POLLEN LAUNCH READY refused (" + no + "): " + why);
+            return false;
+        }
+        double ready = Double.isNaN(readyDeg) ? MixedSalvo.launchReadyDeg(fourPollen()) : readyDeg;
+        pusher.startPositionMove(pusher.getNearestHoldTicks() + ready * Pusher.TICKS_PER_REV / 360.0, MixedSalvo.MOVE_SPEED_DEG_S, MixedSalvo.MOVE_ACCEL_DEG_S2, MixedSalvo.MOVE_MAX_POWER,
+                MixedSalvo.STOP_TOL_DEG, MixedSalvo.STOP_DONE_SPEED_DEG_S);
+        RunLog.event(String.format(Locale.US, "POLLEN LAUNCH READY: the arm goes from %.1f to %.0f deg past the HOLD (%s; %s)", now, ready, heldText(), why));
+        return true;
+    }
+
     public void setPusherCheckAfterSalvo(boolean on) {
         checkAfterSalvo = on;
         RunLog.event("PUSHER CHECK after a salvo " + (on ? "ON" : "OFF (the encoder re-homes the arm instead)"));

@@ -184,7 +184,8 @@ public class AutonDuoDaryl extends AutonDuoBase {
                 k.crossLeg("east helper (outside the support rails)", drive, eastHelper, true),
                 new InstantAction(() -> m.setOpenCell(audCell)),
                 ready(m),
-                k.launchLeg("audience launch spot", drive, audSpot),
+                k.readyWhenClose(k.launchLeg("audience launch spot", drive, audSpot), drive, m, audSpot,
+                        DuoAutos.D2_READY_AIM_SEC, DuoAutos.D2_READY_MOVE_SEC, DuoAutos.D2_READY_BUFFER_SEC, DuoAutos.D2_POLLEN_READY_DEG),   // the arm at the HOLD while intaking, to the four-pollen launch-ready as late as possible (user)
                 k.launchOnGrid(drive, m, audCell, blue, "garden pollen", DuoAutos.D_GRID_TRIM_DEG),
 
                 // 4. the audience flower as Solo (angled ram, jostle, straight back-out, the ramp stowing in the turn), then a PARTIAL salvo: 2 pollen out, 2 kept at the front of the track
@@ -241,7 +242,8 @@ public class AutonDuoDaryl extends AutonDuoBase {
                 k.backOutLeg("wall flower back-out (straight)", drive, wallBack, DuoAutos.WALL_BACKOUT_TOL_IN),
                 new InstantAction(m::requestStowNow),
                 ready(m),
-                k.launchLeg("rear launch spot (wall flower)", drive, rearSpot),
+                k.readyWhenClose(k.launchLeg("rear launch spot (wall flower)", drive, rearSpot), drive, m, rearSpot,
+                        DuoAutos.D2_READY_AIM_SEC, DuoAutos.D2_READY_MOVE_SEC, DuoAutos.D2_READY_BUFFER_SEC, DuoAutos.D2_POLLEN_READY_DEG),   // the arm at the HOLD while intaking, to the four-pollen launch-ready as late as possible (user)
                 // no wait for the ramp to stow (user, 2026-12-10: the ramp does not block a shot; the 02:41 run stood 0.39 s here): it stows during the aim and the salvo
                 k.launchOnGrid(drive, m, rearCell, blue, "wall flower pollen (rear cell)", DuoAutos.D_REAR_TRIM_DEG),
                 k.timed("ramp stow (final)", k.rampTo(m, false)),
