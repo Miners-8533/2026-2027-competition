@@ -120,6 +120,19 @@ public final class DuoAutos {
     public static double D2_RELEASE_MARGIN_DEG = 15.0;
     /** Daryl: the pusher check after a salvo (false: the encoder re-home instead, from INIT; the code review of 2026-12-10, after the 02:41 checks parked the arm 33 deg behind the HOLD while intaking and left it 170 deg off once). Built, not run. */
     public static boolean D2_PUSHER_CHECK = false;
+    // time review 2026-12-10 (built, not run):
+    /** Daryl: one Mechanisms update (the flywheel spinning up) before the CONFIG lines (0.13 to 0.21 s). */
+    public static boolean D2_SPIN_BEFORE_CONFIG = true;
+    /** Daryl: the settle of the two flower pre-positions (0: the ram follows at once; they sat about 0.2 s inside tolerance at 02:41). */
+    public static double D2_PRE_SETTLE_SEC = 0.0;
+    /** Daryl's partial salvo ends this far past the 2nd element's predicted exit (the arm stops at exit + MixedSalvo.MARGIN_DEG 15 and goes back while the robot drives). NaN: at the stop. */
+    public static double D2_PARTIAL_RELEASE_MARGIN_DEG = 8.0;
+    /** Daryl's garden slide ends once still in the corner: after this time, below this speed for this many loops (else AutonSolo.GARDEN_SLIDE_SEC 1.3). */
+    public static double D2_SLIDE_MIN_SEC = 0.6, D2_SLIDE_STILL_IN_PER_S = 3.0;
+    public static int D2_SLIDE_STILL_LOOPS = 2;
+    /** Daryl: the via point (D_PARK_VIA_X, D_PARK_VIA_Y) = (-20, 44) back between the swoop and the rear spot, passed without stopping at D2_LONG_LEG_POWER (the 02:41 straight leg rode the hive's foot bar). */
+    public static boolean D2_REAR_VIA = true;
+    public static double D2_REAR_VIA_TOL_IN = 6.0, D2_REAR_VIA_HEADING_DEG = 180.0;
     public static double D2_BACKOUT_PASS_TOL_IN = 2.5, D2_PASS_TOL_IN = 4.0;
     public static double D2_READY_AIM_SEC = 0.2, D2_READY_MOVE_SEC = 0.5, D2_READY_BUFFER_SEC = 0.2;
     /**

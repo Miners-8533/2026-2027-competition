@@ -58,6 +58,11 @@ abstract class AutonDuoBase extends LinearOpMode {
         return Double.NaN;
     }
 
+    /** True: one Mechanisms update (the flywheel spinning up) before the CONFIG lines, which take 0.13 to 0.21 s (Daryl, time review 2026-12-10). */
+    protected boolean spinBeforeConfigDump() {
+        return false;
+    }
+
     /** The name of the switch launchMaps1D() reads, for the log. */
     protected String launchMapsSwitch() {
         return "DuoAutos.LAUNCH_MAPS_1D";
@@ -138,7 +143,8 @@ abstract class AutonDuoBase extends LinearOpMode {
             telemetry.update();
         }
         if (isStopRequested()) return;
-        RunLog.started();
+        boolean early = spinBeforeConfigDump();
+        RunLog.started(!early);
         if (floorMapper != null) floorMapper.begin();
 
         final boolean isBlue = blue;
@@ -167,6 +173,11 @@ abstract class AutonDuoBase extends LinearOpMode {
         mechanisms.setSpinRequested(true);         // ... and spins from Start, so it is at speed on arrival at each launch spot
 
         Action auto = buildAuto(c);
+        if (early) {
+            mechanisms.update(drive.getPose());   // the first loop now: the flywheel spins up while the CONFIG lines are written
+            RunLog.dumpConfig();
+            RunLog.event("AUTO the flywheel was started before the CONFIG lines (spinBeforeConfigDump)");
+        }
 
         Actions.runBlocking(this, auto, () -> {
             mechanisms.update(drive.getPose());

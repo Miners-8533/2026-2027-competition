@@ -147,6 +147,11 @@ final class DuoKit {
         return timed("drive: " + label, baseDrive(drive, target).withTolerance(DuoAutos.WALL_PRE_POS_TOL_IN, DuoAutos.WALL_PRE_HEADING_TOL_DEG));
     }
 
+    /** As wallPreLeg with its own settle (Daryl's flower pre-positions: 0, the ram follows; time review 2026-12-10). */
+    Action wallPreLegSettle(String label, MecanumDrive drive, Pose2d target, double settleSec) {
+        return timed("drive: " + label, baseDrive(drive, target).withTolerance(DuoAutos.WALL_PRE_POS_TOL_IN, DuoAutos.WALL_PRE_HEADING_TOL_DEG).withSettle(settleSec));
+    }
+
     /** As above at a given power limit: the Blaser's Gambit's 62 in leg from the east helper runs at B_LONG_LEG_POWER. */
     Action wallPreLeg(String label, MecanumDrive drive, Pose2d target, double maxPower) {
         return timed("drive: " + label, new DriveToPose(drive, target).withMaxOutput(maxPower)
@@ -208,6 +213,14 @@ final class DuoKit {
         return timed("drive: " + label, baseDrive(drive, target).withTolerance(tolIn, DuoAutos.COARSE_HEADING_DEG).withSettle(0.0));
     }
 
+    /** As crossPassLeg at a given power limit (Daryl's rear via point at full power). */
+    Action crossPassLeg(String label, MecanumDrive drive, Pose2d target, double tolIn, double maxPower) {
+        DriveToPose d = new DriveToPose(drive, target).withMaxOutput(maxPower).withDistanceTimeout(DuoAutos.TIMEOUT_BASE_SEC, DuoAutos.TIMEOUT_IN_PER_S * maxPower / 0.6,
+                DuoAutos.TIMEOUT_MIN_SEC, DuoAutos.TIMEOUT_TURN_EXTRA_SEC, DuoAutos.TIMEOUT_MAX_SEC);
+        d.withTolerance(tolIn, DuoAutos.COARSE_HEADING_DEG).withSettle(0.0);
+        return timed("drive: " + label, d);
+    }
+
     /** A cross-field pass-through point that does not stop: done the moment it is within tolIn (no settle) (2026-12-10, Daryl's east helper, user). */
     Action crossPassLeg(String label, MecanumDrive drive, Pose2d target, double tolIn) {
         double maxPower = Double.isNaN(crossPower) ? DuoAutos.CROSS_FIELD_MAX_POWER : crossPower;
@@ -227,6 +240,42 @@ final class DuoKit {
     /** The garden slide into the corner (Solo's power and time limit): ends by its time limit pressed in the corner, TIMED OUT is expected. */
     Action slideLeg(String label, MecanumDrive drive, Pose2d target) {
         return timed("drive: " + label, new DriveToPose(drive, target).withMaxOutput(AutonSolo.GARDEN_SLIDE_POWER).withTolerance(0.5, 5.0).withTimeout(AutonSolo.GARDEN_SLIDE_SEC));
+    }
+
+    /**
+     * The garden slide that ends once the robot has stopped in the corner (Daryl, time review 2026-12-10: the robot sat still 0.09 to 0.36 s before the 1.3 s limit, and the pickup did not follow the
+     * dwell): after minSec, ended when the pose moves slower than stillInPerSec for stillLoops loops in a row; else the slide's own time limit.
+     */
+    Action slideLegUntilStill(String label, MecanumDrive drive, Pose2d target, double minSec, double stillInPerSec, int stillLoops) {
+        Action inner = new DriveToPose(drive, target).withMaxOutput(AutonSolo.GARDEN_SLIDE_POWER).withTolerance(0.5, 5.0).withTimeout(AutonSolo.GARDEN_SLIDE_SEC);
+        return timed("drive: " + label, new Action() {
+            private final ElapsedTime clock = new ElapsedTime();
+            private boolean started = false;
+            private double lastT, lastX, lastY;
+            private int still = 0;
+
+            @Override
+            public boolean run(TelemetryPacket packet) {
+                Pose2d p = drive.getPose();
+                double t = clock.seconds();
+                if (!started) {
+                    started = true;
+                    clock.reset();
+                    t = 0.0;
+                } else if (t > lastT) {
+                    double v = Math.hypot(p.position.x - lastX, p.position.y - lastY) / (t - lastT);
+                    still = v < stillInPerSec ? still + 1 : 0;
+                    if (t >= minSec && still >= stillLoops) {
+                        RunLog.event(String.format(Locale.US, "GARDEN SLIDE ended still in the corner after %.2f s (%.1f in/s for %d loops; limit %.2f s)", t, v, still, AutonSolo.GARDEN_SLIDE_SEC));
+                        return false;
+                    }
+                }
+                lastT = t;
+                lastX = p.position.x;
+                lastY = p.position.y;
+                return inner.run(packet);
+            }
+        });
     }
 
     /** A flower ram with the turn capped (the angled approach, 2026-12-10): the wall can square the robot. maxTurn NaN: the plain ram. */

@@ -599,7 +599,9 @@ public class Mechanisms {
     private boolean nectarDeltaByDistance = false;
     // the partial salvo (requestPartialLaunch, 2026-12-10): 0 idle, 1 waiting for the flywheel's band, 2 the arm forward past the n-th element's exit, 3 the arm back to the HOLD
     private int partialStage = 0, partialN = 0;
-    private boolean partialHomed = false;   // the partial salvo's one move back to the HOLD (or its note) is done
+    private boolean partialHomed = false;
+    private boolean pollenReadyActive = false;   // requestPollenReadyNow moved the arm ahead; cleared when a salvo or a partial forward move starts
+    private boolean partialOutLogged = false;   // the partial salvo's one move back to the HOLD (or its note) is done
     private double partialHoldTicks = 0.0, partialT0 = 0.0, partialStageT0 = 0.0;
     /** The load the next launch assumes (setAssumedLoad), or null: the sensors decide. */
     private String assumedLoad = null;
@@ -676,7 +678,7 @@ public class Mechanisms {
                 : pusher.isStalled() ? "the pusher is faulted" : launchQueued || salvoActive || rejectActive || partialStage != 0 ? "the robot is busy"
                 : pusherCheck != null && pusherCheck.isActive() ? "a pusher check runs" : !pusher.isStopped() ? "the pusher is moving" : null;
         double now = pusher == null ? Double.NaN : pusher.getAnglePastHoldDeg();
-        if (no == null && Math.abs(now) > EARLY_READY_HOLD_TOL_DEG) no = String.format(Locale.US, "the arm rests %.1f deg from the HOLD", now);
+        if (no == null && (now > EARLY_READY_HOLD_TOL_DEG || now < -EARLY_READY_SHORT_TOL_DEG)) no = String.format(Locale.US, "the arm rests %.1f deg from the HOLD", now);
         if (no != null) {
             RunLog.event("EARLY LAUNCH READY refused (" + no + "): " + why);
             return false;
@@ -698,7 +700,7 @@ public class Mechanisms {
                 : launchQueued || salvoActive || rejectActive || partialStage != 0 ? "the robot is busy" : pusherCheck != null && pusherCheck.isActive() ? "a pusher check runs"
                 : !pusher.isStopped() ? "the pusher is moving" : counter != null && counter.isValid() && counter.hasNectar() ? "the track reads a nectar (" + counter.sensedLetters() + ")" : null;
         double now = pusher == null ? Double.NaN : pusher.getAnglePastHoldDeg();
-        if (no == null && Math.abs(now) > EARLY_READY_HOLD_TOL_DEG) no = String.format(Locale.US, "the arm rests %.1f deg from the HOLD", now);
+        if (no == null && (now > EARLY_READY_HOLD_TOL_DEG || now < -EARLY_READY_SHORT_TOL_DEG)) no = String.format(Locale.US, "the arm rests %.1f deg from the HOLD", now);
         if (no != null) {
             RunLog.event("POLLEN LAUNCH READY refused (" + no + "): " + why);
             return false;
@@ -707,6 +709,7 @@ public class Mechanisms {
         pusher.startPositionMove(pusher.getNearestHoldTicks() + ready * Pusher.TICKS_PER_REV / 360.0, MixedSalvo.MOVE_SPEED_DEG_S, MixedSalvo.MOVE_ACCEL_DEG_S2, MixedSalvo.MOVE_MAX_POWER,
                 MixedSalvo.STOP_TOL_DEG, MixedSalvo.STOP_DONE_SPEED_DEG_S);
         RunLog.event(String.format(Locale.US, "POLLEN LAUNCH READY: the arm goes from %.1f to %.0f deg past the HOLD (%s; %s)", now, ready, heldText(), why));
+        pollenReadyActive = true;   // the arm is ahead on purpose: a partial salvo does not bring it back to the HOLD first
         return true;
     }
 
@@ -721,6 +724,8 @@ public class Mechanisms {
     /** The longest the setNextLaunchWithin wait holds a launch (from the request); after it the band alone decides, well inside LAUNCH_TIMEOUT_SEC, so the launch is never dropped by it. */
     /** The early ready moves (requestAssumedReadyNow, requestPollenReadyNow) accept an arm resting this far from the HOLD (review, 2026-12-10: the 02:41 arm rested 8.8 deg off after an OK check, outside Pusher.HOLD_TOLERANCE_DEG 8); the move targets an angle from the nearest HOLD anyway. */
     public static double EARLY_READY_HOLD_TOL_DEG = 15.0;
+    /** ... and this far SHORT of the HOLD (the encoder re-home rests short of it: median -7.4 deg, 42 % beyond -8 in the logs since 2026-12-05; time review 2026-12-10). */
+    public static double EARLY_READY_SHORT_TOL_DEG = 30.0;
     public static double NEXT_LAUNCH_WITHIN_MAX_SEC = 2.0;
 
     /**
@@ -906,6 +911,37 @@ public class Mechanisms {
         RunLog.event(String.format(Locale.US, "PARTIAL SALVO of %d requested: flywheel %.0f of %.0f ticks/s, arm %.1f deg past the HOLD (%s)", n, flywheel.getFilteredVelocity(), lastSetpoint, pusher.getAnglePastHoldDeg(), heldText()));
     }
 
+    /** True once the partial salvo's forward move has the arm past the n-th element's predicted exit + marginDeg: the n are out, the arm only stops and goes back (time review, 2026-12-10). */
+    public boolean isPartialOut(double marginDeg) {
+        if (partialStage != 2 || pusher == null) return partialStage == 3;
+        double past = (pusher.getUnwrappedTicks() - partialHoldTicks) * 360.0 / Pusher.TICKS_PER_REV;
+        double release = MixedSalvo.predictedExitDeg(fourPollen(), partialN - 1) + marginDeg;
+        boolean out = past >= release;
+        if (out && !partialOutLogged) {
+            partialOutLogged = true;
+            RunLog.event(String.format(Locale.US, "PARTIAL SALVO element %d out: the arm is %.0f deg past the HOLD, past its predicted exit + %.0f (%.0f); the auto moves on while the arm stops and goes back", partialN, past, marginDeg, release));
+        }
+        return out;
+    }
+
+    /** As launchPartial(n), ending as soon as the n-th element is out (isPartialOut), not when the forward move has stopped. NaN: launchPartial(n). */
+    public Action launchPartial(int n, double releaseMarginDeg) {
+        if (Double.isNaN(releaseMarginDeg)) return launchPartial(n);
+        return new Action() {
+            private boolean started = false;
+
+            @Override
+            public boolean run(TelemetryPacket packet) {
+                if (!started) {
+                    started = true;
+                    requestPartialLaunch(n);
+                }
+                if (isPartialOut(releaseMarginDeg)) return false;
+                return partialStage == 1 || partialStage == 2;
+            }
+        };
+    }
+
     /** True while a partial salvo runs (requestPartialLaunch). */
     public boolean isPartialActive() {
         return partialStage != 0;
@@ -980,19 +1016,21 @@ public class Mechanisms {
             boolean inBand = flywheel != null && flywheel.isInLaunchBand();
             if (!pusher.isStopped()) return;
             double past = pusher.getAnglePastHoldDeg();
-            if (!partialHomed && Math.abs(past) > Pusher.HOLD_TOLERANCE_DEG && past <= REHOME_MAX_PAST_DEG) {
+            if (!partialHomed && !pollenReadyActive && past > Pusher.HOLD_TOLERANCE_DEG && past <= REHOME_MAX_PAST_DEG) {   // only PAST the HOLD: short of it the forward target (from the nearest HOLD) is right as it is (time review)
                 // the arm rests off the HOLD (a pusher check left it there): back to the HOLD first, so the forward move counts from where the elements really are (review, 2026-12-10)
                 partialHomed = true;
                 pusher.startPositionMove(pusher.getNearestHoldTicks(), MixedSalvo.MOVE_SPEED_DEG_S, MixedSalvo.MOVE_ACCEL_DEG_S2, MixedSalvo.MOVE_MAX_POWER, MixedSalvo.STOP_TOL_DEG, MixedSalvo.STOP_DONE_SPEED_DEG_S);
                 RunLog.event(String.format(Locale.US, "PARTIAL SALVO: the arm rests %.1f deg from the HOLD; back to the HOLD first", past));
                 return;
             }
-            if (!partialHomed && past > REHOME_MAX_PAST_DEG) {
+            if (!partialHomed && !pollenReadyActive && past > REHOME_MAX_PAST_DEG) {
                 partialHomed = true;
                 RunLog.event(String.format(Locale.US, "PARTIAL SALVO: the arm rests %.0f deg past the HOLD, too far to reverse (more than %.0f); the forward move counts from the nearest HOLD", past, REHOME_MAX_PAST_DEG));
             }
             if (inBand || now - partialStageT0 >= PARTIAL_BAND_WAIT_SEC) {
                 partialHoldTicks = pusher.getNearestHoldTicks();
+                pollenReadyActive = false;
+                partialOutLogged = false;
                 double deg = MixedSalvo.predictedExitDeg(fourPollen(), partialN - 1) + MixedSalvo.MARGIN_DEG;
                 pusher.startPositionMove(partialHoldTicks + deg * Pusher.TICKS_PER_REV / 360.0, MixedSalvo.MOVE_SPEED_DEG_S, MixedSalvo.MOVE_ACCEL_DEG_S2, MixedSalvo.MOVE_MAX_POWER,
                         MixedSalvo.STOP_TOL_DEG, MixedSalvo.STOP_DONE_SPEED_DEG_S);
@@ -3191,6 +3229,7 @@ public class Mechanisms {
                     pollenFastLaunch = false;
                     aimApproach = false;
                     salvoActive = true;
+                    pollenReadyActive = false;
                     nextLaunchWithin = Double.NaN;   // one-shot: never carried to a later launch
                     nextLaunchApproach = false;
                     salvoSerial++;

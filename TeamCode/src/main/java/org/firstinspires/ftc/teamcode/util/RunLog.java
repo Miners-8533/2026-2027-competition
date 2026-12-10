@@ -182,9 +182,19 @@ public final class RunLog {
 
     /** Marks the moment the opmode was started (Start pressed). Times in the file keep counting from the open. */
     public static void started() {
+        started(true);
+    }
+
+    /** dumpConfig false: the CONFIG lines come later, by dumpConfig() (the duo autos from 2026-12-10: the dump takes 0.13 to 0.21 s, and the flywheel spins up meanwhile). */
+    public static void started(boolean dumpConfig) {
         event(MARK_STARTED);
         LoopProfiler.reset();   // the loop profile (LOOP PROFILE lines) counts from Start
-        ConfigDump.logAll();   // the live Dashboard values of this run (and what changed since the last one)
+        if (dumpConfig) dumpConfig();
+    }
+
+    /** The live Dashboard values of this run (and what changed since the last one). */
+    public static void dumpConfig() {
+        ConfigDump.logAll();
     }
 
     /** Ends the log. Call it in a finally block, so every way out of the opmode is recorded. */

@@ -17,6 +17,7 @@ import org.firstinspires.ftc.teamcode.motion.SequentialAction;
 import org.firstinspires.ftc.teamcode.motion.SquareOnWall;
 import org.firstinspires.ftc.teamcode.subsystems.HiveTarget;
 import org.firstinspires.ftc.teamcode.subsystems.Mechanisms;
+import org.firstinspires.ftc.teamcode.subsystems.Pusher;
 import org.firstinspires.ftc.teamcode.util.RunLog;
 
 /**
@@ -62,6 +63,11 @@ public class AutonDuoDaryl extends AutonDuoBase {
     @Override
     protected double releaseMarginDeg() {
         return DuoAutos.D2_RELEASE_MARGIN_DEG;
+    }
+
+    @Override
+    protected boolean spinBeforeConfigDump() {
+        return DuoAutos.D2_SPIN_BEFORE_CONFIG;
     }
 
     @Override
@@ -141,6 +147,7 @@ public class AutonDuoDaryl extends AutonDuoBase {
         Pose2d rearSpot = new Pose2d(rearXY.position.x, rearXY.position.y, rearAim + Math.toRadians(DuoAutos.D_REAR_TRIM_DEG));
 
         Pose2d eastHelper = DuoKit.forAlliance(DuoKit.pose(DuoAutos.P_EAST_HELPER_X, DuoAutos.P_EAST_HELPER_Y, DuoAutos.P_HELPER_HEADING_DEG), blue);
+        Pose2d rearVia = DuoKit.forAlliance(DuoKit.pose(DuoAutos.D_PARK_VIA_X, DuoAutos.D_PARK_VIA_Y, DuoAutos.D2_REAR_VIA_HEADING_DEG), blue);
         Pose2d parkVia = DuoKit.forAlliance(DuoKit.pose(DuoAutos.D_PARK_VIA_X, DuoAutos.D_PARK_VIA_Y, DuoAutos.D_PARK_HEADING_DEG), blue);
         Pose2d park = DuoKit.forAlliance(DuoKit.pose(DuoAutos.D_PARK_X, DuoAutos.D_PARK_Y + DuoAutos.PARK_OVERSHOOT_IN, DuoAutos.D_PARK_HEADING_DEG), blue);
 
@@ -164,7 +171,8 @@ public class AutonDuoDaryl extends AutonDuoBase {
                 ready(m),
                 new InstantAction(() -> {
                     m.setNextLaunchWithin(DuoAutos.D_PRELOAD_SPEED_WITHIN);
-                    m.setNextLaunchApproach();   // the arm goes ahead during the spin-up (user, 2026-12-10)
+                    // the arm to the launch-ready 141 deg AT ONCE with the fast move, during the spin-up and the aim (time review 2026-12-10; was the plain move after the aim); the old approach if refused
+                    if (!m.requestPollenReadyNow(Pusher.LAUNCH_READY_DEG, "the preload, at Start")) m.setNextLaunchApproach();
                 }),
                 k.launch(drive, m, rearCell, blue, "preload", DuoAutos.D_PRELOAD_TRIM_DEG),
 
@@ -175,7 +183,7 @@ public class AutonDuoDaryl extends AutonDuoBase {
                                 k.slidePreLeg("garden slide pre-position", drive, slidePre),
                                 k.note("Intake ON: garden slide along the rear wall into the corner"),
                                 m.setIntake(true),
-                                k.slideLeg("garden slide (along the wall into the corner)", drive, slidePress),
+                                k.slideLegUntilStill("garden slide (along the wall into the corner)", drive, slidePress, DuoAutos.D2_SLIDE_MIN_SEC, DuoAutos.D2_SLIDE_STILL_IN_PER_S, DuoAutos.D2_SLIDE_STILL_LOOPS),
                                 new InstantAction(() -> { if (DuoAutos.D_GARDEN_KICK) m.scheduleIntakeKick(AutonSolo.GARDEN_KICK_AFTER_SEC, AutonSolo.GARDEN_KICK_SEC, AutonSolo.GARDEN_KICK_POWER, AutonSolo.GARDEN_KICK_CHECK_SEC, "garden jam kick"); }))
                         : new SequentialAction(
                                 k.note("Garden pre-position"),
@@ -199,7 +207,7 @@ public class AutonDuoDaryl extends AutonDuoBase {
                 // 4. the audience flower as Solo (angled ram, jostle, straight back-out, the ramp stowing in the turn), then a PARTIAL salvo: 2 pollen out, 2 kept at the front of the track
                 new InstantAction(m::requestDeploy),
                 k.note("To the audience flower pre-position, turning to the flower"),
-                k.wallPreLeg("flower pre-position", drive, flowerPre),   // the wall flower's tolerances (2.5 in / 4 deg): the 02:24 run sat still 1.0 in short until the 2.2 s timeout; the ram corrects the rest
+                k.wallPreLegSettle("flower pre-position", drive, flowerPre, DuoAutos.D2_PRE_SETTLE_SEC),   // no settle: the ram follows (time review)   // the wall flower's tolerances (2.5 in / 4 deg): the 02:24 run sat still 1.0 in short until the 2.2 s timeout; the ram corrects the rest
                 k.timed("ramp deploy (wait)", k.rampTo(m, true)),
                 k.note("Intake ON: audience flower (held IN)"),
                 m.setIntake(true),
@@ -209,11 +217,12 @@ public class AutonDuoDaryl extends AutonDuoBase {
                         () -> m.counter == null ? 0 : m.counter.count(), DuoAutos.FLOWER_PAUSE_MAX_SEC)),
                 k.backOutPassLeg("flower back-out (straight, not stopping)", drive, flowerBack, DuoAutos.D2_BACKOUT_PASS_TOL_IN),
                 ready(m),
-                k.stowWhenTurned(k.launchLeg("audience launch spot (after the flower)", drive, audSpot), drive, m, flowerAimTurn),
+                k.readyWhenClose(k.stowWhenTurned(k.launchLeg("audience launch spot (after the flower)", drive, audSpot), drive, m, flowerAimTurn), drive, m, audSpot,
+                        DuoAutos.D2_READY_AIM_SEC, DuoAutos.D2_READY_MOVE_SEC, DuoAutos.D2_READY_BUFFER_SEC, DuoAutos.D2_POLLEN_READY_DEG),   // the arm ahead as late as the predicted arrival allows (user, 2026-12-10)
                 // no wait for the ramp to stow (user, 2026-12-10: the ramp does not block a shot; the 02:41 run stood 0.39 s here): it stows during the aim and the salvo
                 k.note("Aim (grid) and a PARTIAL salvo of " + DuoAutos.D2_PARTIAL_COUNT + ": the rest stay at the front of the track"),
                 k.timed("aim: flower pollen (partial)", DuoKit.withLaunchData(new AimAtCell(drive, audCell, blue, DuoAutos.D_GRID_TRIM_DEG, 0.0))),
-                k.timed("partial salvo: flower pollen", m.launchPartial(DuoAutos.D2_PARTIAL_COUNT)),
+                k.timed("partial salvo: flower pollen", m.launchPartial(DuoAutos.D2_PARTIAL_COUNT, DuoAutos.D2_PARTIAL_RELEASE_MARGIN_DEG)),   // ends once the 2nd is out (time review)
 
                 // 5. the nectar swoop across the loading zone's inner corner nearest the garden, the intake leading, never stopping
                 // the assumed load from here: the flywheel stays at the POLLEN speed for its first element while the nectar come in (the 02:24 run: it went to the nectar speed and the salvo waited ~0.7 s)
@@ -222,7 +231,9 @@ public class AutonDuoDaryl extends AutonDuoBase {
                 k.passLeg("nectar swoop start", drive, swoopStart),
                 k.timed("drive: nectar swoop (through the nectar)", new DriveToPose(drive, swoopEnd).withMaxOutput(DuoAutos.D2_SWOOP_POWER)
                         .withTolerance(DuoAutos.COARSE_POS_IN, DuoAutos.COARSE_HEADING_DEG).withSettle(0.0).withTimeout(DuoAutos.D2_SWOOP_MAX_SEC)),
-                // no via point (user, 2026-12-10): (-20, 44) lies on the straight line from the swoop end to the rear spot; one leg, turning on the way
+                // the via point back as a NON-stopping pass at full power (time review 2026-12-10): without it the 02:41 leg ran along x at y 32 and its front corner rode the hive's foot bar (23.15 to 23.6 s)
+                DuoAutos.D2_REAR_VIA ? k.crossPassLeg("rear via point (clear of the hive's foot bar, not stopping)", drive, rearVia, DuoAutos.D2_REAR_VIA_TOL_IN, DuoAutos.D2_LONG_LEG_POWER)
+                        : new InstantAction(() -> { }),
 
                 // 6. the mixed salvo into the rear cell from the rear launch spot, in the ASSUMED order (the kept pollen first, the nectar last)
                 new InstantAction(() -> m.setOpenCell(rearCell)),
@@ -236,7 +247,7 @@ public class AutonDuoDaryl extends AutonDuoBase {
                 // 7. the Blue Wall flower, its pollen into the same (rear) cell from the rear launch spot; then the park (step 8)
                 new InstantAction(m::requestDeploy),
                 k.note("To the Blue Wall flower pre-position"),
-                k.wallPreLeg("wall flower pre-position", drive, wallPre),
+                k.wallPreLegSettle("wall flower pre-position", drive, wallPre, DuoAutos.D2_PRE_SETTLE_SEC),
                 k.timed("ramp deploy (wait)", k.rampTo(m, true)),
                 k.note("Intake ON: Blue Wall flower (held IN)"),
                 m.setIntake(true),
