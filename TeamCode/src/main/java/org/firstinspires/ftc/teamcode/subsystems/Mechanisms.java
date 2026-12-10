@@ -98,6 +98,15 @@ public class Mechanisms {
      */
     public static boolean POLLEN_ONLY_FAST = true;
     /**
+     * EMPTY PRESS GUARD (2026-12-10, user; built, NOT run): a launch press within EMPTY_PRESS_WINDOW_SEC of a completed salvo is IGNORED when the track is surely empty:
+     * the salvo finished cleanly, the beam break saw nothing enter since that salvo STARTED, and no track sensor has read an element (pollen or not, clear of the arm,
+     * above the pollen-only flag's faint floor) since it ended. At Novi 100 of 217 salvos started within 1 s of the last one ending, most of them empty, and held the
+     * drive (about 4.6 s a match of wanted driving). Only where the opmode allows it (setEmptyPressGuardAllowed: the competition TeleOp; the autos always launch).
+     * Without a beam break reading, or with any doubt, the press counts as before. A press after the window always counts (a real leftover needs one later press).
+     */
+    public static boolean EMPTY_PRESS_GUARD = true;
+    public static double EMPTY_PRESS_WINDOW_SEC = 1.0;
+    /**
      * FAST APPROACH (2026-12-09, user; built, NOT run): a pollen-only fast launch (POLLEN_ONLY_FAST) starts its sweep with the arm at Pusher.APPROACH_BOOST_POWER up to four pollen's launch-ready
      * angle (MixedSalvo.launchReadyDeg of PPPP, 85 deg): no all-pollen load reaches further back, so the count is not needed. The hand-back to the sweep power is predicted from the pusher model
      * (Pusher.startSalvoFastApproach); the sweep itself is unchanged. Saves about 0.06 to 0.15 s to the first exit when the arm starts at the HOLD (nothing from the pre-ready angle). false: the plain sweep.
@@ -534,6 +543,10 @@ public class Mechanisms {
     private boolean startHeld = false;          // requestLaunchHeld: the launch is queued (gate, servo, flywheel, ready move go on) but the salvo does not start until releaseLaunchStart
     private final ElapsedTime startHeldClock = new ElapsedTime();
     private long beamBlocks = 0L;                // every beam break block seen (both beam reads), for re-deciding a held launch's load
+    private long beamBlocksAtSalvoStart = -1L;   // EMPTY PRESS GUARD: beamBlocks when the last salvo started
+    private double lastSalvoDoneT = Double.NaN;  // EMPTY PRESS GUARD: when the last salvo finished (RunLog seconds)
+    private boolean lastSalvoClean = false;      // EMPTY PRESS GUARD: it finished without a give-up, a failed mixed salvo or a NOT COMPLETED
+    private boolean emptyGuardAllowed = false;
     private long decidedAtBlocks = -1L;          // beamBlocks when the held launch's load was fixed (-1 = not fixed yet)   // this launch was decided by the pollen-only flag (POLLEN_FAST_APPROACH)
     private final PollenOnlyFlag pollenFlag = new PollenOnlyFlag();   // POLLEN_ONLY_FAST: is everything held pollen? fed by every track sensor read
     private PollenOnlyFlag.State pollenFlagShown = null;               // the last state logged (POLLEN FLAG lines)
@@ -2834,6 +2847,8 @@ public class Mechanisms {
                 RunLog.event(String.format(Locale.US, "SALVO done: lowest flywheel speed %.0f ticks/s | %s | %s",
                         salvoMinSpeed, pusher.getLastResult(), pusher.getLastSettle()));
                 logLaunchSummary(pusher.isGaveUp() ? (pusher.isJamUnresolved() ? "GAVE UP: pusher jam" : "GAVE UP: move timeout") : "done");
+                lastSalvoDoneT = RunLog.seconds();
+                lastSalvoClean = !pusher.isGaveUp() && !lastMixedFailed;
                 if (!pusher.isGaveUp() && !lastMixedFailed) {
                     pollenFlag.reset();   // the load has left: the pollen-only flag starts again (a veto is kept after a salvo that did not finish: what it saw may still be there)
                     pollenFlagShown = null;
@@ -3235,6 +3250,8 @@ public class Mechanisms {
                     pollenFastLaunch = false;
                     aimApproach = false;
                     salvoActive = true;
+                    beamBlocksAtSalvoStart = beamBlocks;
+                    lastSalvoClean = false;
                     pollenReadyActive = false;
                     nextLaunchWithin = Double.NaN;   // one-shot: never carried to a later launch
                     nextLaunchApproach = false;
@@ -3574,7 +3591,30 @@ public class Mechanisms {
      * salvo's elements. How many really left is not known, so all of them are taken to be still in the track (a robot that shows too many is launched or rejected; one that shows 0 with a
      * jammed track kept taking elements in). FULL is declared again by the next updateEntries when the count is at the capacity.
      */
+    /** EMPTY PRESS GUARD: the competition TeleOp only (the autos always launch). */
+    public void setEmptyPressGuardAllowed(boolean allowed) {
+        emptyGuardAllowed = allowed;
+        RunLog.event("SETUP empty press guard " + (allowed && EMPTY_PRESS_GUARD ? String.format(Locale.US, "ON: a launch press within %.1f s of a clean salvo is ignored when the beam saw nothing enter and no track sensor saw an element", EMPTY_PRESS_WINDOW_SEC) : "off"));
+    }
+
+    /** EMPTY PRESS GUARD: why a launch press now would launch nothing (the press is to be ignored), or null when it counts. */
+    public String emptyPressRefusal() {
+        if (!EMPTY_PRESS_GUARD || !emptyGuardAllowed || Double.isNaN(lastSalvoDoneT)) return null;
+        double since = RunLog.seconds() - lastSalvoDoneT;
+        if (since > EMPTY_PRESS_WINDOW_SEC || salvoActive || launchQueued || !lastSalvoClean) return null;
+        if (pollenBeamSeen < 0 && pollenBeamThrSeen < 0) return null;   // no beam break reading: no way to be sure
+        if (counter == null || !counter.isValid() || beamBlocks != beamBlocksAtSalvoStart || pollenFlag.elementReads() > 0) return null;
+        return String.format(Locale.US, "%.2f s after a clean salvo, nothing entered (beam) and no track sensor saw an element (stack %s)", since, counter.slotsCompact());
+    }
+
+    /** EMPTY PRESS GUARD: the press was ignored (logged, and said on the screen's notice line). */
+    public void noteEmptyPressIgnored(String why) {
+        RunLog.event("COMMAND launch IGNORED (empty press guard): " + why);
+        notice("Launch press ignored: the track is empty.");
+    }
+
     private void salvoNotCompleted(String why) {
+        lastSalvoClean = false;
         if (heldBeforeSalvo == 0 && launchedBySalvo == 0) return;
         int enteredSince = heldByEntries;
         heldByEntries += heldBeforeSalvo;

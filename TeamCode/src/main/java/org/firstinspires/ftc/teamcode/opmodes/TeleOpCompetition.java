@@ -501,6 +501,7 @@ public class TeleOpCompetition extends LinearOpMode {
         mechanisms.setBeamThreadAllowed(true);    // the beam break on its own thread, its count logged only (Mechanisms.BEAM_THREAD_ENABLED), 2026-12-06
         mechanisms.setFullFlagLogAllowed(true);   // the CS1 full flag, logged only (Mechanisms.CS1_FLAG_IGNORE_AFTER_SEC), 2026-12-06
         mechanisms.setManualLoadControl(MANUAL_LOAD_CONTROL);   // 2026-12-09 late (user): the load by hand, the arm at HOLD until a launch, the feed wheel with the intake
+        mechanisms.setEmptyPressGuardAllowed(true);   // 2026-12-10 (user): a launch press just after a clean salvo with the track surely empty is ignored (Mechanisms.EMPTY_PRESS_GUARD)
         mechanisms.setNectarDeltaByDistance(NECTAR_DELTA_BY_DISTANCE);   // 2026-12-09 late (user): the nectar speed by the distance (Mechanisms.NECTAR_DELTA_A)
         mechanisms.setLoadKeeperAllowed(true);   // the nectar wait position, the intake stop by width and the clear of a fourth element that does not fit (LoadKeeper), 2026-12-05
         mechanisms.setMixedSalvoAllowed(true);   // a load the track sensors read as mixed pollen and nectar is launched element by element (Mechanisms.MIXED_SALVO_ENABLED), 2026-12-05
@@ -857,7 +858,15 @@ public class TeleOpCompetition extends LinearOpMode {
             mechanisms.setManualOuttake(gamepad2.left_trigger > TRIGGER_THRESHOLD);
             boolean launchNow = false;
             boolean launchHeldNow = false;
-            if (gamepad1.aWasPressed()) {
+            boolean aPress = gamepad1.aWasPressed();
+            if (aPress) {
+                String emptyWhy = mechanisms.emptyPressRefusal();   // 2026-12-10: the second press after a salvo with nothing left to launch
+                if (emptyWhy != null) {
+                    aPress = false;
+                    mechanisms.noteEmptyPressIgnored(emptyWhy);
+                }
+            }
+            if (aPress) {
                 if (LAUNCH_WAITS_FOR_ALIGN && lockOn && !targetLock.isAligned()) {
                     launchWaiting = true;
                     launchAlignClock.reset();

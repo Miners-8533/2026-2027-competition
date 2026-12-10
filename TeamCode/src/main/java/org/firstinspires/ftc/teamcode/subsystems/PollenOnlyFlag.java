@@ -50,6 +50,7 @@ public class PollenOnlyFlag {
     private int cs1After = 0;
     private final boolean[] readAfter = new boolean[4];
     private long reads = 0;
+    private int elementReads = 0;   // reads since the last reset that saw an element (pollen or not), past the arm guard and the faint floor: the EMPTY PRESS GUARD's evidence
 
     public PollenOnlyFlag() {
         reset();
@@ -64,6 +65,7 @@ public class PollenOnlyFlag {
             readAfter[i] = false;
         }
         latched = false;
+        elementReads = 0;
         vetoWhy = "";
         beamPending = false;
         cs1After = 0;
@@ -101,6 +103,7 @@ public class PollenOnlyFlag {
             if (d < ARM_GUARD_DEG) return;
         }
         if (FAINT_FLOOR > 0.0 && shift < FAINT_FLOOR) return;
+        elementReads++;
         if (raw == ElementCounter.Slot.POLLEN) {
             last[sensor] = 'P';
             streak[sensor] = 0;
@@ -147,6 +150,11 @@ public class PollenOnlyFlag {
 
     public long reads() {
         return reads;
+    }
+
+    /** Reads since the last reset (a completed salvo) that saw an element of any kind, clear of the arm and above the faint floor (2026-12-10). */
+    public int elementReads() {
+        return elementReads;
     }
 
     private static char letter(ElementCounter.Slot s) {
