@@ -10,7 +10,8 @@ import java.util.function.Supplier;
 /**
  * The per-element speed record and the boost windows of one salvo, from the arm's angle (2026-12-06; used by {@link MixedSalvo} and by the one-sweep salvos of {@link Mechanisms}).
  * The element k (0 = first out) is predicted to leave at {@link MixedSalvo#predictedExitDeg}; the boost values and the windows are the statics of MixedSalvo (BOOST_*, MEAS_*).
- * It only sets the flywheel's boost ({@link Flywheel#setBoost}), which does something only in the SEEDED BAND control law.
+ * It only sets the flywheel's boost ({@link Flywheel#setBoost}), which does something only in the SEEDED BAND control law. Under the SEEDED_V2 law (2026-12-10, {@link LaunchLaw}; built, not run)
+ * it runs a {@link BoostPulser} instead: a full-power pulse per element from its predicted exit, sized from the measured loss; the salvo's elements line gets a PULSES segment.
  */
 public class ElementTracker {
     private final Flywheel fly;
@@ -23,6 +24,8 @@ public class ElementTracker {
     private double lastExitT = Double.NaN;
     private Supplier<String> context = null;
     private String label = "SALVO";
+    private final BoostPulser pulser;
+    private boolean pulsing = false;   // this record runs the V2 pulses (the flywheel was in SEEDED_V2 at begin)
 
     /** Extra text for the EXIT lines (the arm speed, battery, heading: what the owner knows), or null. */
     public void setExitContext(Supplier<String> context) {
@@ -36,14 +39,23 @@ public class ElementTracker {
 
     public ElementTracker(Flywheel fly) {
         this.fly = fly;
+        this.pulser = new BoostPulser(fly);
     }
 
     public boolean isActive() {
         return active;
     }
 
-    /** Starts a record for this load (first out first). */
+    private boolean drives = true;   // this record sets the flywheel's boost / pulses; false = it only logs (an opmode that runs its own boost, or a law without one)
+
+    /** Starts a record for this load (first out first) that drives the boost. */
     public void begin(List<FlywheelPosition.Element> load) {
+        begin(load, true);
+    }
+
+    /** Starts a record for this load (first out first); drivesBoost false = the per-element lines only, the flywheel's boost and pulses are left alone (2026-12-10: the one-sweep record runs in every law). */
+    public void begin(List<FlywheelPosition.Element> load, boolean drivesBoost) {
+        drives = drivesBoost;
         order = new ArrayList<>(load);
         int n = order.size();
         pre = new double[n];
@@ -54,6 +66,17 @@ public class ElementTracker {
         crossed = new boolean[n];
         lastExitT = Double.NaN;
         active = n > 0;
+        pulsing = active && drives && fly.isSeededV2();
+        if (pulsing) {
+            double[] exits = new double[n];
+            boolean[] nec = new boolean[n], skip = new boolean[n];
+            for (int k = 0; k < n; k++) {
+                exits[k] = MixedSalvo.predictedExitDeg(order, k);
+                nec[k] = order.get(k) == FlywheelPosition.Element.NECTAR;
+                skip[k] = !MixedSalvo.BOOST_BEFORE_DOWN_STEP && nec[k] && k + 1 < n && order.get(k + 1) == FlywheelPosition.Element.POLLEN;   // a nectar followed by a pollen: no pulse (the target steps down)
+            }
+            pulser.begin(exits, nec, skip);
+        }
     }
 
     /** Call every loop while the arm moves: angle = degrees past the HOLD the salvo counts from. boostAllowed false (a WAIT) keeps the boost off. */
@@ -94,6 +117,12 @@ public class ElementTracker {
                 if (Double.isNaN(margin) || m > margin) margin = m;
             }
         }
+        if (!drives) return;
+        if (pulsing) {
+            fly.setBoost(false);
+            pulser.update(angleDeg, MixedSalvo.BOOST_ENABLED && boostAllowed);
+            return;
+        }
         boolean boost = MixedSalvo.BOOST_ENABLED && boostAllowed && boostOn;
         fly.setBoostMargin(boost ? margin : Double.NaN);
         fly.setBoostKind(boostNectar);
@@ -104,21 +133,36 @@ public class ElementTracker {
     public void finish(String what) {
         if (!active) return;
         active = false;
-        fly.setBoost(false);
-        fly.setBoostMargin(Double.NaN);
+        if (drives) {
+            fly.setBoost(false);
+            fly.setBoostMargin(Double.NaN);
+        }
+        String pulses = null;
+        if (pulsing) {
+            pulser.end();
+            pulses = pulser.summary();
+            pulsing = false;
+        }
         StringBuilder b = new StringBuilder();
         for (int k = 0; k < order.size(); k++) {
             b.append(String.format(Locale.US, "%s%d %c: %s", k > 0 ? "   " : "", k + 1, order.get(k) == FlywheelPosition.Element.NECTAR ? 'N' : 'P',
                     set[k] ? String.format(Locale.US, "met %.0f (%+.0f of target %.0f), dip %.0f", pre[k], pre[k] - target[k], target[k], pre[k] - low[k]) : "not reached"));
         }
         RunLog.event(what + " elements (speed met, against the target of its type; dip = met less the lowest speed to " + String.format(Locale.US, "%.0f", MixedSalvo.MEAS_POST_DEG)
-                + " deg after the exit; control " + fly.getControlMode() + ", boost " + (MixedSalvo.BOOST_ENABLED ? "on" : "off") + "): " + b);
+                + " deg after the exit; control " + fly.getControlMode() + ", boost " + (!drives ? "not driven here" : MixedSalvo.BOOST_ENABLED ? (pulses != null ? "V2 pulses" : "on") : "off") + "): " + b
+                + (pulses == null ? "" : " | PULSES " + pulses + String.format(Locale.US, " | V2 trim %+.3f, averaged error %+.1f", fly.getV2Trim(), fly.getV2AvgError())));
     }
 
     /** Ends the record without a log line (boost off). */
     public void abort() {
         active = false;
-        fly.setBoost(false);
-        fly.setBoostMargin(Double.NaN);
+        if (drives) {
+            fly.setBoost(false);
+            fly.setBoostMargin(Double.NaN);
+        }
+        if (pulsing) {
+            pulser.end();
+            pulsing = false;
+        }
     }
 }

@@ -87,7 +87,33 @@ def file_key(path):
     return base[:10] + ("_" + tail if tail.isdigit() and len(tail) == 6 else "")
 
 
+BANG_STEP, BANG_ABOVE_FLOOR = 20.0, 21.5   # LaunchLaw.BANG_STEP / BANG_ABOVE_FLOOR: keep the same
+
+
+def bang_to_true(speed):
+    """LaunchLaw.bangToTrue: the true wheel speed the bang-bang held for this setpoint (the step below it plus BANG_ABOVE_FLOOR), rounded to a whole tick/s."""
+    return int(math.floor(math.floor(speed / BANG_STEP) * BANG_STEP + BANG_ABOVE_FLOOR + 0.5))
+
+
+def table_law():
+    """The law the generated table is in (2026-12-10, LaunchLaw): SEEDED_V2 (true speeds) when any CSV row was tuned under it, the bang-bang rows then converted; else BANG_BANG (setpoints, as tuned)."""
+    import glob
+    for path in glob.glob(os.path.join(DATA_DIR, "*.csv")):
+        with open(path, newline="") as fh:
+            for r in csv.DictReader(fh):
+                if (r.get("law") or "BANG_BANG") == "SEEDED_V2":
+                    return "SEEDED_V2"
+    return "BANG_BANG"
+
+
+TABLE_LAW = None
+
+
 def load(cell_name="BLUE_REAR"):
+    global TABLE_LAW
+    if TABLE_LAW is None:
+        TABLE_LAW = table_law()
+        print("table law: %s%s" % (TABLE_LAW, " (bang-bang rows converted to true speeds)" if TABLE_LAW == "SEEDED_V2" else ""))
     import glob
     by_spot = {}
     old_speed = {}
@@ -102,6 +128,10 @@ def load(cell_name="BLUE_REAR"):
         new_file = file_key(path) >= ANGLE_CHANGE_AT
         with open(path, newline="") as fh:
             for r in csv.DictReader(fh):
+                if TABLE_LAW == "SEEDED_V2" and (r.get("law") or "BANG_BANG") != "SEEDED_V2":
+                    for col in ("speed_ticks_s", "nectar_speed_ticks_s"):
+                        if (r.get(col) or "").strip():
+                            r[col] = str(bang_to_true(float(r[col])))
                 n = int(r["spot"])
                 if new_file and r["status"] == "GOOD" and n in old_speed:
                     pairs[n] = (float(r["distance_in"]), int(r["speed_ticks_s"]) - old_speed[n])      # the last GOOD row of the spot in the new files
@@ -423,7 +453,9 @@ def main():
            java_table("BLUE_REAR", spots, False), "",
            java_table("BLUE_AUDIENCE", aud, aud_seeded), "",
            "    /** True while BLUE_AUDIENCE is the mirror of BLUE_REAR (a guess), false once the far cell is measured. */",
-           "    public static final boolean BLUE_AUDIENCE_SEEDED = %s;" % ("true" if aud_seeded else "false"), "", "}", ""]
+           "    public static final boolean BLUE_AUDIENCE_SEEDED = %s;" % ("true" if aud_seeded else "false"), "",
+           "    /** The flywheel law the speeds above were tuned under: BANG_BANG (setpoints; LaunchLaw converts them to true speeds under SEEDED_V2) or SEEDED_V2 (true speeds). */",
+           "    public static final String TUNED_LAW = \"%s\";" % TABLE_LAW, "", "}", ""]
     with open(OUT, "w", newline="\n", encoding="utf-8") as fh:
         fh.write("\n".join(src))
     print("wrote", os.path.normpath(OUT))

@@ -41,6 +41,8 @@ public final class LaunchMaps1D {
     }
 
     // ---- the speed map ----
+    /** The flywheel law these speeds were tuned under (LaunchLaw converts them under SEEDED_V2). */
+    public static final String TUNED_LAW = "BANG_BANG";
     public static final double SPEED_FLAT = 1375.0;
     public static final double SPEED_KNEE_IN = 38.0;
     /** Refitted 2026-12-08 late with the three free-mode points added (4.55 and 0.0603 before): 2 to 3 ticks/s more from 44 to 62 in, 8 ticks/s rms over the nine points from 38 in out. */
@@ -120,6 +122,6 @@ public final class LaunchMaps1D {
         double d = Math.hypot(x - cell.x, y - cell.y);
         double residual = residualFromBearingDeg(cell, x, y);
         String note = String.format(Locale.US, "1-D maps: %.1f in, angle %.0f deg (map %.0f), %+.1f deg from the bearing", d, wrapDeg(Math.toDegrees(Math.atan2(y - cell.y, x - cell.x))), mapAngleDeg(cell, x, y), residual);
-        return new LaunchGridMap.Result(LaunchGridMap.Zone.INTERPOLATED, speedFor(d), residual, false, false, false, note);
+        return new LaunchGridMap.Result(LaunchGridMap.Zone.INTERPOLATED, org.firstinspires.ftc.teamcode.subsystems.LaunchLaw.mapSpeed(speedFor(d), TUNED_LAW), residual, false, false, false, note);
     }
 }

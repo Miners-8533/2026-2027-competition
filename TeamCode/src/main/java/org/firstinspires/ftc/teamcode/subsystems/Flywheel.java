@@ -308,6 +308,11 @@ public class Flywheel {
         modeOverride = mode;
     }
 
+    /** The override set by setControlModeOverride, or null. */
+    public String getControlModeOverride() {
+        return modeOverride;
+    }
+
     public String getControlMode() {
         return modeOverride != null ? modeOverride : CONTROL_MODE;
     }
@@ -386,6 +391,8 @@ public class Flywheel {
     public void resetTrim() {
         trim = 0.0;
         upperDuty = 0.5;
+        v2Trim = 0.0;
+        v2AvgErr = 0.0;
     }
 
     public double getSeedPower() {
@@ -420,6 +427,110 @@ public class Flywheel {
                 trim = Math.max(-TRIM_MAX, Math.min(TRIM_MAX, trim + ADAPT_GAIN * (upperDuty - 0.5) * dt));
             }
         }
+        return Math.max(0.0, Math.min(1.0, p));
+    }
+
+    /**
+     * SEEDED V2 (2026-12-10, user; built, NOT run): the seeded band rebuilt from the flywheel characterization of 2026-12-09 and the jitter study of 2026-12-10. Chosen by
+     * {@link LaunchLaw} (the tuners, the TeleOp and the autos together) or a bring-up test's override. Three changes from SEEDED_BAND:
+     * <ol>
+     *   <li>The SEED from the measured map, speed = V2_KV x (power x volts - V2_DEAD_VOLTS) (both characterization runs: about 220 and 1.2 to 1.3 V; the seeded band still uses the 12-05 map, 235.2 and 1.56).</li>
+     *   <li>The TRIM follows the AVERAGED speed error (time constant V2_AVG_TAU_SEC), not the band's duty to 50 %. The hub reads in steps of 20 ticks/s, and steering the duty to 50 %
+     *       holds the wheel about 10 above the step below the target whatever the target is (the stair); the average of the stepped readings is unbiased, so the trim brings the
+     *       true speed to the target. It learns only in the band, settled for V2_SETTLE_SEC, outside a salvo and a pulse, and not for ADAPT_HOLD_SEC after a target step.</li>
+     *   <li>PULSES instead of the boost margin: {@link BoostPulser} (through {@link ElementTracker}) gives each element a full-power pulse of {@link #v2PulseSec} from its predicted exit,
+     *       sized from the measured loss per element (V2_LOSS_*: 39 pollen and 35 nectar in the characterization, the same within its scatter, so one size) over the extra
+     *       acceleration full power gives at this speed and battery (the model: tau V2_TAU_SEC). The scheduler passes the FRACTION of the coming loop the pulse covers
+     *       ({@link #setPulseFraction}), so a pulse edge inside a loop gets a matching share of the extra power. setBoost and its margins do nothing in this mode.</li>
+     * </ol>
+     * The band itself (upper / lower margin, full power or zero beyond V2_FULL_AUTH_FRACTION) is the seeded band's.
+     */
+    public static final String MODE_SEEDED_V2 = "SEEDED_V2";
+    public static double V2_KV = 220.0, V2_DEAD_VOLTS = 1.25, V2_TAU_SEC = 3.35;
+    public static double V2_UPPER_MARGIN = 0.10, V2_LOWER_MARGIN = 0.06, V2_FULL_AUTH_FRACTION = 0.06;
+    /** The averaged error's time constant, the trim's time constant (the trim moves the power for the averaged error in about this long) and its limit; the settle time in the band before it learns. */
+    public static double V2_AVG_TAU_SEC = 0.5, V2_TRIM_TAU_SEC = 2.0, V2_TRIM_MAX = 0.15, V2_SETTLE_SEC = 0.6;
+    /**
+     * The speed one element takes (ticks/s, at frozen power), the pulse's gain on the computed length, its longest length; a pulse ends early when the raw speed reads V2_PULSE_END_ABOVE above the target.
+     * GAIN 0.85: the model (tau 3.35 s) gives about 117 ms at 1420 and 12.4 V, but the TeleOp logs show the wheel gaining about 450 ticks/s per second at full power near 1420 where the model says 315,
+     * which would make it about 82 ms; the offline simulation of 2026-12-10 brackets the answer between 0.7 and 1.0, so the robot test sets it. END_ABOVE 30, not 20: a stepped reading of 20 above the
+     * target comes often with the wheel AT the target, and ended most pulses at once in the simulation.
+     */
+    public static double V2_LOSS_POLLEN = 37.0, V2_LOSS_NECTAR = 37.0, V2_PULSE_GAIN = 0.85, V2_PULSE_MAX_SEC = 0.25, V2_PULSE_END_ABOVE = 30.0;
+    private double v2Trim = 0.0, v2AvgErr = 0.0, pulseFraction = 0.0;
+    private boolean v2Hold = false, salvoHold = false;
+    private final ElapsedTime v2SettleClock = new ElapsedTime();
+
+    public boolean isSeededV2() {
+        return MODE_SEEDED_V2.equals(getControlMode());
+    }
+
+    /** V2: the fraction (0 to 1) of the coming loop to run at full power (the element pulses); 0 = none. */
+    public void setPulseFraction(double f) {
+        pulseFraction = Double.isNaN(f) ? 0.0 : Math.max(0.0, Math.min(1.0, f));
+    }
+
+    public double getPulseFraction() {
+        return pulseFraction;
+    }
+
+    /** V2: true while a salvo runs (the trim and the averaged error do not learn from the dips). */
+    public void setAdaptHold(boolean hold) {
+        v2Hold = hold;
+    }
+
+    /** V2: true while any salvo runs (Mechanisms, every loop), whether or not it pulses. */
+    public void setSalvoHold(boolean hold) {
+        salvoHold = hold;
+    }
+
+    public double getV2Trim() {
+        return v2Trim;
+    }
+
+    /** V2: the averaged speed error, target less speed (ticks/s). */
+    public double getV2AvgError() {
+        return v2AvgErr;
+    }
+
+    private double voltsNow() {
+        return (Double.isNaN(batteryVolts) || batteryVolts < 5.0) ? 12.0 : batteryVolts;
+    }
+
+    /** V2: the length of one element's full-power pulse (s) at the target and battery now: the loss over the extra acceleration full power gives (the characterized model). */
+    public double v2PulseSec(boolean nectar) {
+        double loss = nectar ? V2_LOSS_NECTAR : V2_LOSS_POLLEN;
+        double headroom = V2_KV * (voltsNow() - V2_DEAD_VOLTS) - targetVelocity;   // the full-power speed less the target
+        if (!(headroom > 1.0)) return V2_PULSE_MAX_SEC;
+        return Math.max(0.0, Math.min(V2_PULSE_MAX_SEC, V2_PULSE_GAIN * loss * V2_TAU_SEC / headroom));
+    }
+
+    private double seededV2Power(double v) {
+        double volts = voltsNow();
+        double dt = seedClockStarted ? Math.min(0.2, seedClock.seconds()) : 0.0;
+        seedClock.reset();
+        seedClockStarted = true;
+        if (Double.isNaN(lastSeedTarget) || Math.abs(targetVelocity - lastSeedTarget) > ADAPT_HOLD_STEP) {
+            if (!Double.isNaN(lastSeedTarget)) adaptHoldClock.reset();
+            lastSeedTarget = targetVelocity;
+            v2AvgErr = 0.0;
+        }
+        double seed = Math.max(0.0, Math.min(1.0, (targetVelocity / V2_KV + V2_DEAD_VOLTS) / volts));
+        lastSeed = seed;
+        double center = Math.max(0.0, Math.min(1.0, seed + v2Trim));
+        double errTicks = targetVelocity - v;   // positive = below the target
+        double err = errTicks / targetVelocity;
+        double p;
+        boolean inBand = Math.abs(err) <= V2_FULL_AUTH_FRACTION;
+        if (err > V2_FULL_AUTH_FRACTION) p = 1.0;
+        else if (err < -V2_FULL_AUTH_FRACTION) p = 0.0;
+        else p = err >= 0.0 ? center + V2_UPPER_MARGIN : center - V2_LOWER_MARGIN;
+        if (!inBand || v2Hold || salvoHold || pulseFraction > 0.0 || adaptHoldClock.seconds() < ADAPT_HOLD_SEC) v2SettleClock.reset();
+        if (ADAPT_ENABLED && dt > 0.0 && v2SettleClock.seconds() >= V2_SETTLE_SEC) {
+            v2AvgErr += Math.min(1.0, dt / Math.max(0.05, V2_AVG_TAU_SEC)) * (errTicks - v2AvgErr);
+            v2Trim = Math.max(-V2_TRIM_MAX, Math.min(V2_TRIM_MAX, v2Trim + v2AvgErr / (V2_KV * volts) * dt / Math.max(0.1, V2_TRIM_TAU_SEC)));
+        }
+        if (pulseFraction > 0.0) p = p + pulseFraction * (1.0 - Math.max(0.0, p));
         return Math.max(0.0, Math.min(1.0, p));
     }
 
@@ -574,6 +685,8 @@ public class Flywheel {
             setPower(Math.max(0.0, Math.min(1.0, encoderLost ? lostPower() : targetVelocity / OPEN_LOOP_TOP_SPEED)));
         } else if (isSeededBand()) {
             setPower(seededPower(velocity));
+        } else if (isSeededV2()) {
+            setPower(seededV2Power(velocity));
         } else if (isModel()) {
             model.setArmed(boost, boostNectar);
             setPower(model.step(readSeconds, positionTicks, batteryVolts, targetVelocity));

@@ -189,4 +189,7 @@ public final class LaunchGridData {
     /** True while BLUE_AUDIENCE is the mirror of BLUE_REAR (a guess), false once the far cell is measured. */
     public static final boolean BLUE_AUDIENCE_SEEDED = true;
 
+    /** The flywheel law the speeds above were tuned under: BANG_BANG (setpoints; LaunchLaw converts them to true speeds under SEEDED_V2) or SEEDED_V2 (true speeds). */
+    public static final String TUNED_LAW = "BANG_BANG";
+
 }

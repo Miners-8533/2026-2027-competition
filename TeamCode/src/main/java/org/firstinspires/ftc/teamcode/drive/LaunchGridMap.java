@@ -1,5 +1,7 @@
 package org.firstinspires.ftc.teamcode.drive;
 
+import org.firstinspires.ftc.teamcode.subsystems.LaunchLaw;
+
 import org.firstinspires.ftc.teamcode.subsystems.HiveTarget;
 
 import java.util.Locale;
@@ -161,7 +163,7 @@ public final class LaunchGridMap {
             double[] s = d.spots[t[i]];
             if (s[4] < 0.5) continue;
             ws += w[i];
-            speed += w[i] * s[2];
+            speed += w[i] * LaunchLaw.mapSpeed(s[2], LaunchGridData.TUNED_LAW);   // converted per spot when the map was tuned under the bang-bang and SEEDED_V2 runs (2026-12-10)
             resid += w[i] * s[3];
             if (w[i] > 1e-9 && s[5] > 0.5) est = true;
         }
@@ -169,7 +171,7 @@ public final class LaunchGridMap {
             // no good spot in the triangle: the nearest good spot's values
             double[] g = nearestGood(d, qx, qy);
             if (g == null) return new Result(Zone.NO_DATA, Double.NaN, Double.NaN, d.seeded, rotated, false, "no good spot in the cell's data");
-            return new Result(Zone.NO_SHOT, g[2], g[3], d.seeded, rotated, true, "no shot here; the nearest good spot's values");
+            return new Result(Zone.NO_SHOT, LaunchLaw.mapSpeed(g[2], LaunchGridData.TUNED_LAW), g[3], d.seeded, rotated, true, "no shot here; the nearest good spot's values");
         }
         Zone z = noShot ? Zone.NO_SHOT : zone;
         return new Result(z, speed / ws, resid / ws, d.seeded, rotated, est, noShot ? "no shot here; the nearby good spots' values" : "");

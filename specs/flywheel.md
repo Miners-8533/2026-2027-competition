@@ -65,6 +65,44 @@ The commands are never far from the hold power, so the lagged, 20 ticks/s-step s
 
 The upper limit of the band matters because a wheel still coasting down from a higher setpoint launches long.
 
+### 1.1 The launch law and SEEDED V2 (2026-12-10, the user; built, not run)
+
+**The rule (the user, 2026-12-10, a hard rule):** the way a shot is tuned in the tuners and the way the competition TeleOp and the autos launch must stay the same, both ways. Tuning costs robot time and exists only for the competition opmodes.
+
+**One switch, `LaunchLaw.LAW`** (`subsystems/LaunchLaw.java`), sets the flywheel law for every opmode that launches through `Mechanisms`: the Launch Grid Tuner, the competition TeleOp and all the autos. A bring-up test that sets its own law on the flywheel (Shot Consistency Test, Mixed Salvo Test, Model Flywheel Test) keeps its own, and the one-sweep salvo record then leaves that test's boost alone.
+
+| `LAW` | Tuners and autos | Competition TeleOp | Map speeds |
+|---|---|---|---|
+| `LEGACY` (the default until the robot test) | bang-bang | seeded band | as tuned |
+| `SEEDED_V2` | SEEDED_V2 | SEEDED_V2 | true wheel speeds |
+
+`LEGACY` is today's behaviour unchanged, including the known mismatch: the TeleOp runs about 11.5 ticks/s below the speeds the tuner tuned (the jitter study of 2026-12-10).
+
+**Map conversion.** Under `SEEDED_V2` a map tuned under the bang-bang (`LaunchGridData.TUNED_LAW` and `LaunchMaps1D.TUNED_LAW` = `BANG_BANG`) is converted spot by spot before interpolation with `LaunchLaw.bangToTrue`: the step below the setpoint plus `BANG_ABOVE_FLOOR` 21.5, where the jitter study found the bang-bang held the wheel (the hub reads in steps of 20). A table tuned under V2 is used as it is. The tuner's runs record their law: the `FLYWHEEL control law` log line, now written in every opmode that uses `Mechanisms`, becomes the `law` column of `log_to_csv.py`. `make_table.py` writes `TUNED_LAW`, and when any CSV row is V2 it converts the bang-bang rows to true speeds. So after the switch a few tuner spots verify the converted map instead of a full retune. The nectar delta formula is added to the converted pollen speed unchanged (its own stair error, about ±10, remains until the nectar delta is refitted).
+
+**SEEDED_V2** (`Flywheel`, mode `SEEDED_V2`) is the seeded band with three changes, all from the characterization of 2026-12-09 and the jitter study:
+
+1. **The seed from the measured map:** `V2_KV` 220, `V2_DEAD_VOLTS` 1.25 (the seeded band keeps the 12-05 map, 235.2 and 1.56).
+2. **The trim follows the averaged speed error**, not the band's duty to 50 %. The hub's speed is a count difference over 50 ms, so the stepped readings are unbiased on average. The duty rule held the wheel about 10 above the step below the target whatever the target, which is the stair. The trim learns only in the band (`V2_FULL_AUTH_FRACTION` 6 %), settled for `V2_SETTLE_SEC` 0.6, outside any salvo (`setSalvoHold`) and pulse, and not for `ADAPT_HOLD_SEC` after a target step. Values: `V2_AVG_TAU_SEC` 0.5, `V2_TRIM_TAU_SEC` 2.0, `V2_TRIM_MAX` 0.15.
+3. **Element pulses replace the boost margin.** `BoostPulser` gives each element a full-power pulse of `v2PulseSec` = `V2_PULSE_GAIN` × loss × `V2_TAU_SEC` / (`V2_KV` × (volts − dead) − target).
+   - The loss is 37 ticks/s for both kinds; the characterization measured 39 and 35, which is the same within its scatter.
+   - `V2_PULSE_GAIN` is 0.85: the model gives about 117 ms at 1420 and 12.4 V, but the logs show about 450 ticks/s per second at full power where the model says 315, which would be about 82 ms.
+   - Each pulse starts `START_*_DEG` 20 past the element's predicted exit, where the logged wheel dips begin. It ends early when the raw speed reads `V2_PULSE_END_ABOVE` 30 above the target (20 ended most pulses at once in the simulation).
+   - The power changes once a loop, so the pulse is scheduled in time: the arm's speed predicts the crossing, and the share of the coming loop the pulses cover is given as `setPulseFraction`. That loop gets that share of the extra power; the wheel only feels the total.
+   - A nectar followed by a pollen gets no pulse, as with the boost. A mixed salvo's WAIT stops the pulses.
+
+**Logging.** The salvo's `elements` line gains a `PULSES` segment: per element the delivered and planned ms and why the pulse ended, the arm speed, the loop time, the V2 trim and the averaged error. The `EXIT` lines give the pulse fraction and the trim.
+
+**Simulation of 2026-12-10** (scratch; the wheel model from the characterization, readings in steps of 20 from a 50 ms count, 45 ms loops):
+- Steady offset over targets 1380 to 1440: the seeded band sd 6.0 (range −9.8 to +10.5), V2 sd 3.8 (−3.0 to +8.9). So V2 reduces the stair but does not remove it.
+- Element speeds through a 4-pollen salvo: depending on the plant, V2 holds them flatter than the seeded band at a gain between 0.7 and 1.0. The simulation does not reproduce the robot's sag, so the Shot Consistency Test decides.
+
+**To switch:**
+1. Compare BANG, SEEDED and V2 in the Shot Consistency Test (V2 by default).
+2. Set `LaunchLaw.LAW` to `SEEDED_V2`.
+3. Verify a few spots with the Launch Grid Tuner.
+4. Update the controls doc (an automatic behaviour change).
+
 ## 2. Speed sensor failure
 
 **Detection.** The encoder is judged lost when the motor has been commanded at 0.9 or more for 1.0 s while the speed never reached 50 ticks/s. Any reading of 50 or more restarts the window, so a slow spin-up never trips it. A reversed encoder (negative speed) trips it the same way. The detector is skipped while a jam release runs (the release ends the full power before the detector can fire), while a jam hold is on, in manual power mode, and in open loop; and (2026-12-07; in the TeleOp builds from 2026-12-07 22:51, hub clock) its window restarts while the motor draws `LOST_NOT_WITH_AMPS` 8.0 A or more, because a wheel held by a jam draws the stall current (9 to 10 A) and reads no speed like a dead encoder.

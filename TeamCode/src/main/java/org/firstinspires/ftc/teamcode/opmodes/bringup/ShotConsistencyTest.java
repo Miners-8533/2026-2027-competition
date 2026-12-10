@@ -4,7 +4,6 @@ import com.acmerobotics.dashboard.FtcDashboard;
 import com.acmerobotics.dashboard.config.Config;
 import com.acmerobotics.dashboard.telemetry.MultipleTelemetry;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
-import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.VoltageSensor;
 import com.qualcomm.robotcore.util.ElapsedTime;
@@ -16,6 +15,7 @@ import org.firstinspires.ftc.teamcode.math.Pose2d;
 import org.firstinspires.ftc.teamcode.math.PoseVelocity2d;
 import org.firstinspires.ftc.teamcode.math.Vector2d;
 import org.firstinspires.ftc.teamcode.opmodes.TeleOpCompetition;
+import org.firstinspires.ftc.teamcode.subsystems.BoostPulser;
 import org.firstinspires.ftc.teamcode.subsystems.Flywheel;
 import org.firstinspires.ftc.teamcode.subsystems.FlywheelPosition;
 import org.firstinspires.ftc.teamcode.subsystems.HiveTarget;
@@ -67,7 +67,7 @@ import java.util.Map;
  * setting gives, by element position, the mean speed it met and its dip, and the spread of the speeds within a salvo.
  */
 @Config
-@Disabled   // hidden from the Driver Station (2026-12-07, user); remove this line and the import to use it again
+// shown again 2026-12-10 (hidden 2026-12-07): the SEEDED V2 comparison before LaunchLaw is switched
 @TeleOp(name = "Shot Consistency Test", group = "Bring-up")
 public class ShotConsistencyTest extends LinearOpMode {
 
@@ -89,6 +89,8 @@ public class ShotConsistencyTest extends LinearOpMode {
     public static int ASSUME_ELEMENTS = 4;
     public static double SAMPLE_MS = 200.0;
     /** CLOSED-LOOP modes (Y cycles OPEN / BANG-BANG / SEEDED BAND; the right trigger toggles the element boost): the target speed, and the D-pad steps on it (up/down coarse, right/left fine). */
+    /** The control mode at Start (Y cycles them): 0 OPEN, 1 BANG, 2 SEEDED, 3 V2 (the SEEDED_V2 law with its element pulses, 2026-12-10; built, not run). V2 by default, to compare it with BANG and SEEDED. */
+    public static int START_CONTROL_MODE = 3;
     public static double START_TARGET_SPEED = 1500.0, TARGET_COARSE = 50.0, TARGET_FINE = 10.0, MAX_TARGET_SPEED = 2100.0;
     /** SEEDED BAND only: the upper command is raised to center + the margin of the element's kind from BOOST_PRE_*_DEG before each element's predicted exit to BOOST_POST_*_DEG after it (the values per kind are below). */
     public static boolean BOOST_ENABLED = true;
@@ -276,8 +278,11 @@ public class ShotConsistencyTest extends LinearOpMode {
         ElapsedTime mechNoticeClock = new ElapsedTime();
         ElapsedTime sinceFire = new ElapsedTime();
         boolean fireOutstanding = false;
-        int ctrl = 0;                               // 0 OPEN LOOP, 1 BANG-BANG, 2 SEEDED BAND
-        final String[] ctrlNames = {"OPEN", "BANG", "SEEDED"};
+        int ctrl = Math.max(0, Math.min(3, START_CONTROL_MODE));   // 0 OPEN LOOP, 1 BANG-BANG, 2 SEEDED BAND, 3 SEEDED V2 (2026-12-10)
+        final String[] ctrlNames = {"OPEN", "BANG", "SEEDED", "V2"};
+        BoostPulser pulser = new BoostPulser(fly);   // V2's element pulses (the same scheduler the TeleOp, autos and tuners use through ElementTracker)
+        String pulseText = "";
+        if (ctrl >= 2) fly.resetTrim();
         double targetSpeed = START_TARGET_SPEED;
         boolean rtWas = false;
         boolean parkOn = PARK_FORWARD_DEFAULT;      // gamepad 2 left bumper toggles it
@@ -365,8 +370,8 @@ public class ShotConsistencyTest extends LinearOpMode {
                     notice = "mode cannot change during a salvo or the power map run";
                     noticeClock.reset();
                 } else {
-                    ctrl = (ctrl + 1) % 3;
-                    if (ctrl == 2) fly.resetTrim();
+                    ctrl = (ctrl + 1) % 4;
+                    if (ctrl >= 2) fly.resetTrim();
                     RunLog.event(String.format(Locale.US, "COMMAND control mode -> %s (target %.0f ticks/s, set power %.3f, battery %.2f V)", ctrlNames[ctrl], targetSpeed, setPower, volts));
                 }
             }
@@ -495,7 +500,7 @@ public class ShotConsistencyTest extends LinearOpMode {
             if (closed) {
                 written = 0.0;
                 fly.setManualPower(-1.0);
-                fly.setControlModeOverride(ctrl == 2 ? "SEEDED_BAND" : "BANG_BANG");
+                fly.setControlModeOverride(ctrl == 3 ? Flywheel.MODE_SEEDED_V2 : ctrl == 2 ? "SEEDED_BAND" : "BANG_BANG");
                 mechanisms.setManualSetpoint(targetSpeed);
                 mechanisms.setSpinRequested(spinOn);
             } else {
@@ -591,7 +596,7 @@ public class ShotConsistencyTest extends LinearOpMode {
                 current.mode = ctrlNames[ctrl];
                 current.target = ctrl == 0 ? Double.NaN : targetSpeed;
                 current.key = ctrl == 0 ? String.format(Locale.US, "%s open %s %.2f", nectar ? "nectar" : "pollen", voltsMode ? "volts" : "power", setPower)
-                        : String.format(Locale.US, "%s %s target %.0f%s", nectar ? "nectar" : "pollen", ctrlNames[ctrl].toLowerCase(Locale.US), targetSpeed, ctrl == 2 ? (boostOn ? " boost" : " noboost") : "");
+                        : String.format(Locale.US, "%s %s target %.0f%s", nectar ? "nectar" : "pollen", ctrlNames[ctrl].toLowerCase(Locale.US), targetSpeed, ctrl >= 2 ? (boostOn ? " boost" : " noboost") : "");
                 if (mechanisms.pusher != null && mechanisms.pusher.getAnglePastHoldDeg() > 60.0) current.key += " parked";   // the salvo started from the launch-ready position, not the HOLD
                 current.setPower = setPower;
                 current.writtenPower = ctrl == 0 ? written : fly.getLastPower();
@@ -611,6 +616,11 @@ public class ShotConsistencyTest extends LinearOpMode {
                 for (int k = 0; k < current.n; k++) letters.append(current.kind);
                 List<FlywheelPosition.Element> order = MixedSalvo.fromLetters(letters.toString());
                 for (int k = 0; k < current.n; k++) current.exit[k] = MixedSalvo.predictedExitDeg(order, k);
+                if (ctrl == 3 && boostOn) {
+                    boolean[] nec = new boolean[current.n];
+                    java.util.Arrays.fill(nec, current.kind == 'N');
+                    pulser.begin(Arrays.copyOf(current.exit, current.n), nec, null);
+                }
                 RunLog.event(String.format(Locale.US, "SALVO %d started: %d %s element(s) (%s), predicted exits %s", current.no, current.n, current.kind == 'N' ? "nectar" : "pollen",
                         counted ? "the sensors" : "ASSUMED, the sensors read none", Arrays.toString(Arrays.copyOf(current.exit, current.n))));
             }
@@ -637,6 +647,14 @@ public class ShotConsistencyTest extends LinearOpMode {
             }
             fly.setBoostMargin(nectar ? BOOST_MARGIN_NECTAR : BOOST_MARGIN_POLLEN);
             fly.setBoost(boostNow);
+            if (pulser.isActive()) {
+                if (salvoNow && current != null && mechanisms.pusher != null && ctrl == 3) {
+                    pulser.update((mechanisms.pusher.getUnwrappedTicks() - current.holdBaseTicks) * 360.0 / Pusher.TICKS_PER_REV);
+                } else {
+                    pulser.end();
+                    pulseText = " | PULSES " + pulser.summary() + String.format(Locale.US, " | V2 trim %+.3f, averaged error %+.1f", fly.getV2Trim(), fly.getV2AvgError());
+                }
+            }
             if (!salvoNow && salvoWas && current != null) {
                 salvoNo++;
                 double[] v = current.values();
@@ -644,7 +662,8 @@ public class ShotConsistencyTest extends LinearOpMode {
                 RunLog.event(String.format(Locale.US, "SHOT %d: %s | %d element(s) | %.1f in from the cell, lock %s | set power %.3f, written %.3f, battery %.2f V, flywheel %.1f A | wheel at the start %.0f | per element (speed met / dip): %s | speed met: mean %.0f, spread (st dev) %.0f, range %.0f, last less first %+.0f | mode %s%s",
                         current.no, current.key, current.n, current.distance, Double.isNaN(current.lockErr) ? "off" : String.format(Locale.US, "%+.1f deg", current.lockErr), current.setPower, current.writtenPower,
                         current.volts, current.amps, current.speedBefore, elementsText(current), mean(v), stdev(v), range(v), v.length > 1 ? v[v.length - 1] - v[0] : 0.0,
-                        current.mode, Double.isNaN(current.target) ? "" : String.format(Locale.US, ", target %.0f, mean met minus target %+.0f, trim %+.3f", current.target, mean(v) - current.target, fly.getTrim())));
+                        current.mode, Double.isNaN(current.target) ? "" : String.format(Locale.US, ", target %.0f, mean met minus target %+.0f, trim %+.3f", current.target, mean(v) - current.target, ctrl == 3 ? fly.getV2Trim() : fly.getTrim())) + pulseText);
+                pulseText = "";
                 current = null;
             }
             salvoWas = salvoNow;
@@ -695,12 +714,12 @@ public class ShotConsistencyTest extends LinearOpMode {
             telemetry.addData("Cell (from the pose)", "%s, %.1f in   pose %.1f / %.1f / %.0f deg", cell, distance, pose.position.x, pose.position.y, pose.heading.toDegrees());
             telemetry.addData("Saved launch speed / aim here (reference)", "%.0f ticks/s%s", mapSpeed, grid.hasValues() ? String.format(Locale.US, ", grid aim %+.1f deg from the bearing", grid.residualDeg) : " (1-D map, no grid data)");
             telemetry.addData("Target lock", lockOn ? String.format(Locale.US, "ON, error %+.1f deg%s", lockErr, targetLock.isAligned() ? "  ALIGNED" : "") : "off");
-            telemetry.addData("CONTROL MODE (Y)", "%s", ctrl == 0 ? "OPEN LOOP: the power you set, no speed control" : ctrl == 1 ? "BANG-BANG (the TeleOp's) to the target speed" : "SEEDED BAND to the target speed" + (boostOn ? ", element boost ON" : ", element boost off"));
+            telemetry.addData("CONTROL MODE (Y)", "%s", ctrl == 0 ? "OPEN LOOP: the power you set, no speed control" : ctrl == 1 ? "BANG-BANG (the tuner's and autos') to the target speed" : ctrl == 3 ? "SEEDED V2 to the target speed" + (boostOn ? ", element PULSES on" : ", pulses off") : "SEEDED BAND (the TeleOp's) to the target speed" + (boostOn ? ", element boost ON" : ", element boost off"));
             if (ctrl == 0) {
                 telemetry.addData("SET POWER", "%.2f   (%s mode%s)   written %.3f   battery %.2f V   servo %s", setPower, voltsMode ? "VOLTS" : "POWER", voltsMode ? String.format(Locale.US, ", at %.0f V", REFERENCE_VOLTS) : "", written, volts, nectar ? "NECTAR" : "POLLEN");
             } else {
                 telemetry.addData("TARGET SPEED", "%.0f ticks/s   command %.2f%s   battery %.2f V   servo %s", targetSpeed, fly.getLastPower(),
-                        ctrl == 2 ? String.format(Locale.US, " (seed %.2f, trim %+.3f)", fly.getSeedPower(), fly.getTrim()) : "", volts, nectar ? "NECTAR" : "POLLEN");
+                        ctrl == 2 ? String.format(Locale.US, " (seed %.2f, trim %+.3f)", fly.getSeedPower(), fly.getTrim()) : ctrl == 3 ? String.format(Locale.US, " (seed %.2f, trim %+.3f, averaged error %+.0f)", fly.getSeedPower(), fly.getV2Trim(), fly.getV2AvgError()) : "", volts, nectar ? "NECTAR" : "POLLEN");
             }
             if (mapActive) telemetry.addData("POWER MAP", "point %d of %d: power %.2f, %s (gamepad 2 Back aborts)", mapStep + 1, (int) Math.round((MAP_END - MAP_START) / MAP_STEP) + 1, mapPower, mapPhase == 0 ? "ramping" : mapPhase == 1 ? "settling" : "measuring");
             else if (!mapText.isEmpty()) telemetry.addData("POWER MAP result", mapText);
@@ -770,6 +789,7 @@ public class ShotConsistencyTest extends LinearOpMode {
         mechanisms.setIntakeRequested(false);
         mechanisms.setManualOuttake(false);
         fly.setManualPower(-1.0);
+        if (pulser.isActive()) pulser.end();
         fly.setControlModeOverride(null);
         fly.setBoost(false);
         fly.setBoostMargin(Double.NaN);

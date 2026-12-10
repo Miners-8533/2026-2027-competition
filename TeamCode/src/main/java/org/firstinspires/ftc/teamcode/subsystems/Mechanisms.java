@@ -746,6 +746,7 @@ public class Mechanisms {
     private MixedSalvo mixed;                      // built when the pusher, the flywheel and the position servo are all there
     private boolean mixedAllowed = false, mixedActive = false;
     private boolean seededAllowed = false, seededLogged = false;
+    private String lawOverrideSet = null;   // the flywheel override this class set for the launch law (another one is a bring-up test's own)
     private boolean sweepBoost = false;            // the one-sweep record may set the boost (seeded band only); false = it only logs
     private Pose2d exitPose = null;                // this loop's pose, for the EXIT lines
     private ElementTracker sweepElements;          // boost windows and the per-element speed log of a one-sweep salvo (seeded band only)
@@ -3247,14 +3248,14 @@ public class Mechanisms {
                     int launchedNow = Math.min(ENTRY_CAPACITY, COUNT_BY_ENTRIES ? heldByEntries : Math.max(counterHeldNow, carriedUsed.length()));   // COUNT_BY_ENTRIES false (2026-12-06): the counter alone (CS5 is dropped as a count), or the carried load when larger (CARRY_LOAD_AT_READY: the counter reads one fewer at the ready angle); true: the entry count alone (2026-11-17); at most ENTRY_CAPACITY
                     carriedUsed = "";
                     launchedTotal += launchedNow;
-                    sweepBoost = seededAllowed && SEEDED_BAND_IN_TELEOP;   // the boost only with the seeded band; the record and its lines for every one-sweep salvo (2026-12-10: bang-bang too, logging only)
+                    sweepBoost = LaunchLaw.boostInSweep(seededAllowed) && lawOwned();   // LEGACY: the boost only with the seeded band (the TeleOp); SEEDED_V2: the pulses in every opmode (LaunchLaw). The record and its lines for every one-sweep salvo (2026-12-10: bang-bang too, logging only)
                     if (!startedMixed && !forcedNectar && sweepElements != null && flywheelPosition != null) {
                         boolean mixedLoad = sumLoad != null && sumLoad.indexOf('P') >= 0 && (sumLoad.indexOf('N') >= 0 || sumLoad.indexOf('?') >= 0);
                         FlywheelPosition.Element kind = flywheelPosition.target();
                         if (!mixedLoad && kind != null && launchedNow > 0) {
                             List<FlywheelPosition.Element> sweepLoad = new ArrayList<>();
                             for (int i = 0; i < launchedNow; i++) sweepLoad.add(kind);
-                            sweepElements.begin(sweepLoad);
+                            sweepElements.begin(sweepLoad, sweepBoost);   // only the law this class set drives the boost (a test's own boost is left alone)
                         }
                     }
                     RunLog.event(String.format(Locale.US, "SALVO started: flywheel %.0f of %.0f ticks/s, %s | %s%s | LAUNCHED %d (the entry count %d, the counter %d): %d in all",
@@ -3400,13 +3401,22 @@ public class Mechanisms {
         if (flywheel != null) {
             flywheel.setCurrentEveryLoop(currentEveryLoop);
             flywheel.setBatteryVolts(RunLog.batteryVolts());
-            if (seededAllowed) {
-                flywheel.setControlModeOverride(SEEDED_BAND_IN_TELEOP ? "SEEDED_BAND" : null);
+            // THE LAUNCH LAW (2026-12-10, LaunchLaw: one switch for the tuners, the TeleOp and the autos). An override some bring-up test set on the flywheel itself is left alone.
+            String overrideNow = flywheel.getControlModeOverride();
+            if (overrideNow == null || overrideNow.equals(lawOverrideSet)) {
+                String want = LaunchLaw.flywheelMode(seededAllowed);
+                flywheel.setControlModeOverride(want);
+                lawOverrideSet = want;
                 if (!seededLogged) {
                     seededLogged = true;
-                    RunLog.event("FLYWHEEL control law: " + flywheel.getControlMode() + (SEEDED_BAND_IN_TELEOP ? String.format(Locale.US, " (seed %.1f ticks/s per volt, %.2f dead volts; boost %s)", Flywheel.SEED_TICKS_PER_VOLT, Flywheel.SEED_DEAD_VOLTS, MixedSalvo.BOOST_ENABLED ? "on" : "off") : ""));
+                    String mode = flywheel.getControlMode();
+                    RunLog.event("FLYWHEEL control law: " + mode + " | launch law " + LaunchLaw.describe()
+                            + ("SEEDED_BAND".equals(mode) ? String.format(Locale.US, " (seed %.1f ticks/s per volt, %.2f dead volts; boost %s)", Flywheel.SEED_TICKS_PER_VOLT, Flywheel.SEED_DEAD_VOLTS, MixedSalvo.BOOST_ENABLED ? "on" : "off")
+                            : Flywheel.MODE_SEEDED_V2.equals(mode) ? String.format(Locale.US, " (seed %.1f ticks/s per volt, %.2f dead volts, tau %.2f s; pulses %s, loss %.0f / %.0f ticks/s per pollen / nectar; trim from the averaged error, %.1f s)",
+                                    Flywheel.V2_KV, Flywheel.V2_DEAD_VOLTS, Flywheel.V2_TAU_SEC, MixedSalvo.BOOST_ENABLED ? "on" : "off", Flywheel.V2_LOSS_POLLEN, Flywheel.V2_LOSS_NECTAR, Flywheel.V2_TRIM_TAU_SEC) : ""));
                 }
             }
+            flywheel.setSalvoHold(salvoActive || mixedActive || rejectActive);
             flywheel.update();
         }
         LoopProfiler.stop("mech.flywheel", profiledFlywheel);
@@ -3781,10 +3791,18 @@ public class Mechanisms {
     public static final String SAMPLE_COLUMNS = "setpoint,fly_target,fly_vel,fly_ready,pusher_state,pusher_deg,pusher_vel,pusher_amps,intake_mode,ramp,count,slots,launch,warnings,overrides,check,fly_power,fly_amps,pusher_lock,pusher_hold,intake_amps,cs5_entries,cs5_held,cs5_full,cs5_prox,cs5f,launched_total,cs5_load,beam_blocked,beam_count,cs5s,fly_pos,load_type,trk,trk_kinds,trk_state,gate,fly_jam,eject,mixed,pre_ready,keeper,aim_lock,beam_thr,beam_thr_raw,cs1_occ,cs1_raw,cs1_full,cs1_conf,full_now,full,pusher_power,feed_wheel,pusher_plan_err_deg,pusher_plan_dps,pusher_ff,fly_ticks,fly_read_ms";
 
     /** The EXIT lines' context (2026-12-10): the arm speed, the flywheel power, battery and heading this loop. */
+    /** True when the flywheel runs the law this class set for the launch law (not a bring-up test's own override). */
+    private boolean lawOwned() {
+        if (flywheel == null) return false;
+        String o = flywheel.getControlModeOverride();
+        return o == null ? lawOverrideSet == null : o.equals(lawOverrideSet);
+    }
+
     private String exitContext() {
         return String.format(Locale.US, "arm %.0f deg/s, flywheel power %.2f, battery %.2f V, heading %.1f deg",
                 pusher == null ? Double.NaN : pusher.getVelocityTicksPerSec() * 360.0 / Pusher.TICKS_PER_REV, flywheel == null ? Double.NaN : flywheel.getLastPower(),
-                RunLog.batteryVolts(), exitPose == null ? Double.NaN : Math.toDegrees(exitPose.heading.toDouble()));
+                RunLog.batteryVolts(), exitPose == null ? Double.NaN : Math.toDegrees(exitPose.heading.toDouble()))
+                + (flywheel != null && flywheel.isSeededV2() ? String.format(Locale.US, ", V2 pulse %.2f of the loop, trim %+.3f", flywheel.getPulseFraction(), flywheel.getV2Trim()) : "");
     }
 
     /** One log row of the mechanisms' state, from values already read this loop (no hub reads). */
