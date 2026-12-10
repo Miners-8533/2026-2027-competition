@@ -599,6 +599,7 @@ public class Mechanisms {
     private boolean nectarDeltaByDistance = false;
     // the partial salvo (requestPartialLaunch, 2026-12-10): 0 idle, 1 waiting for the flywheel's band, 2 the arm forward past the n-th element's exit, 3 the arm back to the HOLD
     private int partialStage = 0, partialN = 0;
+    private boolean partialHomed = false;   // the partial salvo's one move back to the HOLD (or its note) is done
     private double partialHoldTicks = 0.0, partialT0 = 0.0, partialStageT0 = 0.0;
     /** The load the next launch assumes (setAssumedLoad), or null: the sensors decide. */
     private String assumedLoad = null;
@@ -623,6 +624,7 @@ public class Mechanisms {
     // launchUntilOut (2026-12-10): the HOLD a salvo started from, whether its rearmost element is a nectar (a mixed load ending in N), and the one log line
     private double salvoHoldTicks = 0.0;
     private boolean salvoLastNectar = false, salvoOutLogged = false;
+    private int salvoSerial = 0;   // counts salvo starts: launchUntilOut only ends early for a salvo it asked for
 
     /**
      * True while a salvo runs and the arm has passed the rearmost element's predicted exit (MixedSalvo.C_POLLEN_DEG or C_NECTAR_DEG + OFFSET_DEG: the element resting on the arm, whatever the count) plus
@@ -645,14 +647,16 @@ public class Mechanisms {
     public Action launchUntilOut(double marginDeg) {
         return new Action() {
             private boolean started = false;
+            private int serialBefore;
 
             @Override
             public boolean run(TelemetryPacket packet) {
                 if (!started) {
                     started = true;
+                    serialBefore = salvoSerial;   // a salvo still finishing from an earlier early release is not this one (review, 2026-12-10)
                     requestLaunch();
                 }
-                if (isLastElementOut(marginDeg)) return false;
+                if (salvoSerial > serialBefore && isLastElementOut(marginDeg)) return false;
                 return launchQueued || salvoActive;
             }
         };
@@ -661,10 +665,6 @@ public class Mechanisms {
     /** False: no pusher check after a salvo, the encoder re-home instead (setPusherCheckAfterSalvo). */
     private boolean checkAfterSalvo = true;
 
-    /**
-     * False: after a salvo the arm is re-homed by the encoder instead of the pusher check (2026-12-10, Daryl after the mixed salvo: the check's CS4 look missed the arm by 1 deg, its search sweep was still
-     * moving when the wall flower's pollen came in, and it stopped with the arm 170 deg from the HOLD, in the middle of the track). True by default; the TeleOp never changes it.
-     */
     /**
      * Sends the arm NOW to the launch-ready angle of the assumed load (setAssumedLoad; MixedSalvo.launchReadyDeg, the mixed salvo's fast move), ahead of the launch (2026-12-10, Daryl: started during the drive
      * to the rear spot, as late as the predicted arrival allows; the 02:41 run spent 0.51 s on this move after the aim). The launch then finds the arm there ("the arm stays"). Refused (false) unless an
@@ -676,7 +676,7 @@ public class Mechanisms {
                 : pusher.isStalled() ? "the pusher is faulted" : launchQueued || salvoActive || rejectActive || partialStage != 0 ? "the robot is busy"
                 : pusherCheck != null && pusherCheck.isActive() ? "a pusher check runs" : !pusher.isStopped() ? "the pusher is moving" : null;
         double now = pusher == null ? Double.NaN : pusher.getAnglePastHoldDeg();
-        if (no == null && Math.abs(now) > Pusher.HOLD_TOLERANCE_DEG) no = String.format(Locale.US, "the arm rests %.1f deg from the HOLD", now);
+        if (no == null && Math.abs(now) > EARLY_READY_HOLD_TOL_DEG) no = String.format(Locale.US, "the arm rests %.1f deg from the HOLD", now);
         if (no != null) {
             RunLog.event("EARLY LAUNCH READY refused (" + no + "): " + why);
             return false;
@@ -698,7 +698,7 @@ public class Mechanisms {
                 : launchQueued || salvoActive || rejectActive || partialStage != 0 ? "the robot is busy" : pusherCheck != null && pusherCheck.isActive() ? "a pusher check runs"
                 : !pusher.isStopped() ? "the pusher is moving" : counter != null && counter.isValid() && counter.hasNectar() ? "the track reads a nectar (" + counter.sensedLetters() + ")" : null;
         double now = pusher == null ? Double.NaN : pusher.getAnglePastHoldDeg();
-        if (no == null && Math.abs(now) > Pusher.HOLD_TOLERANCE_DEG) no = String.format(Locale.US, "the arm rests %.1f deg from the HOLD", now);
+        if (no == null && Math.abs(now) > EARLY_READY_HOLD_TOL_DEG) no = String.format(Locale.US, "the arm rests %.1f deg from the HOLD", now);
         if (no != null) {
             RunLog.event("POLLEN LAUNCH READY refused (" + no + "): " + why);
             return false;
@@ -710,11 +710,17 @@ public class Mechanisms {
         return true;
     }
 
+    /**
+     * False: after a salvo the arm is re-homed by the encoder instead of the pusher check (2026-12-10, Daryl after the mixed salvo: the check's CS4 look missed the arm by 1 deg, its search sweep was still
+     * moving when the wall flower's pollen came in, and it stopped with the arm 170 deg from the HOLD, in the middle of the track). True by default; the TeleOp never changes it.
+     */
     public void setPusherCheckAfterSalvo(boolean on) {
         checkAfterSalvo = on;
         RunLog.event("PUSHER CHECK after a salvo " + (on ? "ON" : "OFF (the encoder re-homes the arm instead)"));
     }
     /** The longest the setNextLaunchWithin wait holds a launch (from the request); after it the band alone decides, well inside LAUNCH_TIMEOUT_SEC, so the launch is never dropped by it. */
+    /** The early ready moves (requestAssumedReadyNow, requestPollenReadyNow) accept an arm resting this far from the HOLD (review, 2026-12-10: the 02:41 arm rested 8.8 deg off after an OK check, outside Pusher.HOLD_TOLERANCE_DEG 8); the move targets an angle from the nearest HOLD anyway. */
+    public static double EARLY_READY_HOLD_TOL_DEG = 15.0;
     public static double NEXT_LAUNCH_WITHIN_MAX_SEC = 2.0;
 
     /**
@@ -861,10 +867,6 @@ public class Mechanisms {
     }
 
     /**
-     * True lets {@link LoadKeeper} act (the competition TeleOp, 2026-12-05): the arm waits 30 deg forward of the HOLD while a nectar is in the track, the intake stops when the track is full by width, and a fourth element that
-     * does not fit is cleared by itself. False, the default, leaves all three out (autos, tuners).
-     */
-    /**
      * THE INTAKE JAM KICK (2026-12-10, user; built, NOT run): in delaySec from now the intake runs OUT at power (full speed, -1.0) for kickSec, then goes back to whatever it was doing (IN in the
      * autos). It wins over the always-IN intake and the flower's forced IN; under manual load control the feed wheel stands still while it runs. The intake current is logged when it is
      * scheduled, when it starts and checkAfterSec after it ends (to learn what a jam reads and whether the kick freed it). The auto drives on meanwhile: nothing waits for it.
@@ -897,6 +899,7 @@ public class Mechanisms {
         }
         if (pusherCheck != null && pusherCheck.isActive()) pusherCheck.abort("a partial salvo was requested");
         partialN = n;
+        partialHomed = false;
         partialStage = 1;
         partialT0 = RunLog.seconds();
         partialStageT0 = partialT0;
@@ -975,8 +978,20 @@ public class Mechanisms {
         double now = RunLog.seconds();
         if (partialStage == 1) {
             boolean inBand = flywheel != null && flywheel.isInLaunchBand();
+            if (!pusher.isStopped()) return;
+            double past = pusher.getAnglePastHoldDeg();
+            if (!partialHomed && Math.abs(past) > Pusher.HOLD_TOLERANCE_DEG && past <= REHOME_MAX_PAST_DEG) {
+                // the arm rests off the HOLD (a pusher check left it there): back to the HOLD first, so the forward move counts from where the elements really are (review, 2026-12-10)
+                partialHomed = true;
+                pusher.startPositionMove(pusher.getNearestHoldTicks(), MixedSalvo.MOVE_SPEED_DEG_S, MixedSalvo.MOVE_ACCEL_DEG_S2, MixedSalvo.MOVE_MAX_POWER, MixedSalvo.STOP_TOL_DEG, MixedSalvo.STOP_DONE_SPEED_DEG_S);
+                RunLog.event(String.format(Locale.US, "PARTIAL SALVO: the arm rests %.1f deg from the HOLD; back to the HOLD first", past));
+                return;
+            }
+            if (!partialHomed && past > REHOME_MAX_PAST_DEG) {
+                partialHomed = true;
+                RunLog.event(String.format(Locale.US, "PARTIAL SALVO: the arm rests %.0f deg past the HOLD, too far to reverse (more than %.0f); the forward move counts from the nearest HOLD", past, REHOME_MAX_PAST_DEG));
+            }
             if (inBand || now - partialStageT0 >= PARTIAL_BAND_WAIT_SEC) {
-                if (!pusher.isStopped()) return;
                 partialHoldTicks = pusher.getNearestHoldTicks();
                 double deg = MixedSalvo.predictedExitDeg(fourPollen(), partialN - 1) + MixedSalvo.MARGIN_DEG;
                 pusher.startPositionMove(partialHoldTicks + deg * Pusher.TICKS_PER_REV / 360.0, MixedSalvo.MOVE_SPEED_DEG_S, MixedSalvo.MOVE_ACCEL_DEG_S2, MixedSalvo.MOVE_MAX_POWER,
@@ -989,7 +1004,8 @@ public class Mechanisms {
         } else if (partialStage == 2) {
             boolean late = now - partialStageT0 >= PARTIAL_MOVE_MAX_SEC;
             if (!pusher.isPositionMoveActive() || late) {
-                RunLog.event(String.format(Locale.US, "PARTIAL SALVO %s at %.1f deg past the HOLD after %.2f s; back to the HOLD", late ? "move TIMED OUT" : "forward done", pusher.getAnglePastHoldDeg(), now - partialStageT0));
+                RunLog.event(String.format(Locale.US, "PARTIAL SALVO %s at %.1f deg past the HOLD after %.2f s; back to the HOLD", late ? "move TIMED OUT" : "forward done",
+                        (pusher.getUnwrappedTicks() - partialHoldTicks) * 360.0 / Pusher.TICKS_PER_REV, now - partialStageT0));
                 pusher.startPositionMove(partialHoldTicks, MixedSalvo.MOVE_SPEED_DEG_S, MixedSalvo.MOVE_ACCEL_DEG_S2, MixedSalvo.MOVE_MAX_POWER, MixedSalvo.STOP_TOL_DEG, MixedSalvo.STOP_DONE_SPEED_DEG_S);
                 partialStage = 3;
                 partialStageT0 = now;
@@ -1035,6 +1051,10 @@ public class Mechanisms {
         return manualLoadControl;
     }
 
+    /**
+     * True lets {@link LoadKeeper} act (the competition TeleOp, 2026-12-05): the arm waits 30 deg forward of the HOLD while a nectar is in the track, the intake stops when the track is full by width, and a fourth element that
+     * does not fit is cleared by itself. False, the default, leaves all three out (autos, tuners).
+     */
     public void setLoadKeeperAllowed(boolean allowed) {
         keeperAllowed = allowed;
     }
@@ -1271,13 +1291,13 @@ public class Mechanisms {
             if (assumedLoad.matches("P+") || assumedLoad.matches("N+")) {
                 nectarLoad = assumedLoad.charAt(0) == 'N';
                 RunLog.event("LOAD " + assumedLoad + " is one kind: one sweep at the " + (nectarLoad ? "NECTAR" : "POLLEN") + " position and speed");
-            } else if (mixedUsableNow && isMixedLetters(assumedLoad)) {
+            } else if (mixedUsableAtLaunch() && isMixedLetters(assumedLoad)) {   // computed now, not the copy update() refreshes: the aim can end and the launch be asked in the same loop as setMixedSalvoAllowed(true) (review, 2026-12-10)
                 queuedMixed = assumedLoad;
                 queuedFromAssumed = true;
                 nectarLoad = assumedLoad.charAt(0) != 'P';
                 RunLog.event("MIXED SALVO of the load " + assumedLoad + " (the sensors read " + (counter != null && counter.isValid() ? counter.sensedLetters() : "-") + ")");
             } else {
-                RunLog.event("ASSUMED LOAD " + assumedLoad + " not used: " + (mixedUsableNow ? "it is not mixed" : "mixed salvos are not usable here (setMixedSalvoAllowed, nectar mode, the servo)"));
+                RunLog.event("ASSUMED LOAD " + assumedLoad + " not used: " + (mixedUsableAtLaunch() ? "it is not mixed" : "mixed salvos are not usable here (setMixedSalvoAllowed, nectar mode, the servo)"));
             }
             assumedLoad = null;
         } else if (!forcedNectar && mixedUsableNow && isMixedLetters(steadyLetters)) {
@@ -1355,6 +1375,11 @@ public class Mechanisms {
     }
 
     /** The pusher check was skipped because the robot did not read empty: reverse the arm to the HOLD behind it when it rests past HOLD (see REHOME_AFTER_SKIPPED_CHECK). */
+    /** Mixed salvos usable right now (the same test update() makes for mixedUsableNow, computed at the call). */
+    private boolean mixedUsableAtLaunch() {
+        return MIXED_SALVO_ENABLED && mixedAllowed && mixed != null && NECTAR_MODE && useLaunchMap && !speedSetByOpMode && flywheelPosition != null && flywheelPosition.isConfigured();
+    }
+
     private void startRehomeAfterSkippedCheck() {
         if (!REHOME_AFTER_SKIPPED_CHECK || pusher == null || !pusher.isCalibrated()) return;
         if (launchQueued || salvoActive || rejectActive || manualOuttake || manualCalibration || counterOverride) return;
@@ -2979,6 +3004,8 @@ public class Mechanisms {
                 notice("Launch dropped: set the pusher's TICKS_PER_REV first.");
             } else if (launchTimer.seconds() > (forcedNectar ? EJECT_TIMEOUT_SEC : LAUNCH_TIMEOUT_SEC)) {
                 launchQueued = false;
+                nextLaunchWithin = Double.NaN;   // the one-shot preload settings belong to this launch only (review, 2026-12-10)
+                nextLaunchApproach = false;
                 if (keeperAllowed && FIRM_HOLD_ENABLED && readyTried && queuedMixed != null && !pusher.isGaveUp() && !pusher.isStalled()) beginFirmHold(false, "the launch was dropped after the arm went to the launch-ready angle");
                 notice(pusher.isStalled() ? "Launch dropped: the pusher is faulted."
                         : !pusher.isStopped() ? "Launch dropped: the pusher was still moving."
@@ -3112,7 +3139,8 @@ public class Mechanisms {
                 } else if (inBand && armReadyForStart) {
                     if (bandWaitLogged) RunLog.event(String.format(Locale.US, "LAUNCH released: the flywheel is inside the band after %.2f s of waiting", launchTimer.seconds()));
                     if (!Double.isNaN(nextLaunchWithin)) {
-                        RunLog.event(String.format(Locale.US, "LAUNCH SPEED met: filtered %.0f of %.0f ticks/s (within %.0f) after %.2f s", flywheel.getFilteredVelocity(), lastSetpoint, nextLaunchWithin, launchTimer.seconds()));
+                        boolean met = flywheel.getFilteredVelocity() >= lastSetpoint - nextLaunchWithin;
+                        RunLog.event(String.format(Locale.US, met ? "LAUNCH SPEED met: filtered %.0f of %.0f ticks/s (within %.0f) after %.2f s" : "LAUNCH SPEED NOT met, released by the cap: filtered %.0f of %.0f ticks/s (within %.0f) after %.2f s", flywheel.getFilteredVelocity(), lastSetpoint, nextLaunchWithin, launchTimer.seconds()));
                         nextLaunchWithin = Double.NaN;
                     }
                     releaseLockForSalvo();
@@ -3163,6 +3191,9 @@ public class Mechanisms {
                     pollenFastLaunch = false;
                     aimApproach = false;
                     salvoActive = true;
+                    nextLaunchWithin = Double.NaN;   // one-shot: never carried to a later launch
+                    nextLaunchApproach = false;
+                    salvoSerial++;
                     salvoHoldTicks = pusher.getNearestHoldTicks();   // launchUntilOut: the HOLD this salvo's angles count from
                     salvoLastNectar = startedMixed && sumLoad != null && sumLoad.endsWith("N");
                     salvoOutLogged = false;

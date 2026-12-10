@@ -90,9 +90,9 @@ public final class DuoAutos {
      * DARYL'S 2026-12-10 PLAN (user; built, NOT run; the old steps 3 to 6 are in git before this change): preload; Solo's garden and its salvo into the audience cell from (56, 36); the AUDIENCE flower as Solo
      * (angled ram, jostle to D2_FLOWER_JOSTLE_DEADLINE_SEC); a PARTIAL salvo of D2_PARTIAL_COUNT pollen into the audience cell (Mechanisms.requestPartialLaunch: the arm stops past the 2nd exit and goes back,
      * the other 2 stay at the front); the NECTAR SWOOP: 2 nectar placed side by side along x at the loading zone's inner corner nearest the garden (blue x 23.9, y 59.1), driven over heading 180 with the intake
-     * leading at D2_SWOOP_POWER from D2_SWOOP_START_X to D2_SWOOP_END_X along D2_SWOOP_Y (GUESSES: set them from where the nectar really sit), never stopping; via the park's via point to the rear launch spot;
+     * leading at D2_SWOOP_POWER from D2_SWOOP_START_X to D2_SWOOP_END_X along D2_SWOOP_Y (GUESSES: set them from where the nectar really sit), never stopping; straight to the rear launch spot (no via, 2026-12-10);
      * a MIXED salvo of the ASSUMED load D2_ASSUMED_LOAD (first out first) into the rear cell (no partner wait, user); the Blue Wall flower (jostle to D2_WALL_JOSTLE_DEADLINE_SEC) and its salvo into the rear
-     * cell; NO park (user: "I am already cutting the park and I want to run it as is to see the time").
+     * cell; then the park through (-20, 44) without stopping (added back later on 2026-12-10, no time guard; the first runs had none: "I am already cutting the park and I want to run it as is to see the time").
      */
     /**
      * The audience flower's approach line for Daryl only (blue y; DuoAutos.FLOWER_AT_Y 26.3 stays for the others and for the wall flower): 2 in toward the centre line (user, 2026-12-10 after the 02:19 run:
@@ -118,6 +118,8 @@ public final class DuoAutos {
      */
     /** Daryl's launch steps end once the last element is out: the arm this far past the rearmost element's predicted exit (338 pollen, 320 nectar); the arm finishes its sweep while the robot moves on (user, 2026-12-10). NaN = wait for the whole salvo. Built, not run. */
     public static double D2_RELEASE_MARGIN_DEG = 15.0;
+    /** Daryl: the pusher check after a salvo (false: the encoder re-home instead, from INIT; the code review of 2026-12-10, after the 02:41 checks parked the arm 33 deg behind the HOLD while intaking and left it 170 deg off once). Built, not run. */
+    public static boolean D2_PUSHER_CHECK = false;
     public static double D2_BACKOUT_PASS_TOL_IN = 2.5, D2_PASS_TOL_IN = 4.0;
     public static double D2_READY_AIM_SEC = 0.2, D2_READY_MOVE_SEC = 0.5, D2_READY_BUFFER_SEC = 0.2;
     /**

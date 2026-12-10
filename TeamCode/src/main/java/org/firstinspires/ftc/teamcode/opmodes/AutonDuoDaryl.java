@@ -92,6 +92,9 @@ public class AutonDuoDaryl extends AutonDuoBase {
         boolean blue = c.blue;
         ChassisProfile profile = c.profile;
         k.fastLegs(DuoAutos.P_LEG_MAX_POWER, DuoAutos.P_CROSS_MAX_POWER, DuoAutos.P_PASS_SETTLE_SEC);
+        m.setPusherCheckAfterSalvo(DuoAutos.D2_PUSHER_CHECK);   // review, 2026-12-10: no pusher check after ANY salvo (the 02:41 checks parked the arm 33 deg behind the HOLD while intaking and twice
+        // ended aborted, once 170 deg off); the encoder re-home brings the arm back instead
+        RunLog.event("AUTO pusher check after a salvo: " + (DuoAutos.D2_PUSHER_CHECK ? "ON" : "OFF (the encoder re-home instead; DuoAutos.D2_PUSHER_CHECK)"));
         m.setManualLoadControl(DuoAutos.D_TELEOP_LOAD_CONTROL);   // 2026-12-10 (parity with Solo): the feed wheel as the TeleOp; no launch-ready requests (ready())
         if (DuoAutos.D_TELEOP_LOAD_CONTROL) RunLog.event("AUTO TeleOp load control (DuoAutos.D_TELEOP_LOAD_CONTROL): feed wheel forward with the intake, the arm at HOLD until each salvo (no launch-ready requests)");
 
@@ -151,7 +154,7 @@ public class AutonDuoDaryl extends AutonDuoBase {
         Pose2d swoopEnd = DuoKit.forAlliance(DuoKit.pose(DuoAutos.D2_SWOOP_END_X, DuoAutos.D2_SWOOP_Y, 180.0), blue);
         double flowerAimTurn = DuoKit.forAlliance(DuoKit.pose(0, 0, DuoAutos.FLOWER_HEADING_DEG), blue).heading.toDouble();
         RunLog.event(String.format(java.util.Locale.US, "AUTO DARYL 2026-12-10 plan: garden slide, %s, audience flower (turned %+.0f deg), a PARTIAL salvo of %d, the nectar swoop at y %.1f from x %.1f to %.1f (power %.2f), "
-                + "straight to the rear spot (no via), the ASSUMED load %s into the rear cell, the Blue Wall flower, its salvo into the rear cell; no park (blue frame)", DuoAutos.D_GARDEN_KICK ? "jam kick" : "no kick",
+                + "straight to the rear spot (no via), the ASSUMED load %s into the rear cell, the Blue Wall flower, its salvo into the rear cell, the park in the loading zone corner (blue frame)", DuoAutos.D_GARDEN_KICK ? "jam kick" : "no kick",
                 DuoAutos.D_FLOWER_APPROACH_DEG, DuoAutos.D2_PARTIAL_COUNT, DuoAutos.D2_SWOOP_Y, DuoAutos.D2_SWOOP_START_X, DuoAutos.D2_SWOOP_END_X, DuoAutos.D2_SWOOP_POWER,
                 DuoAutos.D2_ASSUMED_LOAD));
 
@@ -226,14 +229,11 @@ public class AutonDuoDaryl extends AutonDuoBase {
                 ready(m),
                 k.readyWhenClose(k.launchLeg("rear launch spot (straight from the swoop)", drive, rearSpot, DuoAutos.D2_LONG_LEG_POWER), drive, m, rearSpot,
                         DuoAutos.D2_READY_AIM_SEC, DuoAutos.D2_READY_MOVE_SEC, DuoAutos.D2_READY_BUFFER_SEC),   // the arm to launch-ready as late as the predicted arrival allows (user)
-                new InstantAction(() -> {
-                    m.setMixedSalvoAllowed(true);
-                    m.setPusherCheckAfterSalvo(false);   // the 02:41 run: the check after the mixed salvo was still sweeping when the wall flower's pollen came in, and left the arm mid-track
-                }),
+                new InstantAction(() -> m.setMixedSalvoAllowed(true)),   // the pusher check is off from INIT (D2_PUSHER_CHECK)
                 k.launchOnGrid(drive, m, rearCell, blue, "MIXED " + DuoAutos.D2_ASSUMED_LOAD + " (kept pollen + nectar)", DuoAutos.D_REAR_TRIM_DEG),
                 new InstantAction(() -> m.setMixedSalvoAllowed(false)),
 
-                // 7. the Blue Wall flower, its pollen into the same (rear) cell from the rear launch spot; no park (user)
+                // 7. the Blue Wall flower, its pollen into the same (rear) cell from the rear launch spot; then the park (step 8)
                 new InstantAction(m::requestDeploy),
                 k.note("To the Blue Wall flower pre-position"),
                 k.wallPreLeg("wall flower pre-position", drive, wallPre),

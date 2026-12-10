@@ -217,7 +217,6 @@ final class DuoKit {
         return timed("drive: " + label, d);
     }
 
-    /** Drives hard at a target beyond an obstacle for a fixed time (the flower ram). */
     /** The garden slide's pre-position (Solo's tolerances, AutonSolo.GARDEN_SLIDE_PRE_*): a pass-through leg (2026-12-10, Daryl at parity with Solo). */
     Action slidePreLeg(String label, MecanumDrive drive, Pose2d target) {
         DriveToPose d = baseDrive(drive, target).withTolerance(AutonSolo.GARDEN_SLIDE_PRE_TOL_IN, AutonSolo.GARDEN_SLIDE_PRE_HEADING_TOL_DEG);
@@ -237,6 +236,7 @@ final class DuoKit {
         return timed("drive: " + label + (Double.isNaN(maxTurn) ? "" : String.format(java.util.Locale.US, " (turn capped %.2f)", maxTurn)), d);
     }
 
+    /** Drives hard at a target beyond an obstacle for a fixed time (the flower ram). */
     Action ramLeg(String label, MecanumDrive drive, Pose2d target) {
         return timed("drive: " + label, new DriveToPose(drive, target).withMaxOutput(DuoAutos.FLOWER_RAM_POWER).withTolerance(0.5, 5.0).withTimeout(DuoAutos.FLOWER_RAM_SEC));
     }
@@ -409,14 +409,6 @@ final class DuoKit {
     /** The launch step: the whole salvo, or until the last element is out (releaseMarginDeg). */
     static Action launchStep(Mechanisms mechanisms) {
         return Double.isNaN(releaseMarginDeg) ? mechanisms.launch() : mechanisms.launchUntilOut(releaseMarginDeg);
-    }
-
-    /** As launchOnGrid, waiting for the whole salvo whatever releaseMarginDeg says (the last salvo of an auto). */
-    Action launchOnGridFull(MecanumDrive drive, Mechanisms mechanisms, HiveTarget cell, boolean blue, String label, double trimDeg) {
-        return new SequentialAction(
-                note("Aim (grid) and launch: " + label),
-                timed("aim: " + label, withLaunchData(new AimAtCell(drive, cell, blue, trimDeg, 0.0))),
-                timed("launch (wait + salvo): " + label, mechanisms.launch()));
     }
 
     /**
