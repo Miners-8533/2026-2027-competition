@@ -108,6 +108,10 @@ def load(cell_name="BLUE_REAR"):
                 if not new_file and r["status"] == "GOOD":
                     old_speed[n] = int(r["speed_ticks_s"])
                 r["_new"] = new_file
+                prev = by_spot.get(n)
+                if (r["status"] == "GOOD" and int(r["salvos_fired"]) == 0 and prev is not None and prev["status"] == "GOOD"
+                        and int(prev["salvos_fired"]) > 0):
+                    continue            # 2026-12-09: a revisit that fired only nectar (no pollen salvo) keeps the earlier verified pollen row
                 by_spot[n] = r          # a later file replaces an earlier one's row
     FILE_DATES[cell_name] = [os.path.basename(f)[:10] for f in files]
     print("%s data files: " % cell_name + (", ".join(os.path.basename(f) for f in files) or "none"))

@@ -164,9 +164,9 @@ public class LaunchGridTuner extends LinearOpMode {
      * START_FROM_GRID stays on (the user: keep the seeded grid so a marked point starts from a good estimate).
      * 2026-12-09 late (user: "start with that 1 spot we had loaded up, I want to shoot nectar from there"): spot 201 of the 22:58 run (robot-logs/2026-12-09/225827_bringup.log), GOOD at
      * +6.5 deg and +20 ticks/s; its pollen pass was taken and the nectar pass was lost (Y was ignored on the taken point). Format "x,y[,angle trim deg[,speed trim ticks/s]];..." (the trims are optional
-     * and start the spot where the earlier run left it). "" = pure free mode again.
+     * and start the spot where the earlier run left it). DONE in the 23:08 run (nectar +100 there); back to "" (pure free mode) for the audience cell's calibration, 2026-12-09 late.
      */
-    public static String REVISIT_SPOTS = "-38.8,54.7,6.5,20";
+    public static String REVISIT_SPOTS = "";
     /**
      * true (2026-12-08 late): a spot's START aim and speed come from the 2-D launch grid (LaunchGridMap, the table made from the 22:49 run seeded with the new-angle runs of 23:23 and 23:29, and the estimates
      * around them) where it has values, else from the 1-D maps. false: the 1-D maps everywhere. Only a start: the result is what scored.
@@ -175,6 +175,13 @@ public class LaunchGridTuner extends LinearOpMode {
     public static String NEAR_EXTRA_SPOTS = "", FAR_EXTRA_SPOTS = "";
     public static double ANGLE_STEP_DEG = 0.5;
     public static double SPEED_STEP = 20.0;
+    /**
+     * The nectar pass STARTS from an estimated nectar delta (2026-12-09 late, user: the nectar should be close when the pass starts, so less trimming): NECTAR_DELTA_A + NECTAR_DELTA_PER_IN x the
+     * spot's distance to the cell, rounded to SPEED_STEP. Fitted on the 10 nectar results of the 23:08 run of 2026-12-09 (robot-logs/2026-12-09/230841_bringup.log; rms 10 ticks/s), leaving out
+     * spot 203 at (-58.5, 36) by the wall (+180, stepped up over 5 salvos). About +80 at 28 in, +100 at 40 in, +140 at 55 in, +160 at 62 in. false: the delta starts at 0 as before.
+     */
+    public static boolean NECTAR_DELTA_FROM_FIT = true;
+    public static double NECTAR_DELTA_A = 18.5, NECTAR_DELTA_PER_IN = 2.21;
     public static double MAX_ANGLE_TRIM_DEG = 20.0;
     /** The power cap of the drive to a spot. */
     public static double HOP_POWER = 0.5;
@@ -663,6 +670,11 @@ public class LaunchGridTuner extends LinearOpMode {
                 }
                 if (lbTap) {
                     setNectarMode(mechanisms, !nectarMode, nectarMode ? "left bumper" : "left bumper, spot " + no(idx));
+                    if (nectarMode && NECTAR_DELTA_FROM_FIT && nectarSalvos[idx] == 0 && nectarDelta[idx] == 0.0) {
+                        nectarDelta[idx] = Math.max(0.0, Math.round((NECTAR_DELTA_A + NECTAR_DELTA_PER_IN * pt.distanceIn) / SPEED_STEP) * SPEED_STEP);
+                        RunLog.event(String.format(Locale.US, "NECTAR DELTA start %+.0f ticks/s from the fit at %.1f in (nectar speed %.0f)", nectarDelta[idx], pt.distanceIn,
+                                mapSpeed(pt) + speedTrim[idx] + nectarDelta[idx]));
+                    }
                     notice = nectarMode ? "NECTAR pass: load a nectar; D-pad up / down trim its speed, the aim is locked to the pollen aim; Y fires; left bumper = back to pollen" : "POLLEN pass";
                     noticeUntilNs = System.nanoTime() + 6_000_000_000L;
                 }

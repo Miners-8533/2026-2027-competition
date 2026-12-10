@@ -1,0 +1,2 @@
+spot,spot_x,spot_y,distance_in,status,speed_ticks_s,map_speed,speed_trim,aim_heading_deg,geometric_heading_deg,angle_trim_deg,salvos_fired,pose_x,pose_y,pose_heading_deg,off_spot_in,nectar_speed_ticks_s,nectar_delta,nectar_salvos
+161155,-38.8,54.7,45.4,GOOD,1418,1398,+20,-61.9,-68.4,+6.5,4,-38.7,54.7,-63.3,0.1,,,
