@@ -54,6 +54,24 @@ public final class AimAtCell implements Action {
     private final ElapsedTime held = new ElapsedTime();
     private final ElapsedTime loop = new ElapsedTime();
     private boolean started = false;
+    private double alignedDegOverride = Double.NaN;   // withAlignedDeg
+    private boolean acceptOnArrival = false;   // withAcceptOnArrival
+    private boolean firstLoop = true;
+
+    /** (2026-12-10, Daryl; built, NOT run) This aim's aligned window instead of ALIGNED_DEG. NaN keeps ALIGNED_DEG. */
+    public AimAtCell withAlignedDeg(double deg) {
+        alignedDegOverride = deg;
+        return this;
+    }
+
+    /**
+     * (2026-12-10, Daryl; built, NOT run) Already inside the aligned window and not turning on the FIRST loop: done at once, no nudges (the 02:41 run: it arrived 0.4 deg off, the breakaway nudges rocked
+     * it across the 1 deg edge three times and it timed out after 0.6 s).
+     */
+    public AimAtCell withAcceptOnArrival() {
+        acceptOnArrival = true;
+        return this;
+    }
 
     public AimAtCell(MecanumDrive drive, HiveTarget cell, boolean blue) {
         this(drive, cell, blue, 0.0);
@@ -104,12 +122,23 @@ public final class AimAtCell implements Action {
         }
         double turn = lock.turn(pose, measured == null ? 0.0 : measured.angVel, cell, Double.isNaN(extraLeftIn) ? TargetLock.farCellExtraLeftIn(cell, blue) : extraLeftIn, trimDeg, 0.0, dt, gridResidual);
         double rateDegPerS = measured == null ? 0.0 : Math.toDegrees(measured.angVel);
+        double alignedDeg = Double.isNaN(alignedDegOverride) ? ALIGNED_DEG : alignedDegOverride;
+        if (firstLoop) {
+            firstLoop = false;
+            if (acceptOnArrival && Math.abs(lock.errorDeg()) <= alignedDeg && Math.abs(rateDegPerS) <= TargetLock.ALIGNED_MAX_RATE_DEG_PER_S) {
+                drive.stop();
+                RunLog.event(String.format(java.util.Locale.US, "AIM aligned ON ARRIVAL at %s: error %+.1f deg within %.1f (trim %+.1f deg, %s), pose (%.1f, %.1f, %.1f deg)", cell, lock.errorDeg(), alignedDeg, trimDeg,
+                        Double.isNaN(gridResidual) ? "formula aim" : String.format(java.util.Locale.US, "grid residual %+.1f deg", gridResidual), pose.position.x, pose.position.y, pose.heading.toDegrees()));
+                lock.release();
+                return false;
+            }
+        }
         if (BREAKAWAY_POWER > 0.0 && turn != 0.0 && Math.abs(turn) < BREAKAWAY_POWER && Math.abs(rateDegPerS) < STALL_RATE_DEG_PER_S) {
             turn = Math.copySign(BREAKAWAY_POWER, turn);
             kicks++;
         }
         drive.setDrivePowers(new PoseVelocity2d(Vector2d.zero(), turn));
-        boolean near = Math.abs(lock.errorDeg()) <= ALIGNED_DEG && Math.abs(rateDegPerS) <= TargetLock.ALIGNED_MAX_RATE_DEG_PER_S;
+        boolean near = Math.abs(lock.errorDeg()) <= alignedDeg && Math.abs(rateDegPerS) <= TargetLock.ALIGNED_MAX_RATE_DEG_PER_S;
         if (!near) held.reset();
         packet.put("aim/err_deg", lock.errorDeg());
         boolean aligned = near && held.seconds() >= HOLD_SEC;

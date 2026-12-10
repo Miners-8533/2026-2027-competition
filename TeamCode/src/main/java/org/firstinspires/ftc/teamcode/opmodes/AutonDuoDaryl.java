@@ -50,6 +50,16 @@ public class AutonDuoDaryl extends AutonDuoBase {
     }
 
     @Override
+    protected double aimAlignedDeg() {
+        return DuoAutos.D2_AIM_ALIGNED_DEG;
+    }
+
+    @Override
+    protected boolean aimAcceptOnArrival() {
+        return DuoAutos.D2_AIM_ACCEPT_ON_ARRIVAL;
+    }
+
+    @Override
     protected String launchMapsSwitch() {
         return "DuoAutos.DARYL_LAUNCH_MAPS_1D";
     }
@@ -144,7 +154,10 @@ public class AutonDuoDaryl extends AutonDuoBase {
                 // 1. the preload into the rear cell (formula aim, the grid's speed), from HOLD
                 new InstantAction(() -> m.setLaunchGrid(true, "Auton - Duo Daryl, from Start (the preload: the grid's flywheel speed only)")),
                 ready(m),
-                new InstantAction(() -> m.setNextLaunchWithin(DuoAutos.D_PRELOAD_SPEED_WITHIN)),
+                new InstantAction(() -> {
+                    m.setNextLaunchWithin(DuoAutos.D_PRELOAD_SPEED_WITHIN);
+                    m.setNextLaunchApproach();   // the arm goes ahead during the spin-up (user, 2026-12-10)
+                }),
                 k.launch(drive, m, rearCell, blue, "preload", DuoAutos.D_PRELOAD_TRIM_DEG),
 
                 // 2. the garden: Solo's slide and the jam kick while driving on (D_GARDEN_SLIDE); else the old pre-position, slow pickup and squaring
@@ -188,7 +201,7 @@ public class AutonDuoDaryl extends AutonDuoBase {
                 k.backOutLeg("flower back-out (straight)", drive, flowerBack),
                 ready(m),
                 k.stowWhenTurned(k.launchLeg("audience launch spot (after the flower)", drive, audSpot), drive, m, flowerAimTurn),
-                k.timed("ramp stow (wait)", k.rampTo(m, false)),
+                // no wait for the ramp to stow (user, 2026-12-10: the ramp does not block a shot; the 02:41 run stood 0.39 s here): it stows during the aim and the salvo
                 k.note("Aim (grid) and a PARTIAL salvo of " + DuoAutos.D2_PARTIAL_COUNT + ": the rest stay at the front of the track"),
                 k.timed("aim: flower pollen (partial)", DuoKit.withLaunchData(new AimAtCell(drive, audCell, blue, DuoAutos.D_GRID_TRIM_DEG, 0.0))),
                 k.timed("partial salvo: flower pollen", m.launchPartial(DuoAutos.D2_PARTIAL_COUNT)),
@@ -205,8 +218,12 @@ public class AutonDuoDaryl extends AutonDuoBase {
                 // 6. the mixed salvo into the rear cell from the rear launch spot, in the ASSUMED order (the kept pollen first, the nectar last)
                 new InstantAction(() -> m.setOpenCell(rearCell)),
                 ready(m),
-                k.launchLeg("rear launch spot (straight from the swoop)", drive, rearSpot, DuoAutos.D2_LONG_LEG_POWER),
-                new InstantAction(() -> m.setMixedSalvoAllowed(true)),
+                k.readyWhenClose(k.launchLeg("rear launch spot (straight from the swoop)", drive, rearSpot, DuoAutos.D2_LONG_LEG_POWER), drive, m, rearSpot,
+                        DuoAutos.D2_READY_AIM_SEC, DuoAutos.D2_READY_MOVE_SEC, DuoAutos.D2_READY_BUFFER_SEC),   // the arm to launch-ready as late as the predicted arrival allows (user)
+                new InstantAction(() -> {
+                    m.setMixedSalvoAllowed(true);
+                    m.setPusherCheckAfterSalvo(false);   // the 02:41 run: the check after the mixed salvo was still sweeping when the wall flower's pollen came in, and left the arm mid-track
+                }),
                 k.launchOnGrid(drive, m, rearCell, blue, "MIXED " + DuoAutos.D2_ASSUMED_LOAD + " (kept pollen + nectar)", DuoAutos.D_REAR_TRIM_DEG),
                 new InstantAction(() -> m.setMixedSalvoAllowed(false)),
 
@@ -225,7 +242,7 @@ public class AutonDuoDaryl extends AutonDuoBase {
                 new InstantAction(m::requestStowNow),
                 ready(m),
                 k.launchLeg("rear launch spot (wall flower)", drive, rearSpot),
-                k.timed("ramp stow (wait)", k.rampTo(m, false)),
+                // no wait for the ramp to stow (user, 2026-12-10: the ramp does not block a shot; the 02:41 run stood 0.39 s here): it stows during the aim and the salvo
                 k.launchOnGrid(drive, m, rearCell, blue, "wall flower pollen (rear cell)", DuoAutos.D_REAR_TRIM_DEG),
                 k.timed("ramp stow (final)", k.rampTo(m, false)),
                 new InstantAction(m::stopFlywheel)

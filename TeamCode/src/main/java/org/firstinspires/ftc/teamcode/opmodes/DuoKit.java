@@ -254,6 +254,47 @@ final class DuoKit {
         };
     }
 
+    /**
+     * Runs {@code inner} (a drive to {@code target}) and sends the arm to the assumed load's launch-ready angle as LATE as possible (user, 2026-12-10): once the predicted time to the salvo's start, the
+     * remaining distance over the speed (from the pose, smoothed) plus aimSec, is no more than moveSec + bufferSec. Decelerating makes the prediction early, never late. If it never fires, it fires as
+     * the drive ends (the launch's own ready move is the last fallback).
+     */
+    Action readyWhenClose(Action inner, MecanumDrive drive, Mechanisms mechanisms, Pose2d target, double aimSec, double moveSec, double bufferSec) {
+        return new Action() {
+            private boolean fired = false;
+            private double lastT = Double.NaN, lastX, lastY, speed = 0.0;
+            private final ElapsedTime clock = new ElapsedTime();
+
+            private void fire(String why) {
+                fired = true;
+                mechanisms.requestAssumedReadyNow(why);
+            }
+
+            @Override
+            public boolean run(TelemetryPacket packet) {
+                boolean running = inner.run(packet);
+                if (fired) return running;
+                Pose2d p = drive.getPose();
+                double t = clock.seconds();
+                if (!Double.isNaN(lastT) && t > lastT) {
+                    double v = Math.hypot(p.position.x - lastX, p.position.y - lastY) / (t - lastT);
+                    speed = 0.6 * speed + 0.4 * v;
+                }
+                lastT = t;
+                lastX = p.position.x;
+                lastY = p.position.y;
+                double dist = Math.hypot(target.position.x - p.position.x, target.position.y - p.position.y);
+                double eta = speed > 3.0 ? dist / speed + aimSec : Double.POSITIVE_INFINITY;
+                if (eta <= moveSec + bufferSec) {
+                    fire(String.format(Locale.US, "predicted %.2f s to the salvo (%.1f in to go at %.0f in/s, + aim %.2f) <= move %.2f + buffer %.2f", eta, dist, speed, aimSec, moveSec, bufferSec));
+                } else if (!running) {
+                    fire(String.format(Locale.US, "the drive ended (%.1f in from the spot) before the prediction fired", dist));
+                }
+                return running;
+            }
+        };
+    }
+
     /** Runs {@code inner} (a drive) and commands the ramp to stow once the robot has turned DuoAutos.STOW_TURN_DEG from flowerHeadingRad (once). */
     Action stowWhenTurned(Action inner, MecanumDrive drive, Mechanisms mechanisms, double flowerHeadingRad) {
         return new Action() {
@@ -289,8 +330,19 @@ final class DuoKit {
     /** The launch data of the running duo auto (set by AutonDuoBase at INIT from its switch: DuoAutos.LAUNCH_MAPS_1D, or Daryl's DARYL_LAUNCH_MAPS_1D since 2026-12-09 late). */
     static boolean maps1D = DuoAutos.LAUNCH_MAPS_1D;
 
-    /** The aim step on the launch data: the 1-D maps while maps1D (2026-12-08), else the 2-D grid. */
+    /** The aim options of the running duo auto (set by AutonDuoBase at INIT; Daryl from 2026-12-10): the aligned window (NaN = AimAtCell.ALIGNED_DEG) and accepting an aim already inside it on arrival. */
+    static double aimAlignedDeg = Double.NaN;
+    static boolean aimAcceptOnArrival = false;
+
+    /** The running auto's aim options on an aim step. */
+    static AimAtCell withAimOptions(AimAtCell aim) {
+        aim.withAlignedDeg(aimAlignedDeg);
+        return aimAcceptOnArrival ? aim.withAcceptOnArrival() : aim;
+    }
+
+    /** The aim step on the launch data: the 1-D maps while maps1D (2026-12-08), else the 2-D grid; with the auto's aim options. */
     static AimAtCell withLaunchData(AimAtCell aim) {
+        withAimOptions(aim);
         return maps1D ? aim.withMaps1D() : aim.withGrid();
     }
 
@@ -327,7 +379,7 @@ final class DuoKit {
     Action launch(MecanumDrive drive, Mechanisms mechanisms, HiveTarget cell, boolean blue, String label, double trimDeg, double extraLeftIn) {
         return new SequentialAction(
                 note("Aim and launch: " + label),
-                timed("aim: " + label, new AimAtCell(drive, cell, blue, trimDeg, extraLeftIn)),
+                timed("aim: " + label, withAimOptions(new AimAtCell(drive, cell, blue, trimDeg, extraLeftIn))),
                 timed("launch (wait + salvo): " + label, mechanisms.launch()));
     }
 

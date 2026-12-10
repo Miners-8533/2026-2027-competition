@@ -103,6 +103,17 @@ public final class DuoAutos {
     public static double D_PRELOAD_SPEED_WITHIN = 15.0;
     /** The one long leg from the swoop end to the rear spot (it replaced the via leg at 1.0 and the spot leg at 0.85, 2026-12-10). */
     public static double D2_LONG_LEG_POWER = 1.0;
+    /**
+     * The early launch-ready move during the long leg to the rear spot (user, 2026-12-10: as late as possible, from the predicted salvo start, with a buffer): it starts once the predicted time to the
+     * salvo start (time to the spot + D2_READY_AIM_SEC, the aim took 0.20 to 0.21 s) is no more than D2_READY_MOVE_SEC (the fast move took 0.51 s for 49 deg in the 02:41 run) + D2_READY_BUFFER_SEC. Built, not run.
+     */
+    public static double D2_READY_AIM_SEC = 0.2, D2_READY_MOVE_SEC = 0.5, D2_READY_BUFFER_SEC = 0.2;
+    /**
+     * Daryl's aims (user, 2026-12-10, after the 02:41 run: the aim at the audience spot arrived 0.4 deg off, the breakaway nudges rocked it across the 1.0 deg edge and it timed out after 0.6 s; 0.48 s on 02:24):
+     * the aligned window 1.3 deg (AimAtCell.ALIGNED_DEG 1.0 for the rest), and an aim already inside it, not turning, on its first loop ends at once. Built, not run.
+     */
+    public static double D2_AIM_ALIGNED_DEG = 1.3;
+    public static boolean D2_AIM_ACCEPT_ON_ARRIVAL = true;
     public static int D2_PARTIAL_COUNT = 2;
     public static String D2_ASSUMED_LOAD = "PPNN";
     /** D2_SWOOP_POWER 0.5 -> 0.65 (user, 2026-12-10: the pickup worked at 0.5 in the 02:24 run; faster to save about 0.2 s). Built, not run. */

@@ -606,6 +606,51 @@ public class Mechanisms {
     private boolean queuedFromAssumed = false;
     /** setNextLaunchWithin: the next launch also waits until the filtered speed is within this many ticks/s BELOW the setpoint (NaN = the band only). */
     private double nextLaunchWithin = Double.NaN;
+    /** setNextLaunchApproach: the next launch sends the arm ahead while it waits for the flywheel (one-shot). */
+    private boolean nextLaunchApproach = false;
+
+    /**
+     * The next launch (an all-pollen load) sends the arm forward to the launch-ready angle (Pusher.LAUNCH_READY_DEG, 141: the autos' launch-ready with a full preload until that day) WHILE it waits for
+     * the flywheel, and the salvo then sweeps from there (2026-12-10, Daryl's preload: the arm sat at the HOLD for 1.18 s of spin-up, then swept 408 deg in 1.24 s). One-shot; nothing happens for a nectar or mixed load.
+     */
+    public void setNextLaunchApproach() {
+        nextLaunchApproach = true;
+        RunLog.event("LAUNCH APPROACH for the next launch: the arm goes ahead while the flywheel spins up");
+    }
+
+    /** False: no pusher check after a salvo, the encoder re-home instead (setPusherCheckAfterSalvo). */
+    private boolean checkAfterSalvo = true;
+
+    /**
+     * False: after a salvo the arm is re-homed by the encoder instead of the pusher check (2026-12-10, Daryl after the mixed salvo: the check's CS4 look missed the arm by 1 deg, its search sweep was still
+     * moving when the wall flower's pollen came in, and it stopped with the arm 170 deg from the HOLD, in the middle of the track). True by default; the TeleOp never changes it.
+     */
+    /**
+     * Sends the arm NOW to the launch-ready angle of the assumed load (setAssumedLoad; MixedSalvo.launchReadyDeg, the mixed salvo's fast move), ahead of the launch (2026-12-10, Daryl: started during the drive
+     * to the rear spot, as late as the predicted arrival allows; the 02:41 run spent 0.51 s on this move after the aim). The launch then finds the arm there ("the arm stays"). Refused (false) unless an
+     * assumed mixed load is set, the arm rests at a HOLD and nothing else runs.
+     */
+    public boolean requestAssumedReadyNow(String why) {
+        String no = assumedLoad == null || !isMixedLetters(assumedLoad) ? "no assumed mixed load" : pusher == null || !pusher.isCalibrated() ? "the pusher is missing or not calibrated"
+                : pusher.isStalled() ? "the pusher is faulted" : launchQueued || salvoActive || rejectActive || partialStage != 0 ? "the robot is busy"
+                : pusherCheck != null && pusherCheck.isActive() ? "a pusher check runs" : !pusher.isStopped() ? "the pusher is moving" : null;
+        double now = pusher == null ? Double.NaN : pusher.getAnglePastHoldDeg();
+        if (no == null && Math.abs(now) > Pusher.HOLD_TOLERANCE_DEG) no = String.format(Locale.US, "the arm rests %.1f deg from the HOLD", now);
+        if (no != null) {
+            RunLog.event("EARLY LAUNCH READY refused (" + no + "): " + why);
+            return false;
+        }
+        double ready = MixedSalvo.launchReadyDeg(loadFromLetters(assumedLoad));
+        pusher.startPositionMove(pusher.getNearestHoldTicks() + ready * Pusher.TICKS_PER_REV / 360.0, MixedSalvo.MOVE_SPEED_DEG_S, MixedSalvo.MOVE_ACCEL_DEG_S2, MixedSalvo.MOVE_MAX_POWER,
+                MixedSalvo.STOP_TOL_DEG, MixedSalvo.STOP_DONE_SPEED_DEG_S);
+        RunLog.event(String.format(Locale.US, "EARLY LAUNCH READY: the arm goes from %.1f to %.0f deg past the HOLD for the assumed load %s (%s)", now, ready, assumedLoad, why));
+        return true;
+    }
+
+    public void setPusherCheckAfterSalvo(boolean on) {
+        checkAfterSalvo = on;
+        RunLog.event("PUSHER CHECK after a salvo " + (on ? "ON" : "OFF (the encoder re-homes the arm instead)"));
+    }
     /** The longest the setNextLaunchWithin wait holds a launch (from the request); after it the band alone decides, well inside LAUNCH_TIMEOUT_SEC, so the launch is never dropped by it. */
     public static double NEXT_LAUNCH_WITHIN_MAX_SEC = 2.0;
 
@@ -2624,10 +2669,10 @@ public class Mechanisms {
                 boolean firmNow = keeperAllowed && FIRM_HOLD_ENABLED && (lastSalvoMixed || FIRM_HOLD_AFTER_EVERY_SALVO) && !lastMixedFailed && !pusher.isGaveUp() && !pusher.isStalled() && pusher.isCalibrated() && !lockWanted && !launchQueued;
                 if (firmNow) {
                     beginFirmHold(PUSHER_CHECK_ENABLED && AUTO_PUSHER_CHECK && pusherCheck != null, "after the salvo");
-                } else if (PUSHER_CHECK_ENABLED && AUTO_PUSHER_CHECK && pusherCheck != null) {
+                } else if (PUSHER_CHECK_ENABLED && AUTO_PUSHER_CHECK && pusherCheck != null && checkAfterSalvo) {
                     checkPending = true;
                     checkTimer.reset();
-                } else if (!PUSHER_CHECK_ENABLED && !lockWanted) {
+                } else if ((!PUSHER_CHECK_ENABLED || !checkAfterSalvo) && !lockWanted) {
                     startRehomeAfterSkippedCheck();   // no check to bring the arm back to HOLD: the encoder does it (only when a target lock or a Hive Dash is not asking for the launch-ready lock)
                 }
                 if (autoStopAfterSalvo) {
@@ -2838,6 +2883,15 @@ public class Mechanisms {
             } else {
                 flywheel.setTargetVelocity(lastSetpoint);
                 boolean inBand = flywheel.isInLaunchBand();
+                if (nextLaunchApproach && !aimApproach && !nectarLoad && !forcedNectar && queuedMixed == null && !readyMoving && pusher.isStopped() && !pusher.isGaveUp() && !pusher.isStalled()
+                        && Math.abs(pusher.getAnglePastHoldDeg()) <= Pusher.HOLD_TOLERANCE_DEG) {
+                    // the launch-ready angle the autos used with a full preload until 2026-12-10 (141, Pusher.LAUNCH_READY_DEG), by the plain position move: the salvo waits for the move (readyMoving), then sweeps from there
+                    nextLaunchApproach = false;
+                    pusher.startPositionMove(pusher.getNearestHoldTicks() + Pusher.LAUNCH_READY_DEG * Pusher.TICKS_PER_REV / 360.0);
+                    readyMoving = pusher.isPositionMoveActive();
+                    RunLog.event(String.format(Locale.US, "LAUNCH APPROACH: the arm goes to the launch-ready %.0f deg past the HOLD while the flywheel spins up (%.0f of %.0f ticks/s, %s)%s", Pusher.LAUNCH_READY_DEG,
+                            flywheel.getFilteredVelocity(), lastSetpoint, heldText(), readyMoving ? "" : ": NOT started"));
+                }
                 if (inBand && !Double.isNaN(nextLaunchWithin) && launchTimer.seconds() < NEXT_LAUNCH_WITHIN_MAX_SEC && flywheel.getFilteredVelocity() < lastSetpoint - nextLaunchWithin) inBand = false;   // setNextLaunchWithin: this launch waits for a truer speed, at most NEXT_LAUNCH_WITHIN_MAX_SEC (then the band alone: never a dropped launch)
                 if (!inBand && forcedNectar) {
                     String why = flywheel.isEncoderLost() ? "the flywheel is lost (open loop)" : flywheel.isOpenLoop() ? "the flywheel is in open loop" : flyJam == FlyJam.GAVE_UP ? "the flywheel jam could not be freed" : launchTimer.seconds() >= EJECT_SPINUP_MAX_SEC ? "the flywheel did not reach the band in " + EJECT_SPINUP_MAX_SEC + " s" : null;

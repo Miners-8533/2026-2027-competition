@@ -44,6 +44,15 @@ abstract class AutonDuoBase extends LinearOpMode {
         return DuoAutos.LAUNCH_MAPS_1D;
     }
 
+    /** The aim options for this auto's aim steps (DuoKit.aimAlignedDeg / aimAcceptOnArrival): none by default (Daryl overrides, 2026-12-10). */
+    protected double aimAlignedDeg() {
+        return Double.NaN;
+    }
+
+    protected boolean aimAcceptOnArrival() {
+        return false;
+    }
+
     /** The name of the switch launchMaps1D() reads, for the log. */
     protected String launchMapsSwitch() {
         return "DuoAutos.LAUNCH_MAPS_1D";
@@ -84,7 +93,11 @@ abstract class AutonDuoBase extends LinearOpMode {
         MecanumDrive drive = new MecanumDrive(hardwareMap, start);
         PinpointLocalizer loc = (PinpointLocalizer) drive.localizer;
         Mechanisms mechanisms = Mechanisms.fromHardware(hardwareMap, Pusher.Reference.ASSUME_AT_HOLD);
-        DuoKit.maps1D = launchMaps1D();   // the launch data of this auto (DuoKit's lookups and aim steps read it)
+        DuoKit.maps1D = launchMaps1D();
+        DuoKit.aimAlignedDeg = aimAlignedDeg();
+        DuoKit.aimAcceptOnArrival = aimAcceptOnArrival();
+        RunLog.event(String.format(java.util.Locale.US, "AUTO aim options: aligned window %s, accept on arrival %s", Double.isNaN(DuoKit.aimAlignedDeg) ? "AimAtCell.ALIGNED_DEG" : String.format(java.util.Locale.US, "%.1f deg", DuoKit.aimAlignedDeg),
+                DuoKit.aimAcceptOnArrival ? "ON" : "off"));   // the launch data of this auto (DuoKit's lookups and aim steps read it)
         mechanisms.setLaunchMaps1D(DuoKit.maps1D, getClass().getSimpleName() + ", " + launchMapsSwitch());   // the grid's answers (switched on at Start) come from the 1-D maps
         floorMapper = FloorMapper.tryCreate(hardwareMap, profile);   // starts the camera on its own thread; null without one
 
