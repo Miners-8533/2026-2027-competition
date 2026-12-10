@@ -1,5 +1,7 @@
 package org.firstinspires.ftc.teamcode.opmodes;
 
+import org.firstinspires.ftc.teamcode.drive.HubImu;
+
 import com.acmerobotics.dashboard.FtcDashboard;
 import com.acmerobotics.dashboard.telemetry.MultipleTelemetry;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
@@ -158,10 +160,11 @@ abstract class AutonDuoBase extends LinearOpMode {
 
         RunLog.event(String.format(Locale.US, "SETUP %s, profile %s, alliance %s, start pose (%.1f, %.1f, %.1f deg), %s", autoName(), profile.name, isBlue ? "BLUE" : "RED",
                 drive.getPose().position.x, drive.getPose().position.y, drive.getPose().heading.toDegrees(), mechanisms.describe()));
-        RunLog.setSampler("x,y,hdg_deg,cmd_fwd,cmd_left,cmd_turn," + Mechanisms.SAMPLE_COLUMNS + ",a_lf,a_lb,a_rb,a_rf," + PinpointLocalizer.SAMPLE_COLUMNS, 100, () -> {
+        drive.startPoseHealthLog(hardwareMap);   // 2026-12-10: the hub IMU beside the Pinpoint and the PINPOINT HEALTH lines, logging only
+        RunLog.setSampler("x,y,hdg_deg,cmd_fwd,cmd_left,cmd_turn," + Mechanisms.SAMPLE_COLUMNS + ",a_lf,a_lb,a_rb,a_rf," + PinpointLocalizer.SAMPLE_COLUMNS + "," + HubImu.SAMPLE_COLUMNS, 100, () -> {
             Pose2d p = drive.getPose();
             PoseVelocity2d dc = drive.getLastCommand();   // the drive command in the sample rows (from 2026-11-07), as in the TeleOp: what the legs and the jostle sent
-            return String.format(Locale.US, "%.2f,%.2f,%.1f,%.2f,%.2f,%.2f,%s", p.position.x, p.position.y, p.heading.toDegrees(), dc.linearVel.x, dc.linearVel.y, dc.angVel, mechanisms.sampleRow() + "," + drive.wheelAmpsRow() + "," + drive.pinpointRow());
+            return String.format(Locale.US, "%.2f,%.2f,%.1f,%.2f,%.2f,%.2f,%s", p.position.x, p.position.y, p.heading.toDegrees(), dc.linearVel.x, dc.linearVel.y, dc.angVel, mechanisms.sampleRow() + "," + drive.wheelAmpsRow() + "," + drive.pinpointRow() + "," + drive.poseHealthRow());
         });
 
         mechanisms.setBlueAlliance(isBlue);
@@ -187,6 +190,7 @@ abstract class AutonDuoBase extends LinearOpMode {
         RunLog.event(isStopRequested() ? "AUTO stopped before it finished" : "AUTO actions finished");
         if (floorMapper != null) floorMapper.report("actions finished");
         RunLog.event(String.format(Locale.US, "AUTO TIMING total %.2f s into the auto; steps (s): %s", c.kit.autoClock.seconds(), String.join("; ", c.kit.timings)));
+        drive.logPoseHealthEnd();
 
         // hand the final pose (and the alliance) to the TeleOp, whether the auto finished or was stopped
         drive.updatePoseEstimate();

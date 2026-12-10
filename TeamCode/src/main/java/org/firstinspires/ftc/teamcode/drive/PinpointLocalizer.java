@@ -98,6 +98,9 @@ public final class PinpointLocalizer implements Localizer {
     public static final String SAMPLE_COLUMNS = "pp_status,pp_vx,pp_vy,pp_w_dps,pp_enc_x,pp_enc_y,pp_loop_us,pp_hz,pp_loop_us_max,pp_notready,pp_updates";
     private GoBildaPinpointDriver.DeviceStatus rawStatus = null;
     private int rawEncX, rawEncY, rawLoopUs, maxLoopUs, notReady, updates;
+    // the minute's health (2026-12-10, logging only): updates, not-READY updates and fault episodes (READY to not READY) since the last healthLine()
+    private int minUpdates, minNotReady, minEpisodes;
+    private boolean lastReady = true;
     private double rawHz;
 
     /** Reset the device and seed it with the pose: the autos. The robot must be still. */
@@ -274,8 +277,15 @@ public final class PinpointLocalizer implements Localizer {
         rawLoopUs = pinpoint.getLoopTime();
         rawHz = pinpoint.getFrequency();
         maxLoopUs = Math.max(maxLoopUs, rawLoopUs);
-        if (rawStatus != GoBildaPinpointDriver.DeviceStatus.READY) notReady++;
+        boolean readyNow = rawStatus == GoBildaPinpointDriver.DeviceStatus.READY;
+        if (!readyNow) {
+            notReady++;
+            minNotReady++;
+            if (lastReady) minEpisodes++;
+        }
+        lastReady = readyNow;
         updates++;
+        minUpdates++;
         return velocity;
     }
 
@@ -287,6 +297,15 @@ public final class PinpointLocalizer implements Localizer {
         notReady = 0;
         updates = 0;
         return row;
+    }
+
+    /** The health since the last call (2026-12-10, logging only: the PINPOINT HEALTH line once a minute): fault episodes, not-READY updates of all updates; starts again from this call. */
+    public String healthLine() {
+        String s = String.format(Locale.US, "%d fault episode(s), %d of %d updates not READY (%.1f %%)", minEpisodes, minNotReady, minUpdates, minUpdates == 0 ? 0.0 : 100.0 * minNotReady / minUpdates);
+        minEpisodes = 0;
+        minNotReady = 0;
+        minUpdates = 0;
+        return s;
     }
 
     /** Raw Pinpoint device status - useful for telemetry / fault detection. */

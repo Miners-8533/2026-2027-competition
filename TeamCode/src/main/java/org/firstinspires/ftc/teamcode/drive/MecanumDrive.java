@@ -165,6 +165,36 @@ public final class MecanumDrive {
         return String.format(Locale.US, "%.2f,%.2f,%.2f,%.2f", wheelAmps[0], wheelAmps[1], wheelAmps[2], wheelAmps[3]);
     }
 
+    // POSE HEALTH LOGGING (2026-12-10, user: step 2 of the pose insurance; logging only, nothing acts on it): the hub IMU beside the Pinpoint, and a PINPOINT HEALTH line once a minute
+    public static double POSE_HEALTH_PERIOD_SEC = 60.0;
+    private HubImu hubImu = null;
+    private long healthStartNs = 0L, lastHealthNs = 0L;
+
+    /** Sets up the hub IMU for the log (INIT, the robot still): the competition TeleOp and the autos. */
+    public void startPoseHealthLog(com.qualcomm.robotcore.hardware.HardwareMap hardwareMap) {
+        hubImu = new HubImu(hardwareMap);
+        healthStartNs = lastHealthNs = System.nanoTime();
+    }
+
+    /** One sample row of {@link HubImu#SAMPLE_COLUMNS} (empty without startPoseHealthLog), and the PINPOINT HEALTH line when a minute has passed. Read by the run log's sampler only. */
+    public String poseHealthRow() {
+        if (hubImu == null) return ",,,,,,";
+        long now = System.nanoTime();
+        if ((now - lastHealthNs) / 1e9 >= POSE_HEALTH_PERIOD_SEC) {
+            lastHealthNs = now;
+            org.firstinspires.ftc.teamcode.util.RunLog.event("PINPOINT HEALTH last minute: " + (localizer instanceof PinpointLocalizer ? ((PinpointLocalizer) localizer).healthLine() : "not a Pinpoint")
+                    + " | " + hubImu.summary());
+        }
+        return hubImu.sampleRow(getPose().heading.toDegrees());
+    }
+
+    /** The end-of-run PINPOINT HEALTH line (the part minute and the hub IMU's total). */
+    public void logPoseHealthEnd() {
+        if (hubImu == null) return;
+        org.firstinspires.ftc.teamcode.util.RunLog.event(String.format(java.util.Locale.US, "PINPOINT HEALTH at the end (%.0f s in all; last part minute): ", (System.nanoTime() - healthStartNs) / 1e9)
+                + (localizer instanceof PinpointLocalizer ? ((PinpointLocalizer) localizer).healthLine() : "not a Pinpoint") + " | " + hubImu.summary());
+    }
+
     /** The Pinpoint's own state for the run log ({@link PinpointLocalizer#SAMPLE_COLUMNS}); empty values when the localizer is something else. Read by the run log's sampler only. */
     public String pinpointRow() {
         return localizer instanceof PinpointLocalizer ? ((PinpointLocalizer) localizer).sampleRow() : ",,,,,,,,,,";
