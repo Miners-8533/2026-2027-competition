@@ -73,8 +73,8 @@ The upper limit of the band matters because a wheel still coasting down from a h
 
 | `LAW` | Tuners and autos | Competition TeleOp | Map speeds |
 |---|---|---|---|
-| `LEGACY` (the default until the robot test) | bang-bang | seeded band | as tuned |
-| `SEEDED_V2` | SEEDED_V2 | SEEDED_V2 | true wheel speeds |
+| `LEGACY` (the default until 2026-12-10 evening) | bang-bang | seeded band | as tuned |
+| `SEEDED_V2` (**the default since 2026-12-10 evening**, user; not run in the competition opmodes) | SEEDED_V2 | SEEDED_V2 | true wheel speeds |
 
 `LEGACY` is today's behaviour unchanged, including the known mismatch: the TeleOp runs about 11.5 ticks/s below the speeds the tuner tuned (the jitter study of 2026-12-10).
 
@@ -98,10 +98,10 @@ The upper limit of the band matters because a wheel still coasting down from a h
 - Element speeds through a 4-pollen salvo: depending on the plant, V2 holds them flatter than the seeded band at a gain between 0.7 and 1.0. The simulation does not reproduce the robot's sag, so the Shot Consistency Test decides.
 
 **To switch:**
-1. Compare BANG, SEEDED and V2 in the Shot Consistency Test (V2 by default).
-2. Set `LaunchLaw.LAW` to `SEEDED_V2`.
-3. Verify a few spots with the Launch Grid Tuner.
-4. Update the controls doc (an automatic behaviour change).
+1. Compare BANG, SEEDED and V2 in the Shot Consistency Test (V2 by default). **Done 2026-12-10** (pollen, `191730_bringup.log` and its 120 fps video): V2 flew highest and most repeatable from salvo to salvo; the speed at the exit explained almost none of the 3 to 4 in vertical scatter. Nectar under V2 is the study's part 2 (not run).
+2. Set `LaunchLaw.LAW` to `SEEDED_V2`. **Done 2026-12-10 evening** (user): the TeleOp, the autos and the Launch Grid Tuner now run V2.
+3. Verify a few spots with the Launch Grid Tuner. Not done.
+4. Update the controls doc (an automatic behaviour change). Done the same evening.
 
 ## 2. Speed sensor failure
 

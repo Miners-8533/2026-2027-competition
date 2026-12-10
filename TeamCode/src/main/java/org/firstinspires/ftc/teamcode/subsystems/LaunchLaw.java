@@ -8,7 +8,7 @@ import com.acmerobotics.dashboard.config.Config;
  * (Shot Consistency Test, Mixed Salvo Test, Model Flywheel Test) keeps its own.
  *
  * <ul>
- *   <li>LEGACY (the default until the robot test): today's behaviour, unchanged. The tuners and the autos run the bang-bang, the competition TeleOp the seeded band
+ *   <li>LEGACY (the default until 2026-12-10 evening): the old behaviour, unchanged. The tuners and the autos run the bang-bang, the competition TeleOp the seeded band
  *       ({@link Mechanisms#SEEDED_BAND_IN_TELEOP}); the map's speeds are used as tuned. (This is the known mismatch: the TeleOp runs about 11.5 ticks/s below the tuner.)</li>
  *   <li>SEEDED_V2: everything runs {@link Flywheel}'s SEEDED_V2 law (the characterized seed, a trim steered by the AVERAGED speed error so the hub's 20 ticks/s steps leave no
  *       stair, full-power pulses sized from the per-element loss at each predicted exit). The speeds are TRUE wheel speeds: a map tuned under the bang-bang is converted with
@@ -24,8 +24,9 @@ public final class LaunchLaw {
     /** The flywheel mode names a map can be tuned under (LaunchGridData.TUNED_LAW). */
     public static final String TUNED_BANG = "BANG_BANG";
 
-    /** LEGACY or SEEDED_V2. Change it here (the user does not use the dashboard). */
-    public static String LAW = LEGACY;
+    /** LEGACY or SEEDED_V2. Change it here (the user does not use the dashboard). SEEDED_V2 from 2026-12-10 evening (user: "I want teleOp to be using the V2 algo along with auto as well",
+     *  after the pollen Shot Consistency Test 191730: V2 flew highest and most repeatable salvo to salvo); LEGACY before. Not run in the competition opmodes. */
+    public static String LAW = SEEDED_V2;
 
     /** The bang-bang's stair (jitter study 2026-12-10, 19 logs): the hub reads in steps of BANG_STEP and the bang-bang held the wheel at the step below its setpoint plus BANG_ABOVE_FLOOR. */
     public static double BANG_STEP = 20.0, BANG_ABOVE_FLOOR = 21.5;
