@@ -157,9 +157,11 @@ public class LaunchGridTuner extends LinearOpMode {
      * REVISIT (2026-12-08 late, user: revisit the points of the long run of 22:49 at the new launch angle, seeded with the new data): in FREE_MODE these places are the plan, visited in this order and numbered
      * 201, 202, ... (hold the right trigger to drive to each; nothing is refused, as for a marked point), then points marked by hand follow. "x,y;x,y" in inches; "" = none (pure free mode). The default is the 13
      * places where the 22:49 run (robot-logs/2026-12-08/224942_bringup.log) launched from, by its pose: 9 GOOD and 4 NO SHOT at the old angle (the no shots at (-29.7, 49.1), (-41.5, 15.2), (-44.3, 15.4) and
-     * (-59.6, -37.0); the last scored at the new angle 4.8 in away).
+     * (-59.6, -37.0); the last scored at the new angle 4.8 in away). DROPPED 2026-12-09 (user: "drop the location points we have in the grid tuner, I want to pick new points"): "" = pure free mode,
+     * every point is marked by hand. The 13 places were: "-59.6,58.3;-41.0,50.9;-35.4,50.1;-29.7,49.1;-44.9,34.7;-59.8,35.8;-63.1,16.0;-41.5,15.2;-44.3,15.4;-45.9,15.5;-59.2,-16.0;-41.2,-14.0;-59.6,-37.0".
+     * START_FROM_GRID stays on (the user: keep the seeded grid so a marked point starts from a good estimate).
      */
-    public static String REVISIT_SPOTS = "-59.6,58.3;-41.0,50.9;-35.4,50.1;-29.7,49.1;-44.9,34.7;-59.8,35.8;-63.1,16.0;-41.5,15.2;-44.3,15.4;-45.9,15.5;-59.2,-16.0;-41.2,-14.0;-59.6,-37.0";
+    public static String REVISIT_SPOTS = "";
     /**
      * true (2026-12-08 late): a spot's START aim and speed come from the 2-D launch grid (LaunchGridMap, the table made from the 22:49 run seeded with the new-angle runs of 23:23 and 23:29, and the estimates
      * around them) where it has values, else from the 1-D maps. false: the 1-D maps everywhere. Only a start: the result is what scored.
