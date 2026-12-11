@@ -1403,6 +1403,13 @@ public class Mechanisms {
         RunLog.event("FEED WHEEL stands still until the next salvo begins (" + why + ")");
     }
 
+    /** Ends {@link #holdFeedWheelUntilSalvo} early (Supremo's gather full guard letting go, 2026-12-11; built, not run). */
+    public void releaseFeedWheelHold(String why) {
+        if (!feedWheelStillUntilSalvo) return;
+        feedWheelStillUntilSalvo = false;
+        RunLog.event("FEED WHEEL hold ended before the salvo (" + why + ")");
+    }
+
     /** The next salvo's load, ASSUMED (pollen letters, first out first, for example "PPPP"): its count and predicted exits, whatever the track sensors read. Used once; null or "" clears it. */
     public void setNextSalvoLoad(String letters, String why) {
         nextSalvoLoad = letters == null || letters.isEmpty() ? null : letters.toUpperCase(Locale.US);

@@ -303,30 +303,54 @@ public class AutonDuoSupremo extends AutonDuoBase {
     }
 
     /**
-     * The blind gather's full guard (S_GATHER_FULL_GUARD, 2026-12-10 late): runs beside the gather's legs; once the robot reads full (isFullNow) it runs the intake OUT (a fifth pushed out) and stops the
-     * feed wheel until the next salvo (the four kept), latched. finish() ends it at the end of the leg back; release() lets the outtake go just before the gather's salvo.
+     * The blind gather's full guard (S_GATHER_FULL_GUARD, 2026-12-10 late; the timing 2026-12-11): runs beside the gather's legs. Armed once the robot reads NOT full (the 00:01 run: the wall flower
+     * load's stale full tripped it at once). Trips after S_GUARD_TRIP_SEC of full without a break: the intake OUT (a fifth pushed out), the feed wheel still (the four kept). Lets go after
+     * S_GUARD_RELEASE_SEC of not full without a break (the intake IN again, the feed wheel free) and can trip again. finish() ends it at the end of the leg back; release() lets the outtake go
+     * just before the gather's salvo. Every decision is logged with the load.
      */
     private static final class FullGuard implements Action {
         private final Mechanisms m;
-        private boolean done = false, tripped = false, armed = false;   // armed once the robot reads NOT full (00:01 run: the wall flower load's stale full tripped it at the start)
+        private boolean done = false, tripped = false, armed = false;
+        private long fullSinceNs = -1, notFullSinceNs = -1;
+        private int trips = 0;
 
         FullGuard(Mechanisms m) {
             this.m = m;
         }
 
+        private String load() {
+            return m.getHeldCount() + " held";
+        }
+
         @Override
         public boolean run(com.acmerobotics.dashboard.telemetry.TelemetryPacket packet) {
             if (done) return false;
+            long now = System.nanoTime();
             boolean fullNow = m.isFullNow();
+            if (fullNow) {
+                if (fullSinceNs < 0) fullSinceNs = now;
+                notFullSinceNs = -1;
+            } else {
+                if (notFullSinceNs < 0) notFullSinceNs = now;
+                fullSinceNs = -1;
+            }
             if (!armed && !fullNow) {
                 armed = true;
-                RunLog.event("GATHER FULL GUARD armed: the robot reads not full (" + m.getHeldCount() + " held)");
+                RunLog.event("GATHER FULL GUARD armed: the robot reads not full (" + load() + ")");
             }
-            if (DuoAutos.S_GATHER_FULL_GUARD && armed && !tripped && fullNow) {
+            if (!DuoAutos.S_GATHER_FULL_GUARD || !armed) return true;
+            if (!tripped && fullNow && (now - fullSinceNs) / 1e9 >= DuoAutos.S_GUARD_TRIP_SEC) {
                 tripped = true;
+                trips++;
                 m.setManualOuttake(true);
                 m.holdFeedWheelUntilSalvo("the blind gather is full: the feed wheel keeps the four");
-                RunLog.event("GATHER FULL GUARD tripped (" + m.getHeldCount() + " held): intake OUT, feed wheel still, until the gather's salvo");
+                RunLog.event(String.format(java.util.Locale.US, "GATHER FULL GUARD tripped (#%d, full for %.2f s, %s): intake OUT, feed wheel still", trips, (now - fullSinceNs) / 1e9, load()));
+            } else if (tripped && !fullNow && (now - notFullSinceNs) / 1e9 >= DuoAutos.S_GUARD_RELEASE_SEC) {
+                tripped = false;
+                m.setManualOuttake(false);
+                m.releaseFeedWheelHold("the blind gather guard let go");
+                m.setIntakeRequested(true);
+                RunLog.event(String.format(java.util.Locale.US, "GATHER FULL GUARD let go (not full for %.2f s, %s): intake IN, feed wheel free", (now - notFullSinceNs) / 1e9, load()));
             }
             return true;
         }
@@ -339,7 +363,7 @@ public class AutonDuoSupremo extends AutonDuoBase {
             done = true;
             if (tripped) {
                 m.setManualOuttake(false);
-                RunLog.event("GATHER FULL GUARD released: the outtake stops before the gather's salvo");
+                RunLog.event("GATHER FULL GUARD released: the outtake stops before the gather's salvo (" + load() + ")");
             }
         }
     }

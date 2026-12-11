@@ -274,5 +274,11 @@ public final class DuoAutos {
      * gather began, the guard tripped at once and the intake ran OUT the whole gather; nothing came in).
      */
     public static boolean S_GATHER_FULL_GUARD = true;
+    /**
+     * The guard's timing (user, 2026-12-11; built, not run): it trips once the robot has read full without a break for S_GUARD_TRIP_SEC (151 fast-full episodes in the logs of 2026-12-10 and 11: one
+     * shorter than 0.3 s, half 2.3 s or longer); once tripped it lets go (intake IN again, the feed wheel free) only after the robot has read NOT full without a break for S_GUARD_RELEASE_SEC
+     * (the 8 episodes under 1 s were all PPPP read as PPP for a moment: the fourth pollen on the feed wheel out of CS1's sight), and it can trip again on the next full.
+     */
+    public static double S_GUARD_TRIP_SEC = 0.3, S_GUARD_RELEASE_SEC = 1.0;
     public static boolean S_GATHER_MIXED = true;
 }
