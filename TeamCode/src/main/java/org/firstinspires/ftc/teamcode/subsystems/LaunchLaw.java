@@ -34,6 +34,9 @@ public final class LaunchLaw {
      *  conversion put the target 1.5 to 21.5 (about 11) above the map, and V2 also holds pollen 2 to 4 at the target where the old TeleOp law (seeded band) let them sag 10 to 35
      *  below it; the video study had V2 shots 2.4 in higher at the cell than the seeded band. Spot checks in the tuner under V2 follow. Built, not run. */
     public static boolean CONVERT_BANG_MAP = false;
+    /** Added to every map speed, pollen and nectar, in the TeleOp, the autos and the Launch Grid Tuner alike (user, 2026-12-10 late: "the salvos are still looking a little hot, can we move them all
+     *  down by 5 ticks per second"). The tuner writes its table values WITHOUT it (shot speed minus the offset), so tuned data never carries it twice. Built, not run. */
+    public static double SPEED_OFFSET = -5.0;
 
     public static boolean isV2() {
         return SEEDED_V2.equals(LAW);
@@ -61,13 +64,13 @@ public final class LaunchLaw {
 
     /** A map speed for the launch law in force: converted when the map was tuned under the bang-bang and V2 runs; as tuned otherwise. */
     public static double mapSpeed(double tableSpeed, String tunedLaw) {
-        return isV2() ? v2MapSpeed(tableSpeed, tunedLaw) : tableSpeed;
+        return isV2() ? v2MapSpeed(tableSpeed, tunedLaw) : tableSpeed + SPEED_OFFSET;
     }
 
     /** The map speed SEEDED_V2 uses, whatever law is in force (converted when the map was tuned under the bang-bang): the Shot Consistency Test seeds its V2 mode with it (2026-12-10). */
     public static double v2MapSpeed(double tableSpeed, String tunedLaw) {
-        if (CONVERT_BANG_MAP && TUNED_BANG.equals(tunedLaw)) return bangToTrue(tableSpeed);
-        return tableSpeed;
+        if (CONVERT_BANG_MAP && TUNED_BANG.equals(tunedLaw)) return bangToTrue(tableSpeed) + SPEED_OFFSET;
+        return tableSpeed + SPEED_OFFSET;
     }
 
     /** True when the map and the law do not belong together and nothing converts them (a V2-tuned map under LEGACY): logged as a warning. */
@@ -76,7 +79,8 @@ public final class LaunchLaw {
     }
 
     public static String describe() {
-        return isV2() ? String.format(java.util.Locale.US, "SEEDED_V2 everywhere (bang-bang maps converted: step %.0f + %.1f%s)", BANG_STEP, BANG_ABOVE_FLOOR, CONVERT_BANG_MAP ? "" : ", OFF")
-                : "LEGACY (tuners and autos bang-bang, the TeleOp seeded band; maps as tuned)";
+        return (isV2() ? String.format(java.util.Locale.US, "SEEDED_V2 everywhere (bang-bang maps converted: step %.0f + %.1f%s)", BANG_STEP, BANG_ABOVE_FLOOR, CONVERT_BANG_MAP ? "" : ", OFF")
+                : "LEGACY (tuners and autos bang-bang, the TeleOp seeded band; maps as tuned)")
+                + String.format(java.util.Locale.US, ", speed offset %+.0f", SPEED_OFFSET);   // tools/launchgrid/log_to_csv.py takes it back out of a tuner run's speeds
     }
 }

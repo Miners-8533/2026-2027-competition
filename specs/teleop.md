@@ -12,7 +12,7 @@ With CS5 switched on (it is OFF from 2026-12-06, the user; [element-counting.md]
 
 ### 1.1 Start pose
 
-1. If a pose was saved in the last 300 s (by an auto, or by a TeleOp that was stopped), take the alliance from it and **adopt** the Pinpoint's own pose ([drive.md](drive.md)). The robot may be anywhere.
+1. If a pose was saved in the last 30 s (300 s until 2026-12-10, user) (by an auto, or by a TeleOp that was stopped), take the alliance from it and **adopt** the Pinpoint's own pose ([drive.md](drive.md)). The robot may be anywhere.
 2. Otherwise **reset and seed** the default start for the alliance: blue (-63.4, 16.0, 0 deg), back against the rear wall; red (63.4, -16.0, 180 deg), back against the audience wall. The robot must be on that spot and still from INIT until Start.
 
 The x of the default start is computed from the wall position and the robot's origin-to-back distance.
@@ -264,7 +264,7 @@ Kind TELEOP ([logging.md](logging.md)). Sample columns: pose; the driver's stick
 
 | Name | Value |
 |---|---|
-| Saved pose freshness | 300 s |
+| Saved pose freshness | 30 s (300 s until 2026-12-10) |
 | Default start y / heading (blue) | 16.0 in / 0 deg |
 | Driver forward direction: blue / red | -90 deg / +90 deg |
 | Turn scale / precision scale | 0.5 / 0.30 |

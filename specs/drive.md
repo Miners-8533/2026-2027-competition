@@ -119,7 +119,7 @@ The result is one of three modes, each with a one-line note for the INIT screen 
 **Purpose.** An auto hands its final pose and alliance to the TeleOp.
 
 - One saved pose, one alliance flag and a save time, held in memory for the life of the robot app. An app restart empties it.
-- A saved pose is used only while it is **fresh**; the caller states the oldest age it accepts (the TeleOp uses 300 s). A pose left from an hour-old practice run must not start a match.
+- A saved pose is used only while it is **fresh**; the caller states the oldest age it accepts (the TeleOp uses 30 s since 2026-12-10 late, user; 300 s before: the AUTO-to-TELEOP transition is a fixed 8 s). A pose left from an hour-old practice run must not start a match.
 - Autos save at their end. The TeleOp saves every loop, so a TeleOp restarted mid-match resumes where the robot is.
 - The TeleOp stops saving in backup mode, when the pose is no longer trusted.
 
@@ -144,4 +144,4 @@ A driver reseed clears the remembered aims, and so the saved ones on the next lo
 | Seed attempts | 5 | |
 | Reset wait | 0.3 s minimum, 2 s maximum | |
 | Adopt READY wait | 0.5 s | |
-| Pose freshness for the TeleOp | 300 s | |
+| Pose freshness for the TeleOp | 30 s (300 s until 2026-12-10) | |

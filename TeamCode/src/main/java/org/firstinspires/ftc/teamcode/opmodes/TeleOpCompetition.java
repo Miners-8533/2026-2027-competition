@@ -178,7 +178,7 @@ public class TeleOpCompetition extends LinearOpMode {
     private static final double DRIVE_LOCK_MAX_SEC = 6.0;
 
     /** An auto pose older than this is ignored (a leftover from an earlier run). */
-    public static double AUTO_POSE_MAX_AGE_SEC = 300.0;
+    public static double AUTO_POSE_MAX_AGE_SEC = 30.0;   // 30 s since 2026-12-10 late (user; 300 before): the AUTO-to-TELEOP transition is a fixed 8 s (manual 10.4), so only a TeleOp INITed right after an auto, or restarted at once, continues its pose
     public static double RESEED_HOLD_SEC = 1.0;
     /**
      * False (the match screen, 2026-11-06): the short, large, colored HTML screen of CompetitionScreen. True: the old detailed screen (every value, the controls cheat sheet) in the plain display

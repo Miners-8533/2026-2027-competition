@@ -244,7 +244,7 @@ It overcounted in real driving (a parked or rolling element makes several peaks)
 | Any other opmode | 0 |
 
 - The autos and the competition TeleOp **save the held count on every loop**, beside the pose ([drive.md](drive.md) section 5). The TeleOp keeps saving it in backup mode.
-- A saved count is used only while it is as fresh as a saved pose must be (300 s), and it is lost when the robot app restarts.
+- A saved count is used only while it is as fresh as a saved pose must be (30 s since 2026-12-10; 300 s before), and it is lost when the robot app restarts.
 - FULL is not saved. It follows from the count: an opmode that starts with 4 held declares FULL on its first update. Only the TeleOp in FULL AUTO acts on it.
 - Nothing can be counted while no opmode runs. An element that rolls in or out during the transition or a restart is missed, and the next salvo or reject puts the count right.
 - The TeleOp's INIT screen shows the count it will start with and how old the save is. D-pad up in INIT discards it, together with the saved pose ([teleop.md](teleop.md)).

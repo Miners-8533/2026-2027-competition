@@ -24,6 +24,7 @@ import org.firstinspires.ftc.teamcode.motion.DriveToPose;
 import org.firstinspires.ftc.teamcode.subsystems.EntryCounter;
 import org.firstinspires.ftc.teamcode.subsystems.FlywheelPosition;
 import org.firstinspires.ftc.teamcode.subsystems.HiveTarget;
+import org.firstinspires.ftc.teamcode.subsystems.LaunchLaw;
 import org.firstinspires.ftc.teamcode.subsystems.LaunchMap;
 import org.firstinspires.ftc.teamcode.subsystems.Mechanisms;
 import org.firstinspires.ftc.teamcode.subsystems.Pusher;
@@ -425,7 +426,7 @@ public class LaunchGridTuner extends LinearOpMode {
     /** The START speed of a spot (2026-12-08 late): the 2-D grid's there (START_FROM_GRID, where it has values), else the 1-D speed map's. Only a start: the speed that scored is the result. */
     private static double mapSpeed(LaunchGrid.Point p) {
         LaunchGridMap.Result g = START_FROM_GRID ? LaunchGridMap.lookup(runCell, p.x, p.y) : null;
-        return g != null && g.hasValues() && g.speed > 0.0 ? g.speed : LaunchMaps1D.speedFor(p.distanceIn);
+        return g != null && g.hasValues() && g.speed > 0.0 ? g.speed : LaunchMaps1D.speedFor(p.distanceIn) + LaunchLaw.SPEED_OFFSET;   // both include the offset, as the competition opmodes
     }
 
     private void runTuner() {
@@ -1018,13 +1019,18 @@ public class LaunchGridTuner extends LinearOpMode {
         return String.format(Locale.US, " | NECTAR speed %.0f ticks/s (pollen %.0f %+.0f delta), %d nectar salvo(s) fired", doneNectarSpeed[i], doneSpeed[i], nectarDelta[i], nectarSalvos[i]);
     }
 
-    /** The whole table, one spot after another, for pasting: {x, y, distance, speed, angle trim, status}. */
+    /** A shot speed as a table value: without LaunchLaw.SPEED_OFFSET, which every opmode adds when it reads the table (2026-12-10 late). */
+    private static double tableValue(double shotSpeed) {
+        return Double.isNaN(shotSpeed) ? shotSpeed : shotSpeed - LaunchLaw.SPEED_OFFSET;
+    }
+
+    /** The whole table, one spot after another, for pasting: {x, y, distance, speed, angle trim, status}. Speeds are table values (without LaunchLaw.SPEED_OFFSET). */
     private String tableText() {
         StringBuilder sb = new StringBuilder("GRID TABLE (x, y, distance in, speed ticks/s, angle trim deg, status G good / N no shot / - not done, salvos fired):");
         for (int i = 0; i < pts.size(); i++) {
             LaunchGrid.Point q = pts.get(i);
             char s = status[i] == ' ' ? '-' : status[i];
-            sb.append(String.format(Locale.US, " {%.1f, %.1f, %.1f, %.0f, %.1f, '%c', %d},", q.x, q.y, q.distanceIn, status[i] == 'G' ? doneSpeed[i] : Double.NaN, angleTrim[i], s, salvos[i]));
+            sb.append(String.format(Locale.US, " {%.1f, %.1f, %.1f, %.0f, %.1f, '%c', %d},", q.x, q.y, q.distanceIn, status[i] == 'G' ? tableValue(doneSpeed[i]) : Double.NaN, angleTrim[i], s, salvos[i]));
         }
         return sb.toString();
     }
@@ -1034,7 +1040,7 @@ public class LaunchGridTuner extends LinearOpMode {
         StringBuilder sb = new StringBuilder("GRID TABLE NECTAR (x, y, distance in, pollen speed, nectar speed, nectar delta, nectar salvos; NaN = not tested):");
         for (int i = 0; i < pts.size(); i++) {
             LaunchGrid.Point q = pts.get(i);
-            sb.append(String.format(Locale.US, " {%.1f, %.1f, %.1f, %.0f, %.0f, %+.0f, %d},", q.x, q.y, q.distanceIn, status[i] == 'G' ? doneSpeed[i] : Double.NaN, doneNectarSpeed[i], nectarDelta[i], nectarSalvos[i]));
+            sb.append(String.format(Locale.US, " {%.1f, %.1f, %.1f, %.0f, %.0f, %+.0f, %d},", q.x, q.y, q.distanceIn, status[i] == 'G' ? tableValue(doneSpeed[i]) : Double.NaN, tableValue(doneNectarSpeed[i]), nectarDelta[i], nectarSalvos[i]));
         }
         return sb.toString();
     }

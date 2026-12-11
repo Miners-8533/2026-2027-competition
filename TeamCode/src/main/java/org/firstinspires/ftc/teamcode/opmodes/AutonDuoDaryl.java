@@ -95,6 +95,7 @@ public class AutonDuoDaryl extends AutonDuoBase {
         MecanumDrive drive = c.drive;
         Mechanisms m = c.mechanisms;
         DuoKit k = c.kit;
+        final DuoKit.BeamGather wallGather = new DuoKit.BeamGather(m);   // 2026-12-10: the wall flower's beam count (DuoAutos.D2_WALL_*)
         boolean blue = c.blue;
         ChassisProfile profile = c.profile;
         k.fastLegs(DuoAutos.P_LEG_MAX_POWER, DuoAutos.P_CROSS_MAX_POWER, DuoAutos.P_PASS_SETTLE_SEC);
@@ -255,14 +256,20 @@ public class AutonDuoDaryl extends AutonDuoBase {
                 k.note("Intake ON: Blue Wall flower (held IN)"),
                 m.setIntake(true),
                 m.forceIntakeIn(true),
+                new InstantAction(wallGather::mark),   // 2026-12-10: the beam counts what the wall flower gives (D2_WALL_*)
                 k.flowerRamLeg("ram the wall flower", drive, wallRam, DuoAutos.D_FLOWER_APPROACH_DEG != 0.0 ? AutonSolo.FLOWER_RAM_MAX_TURN : Double.NaN),
-                k.timed("wall flower jostle", new Jostle(drive, k.jostleDone(m, DuoAutos.D2_WALL_JOSTLE_DEADLINE_SEC),
+                k.timed("wall flower jostle", new Jostle(drive, DuoAutos.D2_WALL_LEAVE_ON_FOUR
+                        ? k.doneOrFourIn(k.jostleDone(m, DuoAutos.D2_WALL_JOSTLE_DEADLINE_SEC), wallGather, DuoAutos.D2_WALL_FOUR, DuoAutos.D2_WALL_FOUR_QUIET_SEC)
+                        : k.jostleDone(m, DuoAutos.D2_WALL_JOSTLE_DEADLINE_SEC),
                         () -> m.counter == null ? 0 : m.counter.count(), DuoAutos.FLOWER_PAUSE_MAX_SEC)),
+                DuoAutos.D2_WALL_LEAVE_ON_FOUR ? k.timed("wall flower extra press", k.pressUntilFourIn("GATHER wall flower extra press", drive, wallGather, DuoAutos.D2_WALL_FOUR,
+                        DuoAutos.D2_WALL_FOUR_QUIET_SEC, DuoAutos.D2_WALL_EXTRA_PRESS_SEC)) : new InstantAction(() -> { }),
                 k.backOutPassLeg("wall flower back-out (straight, not stopping)", drive, wallBack, DuoAutos.D2_BACKOUT_PASS_TOL_IN),
                 new InstantAction(m::requestStowNow),
                 ready(m),
                 k.readyWhenClose(k.launchLeg("rear launch spot (wall flower)", drive, rearSpot), drive, m, rearSpot,
-                        DuoAutos.D2_READY_AIM_SEC, DuoAutos.D2_READY_MOVE_SEC, DuoAutos.D2_READY_BUFFER_SEC, DuoAutos.D2_POLLEN_READY_DEG),   // the arm at the HOLD while intaking, to the four-pollen launch-ready as late as possible (user)
+                        DuoAutos.D2_READY_AIM_SEC, DuoAutos.D2_READY_MOVE_SEC, DuoAutos.D2_READY_BUFFER_SEC, DuoAutos.D2_POLLEN_READY_DEG,
+                        DuoAutos.D2_WALL_READY_WAITS ? wallGather : null, DuoAutos.D2_WALL_READY_WAIT_MAX_SEC),   // 2026-12-10: waits while a pollen is still on its way in   // the arm at the HOLD while intaking, to the four-pollen launch-ready as late as possible (user)
                 // no wait for the ramp to stow (user, 2026-12-10: the ramp does not block a shot; the 02:41 run stood 0.39 s here): it stows during the aim and the salvo
                 k.launchOnGrid(drive, m, rearCell, blue, "wall flower pollen (rear cell)", DuoAutos.D_REAR_TRIM_DEG),   // ends once the last pollen is out: the park starts while the arm finishes
 

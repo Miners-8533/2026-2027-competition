@@ -155,6 +155,18 @@ public final class DuoAutos {
     public static double D2_SWOOP_Y = 61.0, D2_SWOOP_START_X = 44.0, D2_SWOOP_END_X = 14.0, D2_SWOOP_POWER = 0.65, D2_SWOOP_MAX_SEC = 2.5;
     /** D2_WALL_JOSTLE_DEADLINE_SEC 99 = no deadline (user, 2026-12-10 after the 02:24 run: the robot reached the wall flower at 29.6 s, past the old 27.5, and the jostle ended at once with 0 held); the one jostle cycle runs in full. */
     public static double D2_FLOWER_JOSTLE_DEADLINE_SEC = 16.0, D2_WALL_JOSTLE_DEADLINE_SEC = 99.0;
+    /**
+     * THE WALL FLOWER GATHER (user, 2026-12-10 "build 1 and 2"; built, not run). The beam break counts what enters from the Intake ON at the wall flower (6 of 6 wall gathers matched the track
+     * that evening; it never counted one too many).
+     * 1. D2_WALL_LEAVE_ON_FOUR: the jostle ends as soon as D2_WALL_FOUR have entered and none for D2_WALL_FOUR_QUIET_SEC; if fewer have entered when its one cycle is done, the robot keeps
+     *    pressing up to D2_WALL_EXTRA_PRESS_SEC more (the 20:07 and 20:24 wall gathers got 2 and 0; at the end of the jostle 0 to 1 were on the track).
+     * 2. D2_WALL_READY_WAITS: the arm's ready move (to D2_POLLEN_READY_DEG) waits while a pollen the beam saw enter is not yet on the track (entered more than the track sensors read), unless
+     *    the load is full, at most D2_WALL_READY_WAIT_MAX_SEC (the 20:26 run: the arm left the HOLD with 3 on the track and the 4th, past the beam, landed behind the arm and was not launched).
+     * No auto-clock guard (user picked 1 and 2): together at most 0.6 + 0.5 s more; the runs of 2026-12-10 finished 28.9 to 29.6 s.
+     */
+    public static boolean D2_WALL_LEAVE_ON_FOUR = true, D2_WALL_READY_WAITS = true;
+    public static int D2_WALL_FOUR = 4;
+    public static double D2_WALL_FOUR_QUIET_SEC = 0.2, D2_WALL_EXTRA_PRESS_SEC = 0.6, D2_WALL_READY_WAIT_MAX_SEC = 0.5;
     /** The DARYL auto's park from 2026-11-20 (user, as the Solo auto's): blue (22, 55.1), 4 in nearer the field center in x and 2 in farther from it in y than the hive-side park (26, 53.1) the deleted duo autos kept; red the same turned 180 deg. */
     public static double D_PARK_X = 22.0, D_PARK_Y = 55.1;
     /**

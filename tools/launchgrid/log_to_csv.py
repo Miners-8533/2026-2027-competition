@@ -19,6 +19,7 @@ PATTERN = re.compile(
     r"(GOOD: speed (\d+) ticks/s \(map (\d+) ([+-]\d+) trim\), aim heading ([-\d.]+) deg \(geometric ([-\d.]+) ([+-][\d.]+) trim\)|NO SHOT possible), "
     r"(\d+) salvo\(s\) fired.*pose \(([-\d.]+), ([-\d.]+), ([-\d.]+) deg\)")
 LAW = re.compile(r"FLYWHEEL control law: (\S+)")   # 2026-12-10: the law the run's flywheel ran (Mechanisms logs it once); absent = the bang-bang (every tuner run before the line existed)
+OFFSET = re.compile(r"speed offset ([+-]?\d+)")   # 2026-12-10 late: LaunchLaw.SPEED_OFFSET, added to every map speed when the run read the table; taken back out here so the CSV holds table values
 NECTAR = re.compile(r"[|] NECTAR speed (\d+) ticks/s \(pollen (\d+) ([+-]\d+) delta\), (\d+) nectar salvo")
 HEADER = ["spot", "spot_x", "spot_y", "distance_in", "status", "speed_ticks_s", "map_speed", "speed_trim", "aim_heading_deg", "geometric_heading_deg", "angle_trim_deg",
           "salvos_fired", "pose_x", "pose_y", "pose_heading_deg", "off_spot_in", "nectar_speed_ticks_s", "nectar_delta", "nectar_salvos", "law"]
@@ -45,6 +46,7 @@ def main():
     src, dst = sys.argv[1], sys.argv[2]
     n = 0
     law = "BANG_BANG"
+    offset = 0
     with open(dst, "w", newline="") as out:
         w = csv.writer(out)
         w.writerow(HEADER)
@@ -52,14 +54,20 @@ def main():
             lm = LAW.search(line)
             if lm:
                 law = lm.group(1)
+                om = OFFSET.search(line)
+                offset = int(om.group(1)) if om else 0
             m = PATTERN.search(line)
             if not m:
                 continue
             good = m.group(6).startswith("GOOD")
             x, y = float(m.group(2)), float(m.group(3))
             px, py, ph = float(m.group(14)), float(m.group(15)), float(m.group(16))
-            w.writerow([spot_number(m.group(1), x, y), x, y, m.group(5), "GOOD" if good else "NO_SHOT"] + ([m.group(7), m.group(8), m.group(9), m.group(10), m.group(11), m.group(12)] if good else [""] * 6)
-                       + [m.group(13), px, py, ph, round(math.hypot(px - x, py - y), 1)] + nectar_cells(line) + [law])
+            nec = nectar_cells(line)
+            if offset and nec[0]:
+                nec[0] = str(int(nec[0]) - offset)
+            w.writerow([spot_number(m.group(1), x, y), x, y, m.group(5), "GOOD" if good else "NO_SHOT"]
+                       + ([str(int(m.group(7)) - offset), str(int(m.group(8)) - offset), m.group(9), m.group(10), m.group(11), m.group(12)] if good else [""] * 6)
+                       + [m.group(13), px, py, ph, round(math.hypot(px - x, py - y), 1)] + nec + [law])
             n += 1
     print("wrote %d spots to %s" % (n, dst))
 

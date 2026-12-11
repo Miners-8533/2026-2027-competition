@@ -6,6 +6,9 @@ import com.qualcomm.robotcore.util.ElapsedTime;
 import org.firstinspires.ftc.robotcore.external.Telemetry;
 import org.firstinspires.ftc.teamcode.drive.MecanumDrive;
 import org.firstinspires.ftc.teamcode.math.Pose2d;
+import org.firstinspires.ftc.teamcode.math.PoseVelocity2d;
+import org.firstinspires.ftc.teamcode.math.Vector2d;
+import org.firstinspires.ftc.teamcode.motion.Jostle;
 import org.firstinspires.ftc.teamcode.math.Rotation2d;
 import org.firstinspires.ftc.teamcode.motion.Action;
 import org.firstinspires.ftc.teamcode.motion.AimAtCell;
@@ -328,12 +331,32 @@ final class DuoKit {
 
     /** pollenReadyDeg a number: the arm to that angle for an all-pollen salvo (Mechanisms.requestPollenReadyNow) instead of the assumed mixed load's ready (2026-12-10, Daryl's garden and wall flower salvos, 110). */
     Action readyWhenClose(Action inner, MecanumDrive drive, Mechanisms mechanisms, Pose2d target, double aimSec, double moveSec, double bufferSec, double pollenReadyDeg) {
+        return readyWhenClose(inner, drive, mechanisms, target, aimSec, moveSec, bufferSec, pollenReadyDeg, null, 0.0);
+    }
+
+    /**
+     * gather not null (DuoAutos.D2_WALL_READY_WAITS, 2026-12-10; built, not run): when the ready move is due but a pollen the beam saw enter is not on the track yet (and the load is not full), it waits,
+     * at most waitMaxSec; the action keeps running after the drive ends until the move has been sent, so the launch never starts before it.
+     */
+    Action readyWhenClose(Action inner, MecanumDrive drive, Mechanisms mechanisms, Pose2d target, double aimSec, double moveSec, double bufferSec, double pollenReadyDeg, BeamGather gather, double waitMaxSec) {
         return new Action() {
-            private boolean fired = false;
+            private boolean fired = false, innerDone = false;
+            private String dueWhy = null;
+            private final ElapsedTime waited = new ElapsedTime();
             private double lastT = Double.NaN, lastX, lastY, speed = 0.0;
             private final ElapsedTime clock = new ElapsedTime();
 
             private void fire(String why) {
+                if (gather != null && waitMaxSec > 0.0) {
+                    if (dueWhy == null) {
+                        dueWhy = why;
+                        waited.reset();
+                        if (gather.inTransit()) RunLog.event("READY MOVE WAITS: a pollen the beam saw enter is not on the track yet (" + gather.text() + "), at most " + waitMaxSec + " s; due: " + why);
+                    }
+                    if (gather.inTransit() && waited.seconds() < waitMaxSec) return;
+                    if (waited.seconds() > 0.05) RunLog.event(String.format(Locale.US, "READY MOVE after waiting %.2f s: %s (%s)", waited.seconds(), gather.inTransit() ? "the wait limit" : "on the track now", gather.text()));
+                    why = dueWhy;
+                }
                 fired = true;
                 if (!Double.isNaN(pollenReadyDeg)) mechanisms.requestPollenReadyNow(pollenReadyDeg, why);
                 else mechanisms.requestAssumedReadyNow(why);
@@ -341,8 +364,13 @@ final class DuoKit {
 
             @Override
             public boolean run(TelemetryPacket packet) {
-                boolean running = inner.run(packet);
+                boolean running = !innerDone && inner.run(packet);
+                if (!running) innerDone = true;
                 if (fired) return running;
+                if (dueWhy != null) {   // due, waiting for a pollen on its way in
+                    fire(dueWhy);
+                    return running || !fired;
+                }
                 Pose2d p = drive.getPose();
                 double t = clock.seconds();
                 if (!Double.isNaN(lastT) && t > lastT) {
@@ -359,7 +387,7 @@ final class DuoKit {
                 } else if (!running) {
                     fire(String.format(Locale.US, "the drive ended (%.1f in from the spot) before the prediction fired", dist));
                 }
-                return running;
+                return running || (dueWhy != null && !fired);
             }
         };
     }
@@ -476,6 +504,121 @@ final class DuoKit {
                             label, autoClock.seconds(), latestStartSec));
                 }
                 return run && inner.run(packet);
+            }
+        };
+    }
+
+    /** What the beam break has seen enter since mark() (DuoAutos.D2_WALL_*, 2026-12-10; built, not run): the entries, the time since the last one, and the elements the track sensors read. */
+    static final class BeamGather {
+        private final Mechanisms m;
+        private int base = -1, last = -1;
+        private final ElapsedTime sinceEntry = new ElapsedTime();
+
+        BeamGather(Mechanisms m) {
+            this.m = m;
+        }
+
+        /** Starts the count (the Intake ON at the flower). No beam break: entries() stays -1 and nothing waits on it. */
+        void mark() {
+            if (m.beamBreak == null) return;
+            base = m.beamBreak.count();
+            last = base;
+            sinceEntry.reset();
+            RunLog.event(String.format(Locale.US, "GATHER beam count starts at %d (the track reads %s)", base, m.counter == null ? "-" : m.counter.slotsCompact()));
+        }
+
+        private void poll() {
+            if (base < 0) return;
+            int c = m.beamBreak.count();
+            if (c != last) {
+                last = c;
+                sinceEntry.reset();
+            }
+        }
+
+        int entries() {
+            poll();
+            return base < 0 ? -1 : last - base;
+        }
+
+        double quietSec() {
+            poll();
+            return sinceEntry.seconds();
+        }
+
+        /** The elements the track sensors read (P, B, R, O on CS1 to CS4; not the arm); -1 without a reading counter. */
+        int onTrack() {
+            if (m.counter == null || !m.counter.isValid()) return -1;
+            int n = 0;
+            for (char ch : m.counter.slotsCompact().toCharArray()) if (ch == 'P' || ch == 'B' || ch == 'R' || ch == 'O') n++;
+            return n;
+        }
+
+        boolean fourIn(int four, double quiet) {
+            int e = entries();
+            return e >= four && quietSec() >= quiet;
+        }
+
+        /** A pollen the beam saw enter is not on the track yet (and the load is not full). */
+        boolean inTransit() {
+            int e = entries(), t = onTrack();
+            return e >= 0 && t >= 0 && e > t && !m.isFullNow();
+        }
+
+        String text() {
+            return String.format(Locale.US, "%d entered by the beam (last %.2f s ago), the track reads %s", entries(), quietSec(), m.counter == null ? "-" : m.counter.slotsCompact());
+        }
+    }
+
+    /** base, or the beam has counted four in (logged once): the wall flower's jostle ends early (DuoAutos.D2_WALL_LEAVE_ON_FOUR). */
+    BooleanSupplier doneOrFourIn(BooleanSupplier base, BeamGather g, int four, double quiet) {
+        return new BooleanSupplier() {
+            private boolean logged = false;
+
+            @Override
+            public boolean getAsBoolean() {
+                if (base.getAsBoolean()) return true;
+                if (g.fourIn(four, quiet)) {
+                    if (!logged) {
+                        logged = true;
+                        RunLog.event("GATHER four in: the jostle ends now: " + g.text());
+                    }
+                    return true;
+                }
+                return false;
+            }
+        };
+    }
+
+    /** After the jostle: keep pressing forward (Jostle.POWER, the heading held) until the beam has counted four in or maxSec (DuoAutos.D2_WALL_EXTRA_PRESS_SEC). Nothing when four are in already or there is no beam. */
+    Action pressUntilFourIn(String what, MecanumDrive drive, BeamGather g, int four, double quiet, double maxSec) {
+        return new Action() {
+            private boolean started = false;
+            private final ElapsedTime t = new ElapsedTime();
+            private double hold;
+
+            @Override
+            public boolean run(TelemetryPacket packet) {
+                drive.updatePoseEstimate();
+                if (!started) {
+                    started = true;
+                    t.reset();
+                    hold = drive.getPose().heading.toDouble();
+                    int e = g.entries();
+                    if (e < 0 || e >= four) {
+                        RunLog.event(what + ": no extra press (" + (e < 0 ? "no beam count" : g.text()) + ")");
+                        return false;
+                    }
+                    RunLog.event(String.format(Locale.US, "%s: only %d of %d in after the jostle, pressing on for at most %.1f s (%s)", what, e, four, maxSec, g.text()));
+                }
+                if (g.fourIn(four, quiet) || t.seconds() >= maxSec) {
+                    drive.stop();
+                    RunLog.event(String.format(Locale.US, "%s: ended after %.2f s, %s: %s", what, t.seconds(), g.fourIn(four, quiet) ? "four in" : "the time limit", g.text()));
+                    return false;
+                }
+                double turn = Math.max(-Jostle.HEADING_MAX_TURN, Math.min(Jostle.HEADING_MAX_TURN, Jostle.HEADING_KP * Rotation2d.normalize(hold - drive.getPose().heading.toDouble())));
+                drive.setDrivePowers(new PoseVelocity2d(new Vector2d(Jostle.POWER, 0.0), turn));
+                return true;
             }
         };
     }

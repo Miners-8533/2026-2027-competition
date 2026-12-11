@@ -2810,7 +2810,7 @@ public class Mechanisms {
         double nectarDeltaHere = nectarDeltaAt(lastDistance);   // flat, or by the distance where allowed (2026-12-09 late)
         double nectarDelta = nectarModeOn && nectarLoad ? nectarDeltaHere : 0.0;
         boolean mapAvailable = useLaunchMap && !LaunchMap.isEmpty();
-        lastSetpoint = mapAvailable ? Math.max(0.0, LaunchMap.velocityFor(lastDistance) + speedTrim + nectarDelta) : manualSetpoint;
+        lastSetpoint = mapAvailable ? Math.max(0.0, LaunchMap.velocityFor(lastDistance) + LaunchLaw.SPEED_OFFSET + speedTrim + nectarDelta) : manualSetpoint;   // SPEED_OFFSET: -5 (user, 2026-12-10 late)
         // the 2-D launch grid: looked up every loop (so its answer can be logged beside the map's), used only when the switch is on and it has a speed for this spot
         // during a Hive Dash it is looked up for the launch spot, so the flywheel is at its speed on arrival (as the map's dash distance does); in backup mode (no pose) there is no grid
         boolean dashSpot = dashDistanceIn > 0.0 && !Double.isNaN(dashSpotX);
