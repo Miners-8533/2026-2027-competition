@@ -13,6 +13,7 @@ import org.firstinspires.ftc.teamcode.motion.AimAtCell;
 import org.firstinspires.ftc.teamcode.motion.DriveToPose;
 import org.firstinspires.ftc.teamcode.motion.InstantAction;
 import org.firstinspires.ftc.teamcode.motion.Jostle;
+import org.firstinspires.ftc.teamcode.motion.ParallelAction;
 import org.firstinspires.ftc.teamcode.motion.SequentialAction;
 import org.firstinspires.ftc.teamcode.motion.SquareOnWall;
 import org.firstinspires.ftc.teamcode.subsystems.HiveTarget;
@@ -166,6 +167,9 @@ public class AutonDuoDaryl extends AutonDuoBase {
                 DuoAutos.D_FLOWER_APPROACH_DEG, DuoAutos.D2_PARTIAL_COUNT, DuoAutos.D2_SWOOP_Y, DuoAutos.D2_SWOOP_START_X, DuoAutos.D2_SWOOP_END_X, DuoAutos.D2_SWOOP_POWER,
                 DuoAutos.D2_ASSUMED_LOAD));
 
+        // the full guards (D2_FULL_GUARD, 2026-12-11, from Supremo; built, not run): the intake OUT and the feed wheel still once the robot reads full for S_GUARD_TRIP_SEC
+        final DuoKit.FullGuard swoopGuard = new DuoKit.FullGuard(m, "nectar swoop", DuoAutos.D2_FULL_GUARD, DuoAutos.S_GUARD_TRIP_SEC, DuoAutos.S_GUARD_RELEASE_SEC);
+        final DuoKit.FullGuard wallGuard = new DuoKit.FullGuard(m, "wall flower", DuoAutos.D2_FULL_GUARD, DuoAutos.S_GUARD_TRIP_SEC, DuoAutos.S_GUARD_RELEASE_SEC);
         return new SequentialAction(
                 // 1. the preload into the rear cell (formula aim, the grid's speed), from HOLD
                 new InstantAction(() -> m.setLaunchGrid(true, "Auton - Duo Daryl, from Start (the preload: the grid's flywheel speed only)")),
@@ -227,11 +231,13 @@ public class AutonDuoDaryl extends AutonDuoBase {
                 k.note("Aim (grid) and a PARTIAL salvo of " + DuoAutos.D2_PARTIAL_COUNT + ": the rest stay at the front of the track"),
                 k.timed("aim: flower pollen (partial)", DuoKit.withLaunchData(new AimAtCell(drive, audCell, blue, DuoAutos.D_GRID_TRIM_DEG, 0.0))),
                 k.timed("partial salvo: flower pollen", m.launchPartial(DuoAutos.D2_PARTIAL_COUNT, DuoAutos.D2_PARTIAL_RELEASE_MARGIN_DEG)),   // ends once the 2nd is out (time review)
+                DuoAutos.D2_FORCED_INTAKE_RELEASE ? new SequentialAction(m.forceIntakeIn(false), m.setIntake(true)) : new InstantAction(() -> { }),   // 2026-12-11: the stop at full applies again for the swoop, the intake asked IN (Supremo's 23:50 jam)
 
                 // 5. the nectar swoop across the loading zone's inner corner nearest the garden, the intake leading, never stopping
                 // the assumed load from here: the flywheel stays at the POLLEN speed for its first element while the nectar come in (the 02:24 run: it went to the nectar speed and the salvo waited ~0.7 s)
                 new InstantAction(() -> m.setAssumedLoad(DuoAutos.D2_ASSUMED_LOAD, DuoAutos.D2_CHECK_LOAD)),   // checked against the track sensors before the launch (user: trust the sensors)
                 k.note("Nectar swoop: across the loading zone corner, intake ON, not stopping"),
+                new ParallelAction(swoopGuard, new SequentialAction(
                 k.passLeg("nectar swoop start", drive, swoopStart),
                 k.timed("drive: nectar swoop (through the nectar)", new DriveToPose(drive, swoopEnd).withMaxOutput(DuoAutos.D2_SWOOP_POWER)
                         .withTolerance(DuoAutos.COARSE_POS_IN, DuoAutos.COARSE_HEADING_DEG).withSettle(0.0).withTimeout(DuoAutos.D2_SWOOP_MAX_SEC)),
@@ -244,6 +250,8 @@ public class AutonDuoDaryl extends AutonDuoBase {
                 ready(m),
                 k.readyWhenClose(k.launchLeg("rear launch spot (straight from the swoop)", drive, rearSpot, DuoAutos.D2_LONG_LEG_POWER), drive, m, rearSpot,
                         DuoAutos.D2_READY_AIM_SEC, DuoAutos.D2_READY_MOVE_SEC, DuoAutos.D2_READY_BUFFER_SEC),   // the arm to launch-ready as late as the predicted arrival allows (user)
+                new InstantAction(swoopGuard::finish))),
+                new InstantAction(swoopGuard::release),   // the outtake stops before the mixed salvo
                 new InstantAction(() -> m.setMixedSalvoAllowed(true)),   // the pusher check is off from INIT (D2_PUSHER_CHECK)
                 k.launchOnGrid(drive, m, rearCell, blue, "MIXED " + DuoAutos.D2_ASSUMED_LOAD + " (kept pollen + nectar)", DuoAutos.D_REAR_TRIM_DEG),
                 new InstantAction(() -> m.setMixedSalvoAllowed(false)),
@@ -257,6 +265,7 @@ public class AutonDuoDaryl extends AutonDuoBase {
                 m.setIntake(true),
                 m.forceIntakeIn(true),
                 new InstantAction(wallGather::mark),   // 2026-12-10: the beam counts what the wall flower gives (D2_WALL_*)
+                new ParallelAction(wallGuard, new SequentialAction(
                 k.flowerRamLeg("ram the wall flower", drive, wallRam, DuoAutos.D_FLOWER_APPROACH_DEG != 0.0 ? AutonSolo.FLOWER_RAM_MAX_TURN : Double.NaN),
                 k.timed("wall flower jostle", new Jostle(drive, DuoAutos.D2_WALL_LEAVE_ON_FOUR
                         ? k.doneOrFourIn(k.jostleDone(m, DuoAutos.D2_WALL_JOSTLE_DEADLINE_SEC), wallGather, DuoAutos.D2_WALL_FOUR, DuoAutos.D2_WALL_FOUR_QUIET_SEC)
@@ -270,8 +279,11 @@ public class AutonDuoDaryl extends AutonDuoBase {
                 k.readyWhenClose(k.launchLeg("rear launch spot (wall flower)", drive, rearSpot), drive, m, rearSpot,
                         DuoAutos.D2_READY_AIM_SEC, DuoAutos.D2_READY_MOVE_SEC, DuoAutos.D2_READY_BUFFER_SEC, DuoAutos.D2_POLLEN_READY_DEG,
                         DuoAutos.D2_WALL_READY_WAITS ? wallGather : null, DuoAutos.D2_WALL_READY_WAIT_MAX_SEC),   // 2026-12-10: waits while a pollen is still on its way in   // the arm at the HOLD while intaking, to the four-pollen launch-ready as late as possible (user)
+                new InstantAction(wallGuard::finish))),
+                new InstantAction(wallGuard::release),   // the outtake stops before the wall flower salvo
                 // no wait for the ramp to stow (user, 2026-12-10: the ramp does not block a shot; the 02:41 run stood 0.39 s here): it stows during the aim and the salvo
                 k.launchOnGrid(drive, m, rearCell, blue, "wall flower pollen (rear cell)", DuoAutos.D_REAR_TRIM_DEG),   // ends once the last pollen is out: the park starts while the arm finishes
+                DuoAutos.D2_FORCED_INTAKE_RELEASE ? m.forceIntakeIn(false) : new InstantAction(() -> { }),   // 2026-12-11: the wall flower's forced intake let go for the park
 
                 // 8. the park (user, 2026-12-10, no time guard): the hive-side corner of the loading zone (22, 55.1) at heading 30 through the via point (-20, 44), not stopping there; full power
                 k.note("Park through the via point (clear of the hive's foot bar), full power"),

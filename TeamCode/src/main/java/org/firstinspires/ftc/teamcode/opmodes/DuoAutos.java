@@ -281,4 +281,15 @@ public final class DuoAutos {
      */
     public static double S_GUARD_TRIP_SEC = 0.3, S_GUARD_RELEASE_SEC = 1.0;
     public static boolean S_GATHER_MIXED = true;
+    /**
+     * Daryl's FULL GUARD (user, 2026-12-11, from Supremo's 23:50 jam; built, not run): the same guard as Supremo's blind gather (DuoKit.FullGuard, the timing S_GUARD_TRIP_SEC / S_GUARD_RELEASE_SEC)
+     * on the nectar swoop (from the swoop start to the rear launch spot, let go before the mixed salvo) and on the Blue Wall flower (from the ram to the rear launch spot, let go before its salvo).
+     */
+    public static boolean D2_FULL_GUARD = true;
+    /**
+     * Daryl's forced intake let go (user, 2026-12-11; built, not run): the audience flower's forceIntakeIn was never let go, so the stop at full was off through the partial salvo, the nectar swoop,
+     * the mixed salvo, the wall flower and the park (every Daryl log: one "intake forced IN" line, no release), as in Supremo's 23:50 jam. True: let go after the partial salvo, forced IN again
+     * for the Blue Wall flower only, let go after its salvo.
+     */
+    public static boolean D2_FORCED_INTAKE_RELEASE = true;
 }

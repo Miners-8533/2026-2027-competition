@@ -164,7 +164,7 @@ public class AutonDuoSupremo extends AutonDuoBase {
         Pose2d seamTurn = DuoKit.forAlliance(DuoKit.pose(frontFlushX + DuoAutos.S_TURN_BACKOFF_IN, DuoAutos.S_SEAM_Y_IN, 90.0), blue);
         Pose2d wallPress = DuoKit.forAlliance(DuoKit.pose(slideFlushX - DuoAutos.S_PRESS_INTO_WALL_IN, DuoAutos.S_SEAM_Y_IN, 90.0), blue);
         Pose2d cornerPress = DuoKit.forAlliance(DuoKit.pose(slideFlushX - DuoAutos.S_SLIDE_INTO_WALL_IN, slideFlushY + AutonSolo.GARDEN_SLIDE_OVERSHOOT_IN, 90.0), blue);
-        final FullGuard fullGuard = new FullGuard(m);
+        final DuoKit.FullGuard fullGuard = new DuoKit.FullGuard(m, "blind gather", DuoAutos.S_GATHER_FULL_GUARD, DuoAutos.S_GUARD_TRIP_SEC, DuoAutos.S_GUARD_RELEASE_SEC);
         Pose2d shootXY = DuoKit.forAlliance(DuoKit.pose(DuoAutos.S_SHOOT_X, DuoAutos.S_SHOOT_Y, 0.0), blue);
         LaunchGridMap.Result shootGrid = DuoKit.launchData(rearCell, shootXY.position.x, shootXY.position.y, blue);
         double shootAim = shootGrid.hasValues()
@@ -300,72 +300,6 @@ public class AutonDuoSupremo extends AutonDuoBase {
                 k.timed("ramp stow (final)", k.rampTo(m, false)),
                 new InstantAction(m::stopFlywheel)
         );
-    }
-
-    /**
-     * The blind gather's full guard (S_GATHER_FULL_GUARD, 2026-12-10 late; the timing 2026-12-11): runs beside the gather's legs. Armed once the robot reads NOT full (the 00:01 run: the wall flower
-     * load's stale full tripped it at once). Trips after S_GUARD_TRIP_SEC of full without a break: the intake OUT (a fifth pushed out), the feed wheel still (the four kept). Lets go after
-     * S_GUARD_RELEASE_SEC of not full without a break (the intake IN again, the feed wheel free) and can trip again. finish() ends it at the end of the leg back; release() lets the outtake go
-     * just before the gather's salvo. Every decision is logged with the load.
-     */
-    private static final class FullGuard implements Action {
-        private final Mechanisms m;
-        private boolean done = false, tripped = false, armed = false;
-        private long fullSinceNs = -1, notFullSinceNs = -1;
-        private int trips = 0;
-
-        FullGuard(Mechanisms m) {
-            this.m = m;
-        }
-
-        private String load() {
-            return m.getHeldCount() + " held";
-        }
-
-        @Override
-        public boolean run(com.acmerobotics.dashboard.telemetry.TelemetryPacket packet) {
-            if (done) return false;
-            long now = System.nanoTime();
-            boolean fullNow = m.isFullNow();
-            if (fullNow) {
-                if (fullSinceNs < 0) fullSinceNs = now;
-                notFullSinceNs = -1;
-            } else {
-                if (notFullSinceNs < 0) notFullSinceNs = now;
-                fullSinceNs = -1;
-            }
-            if (!armed && !fullNow) {
-                armed = true;
-                RunLog.event("GATHER FULL GUARD armed: the robot reads not full (" + load() + ")");
-            }
-            if (!DuoAutos.S_GATHER_FULL_GUARD || !armed) return true;
-            if (!tripped && fullNow && (now - fullSinceNs) / 1e9 >= DuoAutos.S_GUARD_TRIP_SEC) {
-                tripped = true;
-                trips++;
-                m.setManualOuttake(true);
-                m.holdFeedWheelUntilSalvo("the blind gather is full: the feed wheel keeps the four");
-                RunLog.event(String.format(java.util.Locale.US, "GATHER FULL GUARD tripped (#%d, full for %.2f s, %s): intake OUT, feed wheel still", trips, (now - fullSinceNs) / 1e9, load()));
-            } else if (tripped && !fullNow && (now - notFullSinceNs) / 1e9 >= DuoAutos.S_GUARD_RELEASE_SEC) {
-                tripped = false;
-                m.setManualOuttake(false);
-                m.releaseFeedWheelHold("the blind gather guard let go");
-                m.setIntakeRequested(true);
-                RunLog.event(String.format(java.util.Locale.US, "GATHER FULL GUARD let go (not full for %.2f s, %s): intake IN, feed wheel free", (now - notFullSinceNs) / 1e9, load()));
-            }
-            return true;
-        }
-
-        void finish() {
-            done = true;
-        }
-
-        void release() {
-            done = true;
-            if (tripped) {
-                m.setManualOuttake(false);
-                RunLog.event("GATHER FULL GUARD released: the outtake stops before the gather's salvo (" + load() + ")");
-            }
-        }
     }
 
     /** The launch-ready request: nothing with D_TELEOP_LOAD_CONTROL (the arm stays at HOLD until the salvo, as in the TeleOp and Solo). */

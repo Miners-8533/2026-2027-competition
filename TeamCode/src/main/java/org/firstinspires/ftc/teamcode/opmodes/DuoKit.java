@@ -648,4 +648,78 @@ final class DuoKit {
             }
         };
     }
+
+    /**
+     * A gather's full guard (Supremo's blind gather, S_GATHER_FULL_GUARD; Daryl's nectar swoop and Blue Wall flower, D2_FULL_GUARD since 2026-12-11, built, not run; first built 2026-12-10 late, the timing 2026-12-11): runs beside the gather's legs. Armed once the robot reads NOT full (the 00:01 run: the wall flower
+     * load's stale full tripped it at once). Trips after S_GUARD_TRIP_SEC of full without a break: the intake OUT (a fifth pushed out), the feed wheel still (the four kept). Lets go after
+     * S_GUARD_RELEASE_SEC of not full without a break (the intake IN again, the feed wheel free) and can trip again. finish() ends it at the end of the leg back; release() lets the outtake go
+     * just before the gather's salvo. Every decision is logged with the load.
+     */
+    static final class FullGuard implements Action {
+        private final Mechanisms m;
+        private boolean done = false, tripped = false, armed = false;
+        private long fullSinceNs = -1, notFullSinceNs = -1;
+        private int trips = 0;
+        private final String label;
+        private final boolean enabled;
+        private final double tripSec, releaseSec;
+
+        /** label names the gather in the log; enabled false: it only logs that it is armed and never acts; tripSec / releaseSec the timing (S_GUARD_TRIP_SEC 0.3, S_GUARD_RELEASE_SEC 1.0). */
+        FullGuard(Mechanisms m, String label, boolean enabled, double tripSec, double releaseSec) {
+            this.m = m;
+            this.label = label;
+            this.enabled = enabled;
+            this.tripSec = tripSec;
+            this.releaseSec = releaseSec;
+        }
+
+        private String load() {
+            return m.getHeldCount() + " held";
+        }
+
+        @Override
+        public boolean run(com.acmerobotics.dashboard.telemetry.TelemetryPacket packet) {
+            if (done) return false;
+            long now = System.nanoTime();
+            boolean fullNow = m.isFullNow();
+            if (fullNow) {
+                if (fullSinceNs < 0) fullSinceNs = now;
+                notFullSinceNs = -1;
+            } else {
+                if (notFullSinceNs < 0) notFullSinceNs = now;
+                fullSinceNs = -1;
+            }
+            if (!armed && !fullNow) {
+                armed = true;
+                RunLog.event("FULL GUARD (" + label + ") armed: the robot reads not full (" + load() + ")");
+            }
+            if (!enabled || !armed) return true;
+            if (!tripped && fullNow && (now - fullSinceNs) / 1e9 >= tripSec) {
+                tripped = true;
+                trips++;
+                m.setManualOuttake(true);
+                m.holdFeedWheelUntilSalvo("the " + label + " is full: the feed wheel keeps the four");
+                RunLog.event(String.format(java.util.Locale.US, "FULL GUARD (%s) tripped (#%d, full for %.2f s, %s): intake OUT, feed wheel still", label, trips, (now - fullSinceNs) / 1e9, load()));
+            } else if (tripped && !fullNow && (now - notFullSinceNs) / 1e9 >= releaseSec) {
+                tripped = false;
+                m.setManualOuttake(false);
+                m.releaseFeedWheelHold("the " + label + " guard let go");
+                m.setIntakeRequested(true);
+                RunLog.event(String.format(java.util.Locale.US, "FULL GUARD (%s) let go (not full for %.2f s, %s): intake IN, feed wheel free", label, (now - notFullSinceNs) / 1e9, load()));
+            }
+            return true;
+        }
+
+        void finish() {
+            done = true;
+        }
+
+        void release() {
+            done = true;
+            if (tripped) {
+                m.setManualOuttake(false);
+                RunLog.event("FULL GUARD (" + label + ") released: the outtake stops before the salvo (" + load() + ")");
+            }
+        }
+    }
 }

@@ -757,7 +757,7 @@ public class Mechanisms {
     }
     /** The longest the setNextLaunchWithin wait holds a launch (from the request); after it the band alone decides, well inside LAUNCH_TIMEOUT_SEC, so the launch is never dropped by it. */
     /** The early ready moves (requestAssumedReadyNow, requestPollenReadyNow) accept an arm resting this far from the HOLD (review, 2026-12-10: the 02:41 arm rested 8.8 deg off after an OK check, outside Pusher.HOLD_TOLERANCE_DEG 8); the move targets an angle from the nearest HOLD anyway. */
-    public static double EARLY_READY_HOLD_TOL_DEG = 15.0;
+    public static double EARLY_READY_HOLD_TOL_DEG = 40.0;   // 15 until 2026-12-11 (user): Supremo's 23:38 and 23:50 runs rested 15.9 and 34.6 deg ahead after the preload; the early move was refused and the partial salvo spent ~0.5 s going back to the HOLD first (1.20 and 1.43 s against 0.64 to 0.85 s); built, not run
     /** ... and this far SHORT of the HOLD (the encoder re-home rests short of it: median -7.4 deg, 42 % beyond -8 in the logs since 2026-12-05; time review 2026-12-10). */
     public static double EARLY_READY_SHORT_TOL_DEG = 30.0;
     public static double NEXT_LAUNCH_WITHIN_MAX_SEC = 2.0;
