@@ -245,13 +245,25 @@ public final class DuoAutos {
     public static double S_SEAM_Y_IN = 7.5, S_SEAM_START_X = -46.0, S_RAM_POWER = 0.7, S_RAM_INTO_WALL_IN = 1.5, S_RAM_MAX_SEC = 1.2;
     public static double S_TURN_BACKOFF_IN = 3.0;
     /**
+     * The turn hands over to the press S_TURN_TOL_DEG short of heading 90 (2026-12-10 late, after the 23:38 run; 10 before): the press finishes the turn while it closes on the wall. At 20 deg short the
+     * robot reaches 9.8 in toward the wall from its centre (12.0 at most, at 35 deg), against 12.9 of room at the turn point (x -58.1). Built, not run.
+     */
+    public static double S_TURN_TOL_DEG = 20.0;
+    /**
      * After the turn, a PRESS sideways onto the rear wall before the slide (user, 2026-12-10 late: the 23:26 run turned 6 in off the wall and slid diagonally, never on the wall; it ended at x -59.9,
      * 4 in off): the target S_PRESS_INTO_WALL_IN past the side-flush x at S_PRESS_POWER, ended once still (at most S_PRESS_MAX_SEC). The slide then pushes S_SLIDE_INTO_WALL_IN into the wall
      * (3.0, as the garden slide, which starts on the wall and stays on it; was 1.0).
      */
-    public static double S_PRESS_POWER = 0.5, S_PRESS_INTO_WALL_IN = 3.0, S_PRESS_MAX_SEC = 0.8;
-    public static double S_SLIDE_POWER = 0.85, S_SLIDE_INTO_WALL_IN = 3.0, S_SLIDE_MAX_SEC = 2.5;
+    public static double S_PRESS_POWER = 0.5, S_PRESS_INTO_WALL_IN = 3.0, S_PRESS_MAX_SEC = 0.4;   // 0.8 in the 23:38 run, which ran to the limit already on the wall (x -63.6 of -64.15); 0.4 since (not run)
+    public static double S_SLIDE_POWER = 1.0, S_SLIDE_INTO_WALL_IN = 3.0, S_SLIDE_MAX_SEC = 2.5;
     public static double S_STILL_MIN_SEC = 0.3, S_STILL_IN_PER_S = 3.0;
     public static int S_STILL_LOOPS = 2;
     public static double S_SHOOT_X = -56.0, S_SHOOT_Y = 15.5, S_SHOOT_TRIM_DEG = 0.0;
+    /**
+     * After the 23:38 run (2026-12-10 late, user: build them; not run): the slide at full power (S_SLIDE_POWER 1.0, was 0.85), the leg back to the shooting spot at full power (S_SHOOT_LEG_POWER, was
+     * 0.85), and the blind gather's salvo allowed to be MIXED (S_GATHER_MIXED: both runs gathered a pollen and a nectar and launched them in one sweep at the nectar speed and the nectar servo position;
+     * a mixed salvo launches each at its own speed, about 0.5 s longer). The 23:38 run's last element left at 30.76 s.
+     */
+    public static double S_SHOOT_LEG_POWER = 1.0;
+    public static boolean S_GATHER_MIXED = true;
 }

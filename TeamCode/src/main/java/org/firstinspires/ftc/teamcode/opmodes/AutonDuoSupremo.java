@@ -269,7 +269,7 @@ public class AutonDuoSupremo extends AutonDuoBase {
                                 k.slideLegUntilStill("seam ram (along the middle seam into the rear wall)", drive, seamRam, DuoAutos.S_RAM_POWER, DuoAutos.S_RAM_MAX_SEC,
                                         DuoAutos.S_STILL_MIN_SEC, DuoAutos.S_STILL_IN_PER_S, DuoAutos.S_STILL_LOOPS),
                                 k.backOutPassLeg("back off the rear wall (room to turn)", drive, seamBack, DuoAutos.D2_BACKOUT_PASS_TOL_IN),
-                                k.timed("drive: turn to slide along the rear wall", new DriveToPose(drive, seamTurn).withTolerance(DuoAutos.COARSE_POS_IN, DuoAutos.COARSE_HEADING_DEG)
+                                k.timed("drive: turn to slide along the rear wall", new DriveToPose(drive, seamTurn).withTolerance(DuoAutos.COARSE_POS_IN, DuoAutos.S_TURN_TOL_DEG)
                                         .withSettle(0.0).withTimeout(1.0)),
                                 k.slideLegUntilStill("press onto the rear wall (sideways)", drive, wallPress, DuoAutos.S_PRESS_POWER, DuoAutos.S_PRESS_MAX_SEC,
                                         DuoAutos.S_STILL_MIN_SEC, DuoAutos.S_STILL_IN_PER_S, DuoAutos.S_STILL_LOOPS),
@@ -277,9 +277,11 @@ public class AutonDuoSupremo extends AutonDuoBase {
                                 k.slideLegUntilStill("wall slide (along the rear wall into the corner)", drive, cornerPress, DuoAutos.S_SLIDE_POWER, DuoAutos.S_SLIDE_MAX_SEC,
                                         DuoAutos.S_STILL_MIN_SEC, DuoAutos.S_STILL_IN_PER_S, DuoAutos.S_STILL_LOOPS),
                                 ready(m),
-                                k.readyWhenClose(k.launchLeg("shooting spot near the start", drive, shootSpot), drive, m, shootSpot,
+                                k.readyWhenClose(k.launchLeg("shooting spot near the start", drive, shootSpot, DuoAutos.S_SHOOT_LEG_POWER), drive, m, shootSpot,
                                         DuoAutos.D2_READY_AIM_SEC, DuoAutos.D2_READY_MOVE_SEC, DuoAutos.D2_READY_BUFFER_SEC, DuoAutos.D2_POLLEN_READY_DEG),
-                                k.launchOnGrid(drive, m, rearCell, blue, "blind gather pollen (rear cell)", DuoAutos.S_SHOOT_TRIM_DEG))
+                                new InstantAction(() -> m.setMixedSalvoAllowed(DuoAutos.S_GATHER_MIXED)),   // a pollen + nectar each at its own speed (the 23:26 and 23:38 runs: one sweep at the nectar speed)
+                                k.launchOnGrid(drive, m, rearCell, blue, "blind gather (rear cell" + (DuoAutos.S_GATHER_MIXED ? ", mixed allowed)" : ")"), DuoAutos.S_SHOOT_TRIM_DEG),
+                                new InstantAction(() -> m.setMixedSalvoAllowed(false)))
                         : new InstantAction(() -> { }),
 
                 // 8. the park only with S_PARK (off since 2026-12-10 late, user; Daryl's park): the hive-side corner of the loading zone (22, 55.1) at heading 30 through the via point (-20, 44), not stopping there; full power
