@@ -111,9 +111,19 @@ public class ShotConsistencyTest extends LinearOpMode {
     public static boolean STUDY = true;
     // part 2 (user, 2026-12-10, after the pollen study 191730: V2 chosen): NECTAR with V2 only, 3 per salvo (a full nectar load);
     // the pollen part was POLLEN, "3,1,2", 4 elements
-    public static String STUDY_KIND = "NECTAR";
+    // part 3 (user, 2026-12-10 late): the PUSHER SPEED study, POLLEN, V2 only, 4 per salvo, 8 salvos per pusher power (STUDY_PUSH_POWERS); the nectar part was NECTAR, "3", 5 salvos, 3 elements
+    public static String STUDY_KIND = "POLLEN";
     public static String STUDY_MODES = "3";
-    public static int STUDY_SALVOS_PER_MODE = 5, STUDY_ELEMENTS = 3;   // 5 (user, 2026-12-10)
+    public static int STUDY_SALVOS_PER_MODE = 8, STUDY_ELEMENTS = 4;
+    /**
+     * THE PUSHER SPEED STUDY (2026-12-10 late, user: "a study to see how pusher velocity affects our shot consistency", 20 minutes or less, as automated as possible; built, NOT run). Non-empty: the study's
+     * conditions are these pusher powers (Pusher.SWEEP_POWER and APPROACH_POWER, the salvo's forward power; 0.30 in the comp code) instead of the flywheel modes, with the flywheel in the FIRST mode of
+     * STUDY_MODES the whole run. STUDY_SALVOS_PER_MODE complete salvos per power, in BALANCED rounds (A B C D, then D C B A, ...) so battery sag and warm-up do not line up with one power. The power changes
+     * only between salvos; both powers go back to what they were when the opmode ends. The fast approach (APPROACH_BOOST_POWER) runs as in the comp code where it applies. The SHOT key carries
+     * "push 0.30" (the SHOT TABLE groups by it) and every SHOT line the arm's measured speed at each element's exit (deg/s). Empty: the mode study as before.
+     * About 10 minutes: 32 salvos at about 8 to 10 s each (the 191730 study fired one every 8 s) plus the first 20 s spin.
+     */
+    public static String STUDY_PUSH_POWERS = "0.22,0.30,0.38,0.46";
     public static double STUDY_PREWARM_SEC = 20.0, STUDY_CONFIRM_SEC = 5.0;   // 20 s from 60 (user, 2026-12-10: as quick as possible)
     /** AUTO FIRE in the study (2026-12-10, the user: the robot does not move or aim, the loader stands clear): once STUDY_ELEMENTS are sensed and the count has held STUDY_AUTO_FIRE_SEC (hands clear: the
      *  intake and the launcher are both at the front), the salvo is requested by itself (it still waits for the warm-ups). B (either pad) pauses and resumes it; A still fires by hand. It re-arms only after
@@ -152,12 +162,15 @@ public class ShotConsistencyTest extends LinearOpMode {
         final boolean[] preSet = new boolean[MAX_ELEMENTS];
         double tableSpeed = Double.NaN, v2Speed = Double.NaN, seed = Double.NaN, nectarAdd, trimSpeed, expected = Double.NaN, headStart, headEnd = Double.NaN, bandSec = Double.NaN;
         final double[] exitMs = new double[MAX_ELEMENTS];
+        final double[] exitArmDps = new double[MAX_ELEMENTS];   // the arm's measured speed when it passed each element's exit, deg/s (the pusher speed study)
+        double pushPower = Double.NaN;
         final ElapsedTime clock = new ElapsedTime();
         double holdBaseTicks;   // the HOLD this salvo started from, as an unwrapped tick count: the angle past it keeps growing through the whole salvo (the pusher's own angle wraps at 180 deg)
 
         Shot() {
             Arrays.fill(pre, Double.NaN);
             Arrays.fill(low, Double.NaN);
+            Arrays.fill(exitArmDps, Double.NaN);
             Arrays.fill(exit, Double.NaN);
             Arrays.fill(exitMs, Double.NaN);
         }
@@ -195,6 +208,14 @@ public class ShotConsistencyTest extends LinearOpMode {
             hi = Math.max(hi, d);
         }
         return hi - lo;
+    }
+
+    /** The pusher speed study's part of the SHOT line: the power and the arm's speed at each exit (empty outside it). */
+    private static String armText(Shot s) {
+        if (Double.isNaN(s.pushPower)) return "";
+        StringBuilder b = new StringBuilder();
+        for (int k = 0; k < s.n; k++) b.append(k > 0 ? " " : "").append(Double.isNaN(s.exitArmDps[k]) ? "-" : String.format(Locale.US, "%.0f", s.exitArmDps[k]));
+        return String.format(Locale.US, " | PUSH power %.2f, arm at exits deg/s [%s]", s.pushPower, b);
     }
 
     private static String elementsText(Shot s) {
@@ -239,6 +260,34 @@ public class ShotConsistencyTest extends LinearOpMode {
         final String[] names = {"OPEN", "BANG", "SEEDED", "V2"};
         StringBuilder b = new StringBuilder();
         for (int c : studyModes()) b.append(b.length() > 0 ? ", " : "").append(names[c]);
+        return b.toString();
+    }
+
+    /** The pusher powers of the pusher speed study (STUDY_PUSH_POWERS), empty when it is not one. */
+    private static double[] studyPushPowers() {
+        List<Double> m = new ArrayList<>();
+        if (STUDY_PUSH_POWERS != null) for (String t : STUDY_PUSH_POWERS.split(",")) {
+            try {
+                double v = Double.parseDouble(t.trim());
+                if (v >= 0.10 && v <= 0.80) m.add(v);
+            } catch (NumberFormatException ignored) {
+            }
+        }
+        double[] a = new double[m.size()];
+        for (int i = 0; i < a.length; i++) a[i] = m.get(i);
+        return a;
+    }
+
+    /** The balanced visiting order of n conditions over rounds: 0 1 .. n-1, then n-1 .. 1 0, and so on. */
+    private static int[] balancedOrder(int n, int rounds) {
+        int[] a = new int[n * rounds];
+        for (int r = 0; r < rounds; r++) for (int i = 0; i < n; i++) a[r * n + i] = r % 2 == 0 ? i : n - 1 - i;
+        return a;
+    }
+
+    private static String powersText(double[] pw) {
+        StringBuilder b = new StringBuilder();
+        for (double v : pw) b.append(b.length() > 0 ? ", " : "").append(String.format(Locale.US, "%.2f", v));
         return b.toString();
     }
 
@@ -305,7 +354,9 @@ public class ShotConsistencyTest extends LinearOpMode {
             telemetry.addData("Flywheel servo", servoOk ? "present" : "NOT configured: B does nothing");
             telemetry.addData("Mechanisms present", mechanisms.describe());
             telemetry.addLine("Open loop: the flywheel gets the POWER you set, no speed control. X spins up, D-pad sets the power, A fires when STEADY.");
-            if (STUDY) telemetry.addLine(String.format(Locale.US, "STUDY: %s, modes %s, %d salvos each. At Start the wheel SPINS UP AT ONCE. Start the video first. You only load %d and press A; the screen says the mode.",
+            if (STUDY && studyPushPowers().length > 0) telemetry.addLine(String.format(Locale.US, "PUSHER SPEED STUDY: %s, %d per salvo, flywheel %s, pusher powers %s, %d salvos each (balanced order), about 10 min. At Start the wheel SPINS UP AT ONCE. Start the video first. Load %d: it fires by itself.",
+                    STUDY_KIND, STUDY_ELEMENTS, studyModeNames().split(",")[0], powersText(studyPushPowers()), STUDY_SALVOS_PER_MODE, STUDY_ELEMENTS));
+            else if (STUDY) telemetry.addLine(String.format(Locale.US, "STUDY: %s, modes %s, %d salvos each. At Start the wheel SPINS UP AT ONCE. Start the video first. You only load %d and press A; the screen says the mode.",
                     STUDY_KIND, studyModeNames(), STUDY_SALVOS_PER_MODE, STUDY_ELEMENTS));
             telemetry.addLine("Put the robot at the start pose and keep still while the Pinpoint calibrates; the pusher at its HOLD, the track empty. Then Start.");
             telemetry.update();
@@ -366,7 +417,18 @@ public class ShotConsistencyTest extends LinearOpMode {
         boolean warmWaiting = false;                  // A pressed before the warm-up was done: the launch waits for it
         double bandAtFire = Double.NaN;
         // THE STUDY (2026-12-10)
-        final int[] studyOrder = studyModes();
+        final double[] pushPowers = STUDY ? studyPushPowers() : new double[0];
+        final boolean pushStudy = pushPowers.length > 0;
+        final double savedSweep = Pusher.SWEEP_POWER, savedApproach = Pusher.APPROACH_POWER;   // put back when the opmode ends
+        final int[] pushSeq = pushStudy ? balancedOrder(pushPowers.length, STUDY_SALVOS_PER_MODE) : new int[0];
+        int pushPos = 0;
+        final int[] studyOrder;
+        if (pushStudy) {   // one condition per pusher power, all in the first mode of STUDY_MODES
+            studyOrder = new int[pushPowers.length];
+            Arrays.fill(studyOrder, studyModes()[0]);
+        } else {
+            studyOrder = studyModes();
+        }
         final int[] studyDone = new int[studyOrder.length];
         int studyIdx = 0;
         boolean studyFinished = false, confirmPending = false;
@@ -377,6 +439,13 @@ public class ShotConsistencyTest extends LinearOpMode {
             ctrl = studyOrder[0];
             nectar = studyNectar;
             spinOn = true;
+            if (pushStudy) {
+                Pusher.SWEEP_POWER = pushPowers[pushSeq[0]];
+                Pusher.APPROACH_POWER = pushPowers[pushSeq[0]];
+                studyIdx = pushSeq[0];
+                RunLog.event(String.format(Locale.US, "PUSH STUDY started: pusher powers %s (comp %.2f / %.2f), %d salvos each in balanced rounds, flywheel %s; first power %.2f",
+                        powersText(pushPowers), savedSweep, savedApproach, STUDY_SALVOS_PER_MODE, ctrlNames[ctrl], Pusher.SWEEP_POWER));
+            }
             RunLog.event(String.format(Locale.US, "STUDY started: %s, modes %s, %d salvos each, %d elements per salvo, %.0f s of spin before the first salvo; first mode %s",
                     studyNectar ? "NECTAR" : "POLLEN", studyModeNames(), STUDY_SALVOS_PER_MODE, STUDY_ELEMENTS, STUDY_PREWARM_SEC, ctrlNames[ctrl]));
         }
@@ -393,607 +462,627 @@ public class ShotConsistencyTest extends LinearOpMode {
         List<double[]> mapPts = new ArrayList<>();
         String mapText = "";
 
-        while (opModeIsActive()) {
-            double dt = Math.min(0.2, loopClock.seconds());
-            loopClock.reset();
-            drive.updatePoseEstimate();
-            Pose2d pose = drive.getPose();
-            double heading = pose.heading.toDouble();
-            if (voltClock.seconds() > (mapActive ? 0.1 : VOLTAGE_PERIOD_SEC)) {
-                voltClock.reset();
-                try {
-                    volts = battery(batterySensor);
-                } catch (RuntimeException ignored) {
-                }
-            }
-
-            // ---- driver: field-oriented drive, as in the TeleOp ----
-            double scale = gamepad1.left_trigger > TRIGGER_THRESHOLD ? PRECISION_SCALE : 1.0;
-            double up = -gamepad1.left_stick_y * scale;
-            double right = gamepad1.left_stick_x * scale;
-            double fieldX = up * Math.cos(driverForwardRad) + right * Math.cos(driverForwardRad - Math.PI / 2.0);
-            double fieldY = up * Math.sin(driverForwardRad) + right * Math.sin(driverForwardRad - Math.PI / 2.0);
-            double robotForward = fieldX * Math.cos(heading) + fieldY * Math.sin(heading);
-            double robotLeft = -fieldX * Math.sin(heading) + fieldY * Math.cos(heading);
-
-            if (gamepad1.rightBumperWasPressed()) {
-                lockOn = !lockOn;
-                if (!lockOn) {
-                    targetLock.release();
-                    launchWaiting = false;
-                }
-                RunLog.event("COMMAND target lock " + (lockOn ? "ON" : "off") + " (driver right bumper)");
-            }
-            HiveTarget cell = mechanisms.getOpenCell();
-            double distance = cell.distanceFrom(pose);
-            LaunchGridMap.Result grid = LaunchGridMap.lookup(cell, pose.position.x, pose.position.y);
-            double gridResidual = grid.hasValues() ? grid.residualDeg : Double.NaN;
-            double turn;
-            double lockErr = Double.NaN;
-            if (lockOn) {
-                turn = targetLock.turn(pose, 0.0, cell, TargetLock.farCellExtraLeftIn(cell, true), 0.0, 0.0, dt, gridResidual);
-                lockErr = targetLock.errorDeg();
-            } else {
-                turn = -gamepad1.right_stick_x * TURN_SCALE * scale;
-            }
-            drive.setDrivePowers(new PoseVelocity2d(new Vector2d(robotForward, robotLeft), turn));
-            if (gamepad1.backWasPressed()) mechanisms.clearPusherStall();
-            if (gamepad1.back) {
-                if (!backDown) {
-                    backDown = true;
-                    reseeded = false;
-                    backHold.reset();
-                }
-                if (!reseeded && backHold.seconds() >= RESEED_HOLD_SEC) {
-                    drive.setPose(startPose());
-                    reseeded = true;
-                    RunLog.event("POSE reseeded to the start pose");
-                }
-            } else {
-                backDown = false;
-            }
-            mechanisms.setManualOuttake(gamepad1.left_bumper || gamepad2.left_trigger > TRIGGER_THRESHOLD);
-
-            // ---- the control mode (Y, either pad), the element boost (right trigger, either pad), and the set power or target speed (D-pad, either pad) ----
-            boolean rtNow = gamepad1.right_trigger > TRIGGER_THRESHOLD || gamepad2.right_trigger > TRIGGER_THRESHOLD;
-            if (STUDY && rtNow && !rtWas) {
-                notice = "the study holds the boost/pulses on";
-                noticeClock.reset();
-            } else if (rtNow && !rtWas) {
-                boostOn = !boostOn;
-                RunLog.event(String.format(Locale.US, "COMMAND element boost -> %s (counts in SEEDED BAND only; control mode %s)", boostOn ? "ON" : "off", ctrlNames[ctrl]));
-            }
-            rtWas = rtNow;
-            if (gamepad1.yWasPressed() | gamepad2.yWasPressed()) {
-                if (STUDY) {
-                    notice = "the study chooses the mode";
-                    noticeClock.reset();
-                } else if (mechanisms.isSalvoActive() || mapActive) {
-                    notice = "mode cannot change during a salvo or the power map run";
-                    noticeClock.reset();
-                } else {
-                    ctrl = (ctrl + 1) % 4;
-                    bandClock.reset();
-                    warmWaiting = false;
-                    RunLog.event(String.format(Locale.US, "COMMAND control mode -> %s (%s, set power %.3f, battery %.2f V, learning kept: SEEDED trim %+.3f, V2 trim %+.3f)", ctrlNames[ctrl],
-                            SEED_FROM_MAP && ctrl != 0 ? String.format(Locale.US, "trim %+.0f ticks/s on the map", modeTrim[ctrl]) : String.format(Locale.US, "target %.0f ticks/s", targetSpeed), setPower, volts, fly.getTrim(), fly.getV2Trim()));
-                }
-            }
-            double before = setPower;
-            double beforeTarget = targetSpeed;
-            boolean dUp = gamepad1.dpadUpWasPressed() | gamepad2.dpadUpWasPressed();
-            boolean dDown = gamepad1.dpadDownWasPressed() | gamepad2.dpadDownWasPressed();
-            boolean dRight = gamepad1.dpadRightWasPressed() | gamepad2.dpadRightWasPressed();
-            boolean dLeft = gamepad1.dpadLeftWasPressed() | gamepad2.dpadLeftWasPressed();
-            if (STUDY && (dUp || dDown || dRight || dLeft)) {
-                dUp = dDown = dRight = dLeft = false;
-                notice = "the study holds the targets (no trims)";
-                noticeClock.reset();
-            }
-            if (ctrl == 0) {
-                if (dUp) setPower += COARSE_STEP;
-                if (dDown) setPower -= COARSE_STEP;
-                if (dRight) setPower += FINE_STEP;
-                if (dLeft) setPower -= FINE_STEP;
-                setPower = Math.max(0.0, Math.min(MAX_POWER, Math.round(setPower * 1000.0) / 1000.0));
-                if (setPower != before) RunLog.event(String.format(Locale.US, "COMMAND set power %.3f -> %.3f (%s mode) at %.1f in from %s", before, setPower, voltsMode ? "VOLTS" : "POWER", distance, cell));
-            } else if (SEED_FROM_MAP) {
-                // the target is the map's best expected shot for this mode plus the mode's own trim (2026-12-10)
-                double tableSpeed = grid.hasValues() ? grid.tableSpeed : LaunchMap.velocityFor(distance);
-                double v2Seed = grid.hasValues() ? grid.v2Speed : LaunchLaw.v2MapSpeed(tableSpeed, LaunchLaw.TUNED_BANG);
-                // a NECTAR group (B) adds the TeleOp's nectar speed, as competition does for every law (V2 adds it to the converted pollen speed)
-                if (!mechanisms.isSalvoActive()) seedSpeed = (ctrl == 3 ? v2Seed : tableSpeed) + (nectar ? mechanisms.nectarDeltaAt(distance) : 0.0);
-                double beforeTrim = modeTrim[ctrl];
-                if (dUp) modeTrim[ctrl] += TARGET_COARSE;
-                if (dDown) modeTrim[ctrl] -= TARGET_COARSE;
-                if (dRight) modeTrim[ctrl] += TARGET_FINE;
-                if (dLeft) modeTrim[ctrl] -= TARGET_FINE;
-                targetSpeed = Math.max(0.0, Math.min(MAX_TARGET_SPEED, seedSpeed + modeTrim[ctrl]));
-                if (modeTrim[ctrl] != beforeTrim) {
-                    bandClock.reset();
-                    RunLog.event(String.format(Locale.US, "COMMAND %s trim %+.0f -> %+.0f ticks/s: map seed %.0f, target %.0f, at %.1f in from %s", ctrlNames[ctrl], beforeTrim, modeTrim[ctrl], seedSpeed, targetSpeed, distance, cell));
-                }
-            } else {
-                if (dUp) targetSpeed += TARGET_COARSE;
-                if (dDown) targetSpeed -= TARGET_COARSE;
-                if (dRight) targetSpeed += TARGET_FINE;
-                if (dLeft) targetSpeed -= TARGET_FINE;
-                targetSpeed = Math.max(0.0, Math.min(MAX_TARGET_SPEED, targetSpeed));
-                if (targetSpeed != beforeTarget) {
-                    bandClock.reset();
-                    RunLog.event(String.format(Locale.US, "COMMAND target speed %.0f -> %.0f ticks/s (%s) at %.1f in from %s", beforeTarget, targetSpeed, ctrlNames[ctrl], distance, cell));
-                }
-            }
-            if (gamepad2.leftBumperWasPressed()) {
-                parkOn = !parkOn;
-                RunLog.event("COMMAND park forward for nectar launches -> " + (parkOn ? "ON" : "off"));
-            }
-            if (gamepad2.rightBumperWasPressed()) {
-                voltsMode = !voltsMode;
-                RunLog.event(String.format(Locale.US, "COMMAND mode -> %s (reference %.1f V, battery %.2f V)", voltsMode ? "VOLTS" : "POWER", REFERENCE_VOLTS, volts));
-            }
-            if (gamepad1.bWasPressed() | gamepad2.bWasPressed()) {
-                if (STUDY) {
-                    autoFireOn = !autoFireOn;
-                    notice = "AUTO FIRE " + (autoFireOn ? "ON" : "PAUSED") + " (B); the study holds the kind (" + (nectar ? "NECTAR" : "POLLEN") + ")";
-                    noticeClock.reset();
-                    RunLog.event("STUDY auto fire " + (autoFireOn ? "ON" : "PAUSED") + " (B)");
-                } else if (!servoOk) {
-                    notice = "no flywheel servo configured";
-                    noticeClock.reset();
-                } else {
-                    nectar = !nectar;
-                    servo.set(nectar ? FlywheelPosition.Element.NECTAR : FlywheelPosition.Element.POLLEN);
-                    RunLog.event("COMMAND flywheel servo -> " + (nectar ? "NECTAR" : "POLLEN"));
-                }
-            }
-            if (gamepad1.xWasPressed() | gamepad2.xWasPressed()) {
-                spinOn = !spinOn;
-                if (!spinOn) {
-                    written = 0.0;
-                    warmWaiting = false;
-                }
-                RunLog.event(String.format(Locale.US, "COMMAND flywheel %s at set power %.3f (%s mode, battery %.2f V)", spinOn ? "SPIN UP" : "STOP", setPower, voltsMode ? "VOLTS" : "POWER", volts));
-            }
-            // ---- the power map run (gamepad 2 Back, or RUN_POWER_MAP) ----
-            boolean mapBack = gamepad2.backWasPressed() && !STUDY;   // no power map run during the study
-            if ((RUN_POWER_MAP || mapBack) && !mapActive && !mechanisms.isSalvoActive()) {
-                RUN_POWER_MAP = false;
-                mapActive = true;
-                mapStep = 0;
-                mapPhase = 0;
-                mapPts.clear();
-                mapText = "";
-                RunLog.event(String.format(Locale.US, "POWER MAP started: open loop, power %.2f to %.2f in steps of %.2f, %.1f s settle + %.1f s measure each, battery %.2f V (the robot must stay still; the flywheel runs on its own)",
-                        MAP_START, MAP_END, MAP_STEP, MAP_SETTLE_SEC, MAP_MEASURE_SEC, volts));
-            } else if (mapActive && mapBack) {
-                mapActive = false;
-                RunLog.event("POWER MAP aborted (gamepad 2 Back)");
-            }
-            RUN_POWER_MAP = false;
-            boolean closed = ctrl != 0 && !mapActive;
-            double wanted = 0.0;
-            if (mapActive) {
-                mapPower = MAP_START + mapStep * MAP_STEP;
-                if (mapPower > MAP_END + 1e-6) {
-                    // done: least squares speed = a x (power x volts) + c
-                    int n = mapPts.size();
-                    double sx = 0, sy = 0, sxx = 0, sxy = 0;
-                    for (double[] pt : mapPts) {
-                        sx += pt[1];
-                        sy += pt[2];
-                        sxx += pt[1] * pt[1];
-                        sxy += pt[1] * pt[2];
+        try {
+            while (opModeIsActive()) {
+                double dt = Math.min(0.2, loopClock.seconds());
+                loopClock.reset();
+                drive.updatePoseEstimate();
+                Pose2d pose = drive.getPose();
+                double heading = pose.heading.toDouble();
+                if (voltClock.seconds() > (mapActive ? 0.1 : VOLTAGE_PERIOD_SEC)) {
+                    voltClock.reset();
+                    try {
+                        volts = battery(batterySensor);
+                    } catch (RuntimeException ignored) {
                     }
-                    double den = n * sxx - sx * sx;
-                    if (n >= 3 && Math.abs(den) > 1e-9) {
-                        double a = (n * sxy - sx * sy) / den;
-                        double c = (sy - a * sx) / n;
-                        double dead = -c / a;
-                        double maxRes = 0.0;
-                        for (double[] pt : mapPts) maxRes = Math.max(maxRes, Math.abs(pt[2] - (a * pt[1] + c)));
-                        boolean sane = a > 100.0 && a < 400.0 && dead > -1.0 && dead < 4.0;
-                        if (sane) {
-                            Flywheel.SEED_TICKS_PER_VOLT = a;
-                            Flywheel.SEED_DEAD_VOLTS = dead;
-                        }
-                        mapText = String.format(Locale.US, "fit: speed = %.1f x (power x volts - %.2f V), largest residual %.0f ticks/s, %s", a, dead, maxRes, sane ? "APPLIED to Flywheel.SEED_TICKS_PER_VOLT / SEED_DEAD_VOLTS (copy them into Flywheel.java to keep them)" : "REJECTED (out of the expected range), not applied");
+                }
+
+                // ---- driver: field-oriented drive, as in the TeleOp ----
+                double scale = gamepad1.left_trigger > TRIGGER_THRESHOLD ? PRECISION_SCALE : 1.0;
+                double up = -gamepad1.left_stick_y * scale;
+                double right = gamepad1.left_stick_x * scale;
+                double fieldX = up * Math.cos(driverForwardRad) + right * Math.cos(driverForwardRad - Math.PI / 2.0);
+                double fieldY = up * Math.sin(driverForwardRad) + right * Math.sin(driverForwardRad - Math.PI / 2.0);
+                double robotForward = fieldX * Math.cos(heading) + fieldY * Math.sin(heading);
+                double robotLeft = -fieldX * Math.sin(heading) + fieldY * Math.cos(heading);
+
+                if (gamepad1.rightBumperWasPressed()) {
+                    lockOn = !lockOn;
+                    if (!lockOn) {
+                        targetLock.release();
+                        launchWaiting = false;
+                    }
+                    RunLog.event("COMMAND target lock " + (lockOn ? "ON" : "off") + " (driver right bumper)");
+                }
+                HiveTarget cell = mechanisms.getOpenCell();
+                double distance = cell.distanceFrom(pose);
+                LaunchGridMap.Result grid = LaunchGridMap.lookup(cell, pose.position.x, pose.position.y);
+                double gridResidual = grid.hasValues() ? grid.residualDeg : Double.NaN;
+                double turn;
+                double lockErr = Double.NaN;
+                if (lockOn) {
+                    turn = targetLock.turn(pose, 0.0, cell, TargetLock.farCellExtraLeftIn(cell, true), 0.0, 0.0, dt, gridResidual);
+                    lockErr = targetLock.errorDeg();
+                } else {
+                    turn = -gamepad1.right_stick_x * TURN_SCALE * scale;
+                }
+                drive.setDrivePowers(new PoseVelocity2d(new Vector2d(robotForward, robotLeft), turn));
+                if (gamepad1.backWasPressed()) mechanisms.clearPusherStall();
+                if (gamepad1.back) {
+                    if (!backDown) {
+                        backDown = true;
+                        reseeded = false;
+                        backHold.reset();
+                    }
+                    if (!reseeded && backHold.seconds() >= RESEED_HOLD_SEC) {
+                        drive.setPose(startPose());
+                        reseeded = true;
+                        RunLog.event("POSE reseeded to the start pose");
+                    }
+                } else {
+                    backDown = false;
+                }
+                mechanisms.setManualOuttake(gamepad1.left_bumper || gamepad2.left_trigger > TRIGGER_THRESHOLD);
+
+                // ---- the control mode (Y, either pad), the element boost (right trigger, either pad), and the set power or target speed (D-pad, either pad) ----
+                boolean rtNow = gamepad1.right_trigger > TRIGGER_THRESHOLD || gamepad2.right_trigger > TRIGGER_THRESHOLD;
+                if (STUDY && rtNow && !rtWas) {
+                    notice = "the study holds the boost/pulses on";
+                    noticeClock.reset();
+                } else if (rtNow && !rtWas) {
+                    boostOn = !boostOn;
+                    RunLog.event(String.format(Locale.US, "COMMAND element boost -> %s (counts in SEEDED BAND only; control mode %s)", boostOn ? "ON" : "off", ctrlNames[ctrl]));
+                }
+                rtWas = rtNow;
+                if (gamepad1.yWasPressed() | gamepad2.yWasPressed()) {
+                    if (STUDY) {
+                        notice = "the study chooses the mode";
+                        noticeClock.reset();
+                    } else if (mechanisms.isSalvoActive() || mapActive) {
+                        notice = "mode cannot change during a salvo or the power map run";
+                        noticeClock.reset();
                     } else {
-                        mapText = "fit failed: too few points";
+                        ctrl = (ctrl + 1) % 4;
+                        bandClock.reset();
+                        warmWaiting = false;
+                        RunLog.event(String.format(Locale.US, "COMMAND control mode -> %s (%s, set power %.3f, battery %.2f V, learning kept: SEEDED trim %+.3f, V2 trim %+.3f)", ctrlNames[ctrl],
+                                SEED_FROM_MAP && ctrl != 0 ? String.format(Locale.US, "trim %+.0f ticks/s on the map", modeTrim[ctrl]) : String.format(Locale.US, "target %.0f ticks/s", targetSpeed), setPower, volts, fly.getTrim(), fly.getV2Trim()));
                     }
-                    RunLog.event("POWER MAP finished: " + mapText);
+                }
+                double before = setPower;
+                double beforeTarget = targetSpeed;
+                boolean dUp = gamepad1.dpadUpWasPressed() | gamepad2.dpadUpWasPressed();
+                boolean dDown = gamepad1.dpadDownWasPressed() | gamepad2.dpadDownWasPressed();
+                boolean dRight = gamepad1.dpadRightWasPressed() | gamepad2.dpadRightWasPressed();
+                boolean dLeft = gamepad1.dpadLeftWasPressed() | gamepad2.dpadLeftWasPressed();
+                if (STUDY && (dUp || dDown || dRight || dLeft)) {
+                    dUp = dDown = dRight = dLeft = false;
+                    notice = "the study holds the targets (no trims)";
+                    noticeClock.reset();
+                }
+                if (ctrl == 0) {
+                    if (dUp) setPower += COARSE_STEP;
+                    if (dDown) setPower -= COARSE_STEP;
+                    if (dRight) setPower += FINE_STEP;
+                    if (dLeft) setPower -= FINE_STEP;
+                    setPower = Math.max(0.0, Math.min(MAX_POWER, Math.round(setPower * 1000.0) / 1000.0));
+                    if (setPower != before) RunLog.event(String.format(Locale.US, "COMMAND set power %.3f -> %.3f (%s mode) at %.1f in from %s", before, setPower, voltsMode ? "VOLTS" : "POWER", distance, cell));
+                } else if (SEED_FROM_MAP) {
+                    // the target is the map's best expected shot for this mode plus the mode's own trim (2026-12-10)
+                    double tableSpeed = grid.hasValues() ? grid.tableSpeed : LaunchMap.velocityFor(distance);
+                    double v2Seed = grid.hasValues() ? grid.v2Speed : LaunchLaw.v2MapSpeed(tableSpeed, LaunchLaw.TUNED_BANG);
+                    // a NECTAR group (B) adds the TeleOp's nectar speed, as competition does for every law (V2 adds it to the converted pollen speed)
+                    if (!mechanisms.isSalvoActive()) seedSpeed = (ctrl == 3 ? v2Seed : tableSpeed) + (nectar ? mechanisms.nectarDeltaAt(distance) : 0.0);
+                    double beforeTrim = modeTrim[ctrl];
+                    if (dUp) modeTrim[ctrl] += TARGET_COARSE;
+                    if (dDown) modeTrim[ctrl] -= TARGET_COARSE;
+                    if (dRight) modeTrim[ctrl] += TARGET_FINE;
+                    if (dLeft) modeTrim[ctrl] -= TARGET_FINE;
+                    targetSpeed = Math.max(0.0, Math.min(MAX_TARGET_SPEED, seedSpeed + modeTrim[ctrl]));
+                    if (modeTrim[ctrl] != beforeTrim) {
+                        bandClock.reset();
+                        RunLog.event(String.format(Locale.US, "COMMAND %s trim %+.0f -> %+.0f ticks/s: map seed %.0f, target %.0f, at %.1f in from %s", ctrlNames[ctrl], beforeTrim, modeTrim[ctrl], seedSpeed, targetSpeed, distance, cell));
+                    }
+                } else {
+                    if (dUp) targetSpeed += TARGET_COARSE;
+                    if (dDown) targetSpeed -= TARGET_COARSE;
+                    if (dRight) targetSpeed += TARGET_FINE;
+                    if (dLeft) targetSpeed -= TARGET_FINE;
+                    targetSpeed = Math.max(0.0, Math.min(MAX_TARGET_SPEED, targetSpeed));
+                    if (targetSpeed != beforeTarget) {
+                        bandClock.reset();
+                        RunLog.event(String.format(Locale.US, "COMMAND target speed %.0f -> %.0f ticks/s (%s) at %.1f in from %s", beforeTarget, targetSpeed, ctrlNames[ctrl], distance, cell));
+                    }
+                }
+                if (gamepad2.leftBumperWasPressed()) {
+                    parkOn = !parkOn;
+                    RunLog.event("COMMAND park forward for nectar launches -> " + (parkOn ? "ON" : "off"));
+                }
+                if (gamepad2.rightBumperWasPressed()) {
+                    voltsMode = !voltsMode;
+                    RunLog.event(String.format(Locale.US, "COMMAND mode -> %s (reference %.1f V, battery %.2f V)", voltsMode ? "VOLTS" : "POWER", REFERENCE_VOLTS, volts));
+                }
+                if (gamepad1.bWasPressed() | gamepad2.bWasPressed()) {
+                    if (STUDY) {
+                        autoFireOn = !autoFireOn;
+                        notice = "AUTO FIRE " + (autoFireOn ? "ON" : "PAUSED") + " (B); the study holds the kind (" + (nectar ? "NECTAR" : "POLLEN") + ")";
+                        noticeClock.reset();
+                        RunLog.event("STUDY auto fire " + (autoFireOn ? "ON" : "PAUSED") + " (B)");
+                    } else if (!servoOk) {
+                        notice = "no flywheel servo configured";
+                        noticeClock.reset();
+                    } else {
+                        nectar = !nectar;
+                        servo.set(nectar ? FlywheelPosition.Element.NECTAR : FlywheelPosition.Element.POLLEN);
+                        RunLog.event("COMMAND flywheel servo -> " + (nectar ? "NECTAR" : "POLLEN"));
+                    }
+                }
+                if (gamepad1.xWasPressed() | gamepad2.xWasPressed()) {
+                    spinOn = !spinOn;
+                    if (!spinOn) {
+                        written = 0.0;
+                        warmWaiting = false;
+                    }
+                    RunLog.event(String.format(Locale.US, "COMMAND flywheel %s at set power %.3f (%s mode, battery %.2f V)", spinOn ? "SPIN UP" : "STOP", setPower, voltsMode ? "VOLTS" : "POWER", volts));
+                }
+                // ---- the power map run (gamepad 2 Back, or RUN_POWER_MAP) ----
+                boolean mapBack = gamepad2.backWasPressed() && !STUDY;   // no power map run during the study
+                if ((RUN_POWER_MAP || mapBack) && !mapActive && !mechanisms.isSalvoActive()) {
+                    RUN_POWER_MAP = false;
+                    mapActive = true;
+                    mapStep = 0;
+                    mapPhase = 0;
+                    mapPts.clear();
+                    mapText = "";
+                    RunLog.event(String.format(Locale.US, "POWER MAP started: open loop, power %.2f to %.2f in steps of %.2f, %.1f s settle + %.1f s measure each, battery %.2f V (the robot must stay still; the flywheel runs on its own)",
+                            MAP_START, MAP_END, MAP_STEP, MAP_SETTLE_SEC, MAP_MEASURE_SEC, volts));
+                } else if (mapActive && mapBack) {
                     mapActive = false;
-                    spinOn = false;
-                } else {
-                    wanted = Math.min(MAX_POWER, mapPower);
-                    if (mapPhase == 0 && Math.abs(written - wanted) < 0.001) {
-                        mapPhase = 1;
-                        mapClock.reset();
-                    } else if (mapPhase == 1 && mapClock.seconds() >= MAP_SETTLE_SEC) {
-                        mapPhase = 2;
-                        mapClock.reset();
-                        mapN = 0;
-                        mapSumV = 0.0;
-                        mapSumVolts = 0.0;
-                    } else if (mapPhase == 2) {
-                        mapSumV += fly.getVelocity();
-                        mapSumVolts += volts;
-                        mapN++;
-                        if (mapClock.seconds() >= MAP_MEASURE_SEC && mapN > 0) {
-                            double mv = mapSumV / mapN, mvolts = mapSumVolts / mapN;
-                            mapPts.add(new double[]{mapPower, mapPower * mvolts, mv});
-                            RunLog.event(String.format(Locale.US, "POWER MAP point %d: power %.3f, battery %.2f V (power x volts %.2f), speed %.0f ticks/s (%d samples)", mapPts.size(), mapPower, mvolts, mapPower * mvolts, mv, mapN));
-                            mapStep++;
-                            mapPhase = 0;
+                    RunLog.event("POWER MAP aborted (gamepad 2 Back)");
+                }
+                RUN_POWER_MAP = false;
+                boolean closed = ctrl != 0 && !mapActive;
+                double wanted = 0.0;
+                if (mapActive) {
+                    mapPower = MAP_START + mapStep * MAP_STEP;
+                    if (mapPower > MAP_END + 1e-6) {
+                        // done: least squares speed = a x (power x volts) + c
+                        int n = mapPts.size();
+                        double sx = 0, sy = 0, sxx = 0, sxy = 0;
+                        for (double[] pt : mapPts) {
+                            sx += pt[1];
+                            sy += pt[2];
+                            sxx += pt[1] * pt[1];
+                            sxy += pt[1] * pt[2];
                         }
-                    }
-                }
-            } else if (spinOn) {
-                wanted = voltsMode && !Double.isNaN(volts) && volts > 5.0 ? setPower * REFERENCE_VOLTS / volts : setPower;
-                wanted = Math.max(0.0, Math.min(MAX_POWER, wanted));
-            }
-            double step = RAMP_PER_SEC * dt;
-            if (closed) {
-                written = 0.0;
-                fly.setManualPower(-1.0);
-                fly.setControlModeOverride(ctrl == 3 ? Flywheel.MODE_SEEDED_V2 : ctrl == 2 ? "SEEDED_BAND" : "BANG_BANG");
-                mechanisms.setManualSetpoint(targetSpeed);
-                mechanisms.setSpinRequested(spinOn);
-            } else {
-                written = wanted > written ? Math.min(wanted, written + step) : Math.max(wanted, written - step);
-                fly.setManualPower(written);
-                mechanisms.setSpinRequested(true);
-            }
-
-            // the setpoint the Mechanisms class compares against: where the wheel last was steady (a rough guess until it is); in the closed-loop modes it is the target
-            boolean steady = fly.isInLaunchBand();
-            if (!(closed && spinOn && steady && !mechanisms.isSalvoActive())) bandClock.reset();
-            if (closed && bandClock.seconds() >= FIRST_WARMUP_SEC) warmed[ctrl] = true;
-            double warmNeed = closed && !warmed[ctrl] ? FIRST_WARMUP_SEC : STEADY_WAIT_SEC;
-            boolean warm = !closed || bandClock.seconds() >= warmNeed;
-            boolean prewarmed = !STUDY || studyClock.seconds() >= STUDY_PREWARM_SEC;
-            if (!spinOn) studyClock.reset();   // the study's spin before the first salvo counts from the last spin-up
-            if (salvoNo > 0) prewarmed = true;   // only before the first salvo
-            warm = warm && prewarmed;
-            if (!closed) {
-                if (steady && !mechanisms.isSalvoActive()) latchedSpeed = fly.getFilteredVelocity();
-                mechanisms.setManualSetpoint(latchedSpeed > 0.0 ? latchedSpeed : Math.max(1.0, written * Flywheel.OPEN_LOOP_TOP_SPEED));
-            }
-
-            // ---- fire ----
-            boolean fire = false;
-            if (gamepad1.aWasPressed()) {
-                if (lockOn && !targetLock.isAligned()) {
-                    launchWaiting = true;
-                    launchAlignClock.reset();
-                } else {
-                    fire = true;
-                }
-            }
-            if (launchWaiting) {
-                if (!lockOn) {
-                    launchWaiting = false;
-                } else if (targetLock.isAligned()) {
-                    launchWaiting = false;
-                    fire = true;
-                } else if (launchAlignClock.seconds() > LAUNCH_ALIGN_WAIT_SEC) {
-                    launchWaiting = false;
-                    notice = String.format(Locale.US, "launch dropped: not aligned after %.1f s", LAUNCH_ALIGN_WAIT_SEC);
-                    noticeClock.reset();
-                    RunLog.event("LAUNCH queue dropped: " + notice);
-                }
-            }
-            if (gamepad2.aWasPressed()) fire = true;
-            if (fire && mapActive) {
-                notice = "the power map run is going: wait for it, or gamepad 2 Back aborts it";
-                noticeClock.reset();
-                fire = false;
-            }
-            int sensedLoop = 0;
-            if (STUDY && mechanisms.counter != null && mechanisms.counter.isValid()) {
-                for (char ch : mechanisms.counter.sensedLetters().toCharArray()) if (ch != '.' && ch != 'A') sensedLoop++;
-            }
-            boolean fullNow = sensedLoop >= STUDY_ELEMENTS && !mechanisms.isSalvoActive();
-            if (!fullNow) {
-                fullClock.reset();
-                if (sensedLoop < STUDY_ELEMENTS && !mechanisms.isSalvoActive()) autoArmed = true;
-            }
-            double autoLeft = STUDY_AUTO_FIRE_SEC - fullClock.seconds();
-            if (STUDY && autoFireOn && autoArmed && fullNow && autoLeft <= 0.0 && !studyFinished && spinOn && !warmWaiting && !fireOutstanding) {
-                fire = true;
-                RunLog.event(String.format(Locale.US, "STUDY AUTO FIRE: %d sensed for %.1f s", sensedLoop, fullClock.seconds()));
-            }
-            if (fire && STUDY) autoArmed = false;   // one launch per load
-            if (fire && STUDY && studyFinished) {
-                fire = false;
-                notice = "the study is DONE: stop the opmode and pull the logs";
-                noticeClock.reset();
-            }
-            if (fire && STUDY && !warmWaiting) {
-                int sensedNow = 0;
-                if (mechanisms.counter != null && mechanisms.counter.isValid()) {
-                    for (char ch : mechanisms.counter.sensedLetters().toCharArray()) if (ch != '.' && ch != 'A') sensedNow++;
-                }
-                if (sensedNow < STUDY_ELEMENTS && !(confirmPending && confirmClock.seconds() < STUDY_CONFIRM_SEC)) {
-                    fire = false;
-                    confirmPending = true;
-                    confirmClock.reset();
-                    notice = String.format(Locale.US, "only %d of %d sensed: load %d, or press A again within %.0f s to fire anyway", sensedNow, STUDY_ELEMENTS, STUDY_ELEMENTS, STUDY_CONFIRM_SEC);
-                    noticeClock.reset();
-                    RunLog.event("STUDY launch held: " + notice);
-                } else {
-                    confirmPending = false;
-                }
-            }
-            if (fire && spinOn && !warm) {
-                // the same warm-up for every mode (2026-12-10): the launch waits until the wheel has been in the band long enough
-                fire = false;
-                if (!warmWaiting) RunLog.event(String.format(Locale.US, "LAUNCH queued for the warm-up: %s, %.1f of %.1f s in the band", ctrlNames[ctrl], bandClock.seconds(), warmNeed));
-                warmWaiting = true;
-            } else if (warmWaiting) {
-                if (!spinOn || !closed) warmWaiting = false;
-                else if (warm) {
-                    warmWaiting = false;
-                    fire = true;
-                }
-            }
-            if (fire) bandAtFire = closed ? bandClock.seconds() : Double.NaN;
-            if (fire) {
-                if (!spinOn) {
-                    notice = "the flywheel is off: press X first";
-                    noticeClock.reset();
-                    RunLog.event("FIRE ignored: the flywheel is off (press X first)");
-                } else {
-                    RunLog.event(String.format(Locale.US, "LAUNCH requested: %s at %.1f in, pose (%.1f, %.1f, %.0f deg), set power %.3f written %.3f (%s mode%s), battery %.2f V, wheel %.0f ticks/s, %s, servo %s, lock %s",
-                            cell, distance, pose.position.x, pose.position.y, pose.heading.toDegrees(), setPower, ctrl == 0 ? written : fly.getLastPower(), voltsMode ? "VOLTS" : "POWER",
-                            ctrl == 0 ? "" : String.format(Locale.US, ", %s target %.0f", ctrlNames[ctrl], targetSpeed), volts, fly.getFilteredVelocity(),
-                            steady ? "STEADY" : "NOT steady yet: the launch waits for it", nectar ? "NECTAR" : "POLLEN", lockOn ? String.format(Locale.US, "on err %+.1f deg", lockErr) : "off"));
-                    if (parkOn && nectar && !mechanisms.isPusherLocked() && !parkActive) {
-                        RunLog.event(String.format(Locale.US, "PARK FORWARD: the arm is %.1f deg past the HOLD; asking for the launch-ready position (%.0f deg) before the nectar launch", mechanisms.pusher != null ? mechanisms.pusher.getAnglePastHoldDeg() : Double.NaN, Pusher.LAUNCH_READY_DEG));
-                        mechanisms.requestLaunchReady();
-                        parkActive = true;
-                        parkWaiting = true;
-                        parkClock.reset();
+                        double den = n * sxx - sx * sx;
+                        if (n >= 3 && Math.abs(den) > 1e-9) {
+                            double a = (n * sxy - sx * sy) / den;
+                            double c = (sy - a * sx) / n;
+                            double dead = -c / a;
+                            double maxRes = 0.0;
+                            for (double[] pt : mapPts) maxRes = Math.max(maxRes, Math.abs(pt[2] - (a * pt[1] + c)));
+                            boolean sane = a > 100.0 && a < 400.0 && dead > -1.0 && dead < 4.0;
+                            if (sane) {
+                                Flywheel.SEED_TICKS_PER_VOLT = a;
+                                Flywheel.SEED_DEAD_VOLTS = dead;
+                            }
+                            mapText = String.format(Locale.US, "fit: speed = %.1f x (power x volts - %.2f V), largest residual %.0f ticks/s, %s", a, dead, maxRes, sane ? "APPLIED to Flywheel.SEED_TICKS_PER_VOLT / SEED_DEAD_VOLTS (copy them into Flywheel.java to keep them)" : "REJECTED (out of the expected range), not applied");
+                        } else {
+                            mapText = "fit failed: too few points";
+                        }
+                        RunLog.event("POWER MAP finished: " + mapText);
+                        mapActive = false;
+                        spinOn = false;
                     } else {
-                        mechanisms.requestLaunch();
-                    }
-                    sinceFire.reset();
-                    fireOutstanding = true;
-                }
-            }
-
-            // ---- park forward: the launch is requested once the arm is locked at the launch-ready position ----
-            if (parkWaiting) {
-                if (mechanisms.isPusherLocked()) {
-                    parkWaiting = false;
-                    RunLog.event(String.format(Locale.US, "PARK FORWARD: locked at %.1f deg past the HOLD after %.2f s; launching from there", mechanisms.pusher != null ? mechanisms.pusher.getAnglePastHoldDeg() : Double.NaN, parkClock.seconds()));
-                    mechanisms.requestLaunch();
-                    sinceFire.reset();
-                } else if (parkClock.seconds() > PARK_WAIT_SEC) {
-                    parkWaiting = false;
-                    notice = "park forward: the arm did not lock in " + PARK_WAIT_SEC + " s, launching from the HOLD";
-                    noticeClock.reset();
-                    RunLog.event("PARK FORWARD: the pusher lock did not engage in " + PARK_WAIT_SEC + " s (" + mechanisms.getNotice() + "); launching from the HOLD");
-                    mechanisms.requestLaunch();
-                    sinceFire.reset();
-                }
-            }
-            if (parkActive && !parkWaiting && (mechanisms.isSalvoActive() || sinceFire.seconds() > 10.0)) parkActive = false;   // the salvo started (the launch-ready request ends by itself), or the launch was dropped
-
-            // ---- the per-salvo, per-element log ----
-            boolean salvoNow = mechanisms.isSalvoActive();
-            if (salvoNow && !salvoWas) {
-                current = new Shot();
-                current.no = salvoNo + 1;
-                current.kind = nectar ? 'N' : 'P';
-                current.mode = ctrlNames[ctrl];
-                current.target = ctrl == 0 ? Double.NaN : targetSpeed;
-                current.key = ctrl == 0 ? String.format(Locale.US, "%s open %s %.2f", nectar ? "nectar" : "pollen", voltsMode ? "volts" : "power", setPower)
-                        : String.format(Locale.US, "%s %s target %.0f%s", nectar ? "nectar" : "pollen", ctrlNames[ctrl].toLowerCase(Locale.US), targetSpeed, ctrl >= 2 ? (boostOn ? " boost" : " noboost") : "");
-                if (mechanisms.pusher != null && mechanisms.pusher.getAnglePastHoldDeg() > 60.0) current.key += " parked";   // the salvo started from the launch-ready position, not the HOLD
-                current.setPower = setPower;
-                current.writtenPower = ctrl == 0 ? written : fly.getLastPower();
-                current.volts = volts;
-                current.speedBefore = fly.getFilteredVelocity();
-                current.amps = fly.getCurrentAmps();
-                current.distance = distance;
-                current.lockErr = lockErr;
-                current.headStart = pose.heading.toDegrees();
-                current.bandSec = bandAtFire;
-                current.clock.reset();
-                if (ctrl != 0) {
-                    current.tableSpeed = grid.hasValues() ? grid.tableSpeed : LaunchMap.velocityFor(distance);
-                    current.v2Speed = grid.hasValues() ? grid.v2Speed : LaunchLaw.v2MapSpeed(current.tableSpeed, LaunchLaw.TUNED_BANG);
-                    current.seed = SEED_FROM_MAP ? seedSpeed : Double.NaN;
-                    current.nectarAdd = nectar ? mechanisms.nectarDeltaAt(distance) : 0.0;
-                    current.trimSpeed = SEED_FROM_MAP ? modeTrim[ctrl] : 0.0;
-                    current.expected = ctrl == 1 ? LaunchLaw.bangToTrue(targetSpeed)
-                            : ctrl == 2 ? Math.ceil(targetSpeed / LaunchLaw.BANG_STEP) * LaunchLaw.BANG_STEP - LaunchLaw.BANG_STEP + SEEDED_ABOVE_STEP
-                            : targetSpeed;
-                }
-                int sensed = 0;
-                if (mechanisms.counter != null && mechanisms.counter.isValid()) {
-                    for (char ch : mechanisms.counter.sensedLetters().toCharArray()) if (ch != '.' && ch != 'A') sensed++;   // the letters the sensors read: P, N, O (other) or ? are elements
-                }
-                boolean counted = sensed > 0;
-                current.n = Math.max(1, Math.min(MAX_ELEMENTS, counted ? sensed : ASSUME_ELEMENTS));
-                current.holdBaseTicks = mechanisms.pusher == null ? 0.0 : mechanisms.pusher.getUnwrappedTicks() - mechanisms.pusher.getAnglePastHoldDeg() * Pusher.TICKS_PER_REV / 360.0;
-                StringBuilder letters = new StringBuilder();
-                for (int k = 0; k < current.n; k++) letters.append(current.kind);
-                List<FlywheelPosition.Element> order = MixedSalvo.fromLetters(letters.toString());
-                for (int k = 0; k < current.n; k++) current.exit[k] = MixedSalvo.predictedExitDeg(order, k);
-                if (ctrl == 3 && boostOn) {
-                    boolean[] nec = new boolean[current.n];
-                    java.util.Arrays.fill(nec, current.kind == 'N');
-                    pulser.begin(Arrays.copyOf(current.exit, current.n), nec, null);
-                }
-                RunLog.event(String.format(Locale.US, "SALVO %d started: %d %s element(s) (%s), predicted exits %s", current.no, current.n, current.kind == 'N' ? "nectar" : "pollen",
-                        counted ? "the sensors" : "ASSUMED, the sensors read none", Arrays.toString(Arrays.copyOf(current.exit, current.n))));
-            }
-            if (salvoNow && current != null && mechanisms.pusher != null) {
-                double angle = (mechanisms.pusher.getUnwrappedTicks() - current.holdBaseTicks) * 360.0 / Pusher.TICKS_PER_REV;   // degrees past the HOLD the salvo started from, not wrapped
-                for (int k = 0; k < current.n; k++) {
-                    double e = current.exit[k];
-                    if (!current.preSet[k] && angle >= e - PRE_DEG) {
-                        current.preSet[k] = true;
-                        current.pre[k] = fly.getFilteredVelocity();
-                        current.low[k] = fly.getVelocity();
-                    }
-                    if (Double.isNaN(current.exitMs[k]) && angle >= e) current.exitMs[k] = current.clock.milliseconds();
-                    if (current.preSet[k] && angle <= e + POST_DEG) {
-                        current.low[k] = Math.min(current.low[k], fly.getVelocity());
-                    }
-                }
-            }
-            boolean boostNow = false;
-            if (salvoNow && current != null && mechanisms.pusher != null && ctrl == 2 && boostOn) {
-                double angle = (mechanisms.pusher.getUnwrappedTicks() - current.holdBaseTicks) * 360.0 / Pusher.TICKS_PER_REV;
-                for (int k = 0; k < current.n; k++) {
-                    if (angle >= current.exit[k] - (current.kind == 'N' ? BOOST_PRE_NECTAR_DEG : BOOST_PRE_POLLEN_DEG) && angle <= current.exit[k] + (current.kind == 'N' ? BOOST_POST_NECTAR_DEG : BOOST_POST_POLLEN_DEG)) boostNow = true;
-                }
-            }
-            fly.setBoostMargin(nectar ? BOOST_MARGIN_NECTAR : BOOST_MARGIN_POLLEN);
-            fly.setBoost(boostNow);
-            if (pulser.isActive()) {
-                if (salvoNow && current != null && mechanisms.pusher != null && ctrl == 3) {
-                    pulser.update((mechanisms.pusher.getUnwrappedTicks() - current.holdBaseTicks) * 360.0 / Pusher.TICKS_PER_REV);
-                } else {
-                    pulser.end();
-                    pulseText = " | PULSES " + pulser.summary() + String.format(Locale.US, " | V2 trim %+.3f, averaged error %+.1f", fly.getV2Trim(), fly.getV2AvgError());
-                }
-            }
-            if (!salvoNow && salvoWas && current != null) {
-                salvoNo++;
-                current.headEnd = pose.heading.toDegrees();
-                double[] v = current.values();
-                shots.add(current);
-                RunLog.event(String.format(Locale.US, "SHOT %d: %s | %d element(s) | %.1f in from the cell, lock %s | set power %.3f, written %.3f, battery %.2f V, flywheel %.1f A | wheel at the start %.0f | per element (speed met / dip): %s | speed met: mean %.0f, spread (st dev) %.0f, range %.0f, last less first %+.0f | mode %s%s",
-                        current.no, current.key, current.n, current.distance, Double.isNaN(current.lockErr) ? "off" : String.format(Locale.US, "%+.1f deg", current.lockErr), current.setPower, current.writtenPower,
-                        current.volts, current.amps, current.speedBefore, elementsText(current), mean(v), stdev(v), range(v), v.length > 1 ? v[v.length - 1] - v[0] : 0.0,
-                        current.mode, Double.isNaN(current.target) ? "" : String.format(Locale.US, ", target %.0f, mean met minus target %+.0f, trim %+.3f", current.target, mean(v) - current.target, ctrl == 3 ? fly.getV2Trim() : fly.getTrim())) + pulseText
-                        + seedText(current));
-                pulseText = "";
-                if (STUDY && !studyFinished) {
-                    int measured = 0;
-                    for (int k = 0; k < current.n; k++) if (current.preSet[k]) measured++;
-                    boolean fault = mechanisms.pusher != null && mechanisms.pusher.isStalled();
-                    boolean complete = current.n >= STUDY_ELEMENTS && measured >= STUDY_ELEMENTS && !fault;
-                    if (complete) studyDone[studyIdx]++;
-                    int total = 0, need = studyOrder.length * STUDY_SALVOS_PER_MODE;
-                    for (int d : studyDone) total += d;
-                    if (total >= need) {
-                        studyFinished = true;
-                    } else if (complete) {
-                        int next = studyIdx;
-                        for (int i = 1; i <= studyOrder.length; i++) {
-                            int j = (studyIdx + i) % studyOrder.length;
-                            if (studyDone[j] < STUDY_SALVOS_PER_MODE) {
-                                next = j;
-                                break;
+                        wanted = Math.min(MAX_POWER, mapPower);
+                        if (mapPhase == 0 && Math.abs(written - wanted) < 0.001) {
+                            mapPhase = 1;
+                            mapClock.reset();
+                        } else if (mapPhase == 1 && mapClock.seconds() >= MAP_SETTLE_SEC) {
+                            mapPhase = 2;
+                            mapClock.reset();
+                            mapN = 0;
+                            mapSumV = 0.0;
+                            mapSumVolts = 0.0;
+                        } else if (mapPhase == 2) {
+                            mapSumV += fly.getVelocity();
+                            mapSumVolts += volts;
+                            mapN++;
+                            if (mapClock.seconds() >= MAP_MEASURE_SEC && mapN > 0) {
+                                double mv = mapSumV / mapN, mvolts = mapSumVolts / mapN;
+                                mapPts.add(new double[]{mapPower, mapPower * mvolts, mv});
+                                RunLog.event(String.format(Locale.US, "POWER MAP point %d: power %.3f, battery %.2f V (power x volts %.2f), speed %.0f ticks/s (%d samples)", mapPts.size(), mapPower, mvolts, mapPower * mvolts, mv, mapN));
+                                mapStep++;
+                                mapPhase = 0;
                             }
                         }
-                        studyIdx = next;
-                        ctrl = studyOrder[studyIdx];
-                        bandClock.reset();
                     }
-                    RunLog.event(String.format(Locale.US, "STUDY salvo %d %s (%d of %d elements measured%s); %d of %d done; %s", current.no, complete ? "COUNTED" : "NOT counted, repeated in the same mode",
-                            measured, current.n, fault ? ", pusher fault" : "", total, need, studyFinished ? "the study is DONE" : "next " + ctrlNames[ctrl]));
-                    if (!complete) {
-                        notice = "last salvo incomplete: repeat it in " + ctrlNames[ctrl];
-                        noticeClock.reset();
+                } else if (spinOn) {
+                    wanted = voltsMode && !Double.isNaN(volts) && volts > 5.0 ? setPower * REFERENCE_VOLTS / volts : setPower;
+                    wanted = Math.max(0.0, Math.min(MAX_POWER, wanted));
+                }
+                double step = RAMP_PER_SEC * dt;
+                if (closed) {
+                    written = 0.0;
+                    fly.setManualPower(-1.0);
+                    fly.setControlModeOverride(ctrl == 3 ? Flywheel.MODE_SEEDED_V2 : ctrl == 2 ? "SEEDED_BAND" : "BANG_BANG");
+                    mechanisms.setManualSetpoint(targetSpeed);
+                    mechanisms.setSpinRequested(spinOn);
+                } else {
+                    written = wanted > written ? Math.min(wanted, written + step) : Math.max(wanted, written - step);
+                    fly.setManualPower(written);
+                    mechanisms.setSpinRequested(true);
+                }
+
+                // the setpoint the Mechanisms class compares against: where the wheel last was steady (a rough guess until it is); in the closed-loop modes it is the target
+                boolean steady = fly.isInLaunchBand();
+                if (!(closed && spinOn && steady && !mechanisms.isSalvoActive())) bandClock.reset();
+                if (closed && bandClock.seconds() >= FIRST_WARMUP_SEC) warmed[ctrl] = true;
+                double warmNeed = closed && !warmed[ctrl] ? FIRST_WARMUP_SEC : STEADY_WAIT_SEC;
+                boolean warm = !closed || bandClock.seconds() >= warmNeed;
+                boolean prewarmed = !STUDY || studyClock.seconds() >= STUDY_PREWARM_SEC;
+                if (!spinOn) studyClock.reset();   // the study's spin before the first salvo counts from the last spin-up
+                if (salvoNo > 0) prewarmed = true;   // only before the first salvo
+                warm = warm && prewarmed;
+                if (!closed) {
+                    if (steady && !mechanisms.isSalvoActive()) latchedSpeed = fly.getFilteredVelocity();
+                    mechanisms.setManualSetpoint(latchedSpeed > 0.0 ? latchedSpeed : Math.max(1.0, written * Flywheel.OPEN_LOOP_TOP_SPEED));
+                }
+
+                // ---- fire ----
+                boolean fire = false;
+                if (gamepad1.aWasPressed()) {
+                    if (lockOn && !targetLock.isAligned()) {
+                        launchWaiting = true;
+                        launchAlignClock.reset();
+                    } else {
+                        fire = true;
                     }
                 }
-                current = null;
-                bandAtFire = Double.NaN;
-            }
-            salvoWas = salvoNow;
-            if (salvoNow != burst) {
-                burst = salvoNow;
-                RunLog.setBurst(burst);   // one row per loop during a salvo: the wheel's speed as each element leaves
-            }
+                if (launchWaiting) {
+                    if (!lockOn) {
+                        launchWaiting = false;
+                    } else if (targetLock.isAligned()) {
+                        launchWaiting = false;
+                        fire = true;
+                    } else if (launchAlignClock.seconds() > LAUNCH_ALIGN_WAIT_SEC) {
+                        launchWaiting = false;
+                        notice = String.format(Locale.US, "launch dropped: not aligned after %.1f s", LAUNCH_ALIGN_WAIT_SEC);
+                        noticeClock.reset();
+                        RunLog.event("LAUNCH queue dropped: " + notice);
+                    }
+                }
+                if (gamepad2.aWasPressed()) fire = true;
+                if (fire && mapActive) {
+                    notice = "the power map run is going: wait for it, or gamepad 2 Back aborts it";
+                    noticeClock.reset();
+                    fire = false;
+                }
+                int sensedLoop = 0;
+                if (STUDY && mechanisms.counter != null && mechanisms.counter.isValid()) {
+                    for (char ch : mechanisms.counter.sensedLetters().toCharArray()) if (ch != '.' && ch != 'A') sensedLoop++;
+                }
+                boolean fullNow = sensedLoop >= STUDY_ELEMENTS && !mechanisms.isSalvoActive();
+                if (!fullNow) {
+                    fullClock.reset();
+                    if (sensedLoop < STUDY_ELEMENTS && !mechanisms.isSalvoActive()) autoArmed = true;
+                }
+                double autoLeft = STUDY_AUTO_FIRE_SEC - fullClock.seconds();
+                if (STUDY && autoFireOn && autoArmed && fullNow && autoLeft <= 0.0 && !studyFinished && spinOn && !warmWaiting && !fireOutstanding) {
+                    fire = true;
+                    RunLog.event(String.format(Locale.US, "STUDY AUTO FIRE: %d sensed for %.1f s", sensedLoop, fullClock.seconds()));
+                }
+                if (fire && STUDY) autoArmed = false;   // one launch per load
+                if (fire && STUDY && studyFinished) {
+                    fire = false;
+                    notice = "the study is DONE: stop the opmode and pull the logs";
+                    noticeClock.reset();
+                }
+                if (fire && STUDY && !warmWaiting) {
+                    int sensedNow = 0;
+                    if (mechanisms.counter != null && mechanisms.counter.isValid()) {
+                        for (char ch : mechanisms.counter.sensedLetters().toCharArray()) if (ch != '.' && ch != 'A') sensedNow++;
+                    }
+                    if (sensedNow < STUDY_ELEMENTS && !(confirmPending && confirmClock.seconds() < STUDY_CONFIRM_SEC)) {
+                        fire = false;
+                        confirmPending = true;
+                        confirmClock.reset();
+                        notice = String.format(Locale.US, "only %d of %d sensed: load %d, or press A again within %.0f s to fire anyway", sensedNow, STUDY_ELEMENTS, STUDY_ELEMENTS, STUDY_CONFIRM_SEC);
+                        noticeClock.reset();
+                        RunLog.event("STUDY launch held: " + notice);
+                    } else {
+                        confirmPending = false;
+                    }
+                }
+                if (fire && spinOn && !warm) {
+                    // the same warm-up for every mode (2026-12-10): the launch waits until the wheel has been in the band long enough
+                    fire = false;
+                    if (!warmWaiting) RunLog.event(String.format(Locale.US, "LAUNCH queued for the warm-up: %s, %.1f of %.1f s in the band", ctrlNames[ctrl], bandClock.seconds(), warmNeed));
+                    warmWaiting = true;
+                } else if (warmWaiting) {
+                    if (!spinOn || !closed) warmWaiting = false;
+                    else if (warm) {
+                        warmWaiting = false;
+                        fire = true;
+                    }
+                }
+                if (fire) bandAtFire = closed ? bandClock.seconds() : Double.NaN;
+                if (fire) {
+                    if (!spinOn) {
+                        notice = "the flywheel is off: press X first";
+                        noticeClock.reset();
+                        RunLog.event("FIRE ignored: the flywheel is off (press X first)");
+                    } else {
+                        RunLog.event(String.format(Locale.US, "LAUNCH requested: %s at %.1f in, pose (%.1f, %.1f, %.0f deg), set power %.3f written %.3f (%s mode%s), battery %.2f V, wheel %.0f ticks/s, %s, servo %s, lock %s",
+                                cell, distance, pose.position.x, pose.position.y, pose.heading.toDegrees(), setPower, ctrl == 0 ? written : fly.getLastPower(), voltsMode ? "VOLTS" : "POWER",
+                                ctrl == 0 ? "" : String.format(Locale.US, ", %s target %.0f", ctrlNames[ctrl], targetSpeed), volts, fly.getFilteredVelocity(),
+                                steady ? "STEADY" : "NOT steady yet: the launch waits for it", nectar ? "NECTAR" : "POLLEN", lockOn ? String.format(Locale.US, "on err %+.1f deg", lockErr) : "off"));
+                        if (parkOn && nectar && !mechanisms.isPusherLocked() && !parkActive) {
+                            RunLog.event(String.format(Locale.US, "PARK FORWARD: the arm is %.1f deg past the HOLD; asking for the launch-ready position (%.0f deg) before the nectar launch", mechanisms.pusher != null ? mechanisms.pusher.getAnglePastHoldDeg() : Double.NaN, Pusher.LAUNCH_READY_DEG));
+                            mechanisms.requestLaunchReady();
+                            parkActive = true;
+                            parkWaiting = true;
+                            parkClock.reset();
+                        } else {
+                            mechanisms.requestLaunch();
+                        }
+                        sinceFire.reset();
+                        fireOutstanding = true;
+                    }
+                }
 
-            logPose[0] = pose.position.x;
-            logPose[1] = pose.position.y;
-            logPose[2] = pose.heading.toDegrees();
-            logCell[0] = cell.name();
-            logDistance[0] = distance;
-            logPower[0] = setPower;
-            logPower[1] = closed ? fly.getLastPower() : written;
-            logMode[0] = ctrl == 0 ? (voltsMode ? "OPEN_VOLTS" : "OPEN_POWER") : ctrlNames[ctrl];
-            logVolts[0] = volts;
+                // ---- park forward: the launch is requested once the arm is locked at the launch-ready position ----
+                if (parkWaiting) {
+                    if (mechanisms.isPusherLocked()) {
+                        parkWaiting = false;
+                        RunLog.event(String.format(Locale.US, "PARK FORWARD: locked at %.1f deg past the HOLD after %.2f s; launching from there", mechanisms.pusher != null ? mechanisms.pusher.getAnglePastHoldDeg() : Double.NaN, parkClock.seconds()));
+                        mechanisms.requestLaunch();
+                        sinceFire.reset();
+                    } else if (parkClock.seconds() > PARK_WAIT_SEC) {
+                        parkWaiting = false;
+                        notice = "park forward: the arm did not lock in " + PARK_WAIT_SEC + " s, launching from the HOLD";
+                        noticeClock.reset();
+                        RunLog.event("PARK FORWARD: the pusher lock did not engage in " + PARK_WAIT_SEC + " s (" + mechanisms.getNotice() + "); launching from the HOLD");
+                        mechanisms.requestLaunch();
+                        sinceFire.reset();
+                    }
+                }
+                if (parkActive && !parkWaiting && (mechanisms.isSalvoActive() || sinceFire.seconds() > 10.0)) parkActive = false;   // the salvo started (the launch-ready request ends by itself), or the launch was dropped
 
-            if (!parkActive) mechanisms.setPusherLockWanted(false);   // (park forward holds the launch-ready request open until the salvo starts) the target lock only aims the robot here: the pusher does NOT park forward (23:21 run: it re-parked at 152 deg after the first salvo, the lock still on, and the intake could not load)
-            mechanisms.update(pose);
-            RunLog.tick();
+                // ---- the per-salvo, per-element log ----
+                boolean salvoNow = mechanisms.isSalvoActive();
+                if (salvoNow && !salvoWas) {
+                    current = new Shot();
+                    current.no = salvoNo + 1;
+                    current.kind = nectar ? 'N' : 'P';
+                    current.mode = ctrlNames[ctrl];
+                    current.target = ctrl == 0 ? Double.NaN : targetSpeed;
+                    current.key = ctrl == 0 ? String.format(Locale.US, "%s open %s %.2f", nectar ? "nectar" : "pollen", voltsMode ? "volts" : "power", setPower)
+                            : String.format(Locale.US, "%s %s target %.0f%s", nectar ? "nectar" : "pollen", ctrlNames[ctrl].toLowerCase(Locale.US), targetSpeed, ctrl >= 2 ? (boostOn ? " boost" : " noboost") : "");
+                    if (mechanisms.pusher != null && mechanisms.pusher.getAnglePastHoldDeg() > 60.0) current.key += " parked";
+                    if (pushStudy) {
+                        current.pushPower = Pusher.SWEEP_POWER;
+                        current.key += String.format(Locale.US, " push %.2f", Pusher.SWEEP_POWER);
+                    }   // the salvo started from the launch-ready position, not the HOLD
+                    current.setPower = setPower;
+                    current.writtenPower = ctrl == 0 ? written : fly.getLastPower();
+                    current.volts = volts;
+                    current.speedBefore = fly.getFilteredVelocity();
+                    current.amps = fly.getCurrentAmps();
+                    current.distance = distance;
+                    current.lockErr = lockErr;
+                    current.headStart = pose.heading.toDegrees();
+                    current.bandSec = bandAtFire;
+                    current.clock.reset();
+                    if (ctrl != 0) {
+                        current.tableSpeed = grid.hasValues() ? grid.tableSpeed : LaunchMap.velocityFor(distance);
+                        current.v2Speed = grid.hasValues() ? grid.v2Speed : LaunchLaw.v2MapSpeed(current.tableSpeed, LaunchLaw.TUNED_BANG);
+                        current.seed = SEED_FROM_MAP ? seedSpeed : Double.NaN;
+                        current.nectarAdd = nectar ? mechanisms.nectarDeltaAt(distance) : 0.0;
+                        current.trimSpeed = SEED_FROM_MAP ? modeTrim[ctrl] : 0.0;
+                        current.expected = ctrl == 1 ? LaunchLaw.bangToTrue(targetSpeed)
+                                : ctrl == 2 ? Math.ceil(targetSpeed / LaunchLaw.BANG_STEP) * LaunchLaw.BANG_STEP - LaunchLaw.BANG_STEP + SEEDED_ABOVE_STEP
+                                : targetSpeed;
+                    }
+                    int sensed = 0;
+                    if (mechanisms.counter != null && mechanisms.counter.isValid()) {
+                        for (char ch : mechanisms.counter.sensedLetters().toCharArray()) if (ch != '.' && ch != 'A') sensed++;   // the letters the sensors read: P, N, O (other) or ? are elements
+                    }
+                    boolean counted = sensed > 0;
+                    current.n = Math.max(1, Math.min(MAX_ELEMENTS, counted ? sensed : ASSUME_ELEMENTS));
+                    current.holdBaseTicks = mechanisms.pusher == null ? 0.0 : mechanisms.pusher.getUnwrappedTicks() - mechanisms.pusher.getAnglePastHoldDeg() * Pusher.TICKS_PER_REV / 360.0;
+                    StringBuilder letters = new StringBuilder();
+                    for (int k = 0; k < current.n; k++) letters.append(current.kind);
+                    List<FlywheelPosition.Element> order = MixedSalvo.fromLetters(letters.toString());
+                    for (int k = 0; k < current.n; k++) current.exit[k] = MixedSalvo.predictedExitDeg(order, k);
+                    if (ctrl == 3 && boostOn) {
+                        boolean[] nec = new boolean[current.n];
+                        java.util.Arrays.fill(nec, current.kind == 'N');
+                        pulser.begin(Arrays.copyOf(current.exit, current.n), nec, null);
+                    }
+                    RunLog.event(String.format(Locale.US, "SALVO %d started: %d %s element(s) (%s), predicted exits %s", current.no, current.n, current.kind == 'N' ? "nectar" : "pollen",
+                            counted ? "the sensors" : "ASSUMED, the sensors read none", Arrays.toString(Arrays.copyOf(current.exit, current.n))));
+                }
+                if (salvoNow && current != null && mechanisms.pusher != null) {
+                    double angle = (mechanisms.pusher.getUnwrappedTicks() - current.holdBaseTicks) * 360.0 / Pusher.TICKS_PER_REV;   // degrees past the HOLD the salvo started from, not wrapped
+                    for (int k = 0; k < current.n; k++) {
+                        double e = current.exit[k];
+                        if (!current.preSet[k] && angle >= e - PRE_DEG) {
+                            current.preSet[k] = true;
+                            current.pre[k] = fly.getFilteredVelocity();
+                            current.low[k] = fly.getVelocity();
+                        }
+                        if (Double.isNaN(current.exitMs[k]) && angle >= e) {
+                            current.exitMs[k] = current.clock.milliseconds();
+                            current.exitArmDps[k] = mechanisms.pusher.getVelocityTicksPerSec() * 360.0 / Pusher.TICKS_PER_REV;
+                        }
+                        if (current.preSet[k] && angle <= e + POST_DEG) {
+                            current.low[k] = Math.min(current.low[k], fly.getVelocity());
+                        }
+                    }
+                }
+                boolean boostNow = false;
+                if (salvoNow && current != null && mechanisms.pusher != null && ctrl == 2 && boostOn) {
+                    double angle = (mechanisms.pusher.getUnwrappedTicks() - current.holdBaseTicks) * 360.0 / Pusher.TICKS_PER_REV;
+                    for (int k = 0; k < current.n; k++) {
+                        if (angle >= current.exit[k] - (current.kind == 'N' ? BOOST_PRE_NECTAR_DEG : BOOST_PRE_POLLEN_DEG) && angle <= current.exit[k] + (current.kind == 'N' ? BOOST_POST_NECTAR_DEG : BOOST_POST_POLLEN_DEG)) boostNow = true;
+                    }
+                }
+                fly.setBoostMargin(nectar ? BOOST_MARGIN_NECTAR : BOOST_MARGIN_POLLEN);
+                fly.setBoost(boostNow);
+                if (pulser.isActive()) {
+                    if (salvoNow && current != null && mechanisms.pusher != null && ctrl == 3) {
+                        pulser.update((mechanisms.pusher.getUnwrappedTicks() - current.holdBaseTicks) * 360.0 / Pusher.TICKS_PER_REV);
+                    } else {
+                        pulser.end();
+                        pulseText = " | PULSES " + pulser.summary() + String.format(Locale.US, " | V2 trim %+.3f, averaged error %+.1f", fly.getV2Trim(), fly.getV2AvgError());
+                    }
+                }
+                if (!salvoNow && salvoWas && current != null) {
+                    salvoNo++;
+                    current.headEnd = pose.heading.toDegrees();
+                    double[] v = current.values();
+                    shots.add(current);
+                    RunLog.event(String.format(Locale.US, "SHOT %d: %s | %d element(s) | %.1f in from the cell, lock %s | set power %.3f, written %.3f, battery %.2f V, flywheel %.1f A | wheel at the start %.0f | per element (speed met / dip): %s | speed met: mean %.0f, spread (st dev) %.0f, range %.0f, last less first %+.0f | mode %s%s",
+                            current.no, current.key, current.n, current.distance, Double.isNaN(current.lockErr) ? "off" : String.format(Locale.US, "%+.1f deg", current.lockErr), current.setPower, current.writtenPower,
+                            current.volts, current.amps, current.speedBefore, elementsText(current), mean(v), stdev(v), range(v), v.length > 1 ? v[v.length - 1] - v[0] : 0.0,
+                            current.mode, Double.isNaN(current.target) ? "" : String.format(Locale.US, ", target %.0f, mean met minus target %+.0f, trim %+.3f", current.target, mean(v) - current.target, ctrl == 3 ? fly.getV2Trim() : fly.getTrim())) + pulseText
+                            + seedText(current) + armText(current));
+                    pulseText = "";
+                    if (STUDY && !studyFinished) {
+                        int measured = 0;
+                        for (int k = 0; k < current.n; k++) if (current.preSet[k]) measured++;
+                        boolean fault = mechanisms.pusher != null && mechanisms.pusher.isStalled();
+                        boolean complete = current.n >= STUDY_ELEMENTS && measured >= STUDY_ELEMENTS && !fault;
+                        if (complete) studyDone[studyIdx]++;
+                        int total = 0, need = studyOrder.length * STUDY_SALVOS_PER_MODE;
+                        for (int d : studyDone) total += d;
+                        if (total >= need) {
+                            studyFinished = true;
+                        } else if (complete && pushStudy) {
+                            pushPos = Math.min(pushPos + 1, pushSeq.length - 1);
+                            studyIdx = pushSeq[pushPos];
+                            Pusher.SWEEP_POWER = pushPowers[studyIdx];   // between salvos only: the salvo has ended
+                            Pusher.APPROACH_POWER = pushPowers[studyIdx];
+                            bandClock.reset();
+                        } else if (complete) {
+                            int next = studyIdx;
+                            for (int i = 1; i <= studyOrder.length; i++) {
+                                int j = (studyIdx + i) % studyOrder.length;
+                                if (studyDone[j] < STUDY_SALVOS_PER_MODE) {
+                                    next = j;
+                                    break;
+                                }
+                            }
+                            studyIdx = next;
+                            ctrl = studyOrder[studyIdx];
+                            bandClock.reset();
+                        }
+                        RunLog.event(String.format(Locale.US, "STUDY salvo %d %s (%d of %d elements measured%s); %d of %d done; %s", current.no, complete ? "COUNTED" : "NOT counted, repeated in the same mode",
+                                measured, current.n, fault ? ", pusher fault" : "", total, need, studyFinished ? "the study is DONE" : "next " + ctrlNames[ctrl] + (pushStudy ? String.format(Locale.US, ", pusher power %.2f", Pusher.SWEEP_POWER) : "")));
+                        if (!complete) {
+                            notice = "last salvo incomplete: repeat it in " + ctrlNames[ctrl] + (pushStudy ? String.format(Locale.US, " at pusher power %.2f", Pusher.SWEEP_POWER) : "");
+                            noticeClock.reset();
+                        }
+                    }
+                    current = null;
+                    bandAtFire = Double.NaN;
+                }
+                salvoWas = salvoNow;
+                if (salvoNow != burst) {
+                    burst = salvoNow;
+                    RunLog.setBurst(burst);   // one row per loop during a salvo: the wheel's speed as each element leaves
+                }
 
-            // ---- STATUS: why a launch is not going, said on the screen (first line) ----
-            String mechNotice = mechanisms.getNotice();
-            if (mechNotice != null && !mechNotice.isEmpty() && !mechNotice.equals(lastMechNotice)) {
-                lastMechNotice = mechNotice;
-                mechNoticeClock.reset();
-            }
-            if (salvoNow) fireOutstanding = false;
-            List<String> why = new ArrayList<>();
-            if (mapActive) why.add("the POWER MAP run is going");
-            if (!spinOn && !mapActive) why.add("the flywheel is OFF (X spins it up)");
-            else if (closed && !steady) why.add(String.format(Locale.US, "the wheel is outside the launch band (%.0f of target %.0f ticks/s)", fly.getFilteredVelocity(), targetSpeed));
-            else if (!closed && Math.abs(written - wanted) > 0.001) why.add(String.format(Locale.US, "the power is still ramping (%.2f of %.2f)", written, wanted));
-            else if (!closed && !steady) why.add(String.format(Locale.US, "the wheel is settling (%.1f of %.1f s since the power changed, speed %.0f, needs 200)", fly.getSteadySeconds(), Flywheel.MANUAL_STEADY_SEC, fly.getFilteredVelocity()));
-            if (STUDY && spinOn && !prewarmed) why.add(String.format(Locale.US, "the first spin (%.0f of %.0f s)", studyClock.seconds(), STUDY_PREWARM_SEC));
-            if (closed && spinOn && steady && !warm && prewarmed) why.add(String.format(Locale.US, "%s %s (%.1f of %.1f s in the band)", ctrlNames[ctrl], warmed[ctrl] ? "settling" : "FIRST WARM-UP", bandClock.seconds(), warmNeed));
-            if (launchWaiting) why.add("waiting for the target lock to be ALIGNED");
-            if (parkWaiting) why.add(String.format(Locale.US, "parking the arm at the launch-ready position (%.1f of %.1f s)", parkClock.seconds(), PARK_WAIT_SEC));
-            if (servoOk && !servo.isSettled()) why.add("the flywheel servo is still moving");
-            if (mechanisms.pusher != null && mechanisms.pusher.isStalled()) why.add("the PUSHER is FAULTED (Back clears it)");
-            else if (mechanisms.pusher != null && !mechanisms.pusher.isStopped() && !salvoNow) why.add("the pusher is still moving");
-            String status = salvoNow ? "SALVO RUNNING"
-                    : warmWaiting ? "LAUNCH QUEUED until the warm-up is done: " + String.join("; ", why)
-                    : fireOutstanding && sinceFire.seconds() < 6.0 ? (why.isEmpty() ? "LAUNCH QUEUED, starting" : "LAUNCH QUEUED, held: " + String.join("; ", why))
-                    : why.isEmpty() ? "READY: A fires" : "NOT READY: " + String.join("; ", why);
-            if (STUDY) {
-                int total = 0;
-                for (int d : studyDone) total += d;
-                telemetry.addLine(studyFinished ? "STUDY DONE: stop the opmode, stop the video, pull the logs"
-                        : String.format(Locale.US, ">>> MODE CARD: %s <<<   %s salvo %d of %d in this mode, %d of %d in all", ctrlNames[ctrl], nectar ? "NECTAR" : "POLLEN",
-                        studyDone[studyIdx] + 1, STUDY_SALVOS_PER_MODE, total + 1, studyOrder.length * STUDY_SALVOS_PER_MODE));
-                if (!studyFinished) telemetry.addLine(!autoFireOn ? "AUTO FIRE PAUSED (B resumes; A fires by hand)"
-                        : !autoArmed ? "AUTO FIRE: launched; re-arms when the track is reloaded"
-                        : fullNow ? String.format(Locale.US, "AUTO FIRE in %.1f s: HANDS CLEAR (B pauses)", Math.max(0.0, autoLeft))
-                        : String.format(Locale.US, "AUTO FIRE: waiting for %d loaded (%d sensed)", STUDY_ELEMENTS, sensedLoop));
-            }
-            telemetry.addData("STATUS", status);
-            if (!lastMechNotice.isEmpty() && mechNoticeClock.seconds() < 12.0) telemetry.addData("LAST PROBLEM (" + (int) mechNoticeClock.seconds() + " s ago)", lastMechNotice);
+                logPose[0] = pose.position.x;
+                logPose[1] = pose.position.y;
+                logPose[2] = pose.heading.toDegrees();
+                logCell[0] = cell.name();
+                logDistance[0] = distance;
+                logPower[0] = setPower;
+                logPower[1] = closed ? fly.getLastPower() : written;
+                logMode[0] = ctrl == 0 ? (voltsMode ? "OPEN_VOLTS" : "OPEN_POWER") : ctrlNames[ctrl];
+                logVolts[0] = volts;
 
-            double mapSpeed = grid.hasValues() ? grid.speed : LaunchMap.velocityFor(distance);
-            telemetry.addData("Cell (from the pose)", "%s, %.1f in   pose %.1f / %.1f / %.0f deg", cell, distance, pose.position.x, pose.position.y, pose.heading.toDegrees());
-            telemetry.addData("Saved launch speed / aim here (reference)", "%.0f ticks/s%s", mapSpeed, grid.hasValues() ? String.format(Locale.US, ", grid aim %+.1f deg from the bearing", grid.residualDeg) : " (1-D map, no grid data)");
-            telemetry.addData("Target lock", lockOn ? String.format(Locale.US, "ON, error %+.1f deg%s", lockErr, targetLock.isAligned() ? "  ALIGNED" : "") : "off");
-            telemetry.addData("CONTROL MODE (Y)", "%s", ctrl == 0 ? "OPEN LOOP: the power you set, no speed control" : ctrl == 1 ? "BANG-BANG (the tuner's and autos') to the target speed" : ctrl == 3 ? "SEEDED V2 to the target speed" + (boostOn ? ", element PULSES on" : ", pulses off") : "SEEDED BAND (the TeleOp's) to the target speed" + (boostOn ? ", element boost ON" : ", element boost off"));
-            if (ctrl == 0) {
-                telemetry.addData("SET POWER", "%.2f   (%s mode%s)   written %.3f   battery %.2f V   servo %s", setPower, voltsMode ? "VOLTS" : "POWER", voltsMode ? String.format(Locale.US, ", at %.0f V", REFERENCE_VOLTS) : "", written, volts, nectar ? "NECTAR" : "POLLEN");
-            } else {
-                if (SEED_FROM_MAP) telemetry.addData("TARGET = MAP + TRIM", "%.0f = %.0f (%s%s) %+.0f (D-pad, this mode's own)", targetSpeed, seedSpeed, ctrl == 3 ? "map converted for V2" : "map as tuned",
-                        nectar ? String.format(Locale.US, " + nectar %.0f", mechanisms.nectarDeltaAt(distance)) : "", modeTrim[ctrl]);
-                telemetry.addData("TARGET SPEED", "%.0f ticks/s   command %.2f%s   battery %.2f V   servo %s", targetSpeed, fly.getLastPower(),
-                        ctrl == 2 ? String.format(Locale.US, " (seed %.2f, trim %+.3f)", fly.getSeedPower(), fly.getTrim()) : ctrl == 3 ? String.format(Locale.US, " (seed %.2f, trim %+.3f, averaged error %+.0f)", fly.getSeedPower(), fly.getV2Trim(), fly.getV2AvgError()) : "", volts, nectar ? "NECTAR" : "POLLEN");
+                if (!parkActive) mechanisms.setPusherLockWanted(false);   // (park forward holds the launch-ready request open until the salvo starts) the target lock only aims the robot here: the pusher does NOT park forward (23:21 run: it re-parked at 152 deg after the first salvo, the lock still on, and the intake could not load)
+                mechanisms.update(pose);
+                RunLog.tick();
+
+                // ---- STATUS: why a launch is not going, said on the screen (first line) ----
+                String mechNotice = mechanisms.getNotice();
+                if (mechNotice != null && !mechNotice.isEmpty() && !mechNotice.equals(lastMechNotice)) {
+                    lastMechNotice = mechNotice;
+                    mechNoticeClock.reset();
+                }
+                if (salvoNow) fireOutstanding = false;
+                List<String> why = new ArrayList<>();
+                if (mapActive) why.add("the POWER MAP run is going");
+                if (!spinOn && !mapActive) why.add("the flywheel is OFF (X spins it up)");
+                else if (closed && !steady) why.add(String.format(Locale.US, "the wheel is outside the launch band (%.0f of target %.0f ticks/s)", fly.getFilteredVelocity(), targetSpeed));
+                else if (!closed && Math.abs(written - wanted) > 0.001) why.add(String.format(Locale.US, "the power is still ramping (%.2f of %.2f)", written, wanted));
+                else if (!closed && !steady) why.add(String.format(Locale.US, "the wheel is settling (%.1f of %.1f s since the power changed, speed %.0f, needs 200)", fly.getSteadySeconds(), Flywheel.MANUAL_STEADY_SEC, fly.getFilteredVelocity()));
+                if (STUDY && spinOn && !prewarmed) why.add(String.format(Locale.US, "the first spin (%.0f of %.0f s)", studyClock.seconds(), STUDY_PREWARM_SEC));
+                if (closed && spinOn && steady && !warm && prewarmed) why.add(String.format(Locale.US, "%s %s (%.1f of %.1f s in the band)", ctrlNames[ctrl], warmed[ctrl] ? "settling" : "FIRST WARM-UP", bandClock.seconds(), warmNeed));
+                if (launchWaiting) why.add("waiting for the target lock to be ALIGNED");
+                if (parkWaiting) why.add(String.format(Locale.US, "parking the arm at the launch-ready position (%.1f of %.1f s)", parkClock.seconds(), PARK_WAIT_SEC));
+                if (servoOk && !servo.isSettled()) why.add("the flywheel servo is still moving");
+                if (mechanisms.pusher != null && mechanisms.pusher.isStalled()) why.add("the PUSHER is FAULTED (Back clears it)");
+                else if (mechanisms.pusher != null && !mechanisms.pusher.isStopped() && !salvoNow) why.add("the pusher is still moving");
+                String status = salvoNow ? "SALVO RUNNING"
+                        : warmWaiting ? "LAUNCH QUEUED until the warm-up is done: " + String.join("; ", why)
+                        : fireOutstanding && sinceFire.seconds() < 6.0 ? (why.isEmpty() ? "LAUNCH QUEUED, starting" : "LAUNCH QUEUED, held: " + String.join("; ", why))
+                        : why.isEmpty() ? "READY: A fires" : "NOT READY: " + String.join("; ", why);
+                if (STUDY) {
+                    int total = 0;
+                    for (int d : studyDone) total += d;
+                    telemetry.addLine(studyFinished ? "STUDY DONE: stop the opmode, stop the video, pull the logs"
+                            : pushStudy ? String.format(Locale.US, ">>> PUSHER %.2f <<<   %s %s salvo %d of %d at this power, %d of %d in all", Pusher.SWEEP_POWER, ctrlNames[ctrl], nectar ? "NECTAR" : "POLLEN",
+                            studyDone[studyIdx] + 1, STUDY_SALVOS_PER_MODE, total + 1, studyOrder.length * STUDY_SALVOS_PER_MODE)
+                            : String.format(Locale.US, ">>> MODE CARD: %s <<<   %s salvo %d of %d in this mode, %d of %d in all", ctrlNames[ctrl], nectar ? "NECTAR" : "POLLEN",
+                            studyDone[studyIdx] + 1, STUDY_SALVOS_PER_MODE, total + 1, studyOrder.length * STUDY_SALVOS_PER_MODE));
+                    if (!studyFinished) telemetry.addLine(!autoFireOn ? "AUTO FIRE PAUSED (B resumes; A fires by hand)"
+                            : !autoArmed ? "AUTO FIRE: launched; re-arms when the track is reloaded"
+                            : fullNow ? String.format(Locale.US, "AUTO FIRE in %.1f s: HANDS CLEAR (B pauses)", Math.max(0.0, autoLeft))
+                            : String.format(Locale.US, "AUTO FIRE: waiting for %d loaded (%d sensed)", STUDY_ELEMENTS, sensedLoop));
+                }
+                telemetry.addData("STATUS", status);
+                if (!lastMechNotice.isEmpty() && mechNoticeClock.seconds() < 12.0) telemetry.addData("LAST PROBLEM (" + (int) mechNoticeClock.seconds() + " s ago)", lastMechNotice);
+
+                double mapSpeed = grid.hasValues() ? grid.speed : LaunchMap.velocityFor(distance);
+                telemetry.addData("Cell (from the pose)", "%s, %.1f in   pose %.1f / %.1f / %.0f deg", cell, distance, pose.position.x, pose.position.y, pose.heading.toDegrees());
+                telemetry.addData("Saved launch speed / aim here (reference)", "%.0f ticks/s%s", mapSpeed, grid.hasValues() ? String.format(Locale.US, ", grid aim %+.1f deg from the bearing", grid.residualDeg) : " (1-D map, no grid data)");
+                telemetry.addData("Target lock", lockOn ? String.format(Locale.US, "ON, error %+.1f deg%s", lockErr, targetLock.isAligned() ? "  ALIGNED" : "") : "off");
+                telemetry.addData("CONTROL MODE (Y)", "%s", ctrl == 0 ? "OPEN LOOP: the power you set, no speed control" : ctrl == 1 ? "BANG-BANG (the tuner's and autos') to the target speed" : ctrl == 3 ? "SEEDED V2 to the target speed" + (boostOn ? ", element PULSES on" : ", pulses off") : "SEEDED BAND (the TeleOp's) to the target speed" + (boostOn ? ", element boost ON" : ", element boost off"));
+                if (ctrl == 0) {
+                    telemetry.addData("SET POWER", "%.2f   (%s mode%s)   written %.3f   battery %.2f V   servo %s", setPower, voltsMode ? "VOLTS" : "POWER", voltsMode ? String.format(Locale.US, ", at %.0f V", REFERENCE_VOLTS) : "", written, volts, nectar ? "NECTAR" : "POLLEN");
+                } else {
+                    if (SEED_FROM_MAP) telemetry.addData("TARGET = MAP + TRIM", "%.0f = %.0f (%s%s) %+.0f (D-pad, this mode's own)", targetSpeed, seedSpeed, ctrl == 3 ? "map converted for V2" : "map as tuned",
+                            nectar ? String.format(Locale.US, " + nectar %.0f", mechanisms.nectarDeltaAt(distance)) : "", modeTrim[ctrl]);
+                    telemetry.addData("TARGET SPEED", "%.0f ticks/s   command %.2f%s   battery %.2f V   servo %s", targetSpeed, fly.getLastPower(),
+                            ctrl == 2 ? String.format(Locale.US, " (seed %.2f, trim %+.3f)", fly.getSeedPower(), fly.getTrim()) : ctrl == 3 ? String.format(Locale.US, " (seed %.2f, trim %+.3f, averaged error %+.0f)", fly.getSeedPower(), fly.getV2Trim(), fly.getV2AvgError()) : "", volts, nectar ? "NECTAR" : "POLLEN");
+                }
+                if (mapActive) telemetry.addData("POWER MAP", "point %d of %d: power %.2f, %s (gamepad 2 Back aborts)", mapStep + 1, (int) Math.round((MAP_END - MAP_START) / MAP_STEP) + 1, mapPower, mapPhase == 0 ? "ramping" : mapPhase == 1 ? "settling" : "measuring");
+                else if (!mapText.isEmpty()) telemetry.addData("POWER MAP result", mapText);
+                telemetry.addData("Flywheel", "%s   %.0f ticks/s (filtered %.0f)   %s   %.1f A", spinOn ? "SPINNING" : "OFF", fly.getVelocity(), fly.getFilteredVelocity(),
+                        closed ? (steady ? "IN THE BAND" : "outside the band") : steady ? "STEADY" : String.format(Locale.US, "settling (%.1f of %.1f s since the power changed)", fly.getSteadySeconds(), Flywheel.MANUAL_STEADY_SEC), fly.getCurrentAmps());
+                if (launchWaiting) telemetry.addData("Launch", "QUEUED until ALIGNED (%.1f s left)", Math.max(0.0, LAUNCH_ALIGN_WAIT_SEC - launchAlignClock.seconds()));
+                telemetry.addData("PARK FORWARD (GP2 LB)", parkOn ? "ON: a nectar launch first parks the arm at the launch-ready position" : "off: every launch starts from the HOLD");
+                telemetry.addData("Salvos", "%d", salvoNo);
+                if (!notice.isEmpty() && noticeClock.seconds() < 3.0) telemetry.addLine("NOTICE: " + notice);
+                int from = Math.max(0, shots.size() - 4);
+                for (int i = from; i < shots.size(); i++) {
+                    Shot s = shots.get(i);
+                    double[] v = s.values();
+                    telemetry.addLine(String.format(Locale.US, "#%d %s: %s | spread %.0f", s.no, s.key, elementsText(s), stdev(v)));
+                }
+                mechanisms.log(telemetry);
+                telemetry.addLine("GP1: stick drive (field), LT precision, RB lock, A fire, LB outtake, Back fault/reseed | either pad: D-pad up/down coarse, right/left fine (power in OPEN, the mode's trim on the map's target in the closed modes), Y mode OPEN/BANG/SEEDED/V2, RT boost/pulses on/off, X spin/stop, B pollen/nectar | GP2 A fire, GP2 RB power/volts, GP2 LB park forward, GP2 Back power map");
+                telemetry.update();
             }
-            if (mapActive) telemetry.addData("POWER MAP", "point %d of %d: power %.2f, %s (gamepad 2 Back aborts)", mapStep + 1, (int) Math.round((MAP_END - MAP_START) / MAP_STEP) + 1, mapPower, mapPhase == 0 ? "ramping" : mapPhase == 1 ? "settling" : "measuring");
-            else if (!mapText.isEmpty()) telemetry.addData("POWER MAP result", mapText);
-            telemetry.addData("Flywheel", "%s   %.0f ticks/s (filtered %.0f)   %s   %.1f A", spinOn ? "SPINNING" : "OFF", fly.getVelocity(), fly.getFilteredVelocity(),
-                    closed ? (steady ? "IN THE BAND" : "outside the band") : steady ? "STEADY" : String.format(Locale.US, "settling (%.1f of %.1f s since the power changed)", fly.getSteadySeconds(), Flywheel.MANUAL_STEADY_SEC), fly.getCurrentAmps());
-            if (launchWaiting) telemetry.addData("Launch", "QUEUED until ALIGNED (%.1f s left)", Math.max(0.0, LAUNCH_ALIGN_WAIT_SEC - launchAlignClock.seconds()));
-            telemetry.addData("PARK FORWARD (GP2 LB)", parkOn ? "ON: a nectar launch first parks the arm at the launch-ready position" : "off: every launch starts from the HOLD");
-            telemetry.addData("Salvos", "%d", salvoNo);
-            if (!notice.isEmpty() && noticeClock.seconds() < 3.0) telemetry.addLine("NOTICE: " + notice);
-            int from = Math.max(0, shots.size() - 4);
-            for (int i = from; i < shots.size(); i++) {
-                Shot s = shots.get(i);
-                double[] v = s.values();
-                telemetry.addLine(String.format(Locale.US, "#%d %s: %s | spread %.0f", s.no, s.key, elementsText(s), stdev(v)));
-            }
-            mechanisms.log(telemetry);
-            telemetry.addLine("GP1: stick drive (field), LT precision, RB lock, A fire, LB outtake, Back fault/reseed | either pad: D-pad up/down coarse, right/left fine (power in OPEN, the mode's trim on the map's target in the closed modes), Y mode OPEN/BANG/SEEDED/V2, RT boost/pulses on/off, X spin/stop, B pollen/nectar | GP2 A fire, GP2 RB power/volts, GP2 LB park forward, GP2 Back power map");
-            telemetry.update();
+        } finally {
+            Pusher.SWEEP_POWER = savedSweep;   // the pusher speed study changed the static powers: never leave them for the next opmode
+            Pusher.APPROACH_POWER = savedApproach;
         }
 
         // ---- the table at the end ----

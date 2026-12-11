@@ -113,7 +113,7 @@ public class LaunchGridTuner extends LinearOpMode {
     /** Start the sweep at this spot (0 = the first). */
     public static int START_INDEX = 0;
     /** The cell INIT starts on (true = FAR, the blue audience cell, as set 2026-11-18 when it was the one to measure next); the D-pad at INIT still chooses (left = NEAR, right = FAR), and the session checklist says D-pad left. Since 2026-12-07 the default sweep is mostly the NEAR cell (NEAR_SPOTS has six spots, FAR_SPOTS one: 23). */
-    public static boolean START_WITH_FAR = true;   // true from 2026-12-10: the audience cell for Solo's launch spot (REVISIT_SPOTS); D-pad left in INIT for the rear cell
+    public static boolean START_WITH_FAR = false;   // false from 2026-12-10 late (map check: the rear cell first, then D-pad right for the audience cell); before that true from 2026-12-10: the audience cell for Solo's launch spot (REVISIT_SPOTS); D-pad left in INIT for the rear cell
     /**
      * RETEST (2026-11-13), an INIT setting: visit only these spots of the FULL grid, by their number in the full visiting order (the numbers in the GRID POINT log lines and on the
      * screen), as a comma list with ranges, for example "8-10,22-30" (the spots that need a second look). Empty: the cell's default sweep (NEAR_SPOTS / FAR_SPOTS). The spots keep their numbers and their sweep order.
@@ -169,7 +169,14 @@ public class LaunchGridTuner extends LinearOpMode {
      */
     // 2026-12-10 (user: "add this launch point to the grid tuner by itself for the far side and I will tune it in"): Solo's audience launch spot (56, 36), where the 01:27 Solo run made only 6 of
     // about 10 pollen; it starts from the grid (seeded there: 1440 ticks/s, residual +1.5 deg); the 1-D maps of 12-08 aimed about 3.5 deg clockwise and 45 ticks/s slower there
-    public static String REVISIT_SPOTS = "56,36";
+    // (2026-12-10 late, user: "go to 5 points around the field to test our map now on both side of the field") REPLACED by the two lists below; "56,36" (Solo's spot) was the last value.
+    /**
+     * MAP CHECK (2026-12-10 late, user): five places per cell, spread over that cell's side of the field (both halves in y), mostly BETWEEN measured spots so the check covers the grid's
+     * interpolation as well as its points; none on a known no-shot spot. Run the tuner twice: INIT D-pad left = the rear cell (blue x < 0), D-pad right = the audience cell (x > 0).
+     * Each spot starts from today's comp answer (the grid with SEEDED_V2 and the -5 speed offset); a salvo that scores with no trim confirms the map, a trim says where it is off.
+     */
+    public static String REVISIT_SPOTS_NEAR = "-58,46;-52,26;-58,4;-50,-26;-58,-46";
+    public static String REVISIT_SPOTS_FAR = "50,46;56,20;55,-4;52,-24;50,-36";
     /**
      * true (2026-12-08 late): a spot's START aim and speed come from the 2-D launch grid (LaunchGridMap, the table made from the 22:49 run seeded with the new-angle runs of 23:23 and 23:29, and the estimates
      * around them) where it has values, else from the 1-D maps. false: the 1-D maps everywhere. Only a start: the result is what scored.
@@ -323,7 +330,8 @@ public class LaunchGridTuner extends LinearOpMode {
             List<Integer> rn = new ArrayList<>();
             StringBuilder rnote = new StringBuilder();
             List<double[]> rtrim = new ArrayList<>();   // the optional angle and speed trims of each revisit spot (2026-12-09)
-            if (REVISIT_SPOTS != null) for (String tok : REVISIT_SPOTS.split(";")) {
+            String revisit = cell == HiveTarget.BLUE_AUDIENCE ? REVISIT_SPOTS_FAR : REVISIT_SPOTS_NEAR;
+            if (revisit != null) for (String tok : revisit.split(";")) {
                 String t = tok.trim();
                 if (t.isEmpty()) continue;
                 try {
@@ -337,8 +345,8 @@ public class LaunchGridTuner extends LinearOpMode {
             }
             spotNo = new int[rn.size()];
             for (int i = 0; i < spotNo.length; i++) spotNo[i] = rn.get(i);
-            planNote = (pts.isEmpty() ? "FREE MODE: no planned spots" : "FREE MODE: " + pts.size() + " REVISIT spots (REVISIT_SPOTS), then marked points") + (rnote.length() > 0 ? " | " + rnote : "");
-            String sig = cell + "|FREE|" + REVISIT_SPOTS;
+            planNote = (pts.isEmpty() ? "FREE MODE: no planned spots" : "FREE MODE: " + pts.size() + " REVISIT spots (REVISIT_SPOTS_" + (cell == HiveTarget.BLUE_AUDIENCE ? "FAR" : "NEAR") + "), then marked points") + (rnote.length() > 0 ? " | " + rnote : "");
+            String sig = cell + "|FREE|" + revisit;
             if (!sig.equals(planSig)) {
                 planSig = sig;
                 resetResults();

@@ -8,6 +8,7 @@ From CAD (2026-11-02); poses marked on the field agree to about 0.4 in.
 |---|---|
 | Depth (front to back) | 17.48 in (444 mm) |
 | Width (side to side) | 13.70 in (348 mm) |
+| Intake pickup width | the full robot width, 13.70 in (user, 2026-12-10) |
 | Origin to back edge | 7.598 in (193 mm) |
 | Origin to front edge | 9.88 in (251 mm) |
 | Origin to each side | 6.85 in (174 mm) |

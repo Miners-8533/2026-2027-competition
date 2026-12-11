@@ -135,7 +135,10 @@ def main():
         m = re.match(r"E,([0-9.]+),SALVO started", line)
         if m: salvos.append(float(m.group(1)))
         m = re.match(r"E,[0-9.]+,SHOT (\d+): pollen (\w+) target (\d+)", line)
-        if m: shots[int(m.group(1))] = (m.group(2), int(m.group(3)))
+        if m:
+            # the pusher speed study (2026-12-10 late): the key carries "push 0.30"; group by that power instead of the law
+            pm = re.search(r" push ([0-9.]+)", line)
+            shots[int(m.group(1))] = (f"push{pm.group(1)}" if pm else m.group(2), int(m.group(3)))
     offset = a.offset
     if offset is None:
         # the first pollen in the air: scan the first salvo's neighbourhood at low resolution

@@ -84,7 +84,7 @@ for s in sorted(by):
 with open(sys.argv[1].replace("points.csv", "arcs.csv"), "w", newline="") as f:
     w = csv.DictWriter(f, fieldnames=list(out[0].keys())); w.writeheader(); w.writerows(out)
 print()
-for m in ["v2", "bang", "seeded"]:
+for m in sorted({o["mode"] for o in out}):   # the laws (v2, bang, seeded) or the pusher powers (push0.22 ...), 2026-12-10 late
     d = [o for o in out if o["mode"] == m]
     y = np.array([o["y_cell"] for o in d])
     per = collections.defaultdict(list)
