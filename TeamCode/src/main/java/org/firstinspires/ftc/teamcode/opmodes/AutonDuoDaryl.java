@@ -287,8 +287,9 @@ public class AutonDuoDaryl extends AutonDuoBase {
         return new InstantAction(() -> { if (!DuoAutos.D_TELEOP_LOAD_CONTROL) m.requestLaunchReady(); });
     }
 
-    /** Adds the Dashboard nudge to a blue-frame Blue Wall flower pose. */
+    /** Moves a blue-frame Blue Wall flower pose onto the approach line D2_WALL_FLOWER_X and adds the Dashboard nudge. */
     private static Pose2d nudge(Pose2d p) {
-        return new Pose2d(p.position.x + DuoAutos.WALL_FLOWER_DX_IN, p.position.y + DuoAutos.WALL_FLOWER_DY_IN, p.heading.toDouble());
+        // the approach line on the flower's centre (D2_WALL_FLOWER_X, 2026-12-10 late): the turned audience line is at x -FLOWER_AT_Y, moved to D2_WALL_FLOWER_X
+        return new Pose2d(p.position.x + (DuoAutos.D2_WALL_FLOWER_X + DuoAutos.FLOWER_AT_Y) + DuoAutos.WALL_FLOWER_DX_IN, p.position.y + DuoAutos.WALL_FLOWER_DY_IN, p.heading.toDouble());
     }
 }

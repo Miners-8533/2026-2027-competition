@@ -161,6 +161,7 @@ public class AutonDuoSupremo extends AutonDuoBase {
         Pose2d seamRam = DuoKit.forAlliance(DuoKit.pose(frontFlushX - DuoAutos.S_RAM_INTO_WALL_IN, DuoAutos.S_SEAM_Y_IN, 180.0), blue);
         Pose2d seamBack = DuoKit.forAlliance(DuoKit.pose(frontFlushX + DuoAutos.S_TURN_BACKOFF_IN, DuoAutos.S_SEAM_Y_IN, 180.0), blue);
         Pose2d seamTurn = DuoKit.forAlliance(DuoKit.pose(frontFlushX + DuoAutos.S_TURN_BACKOFF_IN, DuoAutos.S_SEAM_Y_IN, 90.0), blue);
+        Pose2d wallPress = DuoKit.forAlliance(DuoKit.pose(slideFlushX - DuoAutos.S_PRESS_INTO_WALL_IN, DuoAutos.S_SEAM_Y_IN, 90.0), blue);
         Pose2d cornerPress = DuoKit.forAlliance(DuoKit.pose(slideFlushX - DuoAutos.S_SLIDE_INTO_WALL_IN, slideFlushY + AutonSolo.GARDEN_SLIDE_OVERSHOOT_IN, 90.0), blue);
         Pose2d shootXY = DuoKit.forAlliance(DuoKit.pose(DuoAutos.S_SHOOT_X, DuoAutos.S_SHOOT_Y, 0.0), blue);
         LaunchGridMap.Result shootGrid = DuoKit.launchData(rearCell, shootXY.position.x, shootXY.position.y, blue);
@@ -270,6 +271,8 @@ public class AutonDuoSupremo extends AutonDuoBase {
                                 k.backOutPassLeg("back off the rear wall (room to turn)", drive, seamBack, DuoAutos.D2_BACKOUT_PASS_TOL_IN),
                                 k.timed("drive: turn to slide along the rear wall", new DriveToPose(drive, seamTurn).withTolerance(DuoAutos.COARSE_POS_IN, DuoAutos.COARSE_HEADING_DEG)
                                         .withSettle(0.0).withTimeout(1.0)),
+                                k.slideLegUntilStill("press onto the rear wall (sideways)", drive, wallPress, DuoAutos.S_PRESS_POWER, DuoAutos.S_PRESS_MAX_SEC,
+                                        DuoAutos.S_STILL_MIN_SEC, DuoAutos.S_STILL_IN_PER_S, DuoAutos.S_STILL_LOOPS),
                                 k.note("Blind gather: FAST slide along the rear wall into the corner"),
                                 k.slideLegUntilStill("wall slide (along the rear wall into the corner)", drive, cornerPress, DuoAutos.S_SLIDE_POWER, DuoAutos.S_SLIDE_MAX_SEC,
                                         DuoAutos.S_STILL_MIN_SEC, DuoAutos.S_STILL_IN_PER_S, DuoAutos.S_STILL_LOOPS),
@@ -296,8 +299,9 @@ public class AutonDuoSupremo extends AutonDuoBase {
         return new InstantAction(() -> { if (!DuoAutos.D_TELEOP_LOAD_CONTROL) m.requestLaunchReady(); });
     }
 
-    /** Adds the Dashboard nudge to a blue-frame Blue Wall flower pose. */
+    /** Moves a blue-frame Blue Wall flower pose onto the approach line D2_WALL_FLOWER_X and adds the Dashboard nudge. */
     private static Pose2d nudge(Pose2d p) {
-        return new Pose2d(p.position.x + DuoAutos.WALL_FLOWER_DX_IN, p.position.y + DuoAutos.WALL_FLOWER_DY_IN, p.heading.toDouble());
+        // the approach line on the flower's centre (D2_WALL_FLOWER_X, 2026-12-10 late): the turned audience line is at x -FLOWER_AT_Y, moved to D2_WALL_FLOWER_X
+        return new Pose2d(p.position.x + (DuoAutos.D2_WALL_FLOWER_X + DuoAutos.FLOWER_AT_Y) + DuoAutos.WALL_FLOWER_DX_IN, p.position.y + DuoAutos.WALL_FLOWER_DY_IN, p.heading.toDouble());
     }
 }

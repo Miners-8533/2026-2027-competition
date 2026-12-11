@@ -99,6 +99,12 @@ public final class DuoAutos {
      * on contact the robot turned +13 deg instead of squaring, the jostle walked it to y 31.0 and the ramp missed the flower; Solo picked up on 26.3). Built, not run.
      */
     public static double D2_FLOWER_Y = 24.3;
+    /**
+     * The Blue Wall flower's approach line for Daryl and Supremo (blue x; user, 2026-12-10 late, after the Supremo run at 23:26: "we keep almost missing the blue flower"): the flower's opening centre is
+     * at x -23.4 (specs/field.md section 3), but the line was the audience line turned, x -26.3, 2.9 in toward the rear wall, and the 5 deg approach moves the intake's centre a further 0.86 in that way
+     * (9.88 in ahead x sin 5 deg); the 23:26 ram ended at x -28.2. -22.5 puts the intake's centre on the flower's centre at contact. Built, not run.
+     */
+    public static double D2_WALL_FLOWER_X = -22.5;
     /** Daryl's preload waits until the flywheel is within this many ticks/s below its setpoint (2026-12-10: released at 1352 of 1396 while still spinning up, 2 of 4 missed). Built, not run. */
     public static double D_PRELOAD_SPEED_WITHIN = 15.0;
     /** Daryl's preload (user, 2026-12-10, after the 19:36-19:39 runs: the feed wheel ran at 0.90 against the arm at 141 deg for 1.5 s and the sensors lost 1 or 2 of the 4): the feed wheel stands still
@@ -238,7 +244,13 @@ public final class DuoAutos {
     public static boolean S_OPEN_GATHER = true;
     public static double S_SEAM_Y_IN = 7.5, S_SEAM_START_X = -46.0, S_RAM_POWER = 0.7, S_RAM_INTO_WALL_IN = 1.5, S_RAM_MAX_SEC = 1.2;
     public static double S_TURN_BACKOFF_IN = 3.0;
-    public static double S_SLIDE_POWER = 0.85, S_SLIDE_INTO_WALL_IN = 1.0, S_SLIDE_MAX_SEC = 2.5;
+    /**
+     * After the turn, a PRESS sideways onto the rear wall before the slide (user, 2026-12-10 late: the 23:26 run turned 6 in off the wall and slid diagonally, never on the wall; it ended at x -59.9,
+     * 4 in off): the target S_PRESS_INTO_WALL_IN past the side-flush x at S_PRESS_POWER, ended once still (at most S_PRESS_MAX_SEC). The slide then pushes S_SLIDE_INTO_WALL_IN into the wall
+     * (3.0, as the garden slide, which starts on the wall and stays on it; was 1.0).
+     */
+    public static double S_PRESS_POWER = 0.5, S_PRESS_INTO_WALL_IN = 3.0, S_PRESS_MAX_SEC = 0.8;
+    public static double S_SLIDE_POWER = 0.85, S_SLIDE_INTO_WALL_IN = 3.0, S_SLIDE_MAX_SEC = 2.5;
     public static double S_STILL_MIN_SEC = 0.3, S_STILL_IN_PER_S = 3.0;
     public static int S_STILL_LOOPS = 2;
     public static double S_SHOOT_X = -56.0, S_SHOOT_Y = 15.5, S_SHOOT_TRIM_DEG = 0.0;
