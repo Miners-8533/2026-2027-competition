@@ -308,7 +308,7 @@ public class AutonDuoSupremo extends AutonDuoBase {
      */
     private static final class FullGuard implements Action {
         private final Mechanisms m;
-        private boolean done = false, tripped = false;
+        private boolean done = false, tripped = false, armed = false;   // armed once the robot reads NOT full (00:01 run: the wall flower load's stale full tripped it at the start)
 
         FullGuard(Mechanisms m) {
             this.m = m;
@@ -317,7 +317,12 @@ public class AutonDuoSupremo extends AutonDuoBase {
         @Override
         public boolean run(com.acmerobotics.dashboard.telemetry.TelemetryPacket packet) {
             if (done) return false;
-            if (DuoAutos.S_GATHER_FULL_GUARD && !tripped && m.isFullNow()) {
+            boolean fullNow = m.isFullNow();
+            if (!armed && !fullNow) {
+                armed = true;
+                RunLog.event("GATHER FULL GUARD armed: the robot reads not full (" + m.getHeldCount() + " held)");
+            }
+            if (DuoAutos.S_GATHER_FULL_GUARD && armed && !tripped && fullNow) {
                 tripped = true;
                 m.setManualOuttake(true);
                 m.holdFeedWheelUntilSalvo("the blind gather is full: the feed wheel keeps the four");

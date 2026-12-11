@@ -254,7 +254,7 @@ public final class DuoAutos {
      * 4 in off): the target S_PRESS_INTO_WALL_IN past the side-flush x at S_PRESS_POWER, ended once still (at most S_PRESS_MAX_SEC). The slide then pushes S_SLIDE_INTO_WALL_IN into the wall
      * (3.0, as the garden slide, which starts on the wall and stays on it; was 1.0).
      */
-    public static double S_PRESS_POWER = 0.8, S_PRESS_INTO_WALL_IN = 3.0, S_PRESS_MAX_SEC = 0.4;   // 0.8 in the 23:38 run, which ran to the limit already on the wall (x -63.6 of -64.15); 0.4 since (not run)
+    public static double S_PRESS_POWER = 0.8, S_PRESS_INTO_WALL_IN = 3.0, S_PRESS_MAX_SEC = 0.6;   // 0.8 in the 23:38 run (on the wall at its limit); 0.4 at 23:50 and 00:01 (both ended 3 in short); 0.6 since 2026-12-11 (user, not run)
     public static double S_SLIDE_POWER = 1.0, S_SLIDE_INTO_WALL_IN = 3.0, S_SLIDE_MAX_SEC = 2.5;
     public static double S_STILL_MIN_SEC = 0.3, S_STILL_IN_PER_S = 3.0;
     public static int S_STILL_LOOPS = 2;
@@ -270,7 +270,8 @@ public final class DuoAutos {
      * the intake and the feed wheel ran on at full power after the track was full during the slide, squeezing a fifth pollen against the stack; the arm's ready move stalled at 89 to 91 deg and the salvo
      * stuck there (2.7 to 2.8 A) and gave up. Now: the forced intake is let go when the gather begins (the normal stop at full applies), and with S_GATHER_FULL_GUARD, from the gather's start to the
      * end of the leg back, once the robot reads full (Mechanisms.isFullNow, the fast full by fit) the intake runs OUT (a fifth is pushed out) and the feed wheel stands still (the four on the track kept)
-     * until the gather's salvo; latched once tripped.
+     * until the gather's salvo; latched once tripped. It trips only on a NEW full: armed once the robot reads not full (the 2026-12-11 00:01 run: the wall flower load's full was still set as the
+     * gather began, the guard tripped at once and the intake ran OUT the whole gather; nothing came in).
      */
     public static boolean S_GATHER_FULL_GUARD = true;
     public static boolean S_GATHER_MIXED = true;
