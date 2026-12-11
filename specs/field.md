@@ -118,7 +118,7 @@ Rule numbers are from the BIOBUZZ competition manual.
 | G418 | only pollen may be taken from a flower, from its bottom | the ramp |
 | R102 | fit an 18 in cube at the start | the ramp starts stowed |
 
-**Scoring facts the autos rely on.** Leaving the wall (LEAVE) scores 3 and parking (PARK) scores 5 in autonomous. A hive tip scores 20. The upward cell starts with 3 nectar, so 3 more elements tip it; the cell that then faces up is empty and needs 8. A tip is taken to last about 4 s.
+**Scoring facts the autos rely on.** Leaving the wall (LEAVE) scores 3 and parking (PARK) scores 5 in autonomous. A hive tip scores 20. The upward cell starts with 3 nectar, so 3 more elements tip it; the cell that then faces up is empty and needs 8. A tip lasts about 1.8 s (measured 2026-12-11 from the swing start and end that `tools/video/hive_tips.py` found in our Hartland and Novi videos: 44 AUTO tips, median 1.8 s, 80 % between 1.5 and 2.2 s, 95 % under 2.3 s, one outlier of 4.0 s; 169 tips in all, median 1.8 s; checked by eye on Novi Q23, where the swing ran about 155.8 to 157.0 s and the detector said 155.6 to 157.0); it was taken to be about 4 s before. Use 2.3 s where being late matters.
 
 ## 7. Known inconsistency, and target T7: one field model
 
