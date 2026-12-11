@@ -176,8 +176,8 @@ public class TeleOpCompetition extends LinearOpMode {
     public static double RESEED_HOLD_SEC = 1.0;
     /** WALL SNAP: how long the driver holds B before it snaps; 0 = instant on the press (user, 2026-12-10 late: "it should be instant"; it was 0.5). */
     public static double WALL_SNAP_HOLD_SEC = 0.0;
-    /** CORNER SQUARE (driver X alone, 2026-12-11, built, NOT run): held this long, so an X pressed just before the left bumper (the LB + X backup) does not set the whole pose. */
-    public static double CORNER_SQUARE_HOLD_SEC = 0.5;
+    /** CORNER SQUARE (driver X alone, 2026-12-11, built, NOT run): held this long first. 0 = instant on the press (user, 2026-12-11; it was 0.5 so an X pressed just before the left bumper of the LB + X backup could not set the whole pose). */
+    public static double CORNER_SQUARE_HOLD_SEC = 0.0;
     /**
      * False (the match screen, 2026-11-06): the short, large, colored HTML screen of CompetitionScreen. True: the old detailed screen (every value, the controls cheat sheet) in the plain display
      * format, for the pit and practice. Changed on the Dashboard; read every loop.
@@ -1019,7 +1019,7 @@ public class TeleOpCompetition extends LinearOpMode {
             if (backupHeld && !backupMode) telemetry.addData("Backup mode", "keep holding LB + X... %.1f s", BACKUP_HOLD_SEC - backupHold.seconds());
             if (!snapText.isEmpty() && snapShown.seconds() < 5.0) telemetry.addLine(">>> " + snapText);
             else if (snapDown && !snapDone && WALL_SNAP_HOLD_SEC > 0.0) telemetry.addLine(String.format(Locale.US, ">>> WALL SNAP in %.1f s (keep holding Y)", Math.max(0.0, WALL_SNAP_HOLD_SEC - snapHold.seconds())));
-            else if (cornerDown && !cornerDone) telemetry.addLine(String.format(Locale.US, ">>> CORNER SQUARE in %.1f s (keep holding X)", Math.max(0.0, CORNER_SQUARE_HOLD_SEC - cornerHold.seconds())));
+            else if (cornerDown && !cornerDone && CORNER_SQUARE_HOLD_SEC > 0.0) telemetry.addLine(String.format(Locale.US, ">>> CORNER SQUARE in %.1f s (keep holding X)", Math.max(0.0, CORNER_SQUARE_HOLD_SEC - cornerHold.seconds())));
             if (backupMode) telemetry.addLine(String.format(Locale.US, "*** BACKUP MODE: no pose or heading. Robot-oriented drive, launch speed fixed for %.0f in (drive to that spot), no target lock. Service the robot. ***", BACKUP_LAUNCH_DISTANCE_IN));
             else if (pinpointBad) telemetry.addLine("*** PINPOINT FAULT (backup mode in a moment if it stays) ***");
             telemetry.addData("Alliance", blue ? "BLUE" : "RED");
