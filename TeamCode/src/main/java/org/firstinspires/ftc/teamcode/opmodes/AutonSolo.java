@@ -315,6 +315,45 @@ public class AutonSolo extends LinearOpMode {
      * spot (released before the third salvo), or to the end of the park without the third salvo. The Hat Trick's own gathers do not have it.
      */
     public static boolean S2_FULL_GUARD = true;
+    /*
+     * THE DARYL LESSONS IN SOLO (user, 2026-12-11; specs/auto-harmonization.md items 1 to 19; built, not run). One switch per item; false (or NaN, or "") puts that piece back as it was.
+     * The values follow Daryl's (DuoAutos.D2_* / D_*) unless named here. The shared helpers come from DuoKit (the ready move, the slide, the beam count); the kit's static options
+     * (aim window, accept on arrival, early release, launch maps) are set by this auto at INIT every run.
+     */
+    /** Item 1: the pusher check after each salvo (false = off, as Daryl: the encoder re-home brings the arm back; the 02:41 Daryl checks parked the arm 33 to 170 deg off). */
+    public static boolean S2_PUSHER_CHECK = false;
+    /** Item 2: the flywheel starts before the CONFIG lines are written (they take 0.13 to 0.21 s). */
+    public static boolean S2_SPIN_BEFORE_CONFIG = true;
+    /** Item 3: the preload's arm to launch-ready 141 deg at Start with the fast move (the old approach if refused); with TELEOP_LOAD_CONTROL the preload otherwise turned the whole sweep from HOLD. */
+    public static boolean S2_PRELOAD_ARM_AT_START = true;
+    /** Item 4: the preload launches once the wheel is within this many ticks/s (NaN = the normal band). */
+    public static double S2_PRELOAD_SPEED_WITHIN = 15.0;
+    /** Item 15: the feed wheel still while the preload's arm waits at the ready angle (free again when the salvo begins). */
+    public static boolean S2_PRELOAD_FEED_WHEEL_STILL = true;
+    /** Item 16: the preload's load assumed, not counted ("" = the sensors' count). */
+    public static String S2_PRELOAD_ASSUMED_LOAD = "PPPP";
+    /** Item 5: the arm stays at HOLD while intaking and moves to the four-pollen ready (DuoAutos.D2_POLLEN_READY_DEG, 110) as late as the predicted arrival at each launch spot allows (DuoAutos.D2_READY_*). */
+    public static boolean S2_LATE_READY = true;
+    /** Items 6 and 17: each launch step ends once the last element is out, this many degrees past its predicted exit (a last nectar also waits until CS4 no longer sees it); NaN = the whole salvo. */
+    public static double S2_RELEASE_MARGIN_DEG = 15.0;
+    /** Item 7: the aim's aligned window (NaN = AimAtCell.ALIGNED_DEG) and accepting an aim already inside it on arrival. */
+    public static double S2_AIM_ALIGNED_DEG = 1.3;
+    public static boolean S2_AIM_ACCEPT_ON_ARRIVAL = true;
+    /** Item 8: no ramp-stow wait before the flower, third and Hat Trick wall flower salvos (the ramp does not block a shot); the ramp-deploy waits and the final stow stay. */
+    public static boolean S2_NO_STOW_WAIT = true;
+    /** Item 9: the garden slide ends once the robot is still in the corner (DuoAutos.D2_SLIDE_*), not at its fixed GARDEN_SLIDE_SEC. */
+    public static boolean S2_SLIDE_UNTIL_STILL = true;
+    /** Item 10: the flower back-outs end the moment they are within DuoAutos.D2_BACKOUT_PASS_TOL_IN (2.5 in), no settle. */
+    public static boolean S2_BACKOUT_PASS = true;
+    /** Item 11: the helper and the final helper end the moment they are within DuoAutos.D2_PASS_TOL_IN (4.0 in), no settle. */
+    public static boolean S2_HELPER_PASS = true;
+    /** Item 12: the flower pre-positions at the wall tolerances (2.5 in / 4 deg) with this settle (NaN = the old legs): the ram that follows corrects the rest. */
+    public static double S2_PRE_SETTLE_SEC = 0.0;
+    /** Item 18: both flower jostles end once the beam has counted DuoAutos.D2_WALL_FOUR in with none for D2_WALL_FOUR_QUIET_SEC; short of that when the jostle is done, the robot presses on up to D2_WALL_EXTRA_PRESS_SEC (not past the flower's deadline). */
+    public static boolean S2_LEAVE_ON_FOUR = true;
+    /** Item 19: the ready move after each flower waits while a pollen the beam saw enter is not on the track yet (unless full), at most S2_READY_WAIT_MAX_SEC. */
+    public static boolean S2_READY_WAITS = true;
+    public static double S2_READY_WAIT_MAX_SEC = 0.5;
     /**
      * THIRD GARDEN SALVO (2026-11-19, user: one near salvo (the preload), then THREE garden salvos): after the wall flower the robot launches what it holds into the SAME cell as the garden and flower salvos
      * (blue: the audience cell), and THEN tries to park in the hive-side corner whether or not there is time left (the auto simply ends at 30 s). The launch spot is the 2-D launch grid's measured spot 2 of
@@ -441,11 +480,62 @@ public class AutonSolo extends LinearOpMode {
         return timed("drive: " + label, legDrive(drive, target).withTolerance(COARSE_POS_IN, COARSE_HEADING_DEG).withSettle(PASS_SETTLE_SEC));
     }
 
+    /** The shared kit of the duo autos (2026-12-11, the Daryl lessons): its ready move, slide and beam count. Its clock is reset with this auto's at Start. */
+    private DuoKit kit;
+
+    /** A helper point (S2_HELPER_PASS): done the moment it is within DuoAutos.D2_PASS_TOL_IN, no settle; else the old pass. */
+    private Action helperLeg(String label, MecanumDrive drive, Pose2d target) {
+        if (!S2_HELPER_PASS) return crossLeg(label, drive, target, CROSS_FIELD_MAX_POWER, true);
+        DriveToPose d = new DriveToPose(drive, target).withMaxOutput(CROSS_FIELD_MAX_POWER).withDistanceTimeout(TIMEOUT_BASE_SEC, TIMEOUT_IN_PER_S * CROSS_FIELD_MAX_POWER / 0.6, TIMEOUT_MIN_SEC, TIMEOUT_TURN_EXTRA_SEC, TIMEOUT_MAX_SEC);
+        d.withTolerance(DuoAutos.D2_PASS_TOL_IN, COARSE_HEADING_DEG).withSettle(0.0);
+        return timed("drive: " + label + " (not stopping)", d);
+    }
+
+    /** A flower back-out (S2_BACKOUT_PASS): done the moment it is within DuoAutos.D2_BACKOUT_PASS_TOL_IN, no settle; else the old back-out at tolIn. */
+    private Action flowerBackOut(String label, MecanumDrive drive, Pose2d target, double tolIn) {
+        if (!S2_BACKOUT_PASS) return backOutLeg(label, drive, target, tolIn);
+        return timed("drive: " + label + " (not stopping)", legDrive(drive, target).withTolerance(DuoAutos.D2_BACKOUT_PASS_TOL_IN, COARSE_HEADING_DEG).withSettle(0.0));
+    }
+
+    /** A flower pre-position (S2_PRE_SETTLE_SEC a number): the wall tolerances with that settle; else {@code old}. */
+    private Action flowerPreLeg(String label, MecanumDrive drive, Pose2d target, Action old) {
+        if (Double.isNaN(S2_PRE_SETTLE_SEC)) return old;
+        return timed("drive: " + label, legDrive(drive, target).withTolerance(WALL_PRE_POS_TOL_IN, WALL_PRE_HEADING_TOL_DEG).withSettle(S2_PRE_SETTLE_SEC));
+    }
+
+    /** A launch-spot leg with the late ready move (S2_LATE_READY): the arm to the four-pollen ready as late as the predicted arrival allows; gather not null: the move waits for a pollen on its way in (S2_READY_WAITS). */
+    private Action lateReady(Action leg, MecanumDrive drive, Mechanisms mechanisms, Pose2d spot, DuoKit.BeamGather gather) {
+        if (!S2_LATE_READY) return leg;
+        return kit.readyWhenClose(leg, drive, mechanisms, spot, DuoAutos.D2_READY_AIM_SEC, DuoAutos.D2_READY_MOVE_SEC, DuoAutos.D2_READY_BUFFER_SEC, DuoAutos.D2_POLLEN_READY_DEG,
+                S2_READY_WAITS ? gather : null, S2_READY_WAIT_MAX_SEC);
+    }
+
+    /** The ramp-stow wait before a salvo: nothing with S2_NO_STOW_WAIT (it stows during the aim and the salvo). */
+    private Action stowWaitBeforeSalvo(Mechanisms mechanisms) {
+        return S2_NO_STOW_WAIT ? new InstantAction(() -> { }) : timed("ramp stow (wait)", rampTo(mechanisms, false));
+    }
+
     /**
      * What the robot does at a flower after the ram: the JOSTLE (FLOWER_JOSTLE_ENABLED) or, for the test of 2026-11-19, just a PAUSE of FLOWER_PAUSE_SEC with the drive at rest and the intake on (no back strokes, no push).
      * The pause also ends at the auto's deadline for that flower, and when the robot is full if FLOWER_PAUSE_ENDS_WHEN_FULL.
      */
     private Action flowerHold(String label, MecanumDrive drive, Mechanisms mechanisms, double deadlineSec) {
+        return flowerHold(label, drive, mechanisms, deadlineSec, null);
+    }
+
+    /** gather not null with S2_LEAVE_ON_FOUR: the jostle ends once the beam has counted four in, then presses on up to D2_WALL_EXTRA_PRESS_SEC if short (never past deadlineSec). */
+    private Action flowerHold(String label, MecanumDrive drive, Mechanisms mechanisms, double deadlineSec, DuoKit.BeamGather gather) {
+        if (FLOWER_JOSTLE_ENABLED && gather != null && S2_LEAVE_ON_FOUR) {
+            Action press = kit.pressUntilFourIn("GATHER " + label + " extra press", drive, gather, DuoAutos.D2_WALL_FOUR, DuoAutos.D2_WALL_FOUR_QUIET_SEC, DuoAutos.D2_WALL_EXTRA_PRESS_SEC);
+            return new SequentialAction(
+                    timed(label, new Jostle(drive, kit.doneOrFourIn(jostleDone(mechanisms, deadlineSec), gather, DuoAutos.D2_WALL_FOUR, DuoAutos.D2_WALL_FOUR_QUIET_SEC),
+                            () -> mechanisms.counter == null ? 0 : mechanisms.counter.count(), FLOWER_PAUSE_MAX_SEC)),
+                    timed(label + " extra press", choose(() -> {
+                        boolean late = autoClock.seconds() >= deadlineSec;
+                        if (late) RunLog.event(String.format(Locale.US, "GATHER %s: no extra press, the deadline (%.1f s) has passed", label, deadlineSec));
+                        return !late;
+                    }, press, new InstantAction(() -> { }))));
+        }
         if (FLOWER_JOSTLE_ENABLED) {
             return timed(label, new Jostle(drive, jostleDone(mechanisms, deadlineSec), () -> mechanisms.counter == null ? 0 : mechanisms.counter.count(), FLOWER_PAUSE_MAX_SEC));
         }
@@ -625,13 +715,13 @@ public class AutonSolo extends LinearOpMode {
 
     /** grid: aim as the TeleOp's lock does with the 2-D launch grid (the bearing plus the grid's residual at this pose), else the formula aim. */
     private Action launch(MecanumDrive drive, Mechanisms mechanisms, HiveTarget cell, boolean blue, String label, double trimDeg, boolean grid) {
-        AimAtCell aim = new AimAtCell(drive, cell, blue, trimDeg, 0.0);
+        AimAtCell aim = DuoKit.withAimOptions(new AimAtCell(drive, cell, blue, trimDeg, 0.0));   // S2_AIM_* (set into the kit at INIT; 2026-12-11)
         if (grid && LAUNCH_MAPS_1D) aim.withMaps1D();
         else if (grid) aim.withGrid();
         return new SequentialAction(
                 note("Aim and launch: " + label),
                 timed("aim: " + label, aim),   // 0.0: no far-cell extra in the autos (2026-11-17), the trim is the whole allowance
-                timed("launch (wait + salvo): " + label, mechanisms.launch()));
+                timed("launch (wait + salvo): " + label, DuoKit.launchStep(mechanisms)));   // S2_RELEASE_MARGIN_DEG: ends once the last element is out (2026-12-11)
     }
 
     /** The launch data for a cell and a spot: the two 1-D maps while LAUNCH_MAPS_1D, else the 2-D grid. */
@@ -730,8 +820,10 @@ public class AutonSolo extends LinearOpMode {
             telemetry.update();
         }
         if (isStopRequested()) return;
-        RunLog.started();
+        RunLog.started(!S2_SPIN_BEFORE_CONFIG);   // S2_SPIN_BEFORE_CONFIG: the CONFIG lines after the flywheel's first loop (below)
         autoClock.reset();
+        kit = new DuoKit(telemetry);
+        kit.autoClock.reset();
         if (floorMapper != null) floorMapper.begin();
         RunLog.event(String.format(Locale.US, "PINPOINT START mode %s, seedConfirmed %s, bring-up %.0f ms: %s", loc.startMode, loc.seedConfirmed, loc.bringUpMs, loc.startNote));
         RunLog.event(initWatch.startLine());
@@ -830,11 +922,36 @@ public class AutonSolo extends LinearOpMode {
         mechanisms.setHeldByEntries(Mechanisms.AUTO_PRELOAD_HELD, "the auto's preload");   // CS5 never saw the preload come in: the CS5 count starts at 4, not 0 (2026-11-17); does nothing while CS5 is switched off (EntryCounter.CS5_PRESENT false since 2026-12-06: no entry counter)
         mechanisms.setAutoStopAfterSalvo(false);   // the flywheel stays up between launches ...
         mechanisms.setSpinRequested(true);         // ... and spins from Start, so it is at speed on arrival at each launch spot
+        if (S2_SPIN_BEFORE_CONFIG) {
+            mechanisms.update(drive.getPose());   // the first loop now: the flywheel spins up while the CONFIG lines are written
+            RunLog.dumpConfig();
+            RunLog.event("AUTO the flywheel was started before the CONFIG lines (S2_SPIN_BEFORE_CONFIG)");
+        }
+        // the Daryl lessons (2026-12-11, built, not run): the kit's static options every run (they keep the last auto's values otherwise), and the pusher check
+        DuoKit.maps1D = LAUNCH_MAPS_1D;
+        DuoKit.aimAlignedDeg = S2_AIM_ALIGNED_DEG;
+        DuoKit.aimAcceptOnArrival = S2_AIM_ACCEPT_ON_ARRIVAL;
+        DuoKit.releaseMarginDeg = S2_RELEASE_MARGIN_DEG;
+        mechanisms.setPusherCheckAfterSalvo(S2_PUSHER_CHECK);
+        RunLog.event(String.format(Locale.US, "AUTO S2 (Daryl lessons): pusher check %s, late ready %s, launch steps end %s, aim window %s accept on arrival %s, no stow wait %s, slide until still %s, back-out pass %s, helper pass %s, pre settle %s, leave on four %s, ready waits %s; preload: arm at Start %s, within %s, wheel still %s, assumed '%s'",
+                S2_PUSHER_CHECK ? "ON" : "off", S2_LATE_READY ? "ON" : "off", Double.isNaN(S2_RELEASE_MARGIN_DEG) ? "after the whole salvo" : String.format(Locale.US, "%.0f deg past the last exit", S2_RELEASE_MARGIN_DEG),
+                Double.isNaN(S2_AIM_ALIGNED_DEG) ? "default" : String.format(Locale.US, "%.1f deg", S2_AIM_ALIGNED_DEG), S2_AIM_ACCEPT_ON_ARRIVAL ? "ON" : "off", S2_NO_STOW_WAIT ? "ON" : "off",
+                S2_SLIDE_UNTIL_STILL ? "ON" : "off", S2_BACKOUT_PASS ? "ON" : "off", S2_HELPER_PASS ? "ON" : "off", Double.isNaN(S2_PRE_SETTLE_SEC) ? "old legs" : String.format(Locale.US, "%.2f s", S2_PRE_SETTLE_SEC),
+                S2_LEAVE_ON_FOUR ? "ON" : "off", S2_READY_WAITS ? "ON" : "off", S2_PRELOAD_ARM_AT_START ? "ON" : "off", Double.isNaN(S2_PRELOAD_SPEED_WITHIN) ? "normal band" : String.format(Locale.US, "%.0f ticks/s", S2_PRELOAD_SPEED_WITHIN),
+                S2_PRELOAD_FEED_WHEEL_STILL ? "ON" : "off", S2_PRELOAD_ASSUMED_LOAD));
+        final DuoKit.BeamGather audGather = new DuoKit.BeamGather(mechanisms);    // the beam's count at the audience flower (S2_LEAVE_ON_FOUR, S2_READY_WAITS)
+        final DuoKit.BeamGather wallGather = new DuoKit.BeamGather(mechanisms);   // and at the wall flower
 
         final DuoKit.FullGuard audGuard = new DuoKit.FullGuard(mechanisms, "audience flower", S2_FULL_GUARD, DuoAutos.S_GUARD_TRIP_SEC, DuoAutos.S_GUARD_RELEASE_SEC);
         final DuoKit.FullGuard wallGuard = new DuoKit.FullGuard(mechanisms, "wall flower", S2_FULL_GUARD, DuoAutos.S_GUARD_TRIP_SEC, DuoAutos.S_GUARD_RELEASE_SEC);
         Action auto = new SequentialAction(
-                launchReady(mechanisms),   // the pusher moves to the LAUNCH-READY position (Pusher.LAUNCH_READY_DEG, 141 deg; 156 on its first day) while the flywheel spins up (2026-11-19, user; it was the 90 deg lock): the preload salvo turns about 259 deg instead of 400
+                launchReady(mechanisms),
+                new InstantAction(() -> {   // the preload as Daryl's (2026-12-11, S2_PRELOAD_*; built, not run)
+                    if (!Double.isNaN(S2_PRELOAD_SPEED_WITHIN)) mechanisms.setNextLaunchWithin(S2_PRELOAD_SPEED_WITHIN);
+                    if (S2_PRELOAD_FEED_WHEEL_STILL) mechanisms.holdFeedWheelUntilSalvo("the preload: the arm waits at the ready angle");
+                    if (S2_PRELOAD_ASSUMED_LOAD != null && !S2_PRELOAD_ASSUMED_LOAD.isEmpty()) mechanisms.setNextSalvoLoad(S2_PRELOAD_ASSUMED_LOAD, "the preload, loaded by hand");
+                    if (S2_PRELOAD_ARM_AT_START && !mechanisms.requestPollenReadyNow(Pusher.LAUNCH_READY_DEG, "the preload, at Start")) mechanisms.setNextLaunchApproach();
+                }),   // the pusher moves to the LAUNCH-READY position (Pusher.LAUNCH_READY_DEG, 141 deg; 156 on its first day) while the flywheel spins up (2026-11-19, user; it was the 90 deg lock): the preload salvo turns about 259 deg instead of 400
                 new InstantAction(() -> { if (PRELOAD_GRID_SPEED) mechanisms.setLaunchGrid(true, autoName() + ", from Start (the preload: the grid's flywheel speed only; the position and the aim are the formula's)"); }),
                 launch(drive, mechanisms, firstCell, isBlue, "preload"),   // the formula aim, no grid residual: the position and the angle of the preload are not changed (user, 2026-11-19)
                 new InstantAction(() -> mechanisms.setLaunchGrid(true, autoName() + ", after the preload")),   // from here the flywheel speed follows the 2-D launch grid (the preload kept the launch map)
@@ -845,7 +962,9 @@ public class AutonSolo extends LinearOpMode {
                                 timed("drive: garden slide pre-position", legDrive(drive, slidePre).withTolerance(GARDEN_SLIDE_PRE_TOL_IN, GARDEN_SLIDE_PRE_HEADING_TOL_DEG).withSettle(PASS_SETTLE_SEC)),
                                 note("Intake ON: garden slide along the rear wall into the corner"),
                                 mechanisms.setIntake(true),
-                                ramLeg("garden slide (along the wall into the corner)", drive, slidePress, GARDEN_SLIDE_POWER, GARDEN_SLIDE_SEC),   // ends by its time limit pressed in the corner: TIMED OUT is expected
+                                S2_SLIDE_UNTIL_STILL
+                                        ? kit.slideLegUntilStill("garden slide (along the wall into the corner)", drive, slidePress, DuoAutos.D2_SLIDE_MIN_SEC, DuoAutos.D2_SLIDE_STILL_IN_PER_S, DuoAutos.D2_SLIDE_STILL_LOOPS)
+                                        : ramLeg("garden slide (along the wall into the corner)", drive, slidePress, GARDEN_SLIDE_POWER, GARDEN_SLIDE_SEC),   // ends by its time limit pressed in the corner: TIMED OUT is expected
                                 waitUntilFull("garden hold (in the corner)", mechanisms, GARDEN_SLIDE_HOLD_MAX_SEC),
                                 new InstantAction(() -> { if (GARDEN_KICK) mechanisms.scheduleIntakeKick(GARDEN_KICK_AFTER_SEC, GARDEN_KICK_SEC, GARDEN_KICK_POWER, GARDEN_KICK_CHECK_SEC, "garden jam kick"); }))   // fires while the robot drives on (2026-12-10)
                 : GARDEN_ONE_LEG
@@ -866,31 +985,32 @@ public class AutonSolo extends LinearOpMode {
 
                 new InstantAction(() -> mechanisms.setOpenCell(secondCell)),   // the tip flipped the cell; the flywheel follows the new distance on the way
                 note("Around the outside of the hive support rails, intake still ON so every element gets in"),
-                crossLeg("helper (outside the support rails)", drive, helper, CROSS_FIELD_MAX_POWER, true),
+                helperLeg("helper (outside the support rails)", drive, helper),
                 note("To the launch spot"),
                 launchReady(mechanisms),   // the arm goes to the launch-ready position on this last leg (the intake is closed from here)
-                crossLeg("launch spot 1", drive, launchSpot, CROSS_FIELD_MAX_POWER, false),
+                lateReady(crossLeg("launch spot 1", drive, launchSpot, CROSS_FIELD_MAX_POWER, false), drive, mechanisms, launchSpot, null),
                 RAMP_DEPLOY_DURING_LAUNCH ? new InstantAction(mechanisms::requestDeploy) : new InstantAction(() -> { }),   // deploys while it launches
                 launch(drive, mechanisms, secondCell, isBlue, "garden pollen", GARDEN_AIM_TRIM_DEG, true),
 
                 RAMP_DEPLOY_DURING_LAUNCH ? new InstantAction(() -> { }) : new InstantAction(mechanisms::requestDeploy),   // deploys on the way
                 note("Back to the flower pre-position, turning to the flower"),
-                leg("flower pre-position", drive, flowerPre),
+                flowerPreLeg("flower pre-position", drive, flowerPre, leg("flower pre-position", drive, flowerPre)),
                 timed("ramp deploy (wait)", rampTo(mechanisms, true)),         // fully deployed before it goes on; no second command
                 note("Intake ON: flower (held IN, whatever the count, until the flower salvo is done)"),
                 mechanisms.setIntake(true),
                 mechanisms.forceIntakeIn(true),
+                new InstantAction(audGather::mark),   // the beam counts what the flower gives (S2_LEAVE_ON_FOUR, S2_READY_WAITS)
                 new ParallelAction(audGuard, new SequentialAction(   // the full guard (S2_FULL_GUARD) from the ram to launch spot 2
                 flowerRamLeg("ram the flower", drive, flowerRam),
-                flowerHold("flower jostle", drive, mechanisms, JOSTLE_DEADLINE_SEC),
+                flowerHold("flower jostle", drive, mechanisms, JOSTLE_DEADLINE_SEC, audGather),
                 note("Back off the flower to the launch spot (intake still ON)"),
-                FLOWER_TURN_WHILE_BACKING ? new InstantAction(() -> { }) : backOutLeg("flower back-out (straight)", drive, flowerBack),
+                FLOWER_TURN_WHILE_BACKING ? new InstantAction(() -> { }) : flowerBackOut("flower back-out (straight)", drive, flowerBack, BACKOUT_TOL_IN),
                 launchReady(mechanisms),   // the arm goes to the launch-ready position while the robot turns to the launch spot
-                stowWhenTurned(launchLeg("launch spot 2", drive, launchSpotFlower), drive, mechanisms, flowerPre.heading.toDouble()),   // the ramp stows during the turn
+                lateReady(stowWhenTurned(launchLeg("launch spot 2", drive, launchSpotFlower), drive, mechanisms, flowerPre.heading.toDouble()), drive, mechanisms, launchSpotFlower, audGather),   // the ramp stows during the turn
                 new InstantAction(audGuard::finish))),
                 new InstantAction(audGuard::release),   // the outtake stops before the flower salvo
                 new SequentialAction(
-                        timed("ramp stow (wait)", rampTo(mechanisms, false)),
+                        stowWaitBeforeSalvo(mechanisms),
                         launch(drive, mechanisms, secondCell, isBlue, "flower pollen", FLOWER_AIM_TRIM_DEG, true),
 
                         hatTrickFinish()
@@ -904,23 +1024,24 @@ public class AutonSolo extends LinearOpMode {
                                 waitUntilFull("seam hold (at the wall)", mechanisms, HT_SEAM_HOLD_MAX_SEC),
                                 note("To the rear launch spot (intake still ON)"),
                                 launchReady(mechanisms),   // the arm goes to the launch-ready position on the way
-                                crossLeg("rear launch spot 1", drive, htRearSpot, CROSS_FIELD_MAX_POWER, false),
+                                lateReady(crossLeg("rear launch spot 1", drive, htRearSpot, CROSS_FIELD_MAX_POWER, false), drive, mechanisms, htRearSpot, null),
                                 launch(drive, mechanisms, firstCell, isBlue, "seam pollen (first cell)", HT_REAR_AIM_TRIM_DEG, true),
 
                                 note("The alliance-wall flower"),
                                 new InstantAction(mechanisms::requestDeploy),   // deploys on the way
-                                timed("drive: wall flower pre-position", legDrive(drive, wallPre).withTolerance(WALL_PRE_POS_TOL_IN, WALL_PRE_HEADING_TOL_DEG)),
+                                flowerPreLeg("wall flower pre-position", drive, wallPre, timed("drive: wall flower pre-position", legDrive(drive, wallPre).withTolerance(WALL_PRE_POS_TOL_IN, WALL_PRE_HEADING_TOL_DEG))),
                                 timed("ramp deploy (wait)", rampTo(mechanisms, true)),
                                 note("Intake ON: wall flower (held IN)"),
                                 mechanisms.setIntake(true),
                                 mechanisms.forceIntakeIn(true),
+                                new InstantAction(wallGather::mark),
                                 flowerRamLeg("ram the wall flower", drive, wallRam),
-                                flowerHold("wall flower jostle", drive, mechanisms, HT_WALL_JOSTLE_DEADLINE_SEC),
-                                backOutLeg("wall flower back-out (straight)", drive, wallBack, WALL_BACKOUT_TOL_IN),
+                                flowerHold("wall flower jostle", drive, mechanisms, HT_WALL_JOSTLE_DEADLINE_SEC, wallGather),
+                                flowerBackOut("wall flower back-out (straight)", drive, wallBack, WALL_BACKOUT_TOL_IN),
                                 new InstantAction(mechanisms::requestStowNow),   // clear of the flower: the ramp stows on the way
                                 launchReady(mechanisms),
-                                crossLeg("rear launch spot 2", drive, htRearSpot, CROSS_FIELD_MAX_POWER, false),
-                                timed("ramp stow (wait)", rampTo(mechanisms, false)),
+                                lateReady(crossLeg("rear launch spot 2", drive, htRearSpot, CROSS_FIELD_MAX_POWER, false), drive, mechanisms, htRearSpot, wallGather),
+                                stowWaitBeforeSalvo(mechanisms),
                                 launch(drive, mechanisms, firstCell, isBlue, "wall flower pollen (first cell)", HT_REAR_AIM_TRIM_DEG, true),
 
                                 note("Park through the via point (clear of the hive's foot bar), tried last"),
@@ -935,28 +1056,29 @@ public class AutonSolo extends LinearOpMode {
                                 new SequentialAction(
                                         note("Final gather: the alliance-wall flower, then the hive-side corner"),
                                         new InstantAction(mechanisms::requestDeploy),   // deploys on the way
-                                        crossLeg("final helper (outside the support rails)", drive, finalHelper, CROSS_FIELD_MAX_POWER, true),
-                                        timed("drive: wall flower pre-position", legDrive(drive, wallPre).withTolerance(WALL_PRE_POS_TOL_IN, WALL_PRE_HEADING_TOL_DEG)),
+                                        helperLeg("final helper (outside the support rails)", drive, finalHelper),
+                                        flowerPreLeg("wall flower pre-position", drive, wallPre, timed("drive: wall flower pre-position", legDrive(drive, wallPre).withTolerance(WALL_PRE_POS_TOL_IN, WALL_PRE_HEADING_TOL_DEG))),
                                         timed("ramp deploy (wait)", rampTo(mechanisms, true)),
                                         note("Intake ON: wall flower (held IN until the park)"),
                                         mechanisms.setIntake(true),
                                         mechanisms.forceIntakeIn(true),
+                                        new InstantAction(wallGather::mark),   // the beam counts what the wall flower gives (S2_LEAVE_ON_FOUR, S2_READY_WAITS)
                                         new ParallelAction(wallGuard, new SequentialAction(   // the full guard (S2_FULL_GUARD) from the ram to the third launch spot (or through the park)
                                         flowerRamLeg("ram the wall flower", drive, wallRam),
-                                        flowerHold("wall flower jostle", drive, mechanisms, THIRD_SALVO_ENABLED ? THIRD_JOSTLE_DEADLINE_SEC : FINAL_JOSTLE_DEADLINE_SEC),
-                                        backOutLeg("wall flower back-out (straight)", drive, wallBack, WALL_BACKOUT_TOL_IN),
+                                        flowerHold("wall flower jostle", drive, mechanisms, THIRD_SALVO_ENABLED ? THIRD_JOSTLE_DEADLINE_SEC : FINAL_JOSTLE_DEADLINE_SEC, wallGather),
+                                        flowerBackOut("wall flower back-out (straight)", drive, wallBack, WALL_BACKOUT_TOL_IN),
                                         new InstantAction(mechanisms::requestStowNow),   // clear of the flower: the ramp stows on the way to the corner (or to the third launch spot)
                                         THIRD_SALVO_ENABLED
                                                 ? new SequentialAction(
                                                         note("Third garden salvo: the wall flower's pollen into the same cell, then the park is tried"),
                                                         launchReady(mechanisms),   // the arm goes to the launch-ready position on the way
-                                                        crossLeg("third launch spot", drive, thirdSpot, CROSS_FIELD_MAX_POWER, false))
+                                                        lateReady(crossLeg("third launch spot", drive, thirdSpot, CROSS_FIELD_MAX_POWER, false), drive, mechanisms, thirdSpot, wallGather))
                                                 : parkLeg("park (hive-side corner, full power)", drive, finalPark),   // without the third salvo the guard runs through the park; the park is tried even when little time is left
                                         new InstantAction(wallGuard::finish))),
                                         new InstantAction(wallGuard::release),   // the outtake stops before the third salvo (or at the end of the park)
                                         THIRD_SALVO_ENABLED
                                                 ? new SequentialAction(
-                                                        timed("ramp stow (wait)", rampTo(mechanisms, false)),
+                                                        stowWaitBeforeSalvo(mechanisms),
                                                         launch(drive, mechanisms, thirdCell, isBlue, "wall flower pollen", THIRD_AIM_TRIM_DEG, true),
                                                         parkLeg("park (hive-side corner, full power)", drive, finalPark))   // the park is tried even when little time is left: the auto ends at 30 s
                                                 : new InstantAction(() -> { }),
@@ -976,7 +1098,8 @@ public class AutonSolo extends LinearOpMode {
         });
         RunLog.event(isStopRequested() ? "AUTO stopped before it finished" : "AUTO actions finished");
         if (floorMapper != null) floorMapper.report("actions finished");
-        RunLog.event(String.format(Locale.US, "AUTO TIMING total %.2f s into the auto; steps (s): %s", autoClock.seconds(), String.join("; ", timings)));
+        RunLog.event(String.format(Locale.US, "AUTO TIMING total %.2f s into the auto; steps (s): %s%s", autoClock.seconds(), String.join("; ", timings),
+                kit.timings.isEmpty() ? "" : "; kit steps (s): " + String.join("; ", kit.timings)));
         drive.logPoseHealthEnd();
 
         // hand the final pose (and the alliance) to the TeleOp, whether the auto finished or was stopped

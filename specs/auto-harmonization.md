@@ -1,6 +1,6 @@
-# Bringing Solo, Hat Trick and Blaser's Gambit up to Daryl (plan, 2026-12-10, items 20 to 23 added 2026-12-11; NOT built)
+# Bringing Solo, Hat Trick and Blaser's Gambit up to Daryl (plan, 2026-12-10, items 20 to 23 added 2026-12-11; items 1 to 19 BUILT in Solo 2026-12-11, not run)
 
-The user (2026-12-10): every lesson from the Daryl work of 2026-12-08 to 12-10 should go into **Solo**, and so into **Solo Hat Trick**, which extends `AutonSolo`. **Blaser's Gambit** follows. This page lists every change, where it lives in Daryl, where it goes in Solo, and the concerns. Nothing here is built.
+The user (2026-12-10): every lesson from the Daryl work of 2026-12-08 to 12-10 should go into **Solo**, and so into **Solo Hat Trick**, which extends `AutonSolo`. **Blaser's Gambit** follows. This page lists every change, where it lives in Daryl, where it goes in Solo, and the concerns. **Built in Solo (and so the hidden Hat Trick) 2026-12-11 (user: "Build it all"), not run:** items 1 to 19 (13 and 14 needed nothing) and 21, 22; Blaser's Gambit is not changed.
 
 **Order (the user):** test Daryl first, then make the update from this page.
 
@@ -12,6 +12,12 @@ The user (2026-12-10): every lesson from the Daryl work of 2026-12-08 to 12-10 s
 - **Mark everything built, not run,** and run Solo (or at least Daryl) once before an event.
 
 ## 2. The changes that apply to Solo
+
+**As built (2026-12-11, not run).** The switches are in `AutonSolo`'s `@Config` block, one per item, as proposed below. They take Daryl's values from `DuoAutos` (`D2_READY_*`, `D2_POLLEN_READY_DEG`, `D2_SLIDE_*`, `D2_BACKOUT_PASS_TOL_IN`, `D2_PASS_TOL_IN`, `D2_WALL_FOUR*`, `D2_WALL_EXTRA_PRESS_SEC`). Solo makes a `DuoKit` at Start for the ready move, the slide, the beam count and the extra press. Its own legs keep Solo's power (`LEG_MAX_POWER`, `CROSS_FIELD_MAX_POWER`). The kit's four static options are set at INIT every run. One `AUTO S2 (Daryl lessons)` line logs every switch. Differences from the proposal:
+- **Item 18 is on both flowers**, the audience flower and the wall flower. Daryl has it on the wall flower only. The extra press never runs past that flower's jostle deadline.
+- **Item 19 is on both flower salvos** (launch spot 2 and the third launch spot, or the Hat Trick's rear launch spot 2).
+- **Item 11:** Solo's helper passes already had no settle (`PASS_SETTLE_SEC` 0), so the change is the tolerance, 3.0 to 4.0 in.
+- **Concern 3 is open:** the path check (`tools/hive/DuoPathCheck.java`) has not been run on Solo's changed legs. The helper ends 1 in earlier and the back-outs no longer stop.
 
 | # | Daryl lesson | In Daryl | In Solo today | The change in Solo | Proposed switch |
 |---|---|---|---|---|---|
