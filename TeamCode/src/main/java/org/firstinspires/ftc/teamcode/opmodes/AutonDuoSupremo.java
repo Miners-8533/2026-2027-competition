@@ -12,6 +12,7 @@ import org.firstinspires.ftc.teamcode.motion.Action;
 import org.firstinspires.ftc.teamcode.motion.AimAtCell;
 import org.firstinspires.ftc.teamcode.motion.DriveToPose;
 import org.firstinspires.ftc.teamcode.motion.InstantAction;
+import org.firstinspires.ftc.teamcode.motion.ParallelAction;
 import org.firstinspires.ftc.teamcode.motion.Jostle;
 import org.firstinspires.ftc.teamcode.motion.SequentialAction;
 import org.firstinspires.ftc.teamcode.motion.SquareOnWall;
@@ -163,6 +164,7 @@ public class AutonDuoSupremo extends AutonDuoBase {
         Pose2d seamTurn = DuoKit.forAlliance(DuoKit.pose(frontFlushX + DuoAutos.S_TURN_BACKOFF_IN, DuoAutos.S_SEAM_Y_IN, 90.0), blue);
         Pose2d wallPress = DuoKit.forAlliance(DuoKit.pose(slideFlushX - DuoAutos.S_PRESS_INTO_WALL_IN, DuoAutos.S_SEAM_Y_IN, 90.0), blue);
         Pose2d cornerPress = DuoKit.forAlliance(DuoKit.pose(slideFlushX - DuoAutos.S_SLIDE_INTO_WALL_IN, slideFlushY + AutonSolo.GARDEN_SLIDE_OVERSHOOT_IN, 90.0), blue);
+        final FullGuard fullGuard = new FullGuard(m);
         Pose2d shootXY = DuoKit.forAlliance(DuoKit.pose(DuoAutos.S_SHOOT_X, DuoAutos.S_SHOOT_Y, 0.0), blue);
         LaunchGridMap.Result shootGrid = DuoKit.launchData(rearCell, shootXY.position.x, shootXY.position.y, blue);
         double shootAim = shootGrid.hasValues()
@@ -264,7 +266,9 @@ public class AutonDuoSupremo extends AutonDuoBase {
                 DuoAutos.S_OPEN_GATHER
                         ? new SequentialAction(
                                 k.note("Blind gather: to the seam ram start, the intake leading toward the rear wall"),
+                                m.forceIntakeIn(false),   // the wall flower's forced intake let go (the 23:50 jam): a full robot stops the intake again
                                 m.setIntake(true),
+                                new ParallelAction(fullGuard, new SequentialAction(
                                 k.passLeg("seam ram start", drive, seamStart),
                                 k.slideLegUntilStill("seam ram (along the middle seam into the rear wall)", drive, seamRam, DuoAutos.S_RAM_POWER, DuoAutos.S_RAM_MAX_SEC,
                                         DuoAutos.S_STILL_MIN_SEC, DuoAutos.S_STILL_IN_PER_S, DuoAutos.S_STILL_LOOPS),
@@ -279,6 +283,8 @@ public class AutonDuoSupremo extends AutonDuoBase {
                                 ready(m),
                                 k.readyWhenClose(k.launchLeg("shooting spot near the start", drive, shootSpot, DuoAutos.S_SHOOT_LEG_POWER), drive, m, shootSpot,
                                         DuoAutos.D2_READY_AIM_SEC, DuoAutos.D2_READY_MOVE_SEC, DuoAutos.D2_READY_BUFFER_SEC, DuoAutos.D2_POLLEN_READY_DEG),
+                                new InstantAction(fullGuard::finish))),
+                                new InstantAction(fullGuard::release),
                                 new InstantAction(() -> m.setMixedSalvoAllowed(DuoAutos.S_GATHER_MIXED)),   // a pollen + nectar each at its own speed (the 23:26 and 23:38 runs: one sweep at the nectar speed)
                                 k.launchOnGrid(drive, m, rearCell, blue, "blind gather (rear cell" + (DuoAutos.S_GATHER_MIXED ? ", mixed allowed)" : ")"), DuoAutos.S_SHOOT_TRIM_DEG),
                                 new InstantAction(() -> m.setMixedSalvoAllowed(false)))
@@ -294,6 +300,43 @@ public class AutonDuoSupremo extends AutonDuoBase {
                 k.timed("ramp stow (final)", k.rampTo(m, false)),
                 new InstantAction(m::stopFlywheel)
         );
+    }
+
+    /**
+     * The blind gather's full guard (S_GATHER_FULL_GUARD, 2026-12-10 late): runs beside the gather's legs; once the robot reads full (isFullNow) it runs the intake OUT (a fifth pushed out) and stops the
+     * feed wheel until the next salvo (the four kept), latched. finish() ends it at the end of the leg back; release() lets the outtake go just before the gather's salvo.
+     */
+    private static final class FullGuard implements Action {
+        private final Mechanisms m;
+        private boolean done = false, tripped = false;
+
+        FullGuard(Mechanisms m) {
+            this.m = m;
+        }
+
+        @Override
+        public boolean run(com.acmerobotics.dashboard.telemetry.TelemetryPacket packet) {
+            if (done) return false;
+            if (DuoAutos.S_GATHER_FULL_GUARD && !tripped && m.isFullNow()) {
+                tripped = true;
+                m.setManualOuttake(true);
+                m.holdFeedWheelUntilSalvo("the blind gather is full: the feed wheel keeps the four");
+                RunLog.event("GATHER FULL GUARD tripped (" + m.getHeldCount() + " held): intake OUT, feed wheel still, until the gather's salvo");
+            }
+            return true;
+        }
+
+        void finish() {
+            done = true;
+        }
+
+        void release() {
+            done = true;
+            if (tripped) {
+                m.setManualOuttake(false);
+                RunLog.event("GATHER FULL GUARD released: the outtake stops before the gather's salvo");
+            }
+        }
     }
 
     /** The launch-ready request: nothing with D_TELEOP_LOAD_CONTROL (the arm stays at HOLD until the salvo, as in the TeleOp and Solo). */

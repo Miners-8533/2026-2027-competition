@@ -254,7 +254,7 @@ public final class DuoAutos {
      * 4 in off): the target S_PRESS_INTO_WALL_IN past the side-flush x at S_PRESS_POWER, ended once still (at most S_PRESS_MAX_SEC). The slide then pushes S_SLIDE_INTO_WALL_IN into the wall
      * (3.0, as the garden slide, which starts on the wall and stays on it; was 1.0).
      */
-    public static double S_PRESS_POWER = 0.5, S_PRESS_INTO_WALL_IN = 3.0, S_PRESS_MAX_SEC = 0.4;   // 0.8 in the 23:38 run, which ran to the limit already on the wall (x -63.6 of -64.15); 0.4 since (not run)
+    public static double S_PRESS_POWER = 0.8, S_PRESS_INTO_WALL_IN = 3.0, S_PRESS_MAX_SEC = 0.4;   // 0.8 in the 23:38 run, which ran to the limit already on the wall (x -63.6 of -64.15); 0.4 since (not run)
     public static double S_SLIDE_POWER = 1.0, S_SLIDE_INTO_WALL_IN = 3.0, S_SLIDE_MAX_SEC = 2.5;
     public static double S_STILL_MIN_SEC = 0.3, S_STILL_IN_PER_S = 3.0;
     public static int S_STILL_LOOPS = 2;
@@ -265,5 +265,13 @@ public final class DuoAutos {
      * a mixed salvo launches each at its own speed, about 0.5 s longer). The 23:38 run's last element left at 30.76 s.
      */
     public static double S_SHOOT_LEG_POWER = 1.0;
+    /**
+     * The blind gather's FULL GUARD (user, 2026-12-10 late, after the 23:50 run; built, not run). The 23:50 run jammed its last salvo: the wall flower's forced intake (forceIntakeIn) was never let go, so
+     * the intake and the feed wheel ran on at full power after the track was full during the slide, squeezing a fifth pollen against the stack; the arm's ready move stalled at 89 to 91 deg and the salvo
+     * stuck there (2.7 to 2.8 A) and gave up. Now: the forced intake is let go when the gather begins (the normal stop at full applies), and with S_GATHER_FULL_GUARD, from the gather's start to the
+     * end of the leg back, once the robot reads full (Mechanisms.isFullNow, the fast full by fit) the intake runs OUT (a fifth is pushed out) and the feed wheel stands still (the four on the track kept)
+     * until the gather's salvo; latched once tripped.
+     */
+    public static boolean S_GATHER_FULL_GUARD = true;
     public static boolean S_GATHER_MIXED = true;
 }
