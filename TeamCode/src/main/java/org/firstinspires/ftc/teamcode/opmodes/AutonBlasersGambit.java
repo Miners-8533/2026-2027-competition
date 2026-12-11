@@ -1,6 +1,7 @@
 package org.firstinspires.ftc.teamcode.opmodes;
 
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 
 import org.firstinspires.ftc.teamcode.drive.ChassisProfile;
 import org.firstinspires.ftc.teamcode.drive.FieldGeometry;
@@ -31,6 +32,7 @@ import org.firstinspires.ftc.teamcode.subsystems.Mechanisms;
  *   5. The park is TRIED, through the via point (-20, 44): THE SALVOS COME BEFORE THE PARK in this auto (user, 2026-11-21), so nothing is skipped to save the park, and by the estimate the 30 s end before the
  *      robot gets there (estimated: the last salvo ends at about 28.9 s, the park would need about 31.9 s; measured in the run of 2026-11-21 15:46: the last salvo ended at 27.7 s and the park was reached as the 30 s ended).
  */
+@Disabled   // hidden from the Driver Station since 2026-12-11 (user: only Solo, Daryl and Supremo shown); remove this line and the import to use it again
 @Autonomous(name = "Auton - Blaser's Gambit", group = "Auto")
 public class AutonBlasersGambit extends AutonDuoBase {
 

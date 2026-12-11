@@ -289,7 +289,7 @@ public final class DuoAutos {
     /**
      * Daryl's forced intake let go (user, 2026-12-11; built, not run): the audience flower's forceIntakeIn was never let go, so the stop at full was off through the partial salvo, the nectar swoop,
      * the mixed salvo, the wall flower and the park (every Daryl log: one "intake forced IN" line, no release), as in Supremo's 23:50 jam. True: let go after the partial salvo, forced IN again
-     * for the Blue Wall flower only, let go after its salvo.
+     * for the Blue Wall flower only, let go after its salvo. CORRECTION 2026-12-11: this has NO EFFECT while the autos call Mechanisms.setIntakeAlwaysOn(true) (every auto since 2026-11-07, user, edc0edf): the intake runs IN the whole auto whatever the count says and nothing stops it at full, forced or not (the autos do not allow the entry-full actions or the keeper). Only an outtake (the full guard) overrides it. Kept, harmless.
      */
     public static boolean D2_FORCED_INTAKE_RELEASE = true;
 }

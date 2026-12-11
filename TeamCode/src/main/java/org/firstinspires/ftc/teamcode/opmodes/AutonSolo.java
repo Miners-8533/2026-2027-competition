@@ -29,6 +29,7 @@ import org.firstinspires.ftc.teamcode.motion.AimAtCell;
 import org.firstinspires.ftc.teamcode.motion.DriveToPose;
 import org.firstinspires.ftc.teamcode.motion.InstantAction;
 import org.firstinspires.ftc.teamcode.motion.Jostle;
+import org.firstinspires.ftc.teamcode.motion.ParallelAction;
 import org.firstinspires.ftc.teamcode.motion.SequentialAction;
 import org.firstinspires.ftc.teamcode.motion.SquareOnWall;
 import org.firstinspires.ftc.teamcode.subsystems.HiveTarget;
@@ -305,7 +306,15 @@ public class AutonSolo extends LinearOpMode {
     public static double FINAL_PARK_X = 22.0, FINAL_PARK_Y = 55.1, FINAL_PARK_HEADING_DEG = 90.0, FINAL_PARK_OVERSHOOT_IN = 0.0;
     /** The helper point outside the support rails for the trip back across, and the heading it is taken at (along the leg, toward -X). Nudge of the wall flower poses (blue frame, before the alliance turn). */
     public static double FINAL_HELPER_HEADING_DEG = 180.0;
-    public static double FINAL_FLOWER_DX_IN = 0.0, FINAL_FLOWER_DY_IN = 0.0;
+    public static double FINAL_FLOWER_DX_IN = 3.8, FINAL_FLOWER_DY_IN = 0.0;   // DX 0.0 until 2026-12-11 (user; built, not run): the line x -26.3 left the intake about 3 in off the flower's centre (-23.4; the 12-10 runs touched at -26.0 to -27.1); +3.8 puts it on Daryl's centred line -22.5 (D2_WALL_FLOWER_X)
+    /**
+     * The FULL GUARD on both flower gathers (user, 2026-12-11, from Daryl and Supremo; built, not run): every auto runs the intake IN the whole time (setIntakeAlwaysOn) and, with
+     * TELEOP_LOAD_CONTROL, the feed wheel forward with it, so a full robot at a flower keeps pulling a fifth pollen against the stack (Supremo's 23:50 jam). DuoKit.FullGuard with
+     * DuoAutos.S_GUARD_TRIP_SEC / S_GUARD_RELEASE_SEC: armed on a not-full reading, after 0.3 s of full the intake runs OUT and the feed wheel stands still, after 1.0 s of not full it
+     * lets go. The audience flower: from the ram to the arrival at launch spot 2, released before the flower salvo. The final gather's wall flower: from the ram to the third launch
+     * spot (released before the third salvo), or to the end of the park without the third salvo. The Hat Trick's own gathers do not have it.
+     */
+    public static boolean S2_FULL_GUARD = true;
     /**
      * THIRD GARDEN SALVO (2026-11-19, user: one near salvo (the preload), then THREE garden salvos): after the wall flower the robot launches what it holds into the SAME cell as the garden and flower salvos
      * (blue: the audience cell), and THEN tries to park in the hive-side corner whether or not there is time left (the auto simply ends at 30 s). The launch spot is the 2-D launch grid's measured spot 2 of
@@ -822,6 +831,8 @@ public class AutonSolo extends LinearOpMode {
         mechanisms.setAutoStopAfterSalvo(false);   // the flywheel stays up between launches ...
         mechanisms.setSpinRequested(true);         // ... and spins from Start, so it is at speed on arrival at each launch spot
 
+        final DuoKit.FullGuard audGuard = new DuoKit.FullGuard(mechanisms, "audience flower", S2_FULL_GUARD, DuoAutos.S_GUARD_TRIP_SEC, DuoAutos.S_GUARD_RELEASE_SEC);
+        final DuoKit.FullGuard wallGuard = new DuoKit.FullGuard(mechanisms, "wall flower", S2_FULL_GUARD, DuoAutos.S_GUARD_TRIP_SEC, DuoAutos.S_GUARD_RELEASE_SEC);
         Action auto = new SequentialAction(
                 launchReady(mechanisms),   // the pusher moves to the LAUNCH-READY position (Pusher.LAUNCH_READY_DEG, 141 deg; 156 on its first day) while the flywheel spins up (2026-11-19, user; it was the 90 deg lock): the preload salvo turns about 259 deg instead of 400
                 new InstantAction(() -> { if (PRELOAD_GRID_SPEED) mechanisms.setLaunchGrid(true, autoName() + ", from Start (the preload: the grid's flywheel speed only; the position and the aim are the formula's)"); }),
@@ -869,13 +880,16 @@ public class AutonSolo extends LinearOpMode {
                 note("Intake ON: flower (held IN, whatever the count, until the flower salvo is done)"),
                 mechanisms.setIntake(true),
                 mechanisms.forceIntakeIn(true),
+                new ParallelAction(audGuard, new SequentialAction(   // the full guard (S2_FULL_GUARD) from the ram to launch spot 2
                 flowerRamLeg("ram the flower", drive, flowerRam),
                 flowerHold("flower jostle", drive, mechanisms, JOSTLE_DEADLINE_SEC),
                 note("Back off the flower to the launch spot (intake still ON)"),
                 FLOWER_TURN_WHILE_BACKING ? new InstantAction(() -> { }) : backOutLeg("flower back-out (straight)", drive, flowerBack),
+                launchReady(mechanisms),   // the arm goes to the launch-ready position while the robot turns to the launch spot
+                stowWhenTurned(launchLeg("launch spot 2", drive, launchSpotFlower), drive, mechanisms, flowerPre.heading.toDouble()),   // the ramp stows during the turn
+                new InstantAction(audGuard::finish))),
+                new InstantAction(audGuard::release),   // the outtake stops before the flower salvo
                 new SequentialAction(
-                        launchReady(mechanisms),   // the arm goes to the launch-ready position while the robot turns to the launch spot
-                        stowWhenTurned(launchLeg("launch spot 2", drive, launchSpotFlower), drive, mechanisms, flowerPre.heading.toDouble()),   // the ramp stows during the turn
                         timed("ramp stow (wait)", rampTo(mechanisms, false)),
                         launch(drive, mechanisms, secondCell, isBlue, "flower pollen", FLOWER_AIM_TRIM_DEG, true),
 
@@ -927,6 +941,7 @@ public class AutonSolo extends LinearOpMode {
                                         note("Intake ON: wall flower (held IN until the park)"),
                                         mechanisms.setIntake(true),
                                         mechanisms.forceIntakeIn(true),
+                                        new ParallelAction(wallGuard, new SequentialAction(   // the full guard (S2_FULL_GUARD) from the ram to the third launch spot (or through the park)
                                         flowerRamLeg("ram the wall flower", drive, wallRam),
                                         flowerHold("wall flower jostle", drive, mechanisms, THIRD_SALVO_ENABLED ? THIRD_JOSTLE_DEADLINE_SEC : FINAL_JOSTLE_DEADLINE_SEC),
                                         backOutLeg("wall flower back-out (straight)", drive, wallBack, WALL_BACKOUT_TOL_IN),
@@ -935,11 +950,16 @@ public class AutonSolo extends LinearOpMode {
                                                 ? new SequentialAction(
                                                         note("Third garden salvo: the wall flower's pollen into the same cell, then the park is tried"),
                                                         launchReady(mechanisms),   // the arm goes to the launch-ready position on the way
-                                                        crossLeg("third launch spot", drive, thirdSpot, CROSS_FIELD_MAX_POWER, false),
+                                                        crossLeg("third launch spot", drive, thirdSpot, CROSS_FIELD_MAX_POWER, false))
+                                                : parkLeg("park (hive-side corner, full power)", drive, finalPark),   // without the third salvo the guard runs through the park; the park is tried even when little time is left
+                                        new InstantAction(wallGuard::finish))),
+                                        new InstantAction(wallGuard::release),   // the outtake stops before the third salvo (or at the end of the park)
+                                        THIRD_SALVO_ENABLED
+                                                ? new SequentialAction(
                                                         timed("ramp stow (wait)", rampTo(mechanisms, false)),
-                                                        launch(drive, mechanisms, thirdCell, isBlue, "wall flower pollen", THIRD_AIM_TRIM_DEG, true))
+                                                        launch(drive, mechanisms, thirdCell, isBlue, "wall flower pollen", THIRD_AIM_TRIM_DEG, true),
+                                                        parkLeg("park (hive-side corner, full power)", drive, finalPark))   // the park is tried even when little time is left: the auto ends at 30 s
                                                 : new InstantAction(() -> { }),
-                                        parkLeg("park (hive-side corner, full power)", drive, finalPark),   // tried even when little time is left: the auto ends at 30 s (Solo arrives from the audience side and parks at 90 deg)
                                         timed("ramp stow (wait)", rampTo(mechanisms, false))
                                         ),
                                 new SequentialAction(

@@ -1,6 +1,7 @@
 package org.firstinspires.ftc.teamcode.opmodes;
 
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 
 /**
  * AUTON - SOLO HAT TRICK (2026-12-08, the user's design; built, NOT run): three tips with no partner (the partner only stays out of the way).
@@ -14,6 +15,7 @@ import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
  *
  * Every number is AutonSolo's (the HT_ values for the new part), so a Solo change before the audience flower salvo changes this auto too. See AutonSolo's HT_ parameters for the details.
  */
+@Disabled   // hidden from the Driver Station since 2026-12-11 (user: only Solo, Daryl and Supremo shown); remove this line and the import to use it again
 @Autonomous(name = "Auton - Solo Hat Trick", group = "Auto")
 public class AutonSoloHatTrick extends AutonSolo {
 
