@@ -37,6 +37,7 @@ public final class CompetitionScreen {
         String target = "";           // for example "REAR 36 in"
         double x, y, headingDeg;
         boolean pusherLocked = false;
+        boolean poseOffField = false; // the pose is off the field (TeleOpCompetition.OFF_FIELD_MARGIN_IN, 2026-12-11): the very large red warning, above everything
         boolean noShot = false;       // the robot stands in a no-shot zone of the launch grid: a launch is refused (2026-11-19)
         boolean countOnly = false;    // the CS5 FULL actions are off (COUNT ONLY): the count is shown, nothing acts on the CS5 FULL (the load keeper's intake stop on a full track is not part of this)
         double speedTrim = 0.0;
@@ -66,8 +67,14 @@ public final class CompetitionScreen {
 
     /** Draws the screen: call telemetry.update() afterwards. The display format must be HTML. */
     public static void render(Telemetry t, State s) {
-        // standing where no shot works: the largest and first line (2026-11-19, user): the launch is refused here
-        if (s.noShot) {
+        // the pose is off the field (2026-12-11, user: big and noticeable): the first and largest lines; the launch grid has no shot there, so the blocked line says why
+        if (s.poseOffField) {
+            t.addLine("<big><big><big><big><b>" + colored(RED, "POSE OFF") + "</b></big></big></big></big>");
+            t.addLine("<big><big><big><big><b>" + colored(RED, "THE FIELD") + "</b></big></big></big></big>");
+            t.addLine("<big><big><b>" + colored(YELLOW, "CORNER: X   WALL: Y") + "</b></big></big>");
+            if (s.noShot) t.addLine("<big><b>" + colored(RED, "LAUNCH BLOCKED: POSE LOST") + "</b></big>");
+        } else if (s.noShot) {
+            // standing where no shot works: the largest and first line (2026-11-19, user): the launch is refused here
             t.addLine("<big><big><big><big><b>" + colored(RED, "NO SHOT") + "</b></big></big></big></big>");
             t.addLine("<big><big><b>" + colored(RED, "LAUNCH BLOCKED: MOVE") + "</b></big></big>");
         }

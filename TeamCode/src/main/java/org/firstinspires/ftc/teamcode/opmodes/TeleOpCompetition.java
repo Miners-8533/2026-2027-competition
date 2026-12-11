@@ -179,6 +179,15 @@ public class TeleOpCompetition extends LinearOpMode {
     /** CORNER SQUARE (driver X alone, 2026-12-11, built, NOT run): held this long first. 0 = instant on the press (user, 2026-12-11; it was 0.5 so an X pressed just before the left bumper of the LB + X backup could not set the whole pose). */
     public static double CORNER_SQUARE_HOLD_SEC = 0.0;
     /**
+     * POSE OFF THE FIELD (2026-12-11, user: "make POSE OFF THE FIELD big and noticeable on the driver hub"; built, NOT run): the very large red warning when the pose puts the robot's centre more than
+     * this far past where it can physically be (the wall less the nearest face, the sides' 6.85 in on ROBOT_1). The 17:49 run of 2026-12-11 read y -78 against a limit of about -64 and the driver pressed
+     * A 49 times against "LAUNCH BLOCKED: MOVE". Screen and log only: nothing the robot does changes. Replayed on the 2026-12-11 TeleOps: at 4 in and no wait it flashed 12 times in the 17:06 run (a robot
+     * driven along a wall reads 1 to 5 in past it for a second or two); 8 in held 0.5 s keeps the real cases (17:49 up to 30 in for 30 s, 17:38 after the snap, the 10:48 runs past the rear wall) and drops most blips.
+     */
+    public static double OFF_FIELD_MARGIN_IN = 8.0;
+    /** POSE OFF THE FIELD shows once the pose has been past the limit this long, and goes as soon as it is back. */
+    public static double OFF_FIELD_SHOW_SEC = 0.5;
+    /**
      * False (the match screen, 2026-11-06): the short, large, colored HTML screen of CompetitionScreen. True: the old detailed screen (every value, the controls cheat sheet) in the plain display
      * format, for the pit and practice. Changed on the Dashboard; read every loop.
      */
@@ -541,6 +550,8 @@ public class TeleOpCompetition extends LinearOpMode {
         ElapsedTime snapHold = new ElapsedTime(), snapShown = new ElapsedTime();
         String snapText = "";
         boolean cornerDown = false, cornerDone = false;
+        boolean poseOffField = false;
+        double offFieldStart = 0.0, offFieldWorst = 0.0, offFieldPastSince = Double.NaN;
         ElapsedTime cornerHold = new ElapsedTime();
         boolean lockOn = false, lockWasAligned = false, autoLockLatched = false, pinpointBad = false;
         Telemetry.DisplayFormat shownFormat = null;   // the display format last set (the match screen is HTML, the verbose one CLASSIC)
@@ -974,8 +985,30 @@ public class TeleOpCompetition extends LinearOpMode {
                 shownFormat = wanted;
                 telemetry.setDisplayFormat(wanted);
             }
+            // POSE OFF THE FIELD (2026-12-11, user): the pose's centre more than OFF_FIELD_MARGIN_IN past where the robot can be on any heading
+            double offLimit = FieldGeometry.HALF_IN - Math.min(profile.originFromSideIn(), Math.min(profile.originFromBackIn, profile.originFromFrontIn())) + OFF_FIELD_MARGIN_IN;
+            double offBy = Math.max(Math.abs(pose.position.x), Math.abs(pose.position.y)) - offLimit;
+            boolean pastNow = !backupMode && offBy > 0.0;
+            if (!pastNow) offFieldPastSince = Double.NaN;
+            else if (Double.isNaN(offFieldPastSince)) offFieldPastSince = RunLog.seconds();
+            boolean offNow = pastNow && RunLog.seconds() - offFieldPastSince >= OFF_FIELD_SHOW_SEC;
+            if (offNow && !poseOffField) {
+                poseOffField = true;
+                offFieldStart = RunLog.seconds();
+                offFieldWorst = offBy;
+                RunLog.event(String.format(Locale.US, "POSE OFF THE FIELD: pose (%.1f, %.1f, %.1f deg) puts the centre %.1f in past where the robot can be (limit +-%.1f): corner square (X) or wall snap (Y)",
+                        pose.position.x, pose.position.y, pose.heading.toDegrees(), offBy + OFF_FIELD_MARGIN_IN, offLimit - OFF_FIELD_MARGIN_IN));
+            } else if (offNow) {
+                offFieldWorst = Math.max(offFieldWorst, offBy);
+            } else if (poseOffField && !pastNow) {
+                poseOffField = false;
+                RunLog.event(String.format(Locale.US, "POSE OFF THE FIELD over after %.1f s (worst %.1f in past the limit): pose (%.1f, %.1f, %.1f deg)",
+                        RunLog.seconds() - offFieldStart, offFieldWorst, pose.position.x, pose.position.y, pose.heading.toDegrees()));
+            }
+
             if (!TELEMETRY_VERBOSE) {
                 CompetitionScreen.State screen = new CompetitionScreen.State();
+                screen.poseOffField = poseOffField;
                 screen.blue = blue;
                 screen.x = pose.position.x;
                 screen.y = pose.position.y;
