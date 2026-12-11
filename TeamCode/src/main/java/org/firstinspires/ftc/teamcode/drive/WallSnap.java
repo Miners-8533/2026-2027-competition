@@ -97,4 +97,38 @@ public final class WallSnap {
                 xText.isEmpty() ? "" : "; " + xText, yText.isEmpty() ? "" : "; " + yText);
         return new Result(new Pose2d(nx, ny, nh), text);
     }
+
+    /** CORNER SQUARE: the pose must be at least this far from both centre lines, so the corner it is nearest is the corner the robot is in (pose errors up to about this size are safe). */
+    public static double CORNER_MIN_OFF_CENTRE_IN = 20.0;
+    /** CORNER SQUARE: the heading must be within this of a multiple of 90 deg (beyond 45 the nearest 90 is the wrong one). Looser than the wall snap: the corner square is for a lost pose. */
+    public static double CORNER_MAX_HEADING_ERR_DEG = 40.0;
+
+    /**
+     * CORNER SQUARE (2026-12-11, user: "the robot is driven into any corner in any orientation then a special button to square to a corner for a full x, y, heading"; built, NOT run). Two faces
+     * of the robot sit flat on the two walls of a corner. The corner is the one in the pose's quadrant (the signs of x and y), the heading snaps to the nearest 90, and both x and y are set from
+     * the walls less the origin's distance to the face on each wall. No gap limit: it is meant for a pose that is far off (17:49 run, 2026-12-11: 15 in past a wall and 30 deg off). Refused
+     * only when the pose is too close to a centre line to know the corner, or the heading is too far from a 90 to know which faces touch.
+     */
+    public static Result computeCorner(Pose2d pose, ChassisProfile profile) {
+        double h = pose.heading.toDegrees();
+        int q = (int) Math.round(h / 90.0);
+        double err = h - q * 90.0;
+        if (Math.abs(err) > CORNER_MAX_HEADING_ERR_DEG) {
+            return new Result(null, String.format(Locale.US, "REFUSED: heading %.1f deg is %.1f deg from the nearest 90 (more than %.0f)", h, Math.abs(err), CORNER_MAX_HEADING_ERR_DEG));
+        }
+        double x = pose.position.x, y = pose.position.y;
+        if (Math.abs(x) < CORNER_MIN_OFF_CENTRE_IN || Math.abs(y) < CORNER_MIN_OFF_CENTRE_IN) {
+            return new Result(null, String.format(Locale.US, "REFUSED: pose (%.1f, %.1f) is within %.0f in of a centre line, the corner is not known", x, y, CORNER_MIN_OFF_CENTRE_IN));
+        }
+        double half = FieldGeometry.HALF_IN;
+        int wx = x > 0 ? 0 : 2, wy = y > 0 ? 1 : 3;   // the corner's walls: 0 = +x, 1 = +y, 2 = -x, 3 = -y
+        int kx = wx - q, ky = wy - q;                 // the faces that point at those walls, in quarter turns from the front
+        double nx = x > 0 ? half - faceDist(profile, kx) : -half + faceDist(profile, kx);
+        double ny = y > 0 ? half - faceDist(profile, ky) : -half + faceDist(profile, ky);
+        String text = String.format(Locale.US, "corner (%s, %s): heading %.0f (was %.1f, %+.1f); %s on the %s x %.2f (was %.2f, %+.2f); %s on the %s y %.2f (was %.2f, %+.2f)",
+                x > 0 ? "+x" : "-x", y > 0 ? "+y" : "-y", q * 90.0, h, q * 90.0 - h,
+                FACES[((kx % 4) + 4) % 4], x > 0 ? "+x wall" : "-x wall", nx, x, nx - x,
+                FACES[((ky % 4) + 4) % 4], y > 0 ? "+y wall" : "-y wall", ny, y, ny - y);
+        return new Result(new Pose2d(nx, ny, Math.toRadians(q * 90.0)), text);
+    }
 }

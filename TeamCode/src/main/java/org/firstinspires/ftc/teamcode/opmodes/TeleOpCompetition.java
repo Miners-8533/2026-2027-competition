@@ -176,6 +176,8 @@ public class TeleOpCompetition extends LinearOpMode {
     public static double RESEED_HOLD_SEC = 1.0;
     /** WALL SNAP: how long the driver holds B before it snaps; 0 = instant on the press (user, 2026-12-10 late: "it should be instant"; it was 0.5). */
     public static double WALL_SNAP_HOLD_SEC = 0.0;
+    /** CORNER SQUARE (driver X alone, 2026-12-11, built, NOT run): held this long, so an X pressed just before the left bumper (the LB + X backup) does not set the whole pose. */
+    public static double CORNER_SQUARE_HOLD_SEC = 0.5;
     /**
      * False (the match screen, 2026-11-06): the short, large, colored HTML screen of CompetitionScreen. True: the old detailed screen (every value, the controls cheat sheet) in the plain display
      * format, for the pit and practice. Changed on the Dashboard; read every loop.
@@ -538,6 +540,8 @@ public class TeleOpCompetition extends LinearOpMode {
         boolean snapDown = false, snapDone = false;
         ElapsedTime snapHold = new ElapsedTime(), snapShown = new ElapsedTime();
         String snapText = "";
+        boolean cornerDown = false, cornerDone = false;
+        ElapsedTime cornerHold = new ElapsedTime();
         boolean lockOn = false, lockWasAligned = false, autoLockLatched = false, pinpointBad = false;
         Telemetry.DisplayFormat shownFormat = null;   // the display format last set (the match screen is HTML, the verbose one CLASSIC)
         boolean launchWaiting = false;   // a driver launch queued until the lock is ALIGNED
@@ -835,6 +839,37 @@ public class TeleOpCompetition extends LinearOpMode {
                 snapDown = false;
             }
 
+            // CORNER SQUARE (2026-12-11, user): driver X alone, held, with two faces flat in any corner: sets x, y and heading in full (WallSnap.computeCorner)
+            if (gamepad1.x && !gamepad1.left_bumper) {
+                if (!cornerDown) {
+                    cornerDown = true;
+                    cornerDone = false;
+                    cornerHold.reset();
+                }
+                if (!cornerDone && cornerHold.seconds() >= CORNER_SQUARE_HOLD_SEC) {
+                    cornerDone = true;
+                    if (backupMode) {
+                        snapText = "CORNER SQUARE REFUSED: backup mode (no pose)";
+                        RunLog.event(snapText);
+                    } else {
+                        WallSnap.Result cs = WallSnap.computeCorner(pose, profile);
+                        if (cs.ok()) {
+                            drive.setPose(cs.pose);
+                            Arrays.fill(cellNudgeDeg, 0.0);   // the remembered aims corrected the old pose's error
+                            snapText = "CORNER SQUARE: " + cs.text;
+                            RunLog.event(String.format(Locale.US, "CORNER SQUARE: pose (%.2f, %.2f, %.1f deg) -> (%.2f, %.2f, %.1f deg); %s; the remembered aim of every cell cleared",
+                                    pose.position.x, pose.position.y, pose.heading.toDegrees(), cs.pose.position.x, cs.pose.position.y, cs.pose.heading.toDegrees(), cs.text));
+                        } else {
+                            snapText = "CORNER SQUARE " + cs.text;
+                            RunLog.event(String.format(Locale.US, "CORNER SQUARE %s; pose (%.2f, %.2f, %.1f deg) kept", cs.text, pose.position.x, pose.position.y, pose.heading.toDegrees()));
+                        }
+                    }
+                    snapShown.reset();
+                }
+            } else {
+                cornerDown = false;
+            }
+
             // operator
             // no operator right trigger since 2026-12-11 (user): it forced the intake IN, which does nothing with the intake always IN and the pusher lock off
             mechanisms.setManualOuttake(gamepad2.left_trigger > TRIGGER_THRESHOLD);
@@ -983,7 +1018,8 @@ public class TeleOpCompetition extends LinearOpMode {
             } else {
             if (backupHeld && !backupMode) telemetry.addData("Backup mode", "keep holding LB + X... %.1f s", BACKUP_HOLD_SEC - backupHold.seconds());
             if (!snapText.isEmpty() && snapShown.seconds() < 5.0) telemetry.addLine(">>> " + snapText);
-            else if (snapDown && !snapDone && WALL_SNAP_HOLD_SEC > 0.0) telemetry.addLine(String.format(Locale.US, ">>> WALL SNAP in %.1f s (keep holding B)", Math.max(0.0, WALL_SNAP_HOLD_SEC - snapHold.seconds())));
+            else if (snapDown && !snapDone && WALL_SNAP_HOLD_SEC > 0.0) telemetry.addLine(String.format(Locale.US, ">>> WALL SNAP in %.1f s (keep holding Y)", Math.max(0.0, WALL_SNAP_HOLD_SEC - snapHold.seconds())));
+            else if (cornerDown && !cornerDone) telemetry.addLine(String.format(Locale.US, ">>> CORNER SQUARE in %.1f s (keep holding X)", Math.max(0.0, CORNER_SQUARE_HOLD_SEC - cornerHold.seconds())));
             if (backupMode) telemetry.addLine(String.format(Locale.US, "*** BACKUP MODE: no pose or heading. Robot-oriented drive, launch speed fixed for %.0f in (drive to that spot), no target lock. Service the robot. ***", BACKUP_LAUNCH_DISTANCE_IN));
             else if (pinpointBad) telemetry.addLine("*** PINPOINT FAULT (backup mode in a moment if it stays) ***");
             telemetry.addData("Alliance", blue ? "BLUE" : "RED");
