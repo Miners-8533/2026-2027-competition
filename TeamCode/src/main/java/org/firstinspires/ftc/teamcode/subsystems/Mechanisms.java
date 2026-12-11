@@ -1946,7 +1946,7 @@ public class Mechanisms {
                         flyJam = FlyJam.GAVE_UP;
                         flyJamNectarTry = false;
                         flywheel.setJamHold(true);
-                        notice("Flywheel jammed: it could not be freed and is OFF. Reject (LB + B) or service it; a launch tries it again.");
+                        notice("Flywheel jammed: it could not be freed and is OFF. Reject (operator LB + RB) or service it; a launch tries it again.");
                         RunLog.event("FLYWHEEL JAM NOT CLEARED: " + FLY_JAM_MAX_TRIES + " release(s) did not bring the speed back (now " + String.format(Locale.US, "%.0f", v) + "): the wheel is held OFF (no encoder-lost open loop); a reject, an eject or a new launch ends the hold and tries it again");
                     }
                 }
@@ -2581,7 +2581,7 @@ public class Mechanisms {
                     if (full) warn(WarningCode.FULL, "FULL: " + shownFull + " elements held");
                 }
                 int opponentAt = counter.opponentNectarAt(blueAlliance);
-                if (opponentAt > 0) warn(WarningCode.OPPONENT_NECTAR, "OPPONENT NECTAR at sensor " + opponentAt + " (CS" + opponentAt + "): reject (LB + B)");
+                if (opponentAt > 0) warn(WarningCode.OPPONENT_NECTAR, "OPPONENT NECTAR at sensor " + opponentAt + " (CS" + opponentAt + "): reject (operator LB + RB)");
             }
         }
 
@@ -2868,7 +2868,7 @@ public class Mechanisms {
         if (pusher != null) {
             if (!pusher.isCalibrated()) warn(WarningCode.PUSHER_NOT_CALIBRATED, "Pusher not calibrated: salvos and rejects disabled");
             if (pusher.isStalled()) warn(WarningCode.PUSHER_STALLED, "Pusher STALLED: clear it before the next move");
-            if (pusher.isJamUnresolved()) warn(WarningCode.PUSHER_JAMMED, "Pusher JAMMED: the arm could not be freed; reject (LB + B) or launch again");
+            if (pusher.isJamUnresolved()) warn(WarningCode.PUSHER_JAMMED, "Pusher JAMMED: the arm could not be freed; reject (operator LB + RB) or launch again");
             // finished means stopped, wherever it came to rest: not "within the HOLD tolerance", which a salvo that
             // lands a few degrees past HOLD never satisfies
             boolean pusherIdle = pusher.isStopped();

@@ -12,7 +12,6 @@ import com.qualcomm.robotcore.hardware.Gamepad;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
 import org.firstinspires.ftc.robotcore.external.Telemetry;
-import org.firstinspires.ftc.teamcode.drive.AutoLaunch;
 import org.firstinspires.ftc.teamcode.drive.HiveDash;
 import org.firstinspires.ftc.teamcode.drive.ParkDash;
 import org.firstinspires.ftc.teamcode.drive.HoldPosition;
@@ -75,8 +74,8 @@ import java.util.Locale;
  *                        2026-11-03 went before the lock was aligned, two pointing 70 to 110 deg off the cell). REFUSED where the 2-D launch grid measured no shot for the cell
  *                        (BLOCK_LAUNCH_IN_NO_SHOT; the screen says NO SHOT and LAUNCH BLOCKED: MOVE): back away and press again. Every press counts: one just after a salvo ends starts another salvo.
  *   right bumper (hold)  TARGET LOCK by hand (it was the right trigger until 2026-11-05): while it is held the robot turns itself to point its front (intake and launcher end) at the nearest of your alliance's two
- *                        CELLs while you keep driving; with the left bumper also held the right stick nudges the aim up to 15 deg (without it the stick does nothing while
- *                        locked); ALIGNED on the screen says it is on target. The automatic lock when the robot is full is OFF (AUTO_LOCK_WHEN_FULL = false: a sliding
+ *                        CELLs while you keep driving; the right stick does nothing while locked (the left bumper + right stick nudge was removed 2026-12-11, user);
+ *                        ALIGNED on the screen says it is on target. The automatic lock when the robot is full is OFF (AUTO_LOCK_WHEN_FULL = false: a sliding
  *                        pack of 3 pollen lit all four sensors and kept engaging it). Release the trigger to drive normally.
  *   D-pad left / right   (HOLD) HIVE DASH: the robot drives to the launch spot of a cell, target locks and launches when ALIGNED. Left = the cell on the driver's LEFT, right = the
  *                        cell on the driver's RIGHT as seen from behind the alliance wall (blue: left = audience cell, right = rear cell; red the other way round). Releasing
@@ -90,17 +89,17 @@ import java.util.Locale;
  *                        and then held in its pose; the screen shows DRIVE HELD. See the constant.)
  *   (HOLD POSITION has no control: from a launch request to the end of the salvo, once the robot has settled, it holds that pose with a PID, resisting a push, and the heading too when the
  *                        target lock is not turning it; moving either stick cancels it at once. See {@link HoldPosition} and HoldPosition.ENABLED.)
- *   B (press)            WALL SNAP (2026-12-10 late, user; built, not run; INSTANT on the press since the same night, user: it was a 0.5 s hold): square ANY face of the robot flat on a perimeter wall (or two faces into a corner), then press B: the heading snaps to the
+ *   Y (press)            WALL SNAP (2026-12-10 late, user; INSTANT on the press since the same night; on Y since 2026-12-11, user: it was B): square ANY face of the robot flat on a perimeter wall (or two faces into a corner), then press Y: the heading snaps to the
  *                        nearest 90 deg and the coordinate across each touched wall is set from the wall; the coordinate along the wall is kept. Refused (the screen says why) when no wall is within
  *                        WallSnap.MAX_GAP_IN of a face, or the heading is more than WallSnap.MAX_HEADING_ERR_DEG from a 90, or in backup mode. Clears the remembered aims, as a reseed does. See {@link WallSnap}.
  *   left bumper + right trigger  (hold 1 s) reseed the pose to the default start pose (held, so it cannot happen by accident; it was left + right bumper until 2026-11-05, when the right bumper became the target lock)
  *
  * Gamepad 2 (operator):
  *   (the intake has no toggle: since 2026-11-06 it is ALWAYS IN, whatever the count and the pusher lock say, except while the left trigger or a reject runs it OUT; since 2026-12-05 the load keeper (LoadKeeper) also stops it while the track is full by width and runs it OUT for a moment to clear a fourth element that does not fit)
- *   right trigger (hold) unlock a locked pusher (the intake is IN anyway)
+ *   (no right trigger since 2026-12-11, user: forcing the intake IN did nothing with the intake always IN and the pusher lock off)
  *   left trigger (hold)  force the intake OUT
- *   hold left bumper + B reject (pusher reverse + outtake); also the way out of a jam: it cancels a running salvo or a queued launch
- *   hold left bumper + A EJECT: one full sweep at the nectar servo position and the nectar speed from the launch map, whatever the sensors read; empties the track without driving backwards
+ *   hold left bumper + right bumper  REJECT (since 2026-12-11, user; it was left bumper + B): pusher reverse + outtake; also the way out of a jam: it cancels a running salvo or a queued launch
+ *   hold left bumper + B EJECT (since 2026-12-11, user; it was left bumper + A): one full sweep at the nectar servo position and the nectar speed from the launch map, whatever the sensors read; empties the track without driving backwards
  *   X / Y                deploy / stow the ramp (manual, no limits: the stow does not wait for the pose or a flower)
  *   (the pusher has no control for its LAUNCH-READY position, and since 2026-11-21 the TeleOp does not use it: LAUNCH_READY_IN_TELEOP is false, so a target lock or a Hive Dash does not move the arm. Since 2026-12-05 the arm leaves the HOLD by itself in two other cases: the nectar wait position (LoadKeeper.NECTAR_WAIT_DEG, 30 deg forward, while a nectar is seen) and the pre-ready move of a full track with a confident load (Mechanisms.PRE_READY_ENABLED); a mixed load is launched element by element (MixedSalvo).
  *                        With the switch true, while a target lock or a Hive Dash is on, whatever is held, the arm moves forward to Pusher.LAUNCH_READY_DEG (141 deg past HOLD) by itself, the count on CS1 to CS4
@@ -113,10 +112,7 @@ import java.util.Locale;
  *                        added to the launch speed (the 2-D launch grid's, or the launch map's where the grid has no data). Each report is logged with the aim of the last launch.
  *   hold left bumper + D-pad left / right   clear the remembered aim of the last launched cell;  hold left bumper + D-pad up / down   clear the speed trim
  *   (the target cell is not picked: it is always the closer of your alliance's own two cells, chosen from the pose)
- *   right bumper         AUTO-LAUNCH on / off (a toggle, off at Start; a prototype). With it on, while the target lock is on (automatic or manual) and the robot is inside the
- *                        launch zone of the cell it is locked on (see {@link AutoLaunch}), the chassis stops by itself and, once the lock is ALIGNED and the robot has stopped,
- *                        one salvo is launched. It does nothing when the robot reads empty (Mechanisms.getHeldEstimate is 0: the higher of the CS5 entry count and the counter on CS1 to CS4, which is the counter alone while CS5 is off since 2026-12-06), and the driver gets the robot back if the launch has not gone within
- *                        AutoLaunch.FREEZE_MAX_SEC. The salvo releases the lock as always.
+ *   (no auto-launch since 2026-12-11, user: the operator's right bumper toggle and the arming by FULL were removed; the right bumper alone does nothing, with the left bumper it is the reject)
  *   hold left bumper + Y pusher calibration sweep now (the track must be empty; the intake is held off by itself until it ends; again to stop it); Y alone stows
  *   (no control clears a pusher fault: the pusher does not fault while Pusher.FAULTS_ENABLED is false, the current setting)
  *   (neither controller uses Back or Start)
@@ -157,12 +153,6 @@ public class TeleOpCompetition extends LinearOpMode {
      * A MIXED salvo's lock ends when its last element has left (2026-12-06, user; Mechanisms.DRIVE_HOLD_ENDS_AT_LAST_ELEMENT), about a third of a second before the arm ends its travel.
      */
     public static final boolean LOCK_DRIVE_DURING_SALVO = true;
-    /**
-     * (2026-11-14, user) FULL (4 elements entered by the CS5 count since the last salvo, Mechanisms.isEntryFull) ARMS the auto-launch like the operator's right bumper does: inside the launch zone of the locked cell the chassis
-     * stops and one salvo goes when the lock is ALIGNED and the robot has stopped (the driver still holds the target lock). The operator's toggle still works on its own. While CS5 is switched off (since 2026-12-06)
-     * isEntryFull is never true, so nothing arms it: auto-launch when full has no source now (the user, 2026-12-06: not to be actioned yet).
-     */
-    public static boolean AUTO_LAUNCH_WHEN_FULL = true;
     /**
      * FALSE from 2026-11-21 (user, at the Novi Qualifier): the TeleOp does NOT ask for the LAUNCH-READY pusher position during a target lock or a Hive Dash any more, so the arm stays at HOLD, the intake stays open
      * and every TeleOp salvo starts from HOLD (about 1.3 s instead of about 1.0 s). The AUTOS keep the launch-ready position: they ask for it themselves (Mechanisms.requestLaunchReady), not through this.
@@ -552,11 +542,6 @@ public class TeleOpCompetition extends LinearOpMode {
         Telemetry.DisplayFormat shownFormat = null;   // the display format last set (the match screen is HTML, the verbose one CLASSIC)
         boolean launchWaiting = false;   // a driver launch queued until the lock is ALIGNED
         ElapsedTime launchAlignClock = new ElapsedTime();
-        boolean armedByFullLogged = false;
-        boolean autoLaunchOn = false, autoLaunchDone = false, autoLaunchInZone = false;   // auto-launch: the operator's toggle, taken or given up for this lock, inside a zone now
-        String autoLaunchState = "";
-        ElapsedTime autoLaunchZoneClock = new ElapsedTime();
-        ElapsedTime autoLaunchStillClock = new ElapsedTime();
         String lastLaunchAim = "none yet";   // the aim line of the last launch (with the lock state and nudge then), repeated in the operator's reports that follow it
         HiveTarget lastLaunchCell = null;    // the cell of the last launch: the operator's report of where it landed applies to this cell
         HiveDash hiveDash = new HiveDash(profile.robotDepthIn, profile.robotWidthIn, profile.originFromBackIn);
@@ -698,14 +683,6 @@ public class TeleOpCompetition extends LinearOpMode {
                 if (!mechanisms.isLaunchBusy()) autoLockLatched = false;
             }
             boolean lockWanted = !backupMode && (manualLock || (AUTO_LOCK_WHEN_FULL && autoLockLatched) || dash.lockWanted);
-            boolean autoLaunchArmed = autoLaunchOn || (AUTO_LAUNCH_WHEN_FULL && !backupMode && mechanisms.isEntryFull());   // the operator's toggle, or FULL
-            if (autoLaunchArmed && !autoLaunchOn != armedByFullLogged) {
-                armedByFullLogged = autoLaunchArmed && !autoLaunchOn;
-                RunLog.event(armedByFullLogged ? "AUTO LAUNCH armed by FULL (" + mechanisms.getHeldByEntries() + " entered)" : "AUTO LAUNCH no longer armed by FULL");
-            } else if (!autoLaunchArmed && armedByFullLogged) {
-                armedByFullLogged = false;
-                RunLog.event("AUTO LAUNCH no longer armed by FULL");
-            }
             if (lockWanted) {
                 HiveTarget lockTarget = mechanisms.getOpenCell();
                 if (!lockOn) {
@@ -720,7 +697,7 @@ public class TeleOpCompetition extends LinearOpMode {
                 LaunchGridMap.Result gridAim = launchLookup(lockTarget, pose, blue);
                 double gridResidual = gridAim.hasValues() ? gridAim.residualDeg : Double.NaN;
                 cmdTurn = targetLock.turn(pose, measured == null ? 0.0 : measured.angVel, lockTarget,
-                        TargetLock.farCellExtraLeftIn(lockTarget, blue), cellNudgeDeg[lockTarget.ordinal()], gamepad1.left_bumper ? gamepad1.right_stick_x : 0.0, dt, gridResidual);   // the nudge needs the left bumper held
+                        TargetLock.farCellExtraLeftIn(lockTarget, blue), cellNudgeDeg[lockTarget.ordinal()], 0.0, dt, gridResidual);   // no driver nudge since 2026-12-11 (user; it was left bumper + right stick X)
                 LoopProfiler.stop("target_lock", profiledLock);
                 lockErrDeg = targetLock.errorDeg();
                 boolean aligned = targetLock.isAligned();
@@ -731,49 +708,6 @@ public class TeleOpCompetition extends LinearOpMode {
                 }
                 lockWasAligned = aligned;
 
-                // auto-launch (prototype, the operator's right bumper): inside the launch zone of the locked cell the chassis stops, then one salvo goes
-                // when the lock is ALIGNED and the robot has stopped. Not with an empty robot (the CS5 entry count and the counter both read 0, the counter alone while CS5 is off since 2026-12-06: Mechanisms.getHeldEstimate), and at most FREEZE_MAX_SEC of holding.
-                boolean hasElements = heldEstimate != 0;
-                boolean inZone = AutoLaunch.inZone(lockTarget, pose.position.x, pose.position.y);
-                if (!autoLaunchArmed) {
-                    autoLaunchState = "off";
-                } else if (autoLaunchDone) {
-                    autoLaunchState = "done for this lock";
-                } else if (!hasElements) {
-                    autoLaunchState = "waiting: no elements";
-                } else if (!inZone) {
-                    autoLaunchInZone = false;
-                    autoLaunchState = String.format(Locale.US, "waiting: %.0f in from the %s launch zone", AutoLaunch.distanceFromZone(lockTarget, pose.position.x, pose.position.y) - AutoLaunch.ZONE_RADIUS_IN, lockTarget);
-                } else {
-                    if (!autoLaunchInZone) {
-                        autoLaunchInZone = true;
-                        autoLaunchZoneClock.reset();
-                        autoLaunchStillClock.reset();
-                        RunLog.event(String.format(Locale.US, "AUTO LAUNCH: entered the %s zone at (%.1f, %.1f), speed %.1f in/s: stopping the chassis", lockTarget,
-                                pose.position.x, pose.position.y, measured == null ? 0.0 : Math.hypot(measured.linearVel.x, measured.linearVel.y)));
-                    }
-                    double speed = measured == null ? 0.0 : Math.hypot(measured.linearVel.x, measured.linearVel.y);
-                    boolean still = aligned && speed <= AutoLaunch.MAX_SPEED_IN_PER_S;
-                    if (!still) autoLaunchStillClock.reset();
-                    if (autoLaunchZoneClock.seconds() > AutoLaunch.FREEZE_MAX_SEC) {
-                        autoLaunchDone = true;
-                        RunLog.event(String.format(Locale.US, "AUTO LAUNCH gave up after %.1f s in the zone (%s, speed %.1f in/s): the driver has the robot", autoLaunchZoneClock.seconds(),
-                                aligned ? "aligned" : "not aligned", speed));
-                    } else {
-                        robotForward = 0.0;   // stop the chassis: the driver's translation is ignored
-                        robotLeft = 0.0;
-                        cmdForward = 0.0;
-                        cmdLeft = 0.0;
-                        autoLaunchState = String.format(Locale.US, "IN ZONE: stopping (%s, %.1f in/s)", aligned ? "aligned" : "aligning", speed);
-                        if (autoLaunchStillClock.seconds() >= AutoLaunch.ALIGNED_HOLD_SEC && !mechanisms.isLaunchBusy()) {
-                            autoLaunchDone = true;
-                            lastLaunchAim = aimSummary(pose, mechanisms, blue, lockOn);
-                            lastLaunchCell = lockTarget;
-                            RunLog.event(String.format(Locale.US, "AUTO LAUNCH: %.2f s after entering the zone, speed %.1f in/s | %s", autoLaunchZoneClock.seconds(), speed, lastLaunchAim));
-                            if (!launchBlockedInNoShot(mechanisms, "auto-launch", backupMode, pinpointBad)) mechanisms.requestLaunch();   // autoLaunchDone is already set: the driver has the robot again
-                        }
-                    }
-                }
             } else {
                 if (lockOn) {
                     lockOn = false;
@@ -782,9 +716,6 @@ public class TeleOpCompetition extends LinearOpMode {
                 }
                 lockErrDeg = Double.NaN;
                 cmdTurn = dash.turnActive ? dash.turn : park.turnActive ? park.turn : manualTurn;
-                autoLaunchDone = false;
-                autoLaunchInZone = false;
-                autoLaunchState = autoLaunchArmed ? "waiting: no target lock" : "off";
             }
             // hold position while launching: from the launch request to the end of the salvo the robot holds the pose it settled in (the sticks cancel it at once)
             boolean dashDriving = (dash.translation && (Math.abs(dash.forward) + Math.abs(dash.left) > 1e-3)) || (park.translation && (Math.abs(park.forward) + Math.abs(park.left) > 1e-3));
@@ -873,8 +804,8 @@ public class TeleOpCompetition extends LinearOpMode {
                 reseedDown = false;
             }
 
-            // WALL SNAP (2026-12-10 late): hold B with a face squared on a wall
-            if (gamepad1.b && !gamepad1.left_bumper) {
+            // WALL SNAP (2026-12-10 late): Y (B until 2026-12-11, user) with a face squared on a wall
+            if (gamepad1.y && !gamepad1.left_bumper) {
                 if (!snapDown) {
                     snapDown = true;
                     snapDone = false;
@@ -905,7 +836,7 @@ public class TeleOpCompetition extends LinearOpMode {
             }
 
             // operator
-            mechanisms.setManualIntake(gamepad2.right_trigger > TRIGGER_THRESHOLD);
+            // no operator right trigger since 2026-12-11 (user): it forced the intake IN, which does nothing with the intake always IN and the pusher lock off
             mechanisms.setManualOuttake(gamepad2.left_trigger > TRIGGER_THRESHOLD);
             boolean launchNow = false;
             boolean launchHeldNow = false;
@@ -966,15 +897,9 @@ public class TeleOpCompetition extends LinearOpMode {
                     mechanisms.requestLaunch();
                 }
             }
-            if (gamepad2.rightBumperWasPressed()) {
-                autoLaunchOn = !autoLaunchOn;
-                autoLaunchDone = false;
-                autoLaunchInZone = false;
-                RunLog.event("COMMAND auto-launch -> " + (autoLaunchOn ? "ON" : "off") + (backupMode ? " (no effect: backup mode)" : ""));
-            }
-            boolean operatorB = gamepad2.bWasPressed();   // read every loop; the reject needs the left bumper held, so it cannot be set off by accident
-            if (operatorB && gamepad2.left_bumper) mechanisms.requestReject();
-            if (gamepad2.aWasPressed() && gamepad2.left_bumper) mechanisms.requestEject();   // the eject: one full nectar sweep that empties the track without driving backwards
+            if (gamepad2.rightBumperWasPressed() && gamepad2.left_bumper) mechanisms.requestReject();   // the reject: left bumper + right bumper (2026-12-11, user); the right bumper alone does nothing (no auto-launch since 2026-12-11)
+            boolean operatorB = gamepad2.bWasPressed();   // read every loop; the eject needs the left bumper held, so it cannot be set off by accident
+            if (operatorB && gamepad2.left_bumper) mechanisms.requestEject();   // the eject (LB + B since 2026-12-11, user; it was LB + A): one full nectar sweep that empties the track without driving backwards
             if (gamepad2.xWasPressed()) mechanisms.requestDeploy();
             boolean operatorY = gamepad2.yWasPressed();   // read once: with the left bumper held, Y is the pusher calibration instead of the stow
             if (operatorY && gamepad2.left_bumper) mechanisms.requestPusherCalibration();
@@ -1033,7 +958,6 @@ public class TeleOpCompetition extends LinearOpMode {
                 CompetitionScreen.fromMechanisms(screen, mechanisms, backupMode, BACKUP_LAUNCH_DISTANCE_IN);
                 if (driveHeld) screen.alert(CompetitionScreen.CYAN, "DRIVE HELD");
                 if (mechanisms.isEntryFull()) screen.alert(CompetitionScreen.CYAN, mechanisms.fullStatusText());
-                if (autoLaunchArmed && !autoLaunchOn) screen.alert(CompetitionScreen.CYAN, "AUTO-LAUNCH ARMED");
                 // the grid's no-shot zones (the launch is refused there, BLOCK_LAUNCH_IN_NO_SHOT): the very large NO SHOT line; the grid's answer is looked up every loop by Mechanisms.update anyway
                 screen.noShot = inNoShotZone(mechanisms, backupMode, pinpointBad);
                 HiveTarget dashCell = hiveDash.cell();
@@ -1079,13 +1003,12 @@ public class TeleOpCompetition extends LinearOpMode {
                     cellNudgeDeg[HiveTarget.RED_AUDIENCE.ordinal()], mechanisms.getSpeedTrim());
             telemetry.addData("Launch speed and aim", mechanisms.isGridOn() ? "2-D launch grid (the 1-D launch map and the formula aim where the grid has no data)" : "1-D launch map and the formula aim");
             telemetry.addData("CS5 FULL mode", mechanisms.isEntryFullActionsOn() ? "FULL AUTO" : "COUNT ONLY");   // the mode in use (set at Start, and the Mechanisms master switch), as on the match screen; not the FULL_AUTO static, which the Dashboard can change after Start
-            telemetry.addData("Auto-launch (operator RB toggles; FULL arms it)", backupMode ? "off (backup mode)" : autoLaunchOn ? "ON: " + autoLaunchState : autoLaunchArmed ? "ARMED BY FULL: " + autoLaunchState : "off");
             telemetry.addData("Hive Dash (driver D-pad left / right, held)", hiveDash.status());
             telemetry.addData("Park Dash (driver D-pad up / down, held)", parkDash.status());
             telemetry.addData("Hold position (from the launch request to the end of the salvo)", hold.status());
             mechanisms.log(telemetry);
-            telemetry.addLine("GP1: stick drive, hold LT precision, hold RB target lock, A launch, B = WALL SNAP (a face squared on a wall), hold D-pad left / right = HIVE DASH (drive to a cell's launch spot and launch), hold D-pad up / down = PARK DASH (drive to the left / right park corner), hold LB + RT = reseed pose, hold LB + X 1 s = BACKUP MODE (no way back)");
-            telemetry.addLine((MANUAL_LOAD_CONTROL ? "GP2: intake always IN (feed wheel with it), " : "GP2: intake automatic (IN, stops when full), ") + "hold RT = force in, hold LT = force out, RB auto-launch on/off, hold LB + B reject, hold LB + A eject (one full nectar sweep), X deploy, Y stow, D-pad = report the last salvo (left / right = aim, down = low, up = high = speed trim; hold LB to clear), hold LB + Y pusher calibration sweep");
+            telemetry.addLine("GP1: stick drive, hold LT precision, hold RB target lock, A launch, Y = WALL SNAP (a face squared on a wall), hold D-pad left / right = HIVE DASH (drive to a cell's launch spot and launch), hold D-pad up / down = PARK DASH (drive to the left / right park corner), hold LB + RT = reseed pose, hold LB + X 1 s = BACKUP MODE (no way back)");
+            telemetry.addLine((MANUAL_LOAD_CONTROL ? "GP2: intake always IN (feed wheel with it), " : "GP2: intake automatic (IN, stops when full), ") + "hold LT = force out, hold LB + RB reject, hold LB + B eject (one full nectar sweep), X deploy, Y stow, D-pad = report the last salvo (left / right = aim, down = low, up = high = speed trim; hold LB to clear), hold LB + Y pusher calibration sweep");
             telemetry.addLine("BACKUP MODE (no way back): GP1 hold LB + X for 1 s, or a Pinpoint fault");
             }
             long profiledTelemetry = LoopProfiler.start();

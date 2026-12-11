@@ -49,10 +49,9 @@ Neither controller uses Start or Back. The driver's stick buttons are unused. An
 | Left trigger (hold) | precision: translation and turn scaled to 30 percent |
 | A | launch a salvo. Also cancels a running reject |
 | Right bumper (hold) | target lock |
-| Left bumper + right stick X, while locked | nudge the aim, up to 15 deg either way |
 | D-pad left / right (hold) | Hive Dash to the cell on the driver's left / right |
 | D-pad up / down (hold) | Park Dash to the park corner on the driver's left / right |
-| B, gamepad 1 (press, instant) | WALL SNAP: a face squared on a wall; heading to the nearest 90, the coordinate across the touched wall(s) set (section 9; 2026-12-10 late, built, not run) |
+| Y, gamepad 1 (press, instant) | WALL SNAP: a face squared on a wall; heading to the nearest 90, the coordinate across the touched wall(s) set (section 9; 2026-12-10 late; on Y since 2026-12-11, user, it was B; ran 2026-12-10 22:24) |
 | Left bumper + right trigger (hold 1 s) | reseed the pose to the default start |
 | Left bumper + X (hold 1 s) | enter backup mode |
 
@@ -61,13 +60,11 @@ Neither controller uses Start or Back. The driver's stick buttons are unused. An
 | Control | Effect |
 |---|---|
 | Left trigger (hold) | intake OUT |
-| Right trigger (hold) | unlock a locked pusher and keep the intake IN through a FULL sequence |
-| Left bumper + B | reject. Also cancels a queued launch or a running salvo |
-| Left bumper + A | EJECT (first called the clear sweep): one full sweep at the nectar servo position and the nectar speed from the launch map, whatever the sensors read (the track is emptied without driving backwards). Same path as a launch, but never held back by the flywheel: lost, open loop or given up on a jam it goes at once, otherwise it waits for the band at most 1.5 s and then goes at whatever speed there is; not blocked in a no-shot zone; refused without nectar mode, the launch map or the position servo (2026-12-05; used three times in the 21:29 TeleOp of that day) |
+| Left bumper + right bumper | reject (since 2026-12-11, user; it was left bumper + B). Also cancels a queued launch or a running salvo |
+| Left bumper + B | EJECT (since 2026-12-11, user; it was left bumper + A) (first called the clear sweep): one full sweep at the nectar servo position and the nectar speed from the launch map, whatever the sensors read (the track is emptied without driving backwards). Same path as a launch, but never held back by the flywheel: lost, open loop or given up on a jam it goes at once, otherwise it waits for the band at most 1.5 s and then goes at whatever speed there is; not blocked in a no-shot zone; refused without nectar mode, the launch map or the position servo (2026-12-05; used three times in the 21:29 TeleOp of that day) |
 | X | deploy the ramp |
 | Y | stow the ramp, at once |
 | Left bumper + Y | pusher calibration sweep; again to stop it. (Refused from 2026-11-19 to 2026-11-21 while `Mechanisms.PUSHER_CHECK_ENABLED` was false; on again with the new CS4.) |
-| Right bumper | auto-launch on / off (off at Start) |
 | D-pad left / right | report: the last salvo landed LEFT / RIGHT |
 | D-pad down / up | report: the last salvo landed LOW / HIGH |
 | Left bumper + D-pad left or right | clear the remembered aim of the last-launched cell |
@@ -86,9 +83,8 @@ There is no control for the intake (always in), the flywheel (always running), t
 | 1 | the driver's stick | the driver's turn stick |
 | 2 | a Hive Dash that is driving | the Hive Dash, until the lock takes over |
 | 3 | a Park Dash that is driving | the Park Dash |
-| 4 | zero, inside an auto-launch zone | the target lock, whenever it is on |
-| 5 | zero, during the drive hold of a salvo | |
-| 6 | hold position, when active | hold position, only when the lock is off |
+| 4 | zero, during the drive hold of a salvo | the target lock, whenever it is on |
+| 5 | hold position, when active | hold position, only when the lock is off |
 
 ## 4. Target lock
 
@@ -98,18 +94,16 @@ The lock is on while any of these holds, and never in backup mode:
 - a Hive Dash asks for it;
 - (switched off) the robot is full by the slot count.
 
-While on, the robot aims at the current target cell as in [aiming.md](aiming.md), using the far-cell extra for that cell and the operator's remembered correction for it. The driver's turn stick only nudges, and only with the left bumper held.
+While on, the robot aims at the current target cell as in [aiming.md](aiming.md), using the far-cell extra for that cell and the operator's remembered correction for it. The driver's turn stick does nothing while locked (the left bumper + right stick nudge was removed 2026-12-11, user).
 
 Log lines mark the lock coming on (and why), becoming aligned, and going off.
 
 ## 5. Launching
 
-There are four ways a salvo is requested. Each logs a full aim line: pose, cell, distance, bearing, predicted miss, setpoint and trim, lock state, the remembered correction, and what the launch grid, the formula aim and the launch map say.
+There are two ways a salvo is requested (auto-launch, and with it the launch from a FULL robot, was removed 2026-12-11, user). Each logs a full aim line: pose, cell, distance, bearing, predicted miss, setpoint and trim, lock state, the remembered correction, and what the launch grid, the formula aim and the launch map say.
 
 1. **Driver A.** Launches at once, with any number of elements, locked or not. If the lock is on but not yet aligned, the launch **waits** for aligned, at most 1.5 s; it is dropped if the lock is released or the time passes. **Getting ready while aligning (2026-12-09, user; `LAUNCH_READIES_WHILE_ALIGNING`; ran from 2026-12-09 19:01, hub clock, build 727b33f: 5 held launches in that day's TeleOp logs and 5 on 2026-12-10):** the waiting launch is handed to the coordinator at the press with its **start held** (`Mechanisms.requestLaunchHeld`), so the launch gate or the pollen-only flag, the servo, the flywheel's band and a mixed salvo's ready move happen while the robot turns; at aligned only the start is released (`releaseLaunchStart`); a dropped wait drops the launch (`cancelHeldLaunch`). Before, nothing started until aligned: in the TeleOps of 2026-12-08 evening 85 of 218 launches waited for the lock (24 s), 45 of them then waited on the gate too (about 11 s that could overlap). A second press while held changes nothing (50 second presses during the wait in the TeleOps of 2026-12-05 to 12-08, a median 0.21 s after the first). The screen still says WAITING FOR AIM. See [mechanisms.md](mechanisms.md) section 3 for the load being fixed again during the hold. A launch from a no-shot zone of the launch grid is refused ([aiming.md](aiming.md) section 4.3). **Every press counts:** a press while a salvo is running is ignored, and a press after it has ended starts another salvo, whatever is held. **Except a press on a surely empty track just after a salvo (2026-12-10, user; `Mechanisms.EMPTY_PRESS_GUARD`, built, not run):** within `EMPTY_PRESS_WINDOW_SEC` (1.0 s) of a cleanly finished salvo, the press is ignored when the beam break saw nothing enter since that salvo started and no track sensor has read an element since it ended (the pollen-only flag's reads: clear of the arm, above its faint floor). The screen's notice says `Launch press ignored: the track is empty.`; the log `COMMAND launch IGNORED (empty press guard): ...`. Without a beam reading, after a give-up or failed salvo, or after the window, the press counts as before. Why: at Novi 100 of 217 salvos started within 1 s of the previous one ending, most of them empty, and each held the drive (about 4.6 s a match while the driver was steering). The autos never use it (they always launch).
 2. **Hive Dash**, on arrival ([dashes.md](dashes.md)).
-3. **Auto-launch**, when armed (section 6).
-4. From a FULL robot, by way of auto-launch being armed (section 7). With CS5 switched off, as it was from 2026-11-20 to 2026-12-03 ([element-counting.md](element-counting.md)), the robot is never FULL and this way never happens; it was on from 2026-12-03 to 2026-12-06 and is off again since (the user dropped CS5 as a count), so this way does not happen now.
 
 > **Seen at the Novi Qualifier (2026-11-21).** The driver presses A several times for one launch, so 5 to 15 salvos a match were second salvos that started 0.1 to 0.2 s after the first had ended. Each holds the drive for the sweep again (about 0.85 s from HOLD, 0.65 s from launch-ready), and in about two thirds of them the driver was already at full stick. By the flywheel's speed about half of them launched nothing and about a quarter launched a leftover element. Nothing was changed for it.
 
@@ -133,17 +127,9 @@ After a salvo the operator can report where it landed, as seen from behind the r
 - The speed trim is one value shared by all cells.
 - Every report is logged together with the aim line of the launch it refers to.
 
-## 6. Auto-launch
+## 6. Auto-launch (removed)
 
-**Armed** when the operator has switched it on, or when the robot is FULL in FULL AUTO mode. Never in backup mode.
-
-While armed and the target lock is on:
-
-1. Nothing happens if the robot reads empty: the higher of the CS5 entry count and the slot count (CS1 to CS4) is 0 (`Mechanisms.getHeldEstimate`). While CS5 is switched off (since 2026-12-06) that is the slot count alone. When neither count is reading, the robot is taken to hold something and the launch goes ahead.
-2. When the robot enters the launch zone of the locked cell, the driver's translation is ignored and the chassis stops.
-3. Once the lock is aligned and the robot has been slower than 4 in/s for 0.15 s, one salvo is requested.
-4. If that has not happened 2.5 s after entering the zone, auto-launch gives up for this lock and the driver has the robot back.
-5. It acts at most once per lock. Releasing the lock re-arms it.
+**Removed from the competition TeleOp on 2026-12-11 (user).** The operator's right bumper toggled it (off at Start), and a CS5 FULL armed it. While armed with the target lock on, the chassis stopped inside the locked cell's launch zone and one salvo went once aligned and still, or it gave up after 2.5 s. Its last use was an accidental one in the 2026-12-10 20:37 run. The right bumper alone now does nothing; with the left bumper it is the reject. `drive/AutoLaunch` stays: the Hive Dash uses its launch-spot centres.
 
 ## 7. FULL AUTO and COUNT ONLY
 
@@ -156,8 +142,6 @@ Not chosen at INIT any more (removed 2026-11-18, user): the TeleOp always runs C
 | Entry count shown and logged | yes | yes |
 | FULL sequence (intake, pusher lock) | yes ([mechanisms.md](mechanisms.md)) | no; the CS5 FULL does not touch the intake |
 | Intake stop while the track is full by CS1 to CS4 (the load keeper, since 2026-12-05; [load.md](load.md)) | yes | yes |
-| Auto-launch armed by FULL | yes | no |
-| Operator's own auto-launch toggle | works | works |
 
 COUNT ONLY reproduced how the robot behaved at Hartland until 2026-12-05. Since then the load keeper stops the intake while the track is full, in either mode, so the intake is no longer IN the whole time. The INIT screen, the `SETUP CS5 FULL mode` log line and the screen's small `COUNT ONLY (no CS5 FULL sequence)` line say so (worded 2026-12-07; before, they read "nothing acts on FULL"); the INIT screen and the log line also say whether the stop on a full track is switched on (`LoadKeeper.ENABLED` and `CAPACITY_STOP_ENABLED`).
 
@@ -167,7 +151,7 @@ COUNT ONLY reproduced how the robot behaved at Hartland until 2026-12-05. Since 
 
 - **No fifth-element outtake** (`BEAM_FIFTH_OUTTAKE_ENABLED` is not acted on).
 - **The load keeper does nothing** ([load.md](load.md)): no nectar wait position, no intake stop by the full rule or by width, no automatic clear of a fourth element. The table above (intake stop while full) does not apply.
-- **The intake is IN** unless the operator's left trigger, a reject (LB + B) or an eject (LB + A) runs it OUT; a manual calibration sweep (LB + Y) still stops it while it runs.
+- **The intake is IN** unless the operator's left trigger, a reject (LB + RB) or an eject (LB + B) runs it OUT; a manual calibration sweep (LB + Y) still stops it while it runs.
 - **The feed wheel runs forward exactly while the intake runs IN** and stands still otherwise: no full-track stop or slow bias, no backward run with the outtake.
 - **The arm stays at HOLD until a launch is commanded:** no nectar wait position (the load keeper's) and no pre-ready move. The pusher checks stay (after a salvo once the track is empty, and at Start when the zero is unverified), as do the operator's calibration sweep (LB + Y), the firm HOLD move after a mixed salvo and the reject (the user, 2026-12-09 late: "I do want the pusher check and calibrations to still happen"). A flywheel jam during a salvo can still end in its automatic eject.
 
@@ -179,7 +163,7 @@ Full detection still runs and is still shown and logged (the FULL warning, the l
 
 - the driver's translation is ignored;
 - hold position brakes the robot and then holds its pose, and the sticks do not cancel it;
-- the turn is not affected, so the lock and the nudge keep working;
+- the turn is not affected, so the lock keeps working;
 - a fail-safe releases it after 6 s, so a sweep that never ends cannot hold the driver. It is a backstop only: the hold ends by itself when the sweep ends, and the pusher bounds the sweep (a salvo gives up after about 3 s, a jam after about 2.4 s). It was 2 s until 2026-12-05; a mixed salvo takes 2.0 to 3.4 s, and at 2 s the hold was released in the middle of 10 of the 16 mixed salvos of that day's 20:48 run;
 - it does not apply while a launch is only queued, nor in backup mode.
 
@@ -207,7 +191,7 @@ For when the pose or heading cannot be trusted. **One way: it lasts until the op
 **Effects.**
 
 - Drive becomes robot-oriented: stick up is the robot's front.
-- No target lock, no dashes, no auto-launch, no reseed, no drive hold, no hold position.
+- No target lock, no dashes, no reseed, no drive hold, no hold position.
 - The pose is no longer read or saved.
 - The flywheel speed is the launch map's speed for a fixed 42 in plus the speed trim. The driver drives to that distance to launch.
 - The screen shows BACKUP MODE in red.
@@ -241,7 +225,7 @@ The match screen uses the Driver Station's HTML display mode, which is the only 
 | Red | `BACKUP MODE`, `PINPOINT FAULT`, `DRIVE WHEEL LB?` (a wheel drawing too little current), `FLYWHEEL LOST`, `FLY OPEN LOOP`, `PUSHER STALLED`, `PUSHER NOT CALIBRATED`, `PUSHER JAMMED` |
 | Largest red text, above the alerts | `NO SHOT` with `LAUNCH BLOCKED: MOVE`: the robot stands in a no-shot zone of the launch grid and the launch is refused (2026-11-19) |
 | Yellow | `BACKUP IN 0.6 s` and `RESEED IN 0.4 s` (hold countdowns), `DASH REFUSED`, `PARK DASH REFUSED`, `CS5 NOT ANSWERING` (only while CS5 is the count, `Mechanisms.COUNT_BY_ENTRIES`: it cannot appear now that this is false), `PUSHER ZERO?`, `OPPONENT NECTAR: REJECT`, `COUNTER NOT READING`, `COUNTER OVERRIDE` (the counter is ignored by an override; `Mechanisms.toggleCounterOverride` has no caller now, so it cannot appear), `LAUNCH MAP EMPTY`, any current notice (cut to 26 characters), `CHECK ROBOT (verbose)` for a warning with no alert of its own |
-| Cyan | `DRIVE HELD`, the FULL sequence step, `AUTO-LAUNCH ARMED` |
+| Cyan | `DRIVE HELD`, the FULL sequence step |
 
 The alerts are chosen from the coordinator's warning **codes**, not their wording. Five warnings are deliberately not shown: the Full warning (the count line already turns green), stow waiting, zero not verified yet, the coordinator's own backup warning, and the ramp not being configured (the ramp is not on this screen).
 
@@ -254,7 +238,7 @@ Each loop, in this order:
 1. Read the pose (unless in backup mode) and watch for a Pinpoint fault; save the pose.
 2. Read the driver's sticks.
 3. Update the Park Dash, then the Hive Dash; apply the Hive Dash's cell override and launch distance.
-4. Decide the target lock and compute its turn; run auto-launch.
+4. Decide the target lock and compute its turn.
 5. Decide the drive hold; update hold position.
 6. Send the drive command.
 7. Handle the hold chords (backup, reseed).
@@ -283,7 +267,6 @@ Kind TELEOP ([logging.md](logging.md)). Sample columns: pose; the driver's stick
 | Wall snap hold / gap / heading limit | 0 (instant) / 10 in / 35 deg |
 | Backup: Pinpoint fault for / fixed distance | 0.5 s / 42 in |
 | Drive hold during the sweep / fail-safe | on / 6.0 s (2.0 s until 2026-12-05) |
-| Auto-launch armed by FULL (`AUTO_LAUNCH_WHEN_FULL`) | on; with CS5 off nothing declares the CS5 FULL, so it never arms (section 7) |
 | Automatic lock when full (slot count) | off |
 | Manual load control (`MANUAL_LOAD_CONTROL`) | on (section 7.1) |
 | Nectar speed by distance (`NECTAR_DELTA_BY_DISTANCE`) | on: 18.5 + 2.21 x in, 60 to 200 ticks/s (section 5) |
