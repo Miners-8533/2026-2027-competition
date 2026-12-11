@@ -85,6 +85,24 @@ public class DuoPathCheck {
         }
     }
 
+    /**
+     * A leg that starts wherever the leg before it may have ended (2026-12-11, Solo's S2 legs that do not stop or settle): the start anywhere on a circle of radius tolIn around {@code a} (16 points,
+     * the centre too) at the heading +-hdgTolDeg, checked to {@code b}. Prints the least clearance of all of them.
+     */
+    static void legFromNear(String name, double[] a, double tolIn, double hdgTolDeg, double[] b, List<Rect> rects) {
+        double least = least(a, b, rects);
+        for (int k = 0; k < 16; k++) {
+            double ang = 2.0 * Math.PI * k / 16.0;
+            for (double dh : new double[]{-hdgTolDeg, 0.0, hdgTolDeg}) {
+                least = Math.min(least, least(pose(a[0] + tolIn * Math.cos(ang), a[1] + tolIn * Math.sin(ang), a[2] + dh), b, rects));
+            }
+        }
+        boolean ok = least > 0.5;
+        legs++;
+        if (!ok) fails++;
+        System.out.printf("%s %-50s least clearance to a support rail %5.1f in (any start within %.1f in, %.0f deg)%n", ok ? "pass:" : "FAIL:", name, least, tolIn, hdgTolDeg);
+    }
+
     static double clearance(double px, double py, List<Rect> rects) {
         double least = 1e9;
         for (Rect r : rects) least = Math.min(least, r.distanceTo(px, py));
@@ -124,16 +142,20 @@ public class DuoPathCheck {
         leg("S start -> garden slide pre-position (heading 90)", rearStart, slidePre, withFlowers);
         leg("S garden slide along the rear wall into the corner", slidePre, flush, withFlowers);   // the press target is 3 in into the rear wall and 2 in past the Blue Wall: it ends at the flush pose
         thinLeg("S squared on the wall -> helper (aim heading)", flush, soloHelper, withFlowers, withRealStands, real);
-        leg("S helper -> launch spot 1", soloHelper, aud, withFlowers);
-        leg("S launch spot 1 -> flower pre", aud, flowerPre, withFlowers);
-        leg("S flower pre -> ram target (supports only)", flowerPre, flowerRam, real);
+        // 2026-12-11: the audience flower at FLOWER_APPROACH_DEG +5 (since 2026-12-09), the wall flower on FINAL_FLOWER_DX_IN +3.8 (x -22.5), and the S2 legs that end early (helpers within
+        // D2_PASS_TOL_IN 4.0, back-outs within D2_BACKOUT_PASS_TOL_IN 2.5, pre-positions within 2.5 in / 4 deg with no settle): each following leg from anywhere in that tolerance
+        double[] sFlowerPre = pose(38.0, 26.3, 5.0), sFlowerRam = pose(67.3, 26.3, 5.0);
+        double[] sWallPre = pose(-22.5, 38.0, 95.0), sWallRam = pose(-22.5, 67.3, 95.0), sWallAt = pose(-22.5, 55.3, 90.0), sWallBack = pose(-22.5, 46.3, 90.0);
+        legFromNear("S helper -> launch spot 1", soloHelper, 4.0, 10.0, aud, withFlowers);
+        leg("S launch spot 1 -> flower pre (+5 deg)", aud, sFlowerPre, withFlowers);
+        legFromNear("S flower pre -> ram target (supports only)", sFlowerPre, 2.5, 4.0, sFlowerRam, real);
         leg("S flower back-out (supports only)", flowerAt, flowerBack, real);
-        leg("S flower back-out -> launch spot 2", flowerBack, aud, withFlowers);
+        legFromNear("S flower back-out -> launch spot 2", flowerBack, 2.5, 10.0, aud, withFlowers);
         leg("S launch spot 2 -> final helper", aud, eastHelper, withFlowers);
-        leg("S final helper -> wall flower pre", eastHelper, wallPre, withFlowers);
-        leg("S wall flower pre -> ram target (supports only)", wallPre, wallRam, real);
-        leg("S wall flower back-out (supports only)", wallAt, wallBack, real);
-        leg("S wall flower back-out -> third launch spot", wallBack, aud, withFlowers);
+        legFromNear("S final helper -> wall flower pre (x -22.5)", eastHelper, 4.0, 10.0, sWallPre, withFlowers);
+        legFromNear("S wall flower pre -> ram target (supports only)", sWallPre, 2.5, 4.0, sWallRam, real);
+        leg("S wall flower back-out (supports only)", sWallAt, sWallBack, real);
+        legFromNear("S wall flower back-out -> third launch spot", sWallBack, 2.5, 10.0, aud, withFlowers);
         leg("S third launch spot -> park (22, 55.1, 90)", aud, soloPark, withFlowers);
 
         // ---- Duo Daryl, the 2026-12-10 plan (AutonDuoDaryl, DuoAutos D2_*: the garden slide, the audience flower on y 24.3 at +5 deg, the nectar swoop, the rear via point, the wall flower
@@ -141,7 +163,8 @@ public class DuoPathCheck {
         // from the swoop ran a diagonal and then along x (both axes saturated) and its front corner rode the hive's foot bar where the straight line cleared it: a pass here is "probably clear" ----
         double[] dFlowerPre = pose(38.0, 24.3, 5.0), dFlowerRam = pose(67.3, 24.3, 5.0), dFlowerAt = pose(55.3, 24.3, 0.0), dFlowerBack = pose(46.3, 24.3, 0.0);   // D2_FLOWER_Y 24.3, D_FLOWER_APPROACH_DEG 5
         double[] swoopStart = pose(44.0, 61.0, 180.0), swoopEnd = pose(14.0, 61.0, 180.0), rearVia = pose(-20.0, 44.0, 180.0);   // D2_SWOOP_*, D2_REAR_VIA at heading 180
-        double[] dWallPre = pose(-26.3, 38.0, 95.0), dWallRam = pose(-26.3, 67.3, 95.0);   // the wall flower at +5 deg (rotated: 95)
+        double[] dWallPre = pose(-22.5, 38.0, 95.0), dWallRam = pose(-22.5, 67.3, 95.0);   // the wall flower at +5 deg (rotated: 95), on D2_WALL_FLOWER_X -22.5 (94a1ee1; -26.3 here until 2026-12-11)
+        double[] dWallAt = pose(-22.5, 55.3, 90.0), dWallBack = pose(-22.5, 46.3, 90.0);
         leg("D start -> garden slide pre-position (heading 90)", rearStart, slidePre, withFlowers);
         leg("D garden slide along the rear wall into the corner", slidePre, flush, withFlowers);
         thinLeg("D squared in the corner -> east helper", flush, eastHelper, withFlowers, withRealStands, real);
@@ -156,8 +179,8 @@ public class DuoPathCheck {
         leg("D rear via point -> rear launch spot", rearVia, rear, withFlowers);
         leg("D rear launch spot -> wall flower pre (95 deg)", rear, dWallPre, withFlowers);
         leg("D wall flower pre -> ram target (supports only)", dWallPre, dWallRam, real);
-        leg("D wall flower back-out (supports only)", wallAt, wallBack, real);
-        leg("D wall flower back-out -> rear launch spot", wallBack, rear, withFlowers);
+        leg("D wall flower back-out (supports only)", dWallAt, dWallBack, real);
+        legFromNear("D wall flower back-out -> rear launch spot", dWallBack, 2.5, 10.0, rear, withFlowers);
         leg("D rear launch spot -> park via point", rear, via, withFlowers);
         leg("D park via point -> park", via, duoPark, withFlowers);
 

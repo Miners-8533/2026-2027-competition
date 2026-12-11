@@ -17,7 +17,7 @@ The user (2026-12-10): every lesson from the Daryl work of 2026-12-08 to 12-10 s
 - **Item 18 is on both flowers**, the audience flower and the wall flower. Daryl has it on the wall flower only. The extra press never runs past that flower's jostle deadline.
 - **Item 19 is on both flower salvos** (launch spot 2 and the third launch spot, or the Hat Trick's rear launch spot 2).
 - **Item 11:** Solo's helper passes already had no settle (`PASS_SETTLE_SEC` 0), so the change is the tolerance, 3.0 to 4.0 in.
-- **Concern 3 is open:** the path check (`tools/hive/DuoPathCheck.java`) has not been run on Solo's changed legs. The helper ends 1 in earlier and the back-outs no longer stop.
+- **Concern 3 checked 2026-12-11:** `tools/hive/DuoPathCheck.java` was run on Solo's changed legs, with its Solo poses brought up to date (the audience flower at +5 deg, the wall flower on x -22.5). Each leg after a pass, back-out or no-settle pre-position is checked from anywhere within that leg's tolerance (`legFromNear`). All pass. The least margins: the flower back-out to launch spot 2 is 3.2 in from the real flower stand (1.1 in from the stand grown 2 in). The final helper to the wall flower pre-position is 1.9 in from a support for the worst start on the 4 in circle, 3.5 in when the helper ends 4 in early on its way in, and 3.8 in from the helper itself. The check draws straight legs; the 2.5 to 3.1 in seen on the helper leg in the Novi logs is the real-world caution.
 
 | # | Daryl lesson | In Daryl | In Solo today | The change in Solo | Proposed switch |
 |---|---|---|---|---|---|
