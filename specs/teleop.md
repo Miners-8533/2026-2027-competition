@@ -52,7 +52,7 @@ Neither controller uses Start or Back. The driver's stick buttons are unused. An
 | Left bumper + right stick X, while locked | nudge the aim, up to 15 deg either way |
 | D-pad left / right (hold) | Hive Dash to the cell on the driver's left / right |
 | D-pad up / down (hold) | Park Dash to the park corner on the driver's left / right |
-| B (hold 0.5 s) | WALL SNAP: a face squared on a wall; heading to the nearest 90, the coordinate across the touched wall(s) set (section 9; 2026-12-10 late, built, not run) |
+| B, gamepad 1 (press, instant) | WALL SNAP: a face squared on a wall; heading to the nearest 90, the coordinate across the touched wall(s) set (section 9; 2026-12-10 late, built, not run) |
 | Left bumper + right trigger (hold 1 s) | reseed the pose to the default start |
 | Left bumper + X (hold 1 s) | enter backup mode |
 
@@ -191,7 +191,7 @@ Reason: salvos fired while moving shifted the robot several inches during the la
 
 Holding the driver's left bumper and right trigger for 1 s sets the pose to the alliance's default start pose. The robot should be on that spot. It also clears every remembered aim. The screen counts the hold down. It is the fix for a drifted pose or a wrong heading. Not available in backup mode.
 
-**Wall snap (2026-12-10 late, the user: "square the bot on the wall in any orientation ... snap to the nearest 90 and know the x or y depending on the wall touched", any side; built, not run).** The driver squares ANY face (front, back, left, right) flat on a perimeter wall, or two faces into a corner, and holds B for 0.5 s (`WALL_SNAP_HOLD_SEC`). `drive/WallSnap`:
+**Wall snap (2026-12-10 late, the user: "square the bot on the wall in any orientation ... snap to the nearest 90 and know the x or y depending on the wall touched", any side; built, not run).** The driver squares ANY face (front, back, left, right) flat on a perimeter wall, or two faces into a corner, and presses B on gamepad 1: instant (`WALL_SNAP_HOLD_SEC` 0 since the same night, the user; it was a 0.5 s hold). `drive/WallSnap`:
 - The heading snaps to the nearest multiple of 90 deg; refused beyond `MAX_HEADING_ERR_DEG` (35) from one.
 - The face pointing at each wall follows from the snapped heading. A wall counts as touched when the pose puts that face within `MAX_GAP_IN` (10 in) of it; the coordinate across it becomes the wall (`FieldGeometry.HALF_IN`, 71) less the origin's distance to that face (ChassisProfile, ROBOT_1: back 7.598, front 9.88, sides 6.85 in). The coordinate along the wall is kept; in a corner both are set.
 - No wall that close: refused, nothing changes (the hive and the flower stands are not walls). Refused in backup mode.
@@ -280,7 +280,7 @@ Kind TELEOP ([logging.md](logging.md)). Sample columns: pose; the driver's stick
 | Launch waits for aligned, at most | 1.5 s |
 | Report: aim step / aim limit / speed step | 3 deg / 10 deg / 10 ticks/s |
 | Reseed hold / backup hold | 1.0 s / 1.0 s |
-| Wall snap hold / gap / heading limit | 0.5 s / 10 in / 35 deg |
+| Wall snap hold / gap / heading limit | 0 (instant) / 10 in / 35 deg |
 | Backup: Pinpoint fault for / fixed distance | 0.5 s / 42 in |
 | Drive hold during the sweep / fail-safe | on / 6.0 s (2.0 s until 2026-12-05) |
 | Auto-launch armed by FULL (`AUTO_LAUNCH_WHEN_FULL`) | on; with CS5 off nothing declares the CS5 FULL, so it never arms (section 7) |

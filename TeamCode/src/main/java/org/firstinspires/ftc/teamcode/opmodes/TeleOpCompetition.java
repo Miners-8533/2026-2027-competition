@@ -90,7 +90,7 @@ import java.util.Locale;
  *                        and then held in its pose; the screen shows DRIVE HELD. See the constant.)
  *   (HOLD POSITION has no control: from a launch request to the end of the salvo, once the robot has settled, it holds that pose with a PID, resisting a push, and the heading too when the
  *                        target lock is not turning it; moving either stick cancels it at once. See {@link HoldPosition} and HoldPosition.ENABLED.)
- *   B (hold 0.5 s)       WALL SNAP (2026-12-10 late, user; built, not run): square ANY face of the robot flat on a perimeter wall (or two faces into a corner), then hold B: the heading snaps to the
+ *   B (press)            WALL SNAP (2026-12-10 late, user; built, not run; INSTANT on the press since the same night, user: it was a 0.5 s hold): square ANY face of the robot flat on a perimeter wall (or two faces into a corner), then press B: the heading snaps to the
  *                        nearest 90 deg and the coordinate across each touched wall is set from the wall; the coordinate along the wall is kept. Refused (the screen says why) when no wall is within
  *                        WallSnap.MAX_GAP_IN of a face, or the heading is more than WallSnap.MAX_HEADING_ERR_DEG from a 90, or in backup mode. Clears the remembered aims, as a reseed does. See {@link WallSnap}.
  *   left bumper + right trigger  (hold 1 s) reseed the pose to the default start pose (held, so it cannot happen by accident; it was left + right bumper until 2026-11-05, when the right bumper became the target lock)
@@ -184,8 +184,8 @@ public class TeleOpCompetition extends LinearOpMode {
     /** An auto pose older than this is ignored (a leftover from an earlier run). */
     public static double AUTO_POSE_MAX_AGE_SEC = 30.0;   // 30 s since 2026-12-10 late (user; 300 before): the AUTO-to-TELEOP transition is a fixed 8 s (manual 10.4), so only a TeleOp INITed right after an auto, or restarted at once, continues its pose
     public static double RESEED_HOLD_SEC = 1.0;
-    /** WALL SNAP: how long the driver holds B (a hold, so a stray tap does not move the pose). */
-    public static double WALL_SNAP_HOLD_SEC = 0.5;
+    /** WALL SNAP: how long the driver holds B before it snaps; 0 = instant on the press (user, 2026-12-10 late: "it should be instant"; it was 0.5). */
+    public static double WALL_SNAP_HOLD_SEC = 0.0;
     /**
      * False (the match screen, 2026-11-06): the short, large, colored HTML screen of CompetitionScreen. True: the old detailed screen (every value, the controls cheat sheet) in the plain display
      * format, for the pit and practice. Changed on the Dashboard; read every loop.
@@ -1059,7 +1059,7 @@ public class TeleOpCompetition extends LinearOpMode {
             } else {
             if (backupHeld && !backupMode) telemetry.addData("Backup mode", "keep holding LB + X... %.1f s", BACKUP_HOLD_SEC - backupHold.seconds());
             if (!snapText.isEmpty() && snapShown.seconds() < 5.0) telemetry.addLine(">>> " + snapText);
-            else if (snapDown && !snapDone) telemetry.addLine(String.format(Locale.US, ">>> WALL SNAP in %.1f s (keep holding B)", Math.max(0.0, WALL_SNAP_HOLD_SEC - snapHold.seconds())));
+            else if (snapDown && !snapDone && WALL_SNAP_HOLD_SEC > 0.0) telemetry.addLine(String.format(Locale.US, ">>> WALL SNAP in %.1f s (keep holding B)", Math.max(0.0, WALL_SNAP_HOLD_SEC - snapHold.seconds())));
             if (backupMode) telemetry.addLine(String.format(Locale.US, "*** BACKUP MODE: no pose or heading. Robot-oriented drive, launch speed fixed for %.0f in (drive to that spot), no target lock. Service the robot. ***", BACKUP_LAUNCH_DISTANCE_IN));
             else if (pinpointBad) telemetry.addLine("*** PINPOINT FAULT (backup mode in a moment if it stays) ***");
             telemetry.addData("Alliance", blue ? "BLUE" : "RED");
@@ -1084,7 +1084,7 @@ public class TeleOpCompetition extends LinearOpMode {
             telemetry.addData("Park Dash (driver D-pad up / down, held)", parkDash.status());
             telemetry.addData("Hold position (from the launch request to the end of the salvo)", hold.status());
             mechanisms.log(telemetry);
-            telemetry.addLine("GP1: stick drive, hold LT precision, hold RB target lock, A launch, hold B = WALL SNAP (a face squared on a wall), hold D-pad left / right = HIVE DASH (drive to a cell's launch spot and launch), hold D-pad up / down = PARK DASH (drive to the left / right park corner), hold LB + RT = reseed pose, hold LB + X 1 s = BACKUP MODE (no way back)");
+            telemetry.addLine("GP1: stick drive, hold LT precision, hold RB target lock, A launch, B = WALL SNAP (a face squared on a wall), hold D-pad left / right = HIVE DASH (drive to a cell's launch spot and launch), hold D-pad up / down = PARK DASH (drive to the left / right park corner), hold LB + RT = reseed pose, hold LB + X 1 s = BACKUP MODE (no way back)");
             telemetry.addLine((MANUAL_LOAD_CONTROL ? "GP2: intake always IN (feed wheel with it), " : "GP2: intake automatic (IN, stops when full), ") + "hold RT = force in, hold LT = force out, RB auto-launch on/off, hold LB + B reject, hold LB + A eject (one full nectar sweep), X deploy, Y stow, D-pad = report the last salvo (left / right = aim, down = low, up = high = speed trim; hold LB to clear), hold LB + Y pusher calibration sweep");
             telemetry.addLine("BACKUP MODE (no way back): GP1 hold LB + X for 1 s, or a Pinpoint fault");
             }
