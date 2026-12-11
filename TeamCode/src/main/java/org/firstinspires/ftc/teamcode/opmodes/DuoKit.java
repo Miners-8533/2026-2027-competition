@@ -250,7 +250,12 @@ final class DuoKit {
      * dwell): after minSec, ended when the pose moves slower than stillInPerSec for stillLoops loops in a row; else the slide's own time limit.
      */
     Action slideLegUntilStill(String label, MecanumDrive drive, Pose2d target, double minSec, double stillInPerSec, int stillLoops) {
-        Action inner = new DriveToPose(drive, target).withMaxOutput(AutonSolo.GARDEN_SLIDE_POWER).withTolerance(0.5, 5.0).withTimeout(AutonSolo.GARDEN_SLIDE_SEC);
+        return slideLegUntilStill(label, drive, target, AutonSolo.GARDEN_SLIDE_POWER, AutonSolo.GARDEN_SLIDE_SEC, minSec, stillInPerSec, stillLoops);
+    }
+
+    /** As above with its own power and time limit (Supremo's seam ram and wall slide, 2026-12-10). */
+    Action slideLegUntilStill(String label, MecanumDrive drive, Pose2d target, double power, double maxSec, double minSec, double stillInPerSec, int stillLoops) {
+        Action inner = new DriveToPose(drive, target).withMaxOutput(power).withTolerance(0.5, 5.0).withTimeout(maxSec);
         return timed("drive: " + label, new Action() {
             private final ElapsedTime clock = new ElapsedTime();
             private boolean started = false;
@@ -269,7 +274,7 @@ final class DuoKit {
                     double v = Math.hypot(p.position.x - lastX, p.position.y - lastY) / (t - lastT);
                     still = v < stillInPerSec ? still + 1 : 0;
                     if (t >= minSec && still >= stillLoops) {
-                        RunLog.event(String.format(Locale.US, "GARDEN SLIDE ended still in the corner after %.2f s (%.1f in/s for %d loops; limit %.2f s)", t, v, still, AutonSolo.GARDEN_SLIDE_SEC));
+                        RunLog.event(String.format(Locale.US, "SLIDE (%s) ended still after %.2f s (%.1f in/s for %d loops; limit %.2f s)", label, t, v, still, maxSec));
                         return false;
                     }
                 }

@@ -217,4 +217,29 @@ public final class DuoAutos {
     public static double LAUNCH_POS_TOL_IN = 3.0, LAUNCH_HEADING_TOL_DEG = 12.0;   // 3 in and 12 deg from 2026-11-20 (were 2.5 and 6): the Daryl auto's speed and aim are looked up on the 2-D grid at the real pose, as the Solo auto's
     public static double CROSS_FIELD_MAX_POWER = 0.85;
     public static double SLOW_IN_PER_S_PER_POWER = 40.0;
+
+    // ---- SUPREMO (2026-12-10 late, the user's design; built, NOT run): Daryl without the audience flower, with a blind gather along the rear wall (AutonDuoSupremo) ----
+    /**
+     * The garden pollen: a PARTIAL salvo of this many into the audience cell from (56, 36) (the rest kept for the mixed salvo), as Daryl's after its audience flower. The partner takes the audience flower.
+     */
+    public static int S_GARDEN_PARTIAL_COUNT = 2;
+    /** The assumed load for the mixed salvo (user, 2026-12-10 late: assume only 1 nectar from the swoop): the 2 kept pollen, then the nectar; checked against the track sensors as Daryl's. */
+    public static String S_ASSUMED_LOAD = "PPN";
+    /** No park (user, 2026-12-10 late): the time goes to the blind gather. The swarm RP then needs both robots to park at the end of the TeleOp. */
+    public static boolean S_PARK = false;
+    /**
+     * The BLIND GATHER after the wall flower's salvo (user, 2026-12-10 late): a RAM along the middle seam on our side (heading 180, the intake leading, the centre at y S_SEAM_Y_IN so the whole robot
+     * stays in our half: half width 6.85 in) from x S_SEAM_START_X into the rear wall, ended once still; back off S_TURN_BACKOFF_IN and turn to heading 90 in place (the front corner is 12.0 in from the
+     * centre, the front face 9.88: turning at the wall would dig the corner in); then a FAST SLIDE along the rear wall all the way into the corner (the side pressed S_SLIDE_INTO_WALL_IN into the wall,
+     * herding what it does not swallow), ended once still; then to the shooting spot (S_SHOOT_X, S_SHOOT_Y), between the measured grid spots at the start (-63.2, 16.0) and (-49.1, 15.3), nearly
+     * straight at the rear cell, and a salvo into the rear cell. The study of 28 auto tips: the rear-wall strip held 1.4 pollen per tip, densest at y 0 to 11 (the seam ram's band).
+     * Estimate (2026-12-10): about 30.8 s to the end of the salvo: the user will speed it up (S_SLIDE_POWER and the others).
+     */
+    public static boolean S_OPEN_GATHER = true;
+    public static double S_SEAM_Y_IN = 7.5, S_SEAM_START_X = -46.0, S_RAM_POWER = 0.7, S_RAM_INTO_WALL_IN = 1.5, S_RAM_MAX_SEC = 1.2;
+    public static double S_TURN_BACKOFF_IN = 3.0;
+    public static double S_SLIDE_POWER = 0.85, S_SLIDE_INTO_WALL_IN = 1.0, S_SLIDE_MAX_SEC = 2.5;
+    public static double S_STILL_MIN_SEC = 0.3, S_STILL_IN_PER_S = 3.0;
+    public static int S_STILL_LOOPS = 2;
+    public static double S_SHOOT_X = -56.0, S_SHOOT_Y = 15.5, S_SHOOT_TRIM_DEG = 0.0;
 }
