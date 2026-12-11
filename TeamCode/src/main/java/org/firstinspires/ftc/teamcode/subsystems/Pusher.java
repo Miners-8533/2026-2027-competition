@@ -92,7 +92,15 @@ public class Pusher {
     public static double SALVO_DEG = 400.0;
     /** A reject reverses about this far and finishes on the nearest HOLD behind (330 leaves it 30 deg short of a full turn, so it finishes a full reverse turn). */
     public static double REJECT_DEG = 330.0;
-    /** Within this many degrees of a HOLD counts as "at HOLD". */
+    /**
+     * HOLD REST OFFSET (2026-12-11, user: "move our hold position -25 degrees so it would be closer to CS4", all autos and the TeleOp; built, NOT run). Where the arm RESTS, in degrees
+     * from the HOLD frame's 0. The frame itself does not move: the arm is still placed at 0 at INIT (the zero) and does not move at INIT, the pusher check still anchors 0 by CS4
+     * (326.7), and every angle "past the HOLD" (the predicted exits, the launch-ready angles, SALVO_DEG, the sensor angles) is still counted from 0. Only the rest spot moves: the
+     * return to HOLD, the firm HOLD, the settle nudge, a reject's end, the unlock and re-home, and the "at HOLD" test use 0 + this. The arm first goes there at its first return
+     * (after the first salvo and pusher check). 0 = the old behaviour.
+     */
+    public static double HOLD_REST_OFFSET_DEG = -25.0;
+    /** Within this many degrees of a HOLD (the rest spot, HOLD_REST_OFFSET_DEG) counts as "at HOLD". */
     public static double HOLD_TOLERANCE_DEG = 8.0;
     /** The arm counts as stopped below this speed. */
     public static double STOP_SPEED_TICKS_PER_SEC = 30.0;
@@ -469,15 +477,36 @@ public class Pusher {
         return Math.round(getUnwrappedTicks() / TICKS_PER_REV) * TICKS_PER_REV;
     }
 
+    /** Ticks of HOLD_REST_OFFSET_DEG. */
+    private static double restOffsetTicks() {
+        return HOLD_REST_OFFSET_DEG * TICKS_PER_REV / 360.0;
+    }
+
+    /** The rest spot (a HOLD plus HOLD_REST_OFFSET_DEG) nearest to the arm. */
+    private double nearestRestTicks() {
+        double off = restOffsetTicks();
+        return Math.round((getUnwrappedTicks() - off) / TICKS_PER_REV) * TICKS_PER_REV + off;
+    }
+
+    /** The unwrapped ticks of the rest spot nearest to the arm (HOLD_REST_OFFSET_DEG from a HOLD): where "back to HOLD" moves go. */
+    public double getNearestRestTicks() {
+        return nearestRestTicks();
+    }
+
+    /** Degrees past the nearest rest spot (negative = short of it). The same as getAnglePastHoldDeg when HOLD_REST_OFFSET_DEG is 0. */
+    public double getAnglePastRestDeg() {
+        return (getUnwrappedTicks() - nearestRestTicks()) * 360.0 / TICKS_PER_REV;
+    }
+
     /** The unwrapped ticks of the HOLD nearest to the arm (for planning a seek). */
     public double getNearestHoldTicks() {
         return nearestHoldTicks();
     }
 
-    /** Degrees to the nearest HOLD: positive = still short of it (needs to go forward), negative = past it. NaN until calibrated. */
+    /** Degrees to the nearest rest spot (HOLD_REST_OFFSET_DEG from a HOLD): positive = still short of it (needs to go forward), negative = past it. NaN until calibrated. */
     public double getHoldErrorDeg() {
         if (!isCalibrated()) return Double.NaN;
-        return (nearestHoldTicks() - getUnwrappedTicks()) * 360.0 / TICKS_PER_REV;
+        return (nearestRestTicks() - getUnwrappedTicks()) * 360.0 / TICKS_PER_REV;
     }
 
     /** Idle, stopped, and within HOLD_TOLERANCE_DEG of a HOLD. */
@@ -500,9 +529,11 @@ public class Pusher {
         }
         double error = getHoldErrorDeg();
         if (error > HOLD_TOLERANCE_DEG) {
-            beginForwardMove(State.RETURN, nearestHoldTicks());
+            beginForwardMove(State.RETURN, nearestRestTicks());
+        } else if (error < -HOLD_TOLERANCE_DEG && HOLD_REST_OFFSET_DEG < 0.0 && getAnglePastHoldDeg() >= HOLD_REST_OFFSET_DEG && getAnglePastHoldDeg() <= HOLD_TOLERANCE_DEG) {
+            stopHere();   // between the rest spot and the old HOLD (0, where the arm starts at INIT): never a forward lap from here, which would sweep the track (HOLD_REST_OFFSET_DEG, 2026-12-11)
         } else if (error < -HOLD_TOLERANCE_DEG) {
-            beginForwardMove(State.RETURN, nearestHoldTicks() + TICKS_PER_REV);
+            beginForwardMove(State.RETURN, nearestRestTicks() + TICKS_PER_REV);
         } else {
             stopHere();
         }
@@ -645,7 +676,7 @@ public class Pusher {
             lastCommand = "reject IGNORED: the pusher is faulted (" + faultReason + "); clear it first";
             return;
         }
-        targetTicks = Math.round((getUnwrappedTicks() - REJECT_DEG * TICKS_PER_REV / 360.0) / TICKS_PER_REV) * TICKS_PER_REV;
+        targetTicks = Math.round((getUnwrappedTicks() - REJECT_DEG * TICKS_PER_REV / 360.0 - restOffsetTicks()) / TICKS_PER_REV) * TICKS_PER_REV + restOffsetTicks();   // on the rest spot (HOLD_REST_OFFSET_DEG)
         lastCommand = String.format("reject from %s, %+.1f deg to nearest HOLD, now %.0f ticks, target %.0f ticks",
                 state, getHoldErrorDeg(), getUnwrappedTicks(), targetTicks);
         gaveUp = false;
@@ -879,7 +910,7 @@ public class Pusher {
             lastCommand = "unlock IGNORED: " + (isCalibrated() ? "the pusher is faulted" : "TICKS_PER_REV is not set");
             return;
         }
-        double target = nearestHoldTicks();
+        double target = nearestRestTicks();   // the rest spot (HOLD_REST_OFFSET_DEG)
         if (target > getUnwrappedTicks()) {   // already behind that HOLD: nothing to reverse
             stopHere();
             lastCommand = "UNLOCK: already at or behind HOLD";

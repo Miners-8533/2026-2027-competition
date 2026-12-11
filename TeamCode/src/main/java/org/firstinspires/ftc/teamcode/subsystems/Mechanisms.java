@@ -711,7 +711,7 @@ public class Mechanisms {
         String no = assumedLoad == null || !isMixedLetters(assumedLoad) ? "no assumed mixed load" : pusher == null || !pusher.isCalibrated() ? "the pusher is missing or not calibrated"
                 : pusher.isStalled() ? "the pusher is faulted" : launchQueued || salvoActive || rejectActive || partialStage != 0 ? "the robot is busy"
                 : pusherCheck != null && pusherCheck.isActive() ? "a pusher check runs" : !pusher.isStopped() ? "the pusher is moving" : null;
-        double now = pusher == null ? Double.NaN : pusher.getAnglePastHoldDeg();
+        double now = pusher == null ? Double.NaN : pusher.getAnglePastRestDeg();   // from the rest spot (HOLD_REST_OFFSET_DEG)
         if (no == null && (now > EARLY_READY_HOLD_TOL_DEG || now < -EARLY_READY_SHORT_TOL_DEG)) no = String.format(Locale.US, "the arm rests %.1f deg from the HOLD", now);
         if (no != null) {
             RunLog.event("EARLY LAUNCH READY refused (" + no + "): " + why);
@@ -733,7 +733,7 @@ public class Mechanisms {
         String no = pusher == null || !pusher.isCalibrated() ? "the pusher is missing or not calibrated" : pusher.isStalled() ? "the pusher is faulted"
                 : launchQueued || salvoActive || rejectActive || partialStage != 0 ? "the robot is busy" : pusherCheck != null && pusherCheck.isActive() ? "a pusher check runs"
                 : !pusher.isStopped() ? "the pusher is moving" : counter != null && counter.isValid() && counter.hasNectar() ? "the track reads a nectar (" + counter.sensedLetters() + ")" : null;
-        double now = pusher == null ? Double.NaN : pusher.getAnglePastHoldDeg();
+        double now = pusher == null ? Double.NaN : pusher.getAnglePastRestDeg();   // from the rest spot (HOLD_REST_OFFSET_DEG)
         if (no == null && (now > EARLY_READY_HOLD_TOL_DEG || now < -EARLY_READY_SHORT_TOL_DEG)) no = String.format(Locale.US, "the arm rests %.1f deg from the HOLD", now);
         if (no != null) {
             RunLog.event("POLLEN LAUNCH READY refused (" + no + "): " + why);
@@ -897,7 +897,7 @@ public class Mechanisms {
         firmCheckAfter = checkAfter;
         firmTries = 0;
         RunLog.event(String.format(Locale.US, "FIRM HOLD (%s): the arm goes from %.1f deg past a HOLD to the nearest HOLD%s", why, pusher.getAnglePastHoldDeg(), checkAfter ? "; the pusher check follows" : ""));
-        pusher.startPositionMove(pusher.getNearestHoldTicks());
+        pusher.startPositionMove(pusher.getNearestRestTicks());
     }
 
     /** True lets a load the track sensors read as mixed be launched by {@link MixedSalvo} (the competition TeleOp); false, the default, launches every load in one sweep as before. */
@@ -1054,11 +1054,11 @@ public class Mechanisms {
         if (partialStage == 1) {
             boolean inBand = flywheel != null && flywheel.isInLaunchBand();
             if (!pusher.isStopped()) return;
-            double past = pusher.getAnglePastHoldDeg();
+            double past = pusher.getAnglePastRestDeg();   // from the rest spot (HOLD_REST_OFFSET_DEG)
             if (!partialHomed && !pollenReadyActive && past > Pusher.HOLD_TOLERANCE_DEG && past <= REHOME_MAX_PAST_DEG) {   // only PAST the HOLD: short of it the forward target (from the nearest HOLD) is right as it is (time review)
                 // the arm rests off the HOLD (a pusher check left it there): back to the HOLD first, so the forward move counts from where the elements really are (review, 2026-12-10)
                 partialHomed = true;
-                pusher.startPositionMove(pusher.getNearestHoldTicks(), MixedSalvo.MOVE_SPEED_DEG_S, MixedSalvo.MOVE_ACCEL_DEG_S2, MixedSalvo.MOVE_MAX_POWER, MixedSalvo.STOP_TOL_DEG, MixedSalvo.STOP_DONE_SPEED_DEG_S);
+                pusher.startPositionMove(pusher.getNearestRestTicks(), MixedSalvo.MOVE_SPEED_DEG_S, MixedSalvo.MOVE_ACCEL_DEG_S2, MixedSalvo.MOVE_MAX_POWER, MixedSalvo.STOP_TOL_DEG, MixedSalvo.STOP_DONE_SPEED_DEG_S);
                 RunLog.event(String.format(Locale.US, "PARTIAL SALVO: the arm rests %.1f deg from the HOLD; back to the HOLD first", past));
                 return;
             }
@@ -1472,7 +1472,7 @@ public class Mechanisms {
             // the lock for FULL goes forward from wherever the arm rests (the 15:12 TeleOp: the lock never started because atHold() was false after every salvo)
             if (!pusher.isStopped()) return "the arm is moving";
             double past = pusher.getAnglePastHoldDeg();
-            if (past < -Pusher.HOLD_TOLERANCE_DEG || past > Pusher.LAUNCH_READY_DEG + 40.0) return "the arm rests " + String.format(Locale.US, "%.0f", past) + " deg past a HOLD (the lock goes forward from -" + Pusher.HOLD_TOLERANCE_DEG + " to " + (Pusher.LAUNCH_READY_DEG + 40.0) + ")";
+            if (past < Math.min(0.0, Pusher.HOLD_REST_OFFSET_DEG) - Pusher.HOLD_TOLERANCE_DEG || past > Pusher.LAUNCH_READY_DEG + 40.0) return "the arm rests " + String.format(Locale.US, "%.0f", past) + " deg past a HOLD (the lock goes forward from -" + Pusher.HOLD_TOLERANCE_DEG + " to " + (Pusher.LAUNCH_READY_DEG + 40.0) + ")";
         } else if (!pusher.atHold()) {
             return "the arm is not at HOLD (it is " + String.format(Locale.US, "%.0f", pusher.getAnglePastHoldDeg()) + " deg past it)";
         }
@@ -1489,7 +1489,7 @@ public class Mechanisms {
         if (!REHOME_AFTER_SKIPPED_CHECK || pusher == null || !pusher.isCalibrated()) return;
         if (launchQueued || salvoActive || rejectActive || manualOuttake || manualCalibration || counterOverride) return;
         if (lockState != LockState.NONE || pusher.isStalled() || pusher.isGaveUp() || !pusher.isStopped()) return;
-        double past = pusher.getAnglePastHoldDeg();
+        double past = pusher.getAnglePastRestDeg();   // from the rest spot (HOLD_REST_OFFSET_DEG); startUnlock reverses to it
         if (past <= Pusher.HOLD_TOLERANCE_DEG) return;   // at HOLD, or short of it (a reverse cannot help)
         if (past > REHOME_MAX_PAST_DEG) {
             RunLog.event(String.format(Locale.US, "PUSHER RE-HOME not done: the arm rests %.0f deg past HOLD, more than %.0f (a reverse that far could push elements out)", past, REHOME_MAX_PAST_DEG));
@@ -2942,11 +2942,11 @@ public class Mechanisms {
                 RunLog.event("FIRM HOLD dropped: " + (launchQueued ? "a launch is queued" : rejectActive ? "a reject started" : manualOuttake ? "the operator is outtaking" : "the pusher faulted"));
                 firmHold = false;
             } else if (!pusher.isPositionMoveActive()) {
-                double err = pusher.getAnglePastHoldDeg();
+                double err = pusher.getAnglePastRestDeg();   // from the rest spot (HOLD_REST_OFFSET_DEG)
                 if (Math.abs(err) > FIRM_HOLD_TOL_DEG && firmTries < FIRM_HOLD_TRIES) {
                     firmTries++;
                     RunLog.event(String.format(Locale.US, "FIRM HOLD: the arm stopped %.1f deg past a HOLD (%s), more than %.1f: move again (try %d of %d)", err, pusher.getLastResult(), FIRM_HOLD_TOL_DEG, firmTries, FIRM_HOLD_TRIES));
-                    pusher.startPositionMove(pusher.getNearestHoldTicks());
+                    pusher.startPositionMove(pusher.getNearestRestTicks());
                 } else {
                     firmHold = false;
                     RunLog.event(String.format(Locale.US, "FIRM HOLD done: the arm is %.1f deg past a HOLD (%s)%s", err, pusher.getLastResult(), Math.abs(err) > FIRM_HOLD_TOL_DEG ? ", NOT FIRM after " + firmTries + " tries" : ", firm"));
@@ -3019,7 +3019,7 @@ public class Mechanisms {
             if (pusherCheck.takeFinished()) {
                 counter.ignoreCountFor(CHECK_COUNT_HOLDOFF_SEC);
                 if (keeperAllowed && FIRM_HOLD_ENABLED && FIRM_HOLD_AFTER_CHECK && !firmHold && !launchQueued && !salvoActive && !rejectActive && counterOk && counter.count() == 0 && pusher.isCalibrated() && !pusher.isStalled()
-                        && Math.abs(pusher.getAnglePastHoldDeg()) > FIRM_HOLD_TOL_DEG) {
+                        && Math.abs(pusher.getAnglePastRestDeg()) > FIRM_HOLD_TOL_DEG) {
                     beginFirmHold(false, "after the pusher check");
                 }
             }
@@ -3034,10 +3034,10 @@ public class Mechanisms {
         // AIM-WAIT APPROACH return: the arm went forward for a held launch that was dropped (or whose load became mixed or nectar): back to the HOLD once it is still (the pre-ready flags carry the move)
         if (approachReturnPending && pusher != null && !salvoActive && !rejectActive && pusher.isStopped()) {
             approachReturnPending = false;
-            double at = pusher.getAnglePastHoldDeg();
+            double at = pusher.getAnglePastRestDeg();   // from the rest spot (HOLD_REST_OFFSET_DEG)
             if (at > PRE_READY_TOL_DEG && at < 200.0 && pusher.isCalibrated() && !pusher.isStalled() && !pusher.isGaveUp()) {
                 RunLog.event(String.format(Locale.US, "AIM-WAIT APPROACH return: the arm goes back to the HOLD from %.1f deg", at));
-                pusher.startPositionMove(pusher.getNearestHoldTicks());
+                pusher.startPositionMove(pusher.getNearestRestTicks());
                 preReadyMoving = pusher.isPositionMoveActive();
                 preReadyForward = false;
                 preReadyActive = false;
@@ -3066,7 +3066,7 @@ public class Mechanisms {
                     String preLetters = fullHeldAtReady && !fullHeldDecided.isEmpty() ? fullHeldDecided : tracker.decided();   // FULL_HOLD_AT_READY: the held load's ready angle (a load read one short would ask for a deeper one)
                     double ready = MixedSalvo.launchReadyDeg(loadFromLetters(preLetters));
                     double nowDeg = pusher.getAnglePastHoldDeg();
-                    if (Math.abs(nowDeg - ready) > PRE_READY_TOL_DEG && pusher.isStopped() && nowDeg > -PRE_READY_TOL_DEG && nowDeg < 200.0) {
+                    if (Math.abs(nowDeg - ready) > PRE_READY_TOL_DEG && pusher.isStopped() && nowDeg > Math.min(0.0, Pusher.HOLD_REST_OFFSET_DEG) - PRE_READY_TOL_DEG && nowDeg < 200.0) {
                         keeper.onArmTaken("the pre-ready position takes the arm");
                         RunLog.event(String.format(Locale.US, "PRE-READY: the load %s is confident (kinds %s, stack %s) and %s: the arm goes from %.1f to %.0f deg past the HOLD (first exit predicted at %.0f, less READY_MARGIN %.0f)", tracker.decided(), tracker.kinds(), counter.slotsCompact(),
                                 fullTrack ? "the track is full" : "an aim lock is held", nowDeg, ready, MixedSalvo.predictedExitDeg(loadFromLetters(tracker.decided()), 0), MixedSalvo.READY_MARGIN_DEG));
@@ -3080,7 +3080,7 @@ public class Mechanisms {
                 } else if (preReadyActive) {
                     if (preOffClock.seconds() >= PRE_READY_RELEASE_SEC) {
                         RunLog.event(String.format(Locale.US, "PRE-READY released: no confident full load%s for %.1f s: the arm goes back to the HOLD from %.1f deg", PRE_READY_ON_AIM_LOCK ? " and no aim lock" : "", PRE_READY_RELEASE_SEC, pusher.getAnglePastHoldDeg()));
-                        pusher.startPositionMove(pusher.getNearestHoldTicks());
+                        pusher.startPositionMove(pusher.getNearestRestTicks());
                         preReadyMoving = pusher.isPositionMoveActive();
                         preReadyForward = false;
                         preReadyActive = false;
@@ -3123,7 +3123,7 @@ public class Mechanisms {
                 flywheel.setTargetVelocity(lastSetpoint);
                 boolean inBand = flywheel.isInLaunchBand();
                 if (nextLaunchApproach && !aimApproach && !nectarLoad && !forcedNectar && queuedMixed == null && !readyMoving && pusher.isStopped() && !pusher.isGaveUp() && !pusher.isStalled()
-                        && Math.abs(pusher.getAnglePastHoldDeg()) <= Pusher.HOLD_TOLERANCE_DEG) {
+                        && Math.abs(pusher.getAnglePastRestDeg()) <= Pusher.HOLD_TOLERANCE_DEG) {
                     // the launch-ready angle the autos used with a full preload until 2026-12-10 (141, Pusher.LAUNCH_READY_DEG), by the plain position move: the salvo waits for the move (readyMoving), then sweeps from there
                     nextLaunchApproach = false;
                     pusher.startPositionMove(pusher.getNearestHoldTicks() + Pusher.LAUNCH_READY_DEG * Pusher.TICKS_PER_REV / 360.0);
@@ -3212,7 +3212,7 @@ public class Mechanisms {
                         && queuedMixed == null && fullFast && !readyMoving && flyJam == FlyJam.NONE && pusher.isStopped() && !pusher.isGaveUp() && !pusher.isStalled()) {
                     double fromDeg = pusher.getAnglePastHoldDeg();
                     double to = MixedSalvo.launchReadyDeg(fourPollen());
-                    if (fromDeg > -PRE_READY_TOL_DEG && fromDeg < to - 15.0 && pusher.startApproachOnly(to)) {
+                    if (fromDeg > Math.min(0.0, Pusher.HOLD_REST_OFFSET_DEG) - PRE_READY_TOL_DEG && fromDeg < to - 15.0 && pusher.startApproachOnly(to)) {
                         aimApproach = true;
                         String heldLoad = tracker.decided();
                         if (carriedUsed.isEmpty() && heldLoad.matches("P+")) carriedUsed = heldLoad;   // the tally keeps the load seen at the HOLD (at 85 deg CS1 may read empty, as after the old pre-ready move)
@@ -3226,10 +3226,10 @@ public class Mechanisms {
                     if (pusher.isStopped()) {
                         aimApproach = false;
                         readyTried = false;
-                        double at = pusher.getAnglePastHoldDeg();
+                        double at = pusher.getAnglePastRestDeg();   // from the rest spot (HOLD_REST_OFFSET_DEG)
                         RunLog.event(String.format(Locale.US, "AIM-WAIT APPROACH undone: the load was fixed again as %s; the arm goes back to the HOLD from %.1f deg first", queuedMixed != null ? "mixed " + queuedMixed : "nectar", at));
                         if (at > PRE_READY_TOL_DEG) {
-                            pusher.startPositionMove(pusher.getNearestHoldTicks());
+                            pusher.startPositionMove(pusher.getNearestRestTicks());
                             readyMoving = pusher.isPositionMoveActive();
                         }
                     }

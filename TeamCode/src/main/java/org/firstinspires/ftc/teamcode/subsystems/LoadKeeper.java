@@ -270,7 +270,7 @@ public class LoadKeeper {
                     beyondLogged = true;
                     RunLog.event(String.format(Locale.US, "NECTAR WAIT NOT POSSIBLE: the arm rests at %.1f deg past the HOLD, beyond the wait angle %.0f", nowDeg, waitDeg));
                 }
-            } else if (firm && !weWait && nowDeg >= -NECTAR_WAIT_TOL_DEG) {
+            } else if (firm && !weWait && nowDeg >= Math.min(0.0, Pusher.HOLD_REST_OFFSET_DEG) - NECTAR_WAIT_TOL_DEG) {
                 beyondLogged = false;
                 RunLog.event(String.format(Locale.US, "NECTAR WAIT: the track sensors read nectar (%s, load %s): the arm goes from %.1f to %.0f deg past the HOLD (NECTAR_WAIT_DEG %.0f, the load's launch-ready angle %.0f)", counter.slotsCompact(), steady.isEmpty() ? "-" : steady, nowDeg, waitDeg,
                         NECTAR_WAIT_DEG, MixedSalvo.launchReadyDeg(load)));
@@ -288,7 +288,7 @@ public class LoadKeeper {
             }
             if (weWait && !nectar && steady.isEmpty() && counter.count() == 0) {
                 RunLog.event("NECTAR WAIT over: no nectar is sensed and the track reads empty: the arm goes back to the HOLD");
-                pusher.startPositionMove(pusher.getNearestHoldTicks());
+                pusher.startPositionMove(pusher.getNearestRestTicks());
                 waitMoving = true;
                 waitToHold = true;
                 status = "returning to HOLD";
