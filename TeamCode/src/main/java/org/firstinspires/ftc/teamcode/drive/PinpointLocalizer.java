@@ -224,6 +224,14 @@ public final class PinpointLocalizer implements Localizer {
         return false;
     }
 
+    /** INIT only, the robot still (PinpointInitWatch, 2026-12-10): recalibrate the IMU (its gyro bias) and write seedPose; true when the pose read back. Built, not run. */
+    public boolean recalibrateAndSeed(Pose2d seedPose) {
+        applyParams();
+        pinpoint.resetPosAndIMU();
+        waitForCalibration();
+        return seedPose(seedPose);
+    }
+
     private static void sleepMs(long ms) {
         try {
             Thread.sleep(ms);

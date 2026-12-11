@@ -30,8 +30,10 @@ public final class LaunchLaw {
 
     /** The bang-bang's stair (jitter study 2026-12-10, 19 logs): the hub reads in steps of BANG_STEP and the bang-bang held the wheel at the step below its setpoint plus BANG_ABOVE_FLOOR. */
     public static double BANG_STEP = 20.0, BANG_ABOVE_FLOOR = 21.5;
-    /** False uses a bang-bang map's speeds as they are under V2 (to compare). */
-    public static boolean CONVERT_BANG_MAP = true;
+    /** False uses a bang-bang map's speeds as they are under V2. OFF since 2026-12-10 evening (user: "yes, turn off the conversion"): TeleOp shots under V2 looked too hot. The
+     *  conversion put the target 1.5 to 21.5 (about 11) above the map, and V2 also holds pollen 2 to 4 at the target where the old TeleOp law (seeded band) let them sag 10 to 35
+     *  below it; the video study had V2 shots 2.4 in higher at the cell than the seeded band. Spot checks in the tuner under V2 follow. Built, not run. */
+    public static boolean CONVERT_BANG_MAP = false;
 
     public static boolean isV2() {
         return SEEDED_V2.equals(LAW);

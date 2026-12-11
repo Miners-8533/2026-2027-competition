@@ -15,6 +15,7 @@ import org.firstinspires.ftc.teamcode.drive.FieldGeometry;
 import org.firstinspires.ftc.teamcode.drive.LaunchGridMap;
 import org.firstinspires.ftc.teamcode.drive.LaunchMaps1D;
 import org.firstinspires.ftc.teamcode.drive.MecanumDrive;
+import org.firstinspires.ftc.teamcode.drive.PinpointInitWatch;
 import org.firstinspires.ftc.teamcode.drive.PinpointLocalizer;
 import org.firstinspires.ftc.teamcode.drive.PoseStorage;
 import org.firstinspires.ftc.teamcode.subsystems.FloorMapper;
@@ -685,6 +686,7 @@ public class AutonSolo extends LinearOpMode {
         mechanisms.setLaunchMaps1D(LAUNCH_MAPS_1D, autoName() + ", LAUNCH_MAPS_1D");   // the grid's answers (switched on at Start) come from the 1-D maps
         floorMapper = FloorMapper.tryCreate(hardwareMap, profile);   // starts the camera on its own thread; null without one
 
+        PinpointInitWatch initWatch = new PinpointInitWatch(loc, autoName());   // 2026-12-10: a move or a gyro creep in INIT recalibrates the Pinpoint (not run)
         while (!isStarted() && !isStopRequested()) {
             if (gamepad1.dpad_right) blue = true;
             if (gamepad1.dpad_left) blue = false;
@@ -692,8 +694,11 @@ public class AutonSolo extends LinearOpMode {
                 seededBlue = blue;
                 start = forAlliance(pose(startX, START_Y_IN, 0.0), blue);
                 drive.setPose(start);
+                initWatch.reference();
             }
             drive.updatePoseEstimate();
+            final Pose2d seedAfter = start;
+            initWatch.update(() -> seedAfter);
             if (mechanisms.counter != null) mechanisms.counter.update();   // reads only; nothing moves in INIT
             Pose2d p = drive.getPose();
             boolean poseOk = loc.seedConfirmed
@@ -703,6 +708,7 @@ public class AutonSolo extends LinearOpMode {
             telemetry.addData("Alliance", blue ? "BLUE" : "RED");
             telemetry.addData("Chassis profile", profile.label());
             telemetry.addData("Pinpoint status", loc.getDeviceStatus());
+            telemetry.addData("Pinpoint INIT watch", initWatch.text());
             telemetry.addData("Pinpoint pose (in, in, deg)", "%.2f, %.2f, %.1f", p.position.x, p.position.y, p.heading.toDegrees());
             telemetry.addData("Expected start pose", "%.2f, %.2f, %.1f", start.position.x, start.position.y, start.heading.toDegrees());
             telemetry.addData("Mechanisms present", mechanisms.describe());
@@ -719,6 +725,7 @@ public class AutonSolo extends LinearOpMode {
         autoClock.reset();
         if (floorMapper != null) floorMapper.begin();
         RunLog.event(String.format(Locale.US, "PINPOINT START mode %s, seedConfirmed %s, bring-up %.0f ms: %s", loc.startMode, loc.seedConfirmed, loc.bringUpMs, loc.startNote));
+        RunLog.event(initWatch.startLine());
 
         // the path for this alliance
         final boolean isBlue = blue;

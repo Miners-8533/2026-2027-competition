@@ -18,6 +18,10 @@ import java.util.Locale;
  * orientation quaternion. The hub's mounting on the robot is NOT RECORDED, so the quaternion is logged whole (any mounting can be worked out afterwards) beside a yaw worked out with
  * the default mounting (logo up, USB forward) and the difference from the Pinpoint's heading, zeroed at the first read. The read's time is logged too (imu_read_us), to see its cost
  * in the loop.
+ *
+ * TURN AXIS (2026-12-10, from the first runs' quaternions): the hub is mounted on its side, so the robot turns about the x axis of the default-mounting frame, not z. imu_yaw_deg is
+ * therefore the rotation about that axis since the first read (2 atan2(x, w) of the first read's inverse times the read; + = counter-clockwise, as the Pinpoint). Checked on the
+ * 19:48 Daryl auto: within 0.7 deg of the Pinpoint over 1059 deg of turning. Built, not run.
  */
 @Config
 public class HubImu {
@@ -34,6 +38,7 @@ public class HubImu {
     private long lastReadNs = 0L;
     private double yawDeg = Double.NaN, diffDeg = Double.NaN, offsetDeg = Double.NaN;
     private float qw, qx, qy, qz;
+    private double q0w = Double.NaN, q0x, q0y, q0z;   // the first read: the yaw is measured from it
     private boolean haveQ = false;
     private long reads = 0L, readUsSum = 0L, readUsMax = 0L;
 
@@ -48,7 +53,7 @@ public class HubImu {
             imu.initialize(new IMU.Parameters(new RevHubOrientationOnRobot(RevHubOrientationOnRobot.LogoFacingDirection.UP, RevHubOrientationOnRobot.UsbFacingDirection.FORWARD)));
             imu.resetYaw();
             ok = true;
-            RunLog.event("HUB IMU set up for logging only (the default mounting assumed: logo up, USB forward; the quaternion is logged whole), read at most every " + (int) PERIOD_MS + " ms");
+            RunLog.event("HUB IMU set up for logging only (imu_yaw_deg = the turn about the hub's x axis since the first read: the hub is on its side; the quaternion is logged whole), read at most every " + (int) PERIOD_MS + " ms");
         } catch (RuntimeException e) {
             ok = false;
             RunLog.event("HUB IMU not available: " + e.getClass().getSimpleName() + (e.getMessage() == null ? "" : ": " + e.getMessage()));
@@ -71,7 +76,13 @@ public class HubImu {
                     qy = q.y;
                     qz = q.z;
                     haveQ = true;
-                    yawDeg = Math.toDegrees(Math.atan2(2.0 * (qw * qz + qx * qy), 1.0 - 2.0 * (qy * qy + qz * qz)));
+                    if (Double.isNaN(q0w)) {
+                        q0w = qw;
+                        q0x = qx;
+                        q0y = qy;
+                        q0z = qz;
+                    }
+                    yawDeg = turnAboutXDeg(qw, qx, qy, qz);
                     if (Double.isNaN(offsetDeg) && !Double.isNaN(ppHeadingDeg)) offsetDeg = ppHeadingDeg - yawDeg;   // zeroed at the first read
                     reads++;
                     readUsSum += readUs;
@@ -91,6 +102,18 @@ public class HubImu {
         if (!ok) return "not available";
         return String.format(Locale.US, "hub IMU minus Pinpoint heading %s deg at the end (zeroed at the first read), %d reads, %.1f ms mean, %.1f ms longest",
                 Double.isNaN(diffDeg) ? "-" : String.format(Locale.US, "%+.2f", diffDeg), reads, reads == 0 ? 0.0 : readUsSum / 1000.0 / reads, readUsMax / 1000.0);
+    }
+
+    /** The rotation about the hub frame's x axis (the robot's turn, the hub on its side) from the first read to (w, x, y, z): r = q0^-1 * q, yaw = 2 atan2(r.x, r.w), wrapped. */
+    private double turnAboutXDeg(double w, double x, double y, double z) {
+        // q0^-1 = (q0w, -q0x, -q0y, -q0z) for a unit quaternion
+        double rw = q0w * w + q0x * x + q0y * y + q0z * z;
+        double rx = q0w * x - q0x * w - q0y * z + q0z * y;
+        if (rw < 0) {
+            rw = -rw;
+            rx = -rx;
+        }
+        return wrap(Math.toDegrees(2.0 * Math.atan2(rx, rw)));
     }
 
     private static double wrap(double deg) {

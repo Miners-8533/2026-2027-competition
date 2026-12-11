@@ -19,6 +19,7 @@ import org.firstinspires.ftc.teamcode.drive.HoldPosition;
 import org.firstinspires.ftc.teamcode.drive.ChassisProfile;
 import org.firstinspires.ftc.teamcode.drive.FieldGeometry;
 import org.firstinspires.ftc.teamcode.drive.MecanumDrive;
+import org.firstinspires.ftc.teamcode.drive.PinpointInitWatch;
 import org.firstinspires.ftc.teamcode.drive.PinpointLocalizer;
 import org.firstinspires.ftc.teamcode.drive.PoseStorage;
 import org.firstinspires.ftc.teamcode.drive.TargetLock;
@@ -392,6 +393,7 @@ public class TeleOpCompetition extends LinearOpMode {
                     : String.format(Locale.US, "ENTRY COUNT starts at 0: the saved count (%d) is %.0f s old, limit %.0f s", PoseStorage.held(), PoseStorage.heldAgeSec(), AUTO_POSE_MAX_AGE_SEC));
         }
 
+        PinpointInitWatch initWatch = new PinpointInitWatch(loc, "TeleOp");   // 2026-12-10: a move or a gyro creep in INIT recalibrates the Pinpoint, the pose kept (not run)
         while (!isStarted() && !isStopRequested()) {
             if (gamepad1.dpadUpWasPressed() && (useAutoPose || heldSaved)) {   // discard what the last opmode saved: the pose and the CS5 held count
                 if (useAutoPose) {
@@ -421,11 +423,15 @@ public class TeleOpCompetition extends LinearOpMode {
                 expected = expectedStart(useAutoPose, blue, startX);
                 drive.setPose(expected);
                 initPose = expected;
+                initWatch.reference();
                 RunLog.event(String.format(Locale.US, "PINPOINT INIT manual reset: %s; the device was reseeded to (%.2f, %.2f, %.1f deg) (it read %.2f, %.2f, %.1f deg; position written only, the IMU is not recalibrated)",
                         discarded ? "the driver pressed D-pad up and the auto pose is discarded" : "the alliance was changed to " + (blue ? "BLUE" : "RED"),
                         expected.position.x, expected.position.y, expected.heading.toDegrees(), was.position.x, was.position.y, was.heading.toDegrees()));
             }
             drive.updatePoseEstimate();
+            final boolean keepPose = useAutoPose && loc.startMode == PinpointLocalizer.StartMode.ADOPTED;
+            final Pose2d expectedNow = expected;
+            initWatch.update(() -> keepPose ? drive.getPose() : expectedNow);   // a continued auto pose is kept as it is (only the gyro is fixed); a default start is reseeded
             if (mechanisms.counter != null) mechanisms.counter.update();
             Pose2d p = drive.getPose();
             // continuing: the device's own pose was adopted (not reset), so the robot may be anywhere and the pose is only checked for a healthy device
@@ -436,6 +442,7 @@ public class TeleOpCompetition extends LinearOpMode {
             double savedDiffIn = Math.hypot(p.position.x - expected.position.x, p.position.y - expected.position.y);
             double savedDiffDeg = Math.abs(Math.toDegrees(Rotation2d.normalize(p.heading.toDouble() - expected.heading.toDouble())));
             telemetry.addData("Chassis profile", profile.label());
+            telemetry.addData("Pinpoint INIT watch", initWatch.text());
             telemetry.addData("Alliance", blue ? "BLUE" : "RED");
             telemetry.addData("Start pose", useAutoPose
                     ? String.format("AUTO pose, saved %.0f s ago (D-pad up on gamepad 1 discards it and reseeds the default start)", PoseStorage.ageSec())
@@ -479,6 +486,7 @@ public class TeleOpCompetition extends LinearOpMode {
         }
         if (isStopRequested()) return;
         RunLog.started();
+        RunLog.event(initWatch.startLine());
 
         Pose2d defaultStart = expectedStart(false, blue, startX);
         boolean continuingAtStart = useAutoPose && loc.startMode == PinpointLocalizer.StartMode.ADOPTED;
