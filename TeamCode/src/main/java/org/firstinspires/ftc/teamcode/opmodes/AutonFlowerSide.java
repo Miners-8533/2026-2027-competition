@@ -3,6 +3,7 @@ package org.firstinspires.ftc.teamcode.opmodes;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 
 import org.firstinspires.ftc.teamcode.drive.ChassisProfile;
+import org.firstinspires.ftc.teamcode.drive.FieldGeometry;
 import org.firstinspires.ftc.teamcode.drive.LaunchGridMap;
 import org.firstinspires.ftc.teamcode.drive.MecanumDrive;
 import org.firstinspires.ftc.teamcode.drive.TargetLock;
@@ -27,11 +28,11 @@ import org.firstinspires.ftc.teamcode.util.RunLog;
  *      goes to the launch-ready angle, the robot aims at the AUDIENCE cell (the 2-D grid's aim: the residual here is about +7 deg) and rests aimed until the wait set in INIT (gamepad 1 D-pad up / down in 0.5 s steps, default FS_PRELOAD_NOT_BEFORE_SEC 6 s);
  *      the preload goes the moment it passes.
  *   2. Straight off the wall to x FS_CLEAR_X (room to turn), then the audience-wall flower CENTRED: on the opening's centre line, blue y FS_FLOWER_Y 23.4, straight in at heading 0 (FS_FLOWER_APPROACH_DEG 0); ram, one jostle cycle, straight back-out.
- *   3. To the launch spot FS_LAUNCH (49.0, 8.1), nearly on the cell's axis (the ramp stows in the turn), and the flower pollen into the audience cell (the whole salvo).
- *   4. One nectar at the loading zone's inner audience-side corner (blue 46.6, 59.1): Daryl's swoop mirrored, heading 180 with the intake leading along y FS_SWOOP_Y from x FS_SWOOP_START_X to
- *      FS_SWOOP_END_X, not stopping; the full guard as Daryl's swoop.
+ *   3. To the launch spot FS_LAUNCH (58, 8), nearly on the cell's axis and near the audience wall (the ramp stows in the turn), and the flower pollen into the audience cell (the whole salvo).
+ *   4. One nectar at the loading zone's inner audience-side corner (blue 46.6, 59.1): a swoop TOWARD the Blue Wall, heading 90 with the intake leading, on x FS_NECTAR_X from y FS_SWOOP_START_Y
+ *      to FS_SWOOP_END_Y (the front 3 in short of the wall), no settle; the full guard as Daryl's swoop.
  *   5. Back to the same launch spot and the nectar into the audience cell (the assumed load FS_ASSUMED_LOAD "N", checked against the track sensors; a mixed reading launches as a mixed salvo).
- *   6. Park in the loading zone's audience-side corner, FS_PARK (40, 55.1), heading 90; ramp stowed, flywheel stopped. No time guard (as Daryl).
+ *   6. Park toward the loading zone's audience-side corner, x FS_PARK_X 44, the REAR toward the Blue Wall (heading 270) and FS_PARK_REAR_GAP_IN 2 in off it; ramp stowed, flywheel stopped. No time guard (as Daryl).
  */
 @Autonomous(name = "Auton - Flower Side", group = "Auto")
 public class AutonFlowerSide extends AutonDuoBase {
@@ -127,19 +128,20 @@ public class AutonFlowerSide extends AutonDuoBase {
         Pose2d flowerBack = DuoKit.forAlliance(DuoKit.pose(DuoAutos.FLOWER_AT_X - DuoAutos.FLOWER_BACKOFF_IN, DuoAutos.FS_FLOWER_Y, DuoAutos.FLOWER_HEADING_DEG), blue);
         double flowerAimTurn = DuoKit.forAlliance(DuoKit.pose(0, 0, DuoAutos.FLOWER_HEADING_DEG), blue).heading.toDouble();
 
-        // the nectar swoop past the loading zone's inner audience-side corner, heading 180 (the intake leading)
-        Pose2d swoopStart = DuoKit.forAlliance(DuoKit.pose(DuoAutos.FS_SWOOP_START_X, DuoAutos.FS_SWOOP_Y, 180.0), blue);
-        Pose2d swoopEnd = DuoKit.forAlliance(DuoKit.pose(DuoAutos.FS_SWOOP_END_X, DuoAutos.FS_SWOOP_Y, 180.0), blue);
+        // the nectar swoop toward the Blue Wall through the loading zone's inner audience-side corner, heading 90 (the intake leading)
+        Pose2d swoopStart = DuoKit.forAlliance(DuoKit.pose(DuoAutos.FS_NECTAR_X, DuoAutos.FS_SWOOP_START_Y, 90.0), blue);
+        Pose2d swoopEnd = DuoKit.forAlliance(DuoKit.pose(DuoAutos.FS_NECTAR_X, DuoAutos.FS_SWOOP_END_Y, 90.0), blue);
 
         Pose2d clear = DuoKit.forAlliance(DuoKit.pose(DuoAutos.FS_CLEAR_X, DuoAutos.FS_START_Y_IN, 180.0), blue);   // off the wall before the turn
-        Pose2d park = DuoKit.forAlliance(DuoKit.pose(DuoAutos.FS_PARK_X, DuoAutos.FS_PARK_Y + DuoAutos.PARK_OVERSHOOT_IN, DuoAutos.FS_PARK_HEADING_DEG), blue);
+        double parkY = FieldGeometry.HALF_IN - c.profile.originFromBackIn - DuoAutos.FS_PARK_REAR_GAP_IN;   // the rear FS_PARK_REAR_GAP_IN off the Blue Wall
+        Pose2d park = DuoKit.forAlliance(DuoKit.pose(DuoAutos.FS_PARK_X, parkY, DuoAutos.FS_PARK_HEADING_DEG), blue);
 
         RunLog.event(String.format(java.util.Locale.US, "AUTO FLOWER SIDE plan (blue frame): start (audience wall, y %.1f), preload not before %.1f s, flower centred on y %.1f (turned %+.0f deg), "
-                + "launch spot (%.1f, %.1f) aim %.1f deg (grid %s), nectar swoop at y %.1f from x %.1f to %.1f (power %.2f), assumed %s, park (%.1f, %.1f) heading %.0f",
+                + "launch spot (%.1f, %.1f) aim %.1f deg (grid %s), nectar swoop toward the wall at x %.1f from y %.1f to %.1f (power %.2f), assumed %s, park (%.1f, %.1f) heading %.0f",
                 DuoAutos.FS_START_Y_IN, wait, DuoAutos.FS_FLOWER_Y, DuoAutos.FS_FLOWER_APPROACH_DEG,
                 DuoAutos.FS_LAUNCH_X, DuoAutos.FS_LAUNCH_Y, Math.toDegrees(launchSpot.heading.toDouble()), grid.hasValues() ? "values" : "none, formula aim",
-                DuoAutos.FS_SWOOP_Y, DuoAutos.FS_SWOOP_START_X, DuoAutos.FS_SWOOP_END_X, DuoAutos.FS_SWOOP_POWER, DuoAutos.FS_ASSUMED_LOAD,
-                DuoAutos.FS_PARK_X, DuoAutos.FS_PARK_Y, DuoAutos.FS_PARK_HEADING_DEG));
+                DuoAutos.FS_NECTAR_X, DuoAutos.FS_SWOOP_START_Y, DuoAutos.FS_SWOOP_END_Y, DuoAutos.FS_SWOOP_POWER, DuoAutos.FS_ASSUMED_LOAD,
+                DuoAutos.FS_PARK_X, parkY, DuoAutos.FS_PARK_HEADING_DEG));
 
         final DuoKit.FullGuard swoopGuard = new DuoKit.FullGuard(m, "nectar swoop", DuoAutos.D2_FULL_GUARD, DuoAutos.S_GUARD_TRIP_SEC, DuoAutos.S_GUARD_RELEASE_SEC);
         return new SequentialAction(
@@ -175,9 +177,9 @@ public class AutonFlowerSide extends AutonDuoBase {
                 k.launchOnGrid(drive, m, audCell, blue, "flower pollen", DuoAutos.FS_LAUNCH_TRIM_DEG),
                 DuoAutos.D2_FORCED_INTAKE_RELEASE ? new SequentialAction(m.forceIntakeIn(false), m.setIntake(true)) : new InstantAction(() -> { }),
 
-                // 4. one nectar: the swoop past the loading zone's inner audience-side corner, the intake leading, never stopping
+                // 4. one nectar: the swoop toward the Blue Wall through the loading zone's inner audience-side corner, the intake leading, no settle
                 new InstantAction(() -> m.setAssumedLoad(DuoAutos.FS_ASSUMED_LOAD, DuoAutos.D2_CHECK_LOAD)),
-                k.note("Nectar swoop: past the loading zone corner nearest us, intake ON, not stopping"),
+                k.note("Nectar swoop: toward the Blue Wall through the loading zone corner nearest us, intake ON"),
                 new ParallelAction(swoopGuard, new SequentialAction(
                         k.passLeg("nectar swoop start", drive, swoopStart),
                         k.timed("drive: nectar swoop (through the nectar)", new DriveToPose(drive, swoopEnd).withMaxOutput(DuoAutos.FS_SWOOP_POWER)
@@ -193,8 +195,8 @@ public class AutonFlowerSide extends AutonDuoBase {
                 k.launchOnGrid(drive, m, audCell, blue, "nectar (assumed " + DuoAutos.FS_ASSUMED_LOAD + ")", DuoAutos.FS_LAUNCH_TRIM_DEG),
                 new InstantAction(() -> m.setMixedSalvoAllowed(false)),
 
-                // 6. the park in the loading zone's audience-side corner
-                k.note("Park: the loading zone's audience-side corner, full power"),
+                // 6. the park toward the loading zone's audience-side corner, the rear toward the Blue Wall and off it
+                k.note("Park: toward the loading zone's audience-side corner, the rear to the Blue Wall, full power"),
                 k.parkLeg("park (full power)", drive, park),
                 k.timed("ramp stow (final)", k.rampTo(m, false)),
                 new InstantAction(m::stopFlywheel)

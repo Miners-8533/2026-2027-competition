@@ -85,7 +85,8 @@ public final class DuoAutos {
      * Blaser's Gambit is unchanged. False / 0: Daryl as before.
      */
     public static boolean D_GARDEN_SLIDE = true, D_GARDEN_KICK = true, D_TELEOP_LOAD_CONTROL = true;
-    public static double D_FLOWER_APPROACH_DEG = 5.0;
+    /** 2026-12-11 (user): back to the STRAIGHT-ON approach in all autos: 0 (was 5, Solo's angled approach; the ram's turn cap is unused at 0). Daryl and Supremo, both flowers. Built, not run. */
+    public static double D_FLOWER_APPROACH_DEG = 0.0;
     /**
      * DARYL'S 2026-12-10 PLAN (user; built, NOT run; the old steps 3 to 6 are in git before this change): preload; Solo's garden and its salvo into the audience cell from (56, 36); the AUDIENCE flower as Solo
      * (angled ram, jostle to D2_FLOWER_JOSTLE_DEADLINE_SEC); a PARTIAL salvo of D2_PARTIAL_COUNT pollen into the audience cell (Mechanisms.requestPartialLaunch: the arm stops past the 2nd exit and goes back,
@@ -104,7 +105,8 @@ public final class DuoAutos {
      * at x -23.4 (specs/field.md section 3), but the line was the audience line turned, x -26.3, 2.9 in toward the rear wall, and the 5 deg approach moves the intake's centre a further 0.86 in that way
      * (9.88 in ahead x sin 5 deg); the 23:26 ram ended at x -28.2. -22.5 puts the intake's centre on the flower's centre at contact. Built, not run.
      */
-    public static double D2_WALL_FLOWER_X = -22.5;
+     // 2026-12-11 (user: straight-on approach in all autos): -23.4, the flower's centre (was -22.5, which added 0.86 in for the 5 deg angle now gone). Built, not run.
+    public static double D2_WALL_FLOWER_X = -23.4;
     /** Daryl's preload waits until the flywheel is within this many ticks/s below its setpoint (2026-12-10: released at 1352 of 1396 while still spinning up, 2 of 4 missed). Built, not run. */
     public static double D_PRELOAD_SPEED_WITHIN = 15.0;
     /** Daryl's preload (user, 2026-12-10, after the 19:36-19:39 runs: the feed wheel ran at 0.90 against the arm at 141 deg for 1.5 s and the sensors lost 1 or 2 of the 4): the feed wheel stands still
@@ -311,17 +313,23 @@ public final class DuoAutos {
     /** The flower jostle is cut short at this many seconds into the auto at the latest. */
     public static double FS_FLOWER_JOSTLE_DEADLINE_SEC = 20.0;
     /**
-     * The launch spot for the flower salvo AND the nectar salvo (user: "a more centered position on the hive", the same spot for both): blue (49.0, 8.1), a MEASURED good spot of the 2-D grid
-     * (spot-audit 2026-12-11: speed 1375, residual +7.8), 27.9 in from the audience cell, nearly on the cell's axis. (52, 12.75) is the alternative (measured/mirrored, 1378, +6.7).
+     * The launch spot for the flower salvo AND the nectar salvo (user: "a more centered position on the hive", the same spot for both; 2026-12-11 later: "closer to the wall"): blue (58, 8), on the
+     * cell's line between two MEASURED good spots of the 2-D grid, (49.0, 8.1) and the start (63.2, 7.5) (spot-audit 2026-12-11: 1399 ticks/s, residual +7.1). The back is 5.4 in from the audience
+     * wall at heading 180, the back corners 2.8 in in a turn. It was (49.0, 8.1) when first built.
      */
-    public static double FS_LAUNCH_X = 49.0, FS_LAUNCH_Y = 8.1, FS_LAUNCH_TRIM_DEG = 0.0, FS_PRELOAD_TRIM_DEG = 0.0;
+    public static double FS_LAUNCH_X = 58.0, FS_LAUNCH_Y = 8.0, FS_LAUNCH_TRIM_DEG = 0.0, FS_PRELOAD_TRIM_DEG = 0.0;
     /**
-     * THE NECTAR (user): one nectar at the loading zone corner nearest us, the inner audience-side corner (blue x 46.6, y 59.1). Daryl's swoop mirrored: heading 180 (the intake leading), along
-     * FS_SWOOP_Y from FS_SWOOP_START_X (front 9.9 in ahead of the centre: x 52.1, past the nectar) to FS_SWOOP_END_X at FS_SWOOP_POWER, never stopping. GUESSES: set them from where the nectar really sits.
+     * THE NECTAR (user): one nectar at the loading zone corner nearest us, the inner audience-side corner (blue x 46.6, y 59.1). The swoop goes TOWARD the Blue Wall (user, 2026-12-11; it went along
+     * the wall at first): heading 90 with the intake leading, on x FS_NECTAR_X from y FS_SWOOP_START_Y to FS_SWOOP_END_Y at FS_SWOOP_POWER, no settle (the front is 9.9 in ahead of the centre: at
+     * y 58.0 it is 3.1 in short of the wall; the front corners are 12.0 in from the centre, so the turn on the way back starts clear of the wall). GUESSES: set FS_NECTAR_X from where the nectar really sits.
      */
-    public static double FS_SWOOP_Y = 61.0, FS_SWOOP_START_X = 62.0, FS_SWOOP_END_X = 36.0, FS_SWOOP_POWER = 0.65, FS_SWOOP_MAX_SEC = 2.5;
+    public static double FS_NECTAR_X = 46.6, FS_SWOOP_START_Y = 40.0, FS_SWOOP_END_Y = 58.0, FS_SWOOP_POWER = 0.65, FS_SWOOP_MAX_SEC = 2.0;
     /** The nectar salvo assumes this load (checked against the track sensors before the launch, as Daryl's; a mixed reading launches as a mixed salvo). */
     public static String FS_ASSUMED_LOAD = "N";
-    /** The park (user: "on the loading zone side nearest the wall"): the audience-side corner of the loading zone, as the old Flower Side's (40, 55.1), heading 90 (the front toward the Blue Wall). */
-    public static double FS_PARK_X = 40.0, FS_PARK_Y = 55.1, FS_PARK_HEADING_DEG = 90.0;
+    /**
+     * The park (user, 2026-12-11): in the loading zone toward its audience-side corner, the REAR toward the Blue Wall (heading 270, blue) and off it by FS_PARK_REAR_GAP_IN (the centre at
+     * y = HALF_IN - originFromBack - gap: 57.4 with the 7.6 in back). User, 2026-12-11 later: further toward the audience wall and 4 in more off the Blue Wall (was x 44, gap 2). At x 50 the
+     * robot covers x 43.2 to 56.9: 3.4 in of it inside the zone (which ends at x 46.6; only part has to be in), and its rear (y 65.0) is inside the zone's y 59.1 to 70.1. Do not go past about x 52.
+     */
+    public static double FS_PARK_X = 50.0, FS_PARK_REAR_GAP_IN = 6.0, FS_PARK_HEADING_DEG = 270.0;
 }

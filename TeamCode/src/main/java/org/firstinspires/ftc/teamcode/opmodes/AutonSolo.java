@@ -247,7 +247,8 @@ public class AutonSolo extends LinearOpMode {
      * is capped at FLOWER_RAM_MAX_TURN so the drive does not hold the angle against the wall (the jostle after it holds its start heading as weakly). Both flowers (the audience flower and the
      * alliance-wall flower, Solo and the Hat Trick); the back-out is at the square heading as before. 0: the square approach as before.
      */
-    public static double FLOWER_APPROACH_DEG = 5.0, FLOWER_RAM_MAX_TURN = 0.15;
+    // 2026-12-11 (user): back to the STRAIGHT-ON approach in all autos: FLOWER_APPROACH_DEG 0 (was 5; the turn cap is then unused). Built, not run.
+    public static double FLOWER_APPROACH_DEG = 0.0, FLOWER_RAM_MAX_TURN = 0.15;
     /**
      * TELEOP LOAD CONTROL (2026-12-10, user: "We want the pusher and feed wheel to run like in current teleOp", Solo and the Hat Trick; built, NOT run): the auto sets
      * Mechanisms.setManualLoadControl as TeleOp - Competition does, so the feed wheel runs forward whenever the intake runs IN (the whole auto) and no longer stops for a full track; and it
