@@ -175,10 +175,14 @@ class Watch:
         say("ROBOT WATCH started (adb track-devices)")
         proc = subprocess.Popen([self.adb, "track-devices"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         while True:
-            head = proc.stdout.read(4)
-            if not head or len(head) < 4:
-                say("ROBOT WATCH: adb track-devices ended")
-                return 1
+            head = b""
+            while len(head) < 4:   # adb on Windows writes "\r\n" for each "\n" its length counts: skip line ends between messages
+                c = proc.stdout.read(1)
+                if not c:
+                    say("ROBOT WATCH: adb track-devices ended")
+                    return 1
+                if c not in b"\r\n":
+                    head += c
             try:
                 n = int(head, 16)
             except ValueError:

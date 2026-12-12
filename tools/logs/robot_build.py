@@ -76,7 +76,10 @@ def describe(inst, window_min):
     state = r[3] if len(r) > 3 else "?"
     extra = "" if state == "clean" else f" with uncommitted changes ({r[5] if len(r) > 5 else '?'} file(s), fingerprint {r[4] if len(r) > 4 else '?'})"
     head = head_commit()
-    note = "" if r[1].startswith(head) or head.startswith(r[1]) else f"  NOTE: the repo is now at {head}, newer than the robot"
+    note = ""
+    if not (r[1].startswith(head) or head.startswith(r[1])):
+        same = subprocess.run(["git", "diff", "--quiet", r[1], "HEAD", "--", "TeamCode", "FtcRobotController"], cwd=ROOT).returncode == 0
+        note = f"  (the repo is now at {head}; the robot code is the same)" if same else f"  NOTE: the repo is now at {head} with ROBOT CODE changes the robot does not have"
     if age > window_min:
         return f"most likely {r[1]}{extra} (the last build on this PC, {t:%H:%M:%S}, {age:.0f} min before the install: check){note}"
     return f"{r[1]}{extra} (built {t:%H:%M:%S} on this PC){note}"
