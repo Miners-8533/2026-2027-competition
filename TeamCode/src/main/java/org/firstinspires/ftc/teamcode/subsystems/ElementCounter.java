@@ -112,6 +112,12 @@ public class ElementCounter {
      */
     public static boolean NECTAR_EDGE_RULE = true;
     /**
+     * A POLLEN AND THREE NECTAR LETTERS ARE A POLLEN AND TWO NECTARS (2026-12-11, user; built, NOT run): four letters, first out first, of a pollen at CS4 and nectar behind it at CS3, CS2 and CS1 (N, or a ? as a nectar's
+     * edge, at least two definite N) are "PNN". A pollen and three nectars cannot fit (57.5 + 3 x 85 = 312 deg of the 270), and a nectar is wider than the sensor spacing. The review of 2026-12-05 to 12-11: the CS4 sweep
+     * found two nectars behind the pollen in 5 of 5 such loads (about one pollen wasted each as a mixed PNNN). Used by sensedLetters and the LoadTracker alike. false: every letter is an element, as before.
+     */
+    public static boolean PNNN_IS_PNN = true;
+    /**
      * LONE CS3 RULE (2026-12-07, user; built, NOT run on the robot): an OTHER at CS3 with nothing at CS1, CS2 and CS4 is not an element. An element alone in the track rests at CS4, against the arm, and one passing CS3
      * reads as pollen or nectar; both salvos launched on a lone OTHER at CS3 (2026-12-05 22:00 #9, 2026-12-06 01:00 #10) found nothing at any sensor. The main cause is taken away by CS3_PRESENCE_BY_DISTANCE; this
      * catches what is left. false: it counts as before.
@@ -719,6 +725,7 @@ public class ElementCounter {
      */
     public static String normalizeLetters(String raw) {
         if (raw == null || raw.length() != N) return raw;
+        if (isPollenThenThreeNectar(raw)) return "PNN";
         int n = 0;
         for (int i = 0; i < raw.length(); i++) {
             char c = raw.charAt(i);
@@ -726,6 +733,18 @@ public class ElementCounter {
             else if (c != '?') return raw;
         }
         return n >= 2 ? "NNN" : raw;
+    }
+
+    /** PNNN_IS_PNN: four letters (first out first, no arm) of a pollen first and three nectar letters (N or ?, at least two N) behind it. */
+    public static boolean isPollenThenThreeNectar(CharSequence s) {
+        if (!PNNN_IS_PNN || s == null || s.length() != N || s.charAt(0) != 'P') return false;
+        int n = 0;
+        for (int i = 1; i < N; i++) {
+            char c = s.charAt(i);
+            if (c == 'N') n++;
+            else if (c != '?') return false;
+        }
+        return n >= 2;
     }
 
     /**

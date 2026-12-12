@@ -197,6 +197,17 @@ public class LoadTracker {
             if (c == 'N') n++;
             else if (c != '?') allNectar = false;
         }
+        if (l.size() == ElementCounter.N) {
+            StringBuilder s = new StringBuilder();
+            for (char c : l) s.append(c);
+            if (ElementCounter.isPollenThenThreeNectar(s)) {   // PNNN_IS_PNN: a pollen and three nectar letters are a pollen and two nectars
+                l.clear();
+                l.add('P');
+                l.add('N');
+                l.add('N');
+                return l;
+            }
+        }
         if (l.size() == ElementCounter.N && allNectar && n >= 2) {
             l.clear();
             l.add('N');

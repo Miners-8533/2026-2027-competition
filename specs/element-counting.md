@@ -119,6 +119,8 @@ The end sensor flickers for about a second while an element moves, hence the win
 
 **Four nectar letters are three nectars (2026-12-05, the user: "4 nectars cannot ever physically fit under our 4 color sensors").** A nectar is wide, so three packed nectars (255 deg of the arm) cover all four sensors and the sensors read NNNN. `ElementCounter.normalizeLetters` (used by `sensedLetters`, the load string of the Mixed Salvo Test and of the comp TeleOp's mixed salvo) turns four letters that are all nectar, a `?` beside nectar counting as nectar and at least two definite N, into `NNN`. Every other string is one letter per sensor as read. A four-letter string with three N and a P (NNNP, PNNN) is four elements, a problem load that the clear resolves (tested on the robot by the user, 2026-12-05: it resolves). The 19:45 run read NNNN seven times for three nectars: the automatic clear took one out, the intake took it back in, and it read NNNN again each time.
 
+**A pollen and three nectar letters are a pollen and two nectars (2026-12-11, user; `ElementCounter.PNNN_IS_PNN`, default on; built, NOT run).** Four letters, first out first, of a pollen at CS4 and nectar letters (N, or ? as a nectar's edge, at least two N) at CS3, CS2 and CS1 are read as `PNN` by `normalizeLetters` and by `LoadTracker.normalize`: a pollen and three nectars cannot fit (57.5 + 3 x 85 = 312 deg of the 270). The review of 2026-12-05 to 12-11 found two nectars behind the pollen in 5 of 5 such loads (the CS4 sweep), and none the other way. Two nectar letters behind a pollen are left alone (one nectar in 6 of 21: the evidence is mixed).
+
 ### 1.5 Other answers
 
 - Whether CS4 sees the pusher arm now, and how many times CS4 has been read (the pusher check waits for fresh reads).

@@ -552,6 +552,8 @@ public class Mechanisms {
     private PollenOnlyFlag.State pollenFlagShown = null;               // the last state logged (POLLEN FLAG lines)
     private int pollenBeamSeen = -1, pollenBeamThrSeen = -1;           // beam break counts already given to the flag
     private String sumFlag = "";                                       // the flag at the press, for the LAUNCH SUMMARY
+    private String sumFlagStart = "";                                  // the flag at the salvo's start (2026-12-11), for the LAUNCH SUMMARY
+    private boolean pollenVetoShown = false;                           // the autos: the last veto state logged (POLLEN FLAG VETO lines, 2026-12-11)
     private boolean aimLockHeld = false;   // the driver's target lock or a Hive Dash is on (set by the TeleOp every loop)
     private boolean preReadyActive = false, preReadyMoving = false, trackerFrozenNow = false;
     private boolean preReadyForward = false;   // the pre-ready move under way goes TO the ready angle (false: the release back to the HOLD)
@@ -1750,6 +1752,12 @@ public class Mechanisms {
             pollenFlag.feed(i, counter.readSlot(i), counter.colorShift(i), arm);
         }
         PollenOnlyFlag.State st = pollenFlag.state(now);
+        boolean vetoNow = st == PollenOnlyFlag.State.VETO;
+        if (!keeperAllowed && vetoNow != pollenVetoShown) {
+            // the autos (2026-12-11): the TeleOp's POLLEN FLAG lines are not written here, so the veto that VETO_FORBIDS_POLLEN uses is logged when it latches and when it ends
+            pollenVetoShown = vetoNow;
+            RunLog.event("POLLEN FLAG " + (vetoNow ? "VETO latched (auto): " : "veto ended (auto): ") + pollenFlag.describe(now) + " | stack " + counter.slotsCompact());
+        }
         if (keeperAllowed && st != pollenFlagShown && !salvoActive) {
             pollenFlagShown = st;
             RunLog.event("POLLEN FLAG " + pollenFlag.describe(now) + " | stack " + counter.slotsCompact());
@@ -1913,9 +1921,9 @@ public class Mechanisms {
     private void logLaunchSummary(String outcome) {
         if (!sumPending) return;
         sumPending = false;
-        RunLog.event(String.format(Locale.US, "LAUNCH SUMMARY #%d [%s]: %s of %s (tracker kinds %s, sensors read %s, CS5 order %s, stack %s, %d held) | gate wait %s, tracker vs sensors %s | pollen-only flag at the press %s | request to start %.2f s | servo %s, setpoint %.0f | sweep %.2f s, lowest flywheel %.0f | after: %s | pusher %s",
+        RunLog.event(String.format(Locale.US, "LAUNCH SUMMARY #%d [%s]: %s of %s (tracker kinds %s, sensors read %s, CS5 order %s, stack %s, %d held) | gate wait %s, tracker vs sensors %s | pollen-only flag at the press %s, at the start %s | request to start %.2f s | servo %s, setpoint %.0f | sweep %.2f s, lowest flywheel %.0f | after: %s | pusher %s",
                 sumNo, outcome, sumKind, sumLoad.isEmpty() ? "-" : sumLoad, sumKinds.isEmpty() ? "-" : sumKinds, sumSensors.isEmpty() ? "-" : sumSensors, sumOrder.isEmpty() ? "-" : sumOrder, sumStackBefore, sumHeldBefore,
-                Double.isNaN(sumGateSec) ? "none" : String.format(Locale.US, "%.2f s", sumGateSec), sumGateCheck.isEmpty() ? "-" : sumGateCheck, sumFlag.isEmpty() ? "-" : sumFlag, sumReqToStart, sumServo, sumSetpoint, sumStartClock.seconds(), salvoMinSpeed, heldText(), pusher != null ? pusher.getLastResult() : "-"));
+                Double.isNaN(sumGateSec) ? "none" : String.format(Locale.US, "%.2f s", sumGateSec), sumGateCheck.isEmpty() ? "-" : sumGateCheck, sumFlag.isEmpty() ? "-" : sumFlag, sumFlagStart.isEmpty() ? "-" : sumFlagStart, sumReqToStart, sumServo, sumSetpoint, sumStartClock.seconds(), salvoMinSpeed, heldText(), pusher != null ? pusher.getLastResult() : "-"));
     }
 
     /** Detects a flywheel wedged by an element and runs the release (see FLY_JAM_RECOVERY_ENABLED). Called every loop from the pusher events. */
@@ -3331,6 +3339,7 @@ public class Mechanisms {
                     sumServo = flywheelPosition != null && flywheelPosition.target() != null ? flywheelPosition.target().toString() : "-";
                     sumSetpoint = lastSetpoint;
                     sumReqToStart = sumReqClock.seconds();
+                    sumFlagStart = counter != null && counter.isValid() ? pollenFlag.describe(RunLog.seconds()) : "";
                     sumStartClock.reset();
                     if (keeperAllowed) keeper.onLaunch();
                     tracker.clear();
