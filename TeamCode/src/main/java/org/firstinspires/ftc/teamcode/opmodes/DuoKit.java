@@ -155,6 +155,11 @@ final class DuoKit {
         return timed("drive: " + label, baseDrive(drive, target).withTolerance(DuoAutos.WALL_PRE_POS_TOL_IN, DuoAutos.WALL_PRE_HEADING_TOL_DEG).withSettle(settleSec));
     }
 
+    /** As wallPreLegSettle with its own position tolerance (2026-12-12: the Blue Wall flower pre-position in Daryl and Supremo, DuoAutos.WALL_FLOWER_PRE_POS_TOL_IN). */
+    Action wallPreLegSettle(String label, MecanumDrive drive, Pose2d target, double settleSec, double posTolIn) {
+        return timed("drive: " + label, baseDrive(drive, target).withTolerance(posTolIn, DuoAutos.WALL_PRE_HEADING_TOL_DEG).withSettle(settleSec));
+    }
+
     /** As above at a given power limit: the Blaser's Gambit's 62 in leg from the east helper runs at B_LONG_LEG_POWER. */
     Action wallPreLeg(String label, MecanumDrive drive, Pose2d target, double maxPower) {
         return timed("drive: " + label, new DriveToPose(drive, target).withMaxOutput(maxPower)

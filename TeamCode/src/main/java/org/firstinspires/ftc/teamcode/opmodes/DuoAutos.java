@@ -51,6 +51,11 @@ public final class DuoAutos {
     public static double P_LEG_MAX_POWER = 0.85, P_CROSS_MAX_POWER = 1.0, P_PASS_SETTLE_SEC = 0.0;
     /** The Blue Wall flower's pre-position and back-out stalled 1.7 to 1.9 in short of the solo auto's tolerances (2026-11-05 logs): the same near-enough tolerances here. */
     public static double WALL_PRE_POS_TOL_IN = 2.5, WALL_PRE_HEADING_TOL_DEG = 4.0, WALL_BACKOUT_TOL_IN = 2.5;
+    /**
+     * 2026-12-12 (user; built, not run): the Blue Wall flower pre-position in Daryl and Supremo only: the robot stops about 2.45 in short in x every run (15:19 2.47 settled, Q13 2.47 settled,
+     * Q25 2.52 and Q31 2.59 timed out at 2.1 s, about +0.7 s with no better position); 3.0 in lets it go on. The other pre-positions (Daryl's audience flower, Flower Side) keep WALL_PRE_POS_TOL_IN.
+     */
+    public static double WALL_FLOWER_PRE_POS_TOL_IN = 3.0;
 
     // ---- Auton - Duo Daryl (2026-11-06, specs/autos.md): the rear-wall start, garden first ----
     /**

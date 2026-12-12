@@ -260,7 +260,7 @@ public class AutonDuoDaryl extends AutonDuoBase {
                 // 7. the Blue Wall flower, its pollen into the same (rear) cell from the rear launch spot; then the park (step 8)
                 new InstantAction(m::requestDeploy),
                 k.note("To the Blue Wall flower pre-position"),
-                k.wallPreLegSettle("wall flower pre-position", drive, wallPre, DuoAutos.D2_PRE_SETTLE_SEC),
+                k.wallPreLegSettle("wall flower pre-position", drive, wallPre, DuoAutos.D2_PRE_SETTLE_SEC, DuoAutos.WALL_FLOWER_PRE_POS_TOL_IN),
                 k.timed("ramp deploy (wait)", k.rampTo(m, true)),
                 k.note("Intake ON: Blue Wall flower (held IN)"),
                 m.setIntake(true),
