@@ -23,6 +23,8 @@ public class BoostPulser {
     private final Flywheel fly;
     private double[] startDeg = new double[0], startT = new double[0], lengthSec = new double[0], deliveredSec = new double[0];
     private boolean[] nectar = new boolean[0], skip = new boolean[0];
+    private double[] coverSec = new double[0];   // each pulse's share of the last loop's horizon (s), for the delivered-time report only
+    private double lastCovered = 0.0, lastHorizon = 0.0;
     private int[] state = new int[0];   // 0 waiting, 1 scheduled or on, 2 done
     private String[] endWhy = new String[0];
     private double lastT = Double.NaN, lastAngle = Double.NaN, armDps = Double.NaN, loopSec = Double.NaN, lastFraction = 0.0;
@@ -39,6 +41,9 @@ public class BoostPulser {
         startT = new double[n];
         lengthSec = new double[n];
         deliveredSec = new double[n];
+        coverSec = new double[n];
+        lastCovered = 0.0;
+        lastHorizon = 0.0;
         nectar = isNectar.clone();
         skip = noPulse == null ? new boolean[n] : noPulse.clone();
         state = new int[n];
@@ -81,6 +86,7 @@ public class BoostPulser {
         double vel = fly.getVelocity(), target = fly.getTargetVelocity();
         boolean high = target > 0.0 && vel >= target + Flywheel.V2_PULSE_END_ABOVE;
         double covered = 0.0;
+        for (int k = 0; k < state.length; k++) coverSec[k] = 0.0;
         for (int k = 0; k < state.length; k++) {
             if (state[k] == 2) continue;
             if (skip[k]) {
@@ -107,21 +113,27 @@ public class BoostPulser {
             double end = startT[k] + lengthSec[k];
             if (end <= now) { state[k] = 2; endWhy[k] = "full length"; continue; }
             double a = Math.max(now, startT[k]), b = Math.min(now + horizon, end);
-            if (b > a) covered += b - a;
+            if (b > a) {
+                covered += b - a;
+                coverSec[k] = b - a;
+            }
         }
         lastFraction = Math.min(1.0, covered / horizon);
+        lastCovered = covered;
+        lastHorizon = horizon;
         fly.setPulseFraction(lastFraction);
         return lastFraction;
     }
 
-    /** Credits the pulse time the last loop's fraction gave, to the elements it was for (in order). */
+    /**
+     * Credits the pulse time the last loop's fraction gave to the pulses that were live in it, each by its own share (2026-12-12: it used to fill the elements in order, so a pulse cut early by
+     * "speed high" was credited with a later pulse's time, e.g. "113 of 113 ms, speed high" for a pulse that ran about 10 ms). Report only: nothing in the control reads deliveredSec.
+     */
     private void deliverPrevious(double dt) {
-        double left = lastFraction * dt;
-        for (int k = 0; k < state.length && left > 0.0; k++) {
-            if (skip[k] || state[k] == 0 || deliveredSec[k] >= lengthSec[k]) continue;
-            double give = Math.min(left, lengthSec[k] - deliveredSec[k]);
-            deliveredSec[k] += give;
-            left -= give;
+        if (!(lastCovered > 0.0) || !(lastHorizon > 0.0)) return;
+        double scale = lastFraction * dt / lastCovered;   // the delivered time, shared by each pulse's cover
+        for (int k = 0; k < state.length; k++) {
+            if (coverSec[k] > 0.0) deliveredSec[k] += coverSec[k] * scale;
         }
     }
 
