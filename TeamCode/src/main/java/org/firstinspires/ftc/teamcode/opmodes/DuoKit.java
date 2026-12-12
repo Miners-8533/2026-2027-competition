@@ -286,6 +286,33 @@ final class DuoKit {
         });
     }
 
+    /**
+     * A slide that ends once the robot has come down to blueEndY (blue frame; red mirrored) or its own time limit (Supremo's reversed wall slide, 2026-12-12 after Q13: the target is 5 in into the wall,
+     * so the position tolerance never closed and the slide ran its whole 2.2 s limit).
+     */
+    Action slideUntilY(String label, MecanumDrive drive, Pose2d target, boolean blue, double blueEndY, double power, double maxSec) {
+        Action inner = new DriveToPose(drive, target).withMaxOutput(power).withTolerance(0.5, 5.0).withTimeout(maxSec);
+        return timed("drive: " + label, new Action() {
+            private final ElapsedTime clock = new ElapsedTime();
+            private boolean started = false;
+
+            @Override
+            public boolean run(TelemetryPacket packet) {
+                if (!started) {
+                    started = true;
+                    clock.reset();
+                }
+                Pose2d p = drive.getPose();
+                double y = blue ? p.position.y : -p.position.y;
+                if (y <= blueEndY) {
+                    RunLog.event(String.format(Locale.US, "SLIDE (%s) ended at y %.1f (end %.1f) after %.2f s (limit %.2f s), x %.1f", label, y, blueEndY, clock.seconds(), maxSec, p.position.x));
+                    return false;
+                }
+                return inner.run(packet);
+            }
+        });
+    }
+
     /** A flower ram with the turn capped (the angled approach, 2026-12-10): the wall can square the robot. maxTurn NaN: the plain ram. */
     Action flowerRamLeg(String label, MecanumDrive drive, Pose2d target, double maxTurn) {
         DriveToPose d = new DriveToPose(drive, target).withMaxOutput(DuoAutos.FLOWER_RAM_POWER).withTolerance(0.5, 5.0).withTimeout(DuoAutos.FLOWER_RAM_SEC);

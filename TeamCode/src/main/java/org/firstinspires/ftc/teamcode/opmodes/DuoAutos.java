@@ -262,6 +262,8 @@ public final class DuoAutos {
      * (now S_RG_SLIDE_POWER 0.75), the 92 deg aim turn timed out at 0.65 s with +3.5 deg (now S_RG_AIM_TIMEOUT_SEC 1.0); the skip time 25.3 -> 25.8 (the gather took 3.5 s, not 4.4). About +0.8 s.
      */
     public static double S_RG_AIM_TIMEOUT_SEC = 1.0;
+    // 2026-12-12 after Q13 (user; built, not run): the slide ends when the robot reaches y S_RG_END_Y (DuoKit.slideUntilY), not by the position tolerance: with the target 5 in into the wall it never closed
+    // and the slide ran its whole 2.2 s limit (Q13: on the wall, at y 14, nothing picked up, an empty sweep at 27.9 s). Saves about 1.1 s.
     /**
      * The MIXED salvo from the rear launch spot is not asked for before this many seconds into the auto (user, 2026-12-12: "delay 2 second before our mixed salvo from the loading zone to give the
      * 2nd tip enough time"; the robot arrived at 12.34 and 12.41 s in the 14:33 and 14:50 runs). A time floor, not a fixed wait: a late robot waits less. The robot waits at the spot, the arm at the
