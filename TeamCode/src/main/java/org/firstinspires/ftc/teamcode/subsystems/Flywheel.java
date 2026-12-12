@@ -456,6 +456,22 @@ public class Flywheel {
      * which would make it about 82 ms; the offline simulation of 2026-12-10 brackets the answer between 0.7 and 1.0, so the robot test sets it. END_ABOVE 30, not 20: a stepped reading of 20 above the
      * target comes often with the wheel AT the target, and ended most pulses at once in the simulation.
      */
+    /**
+     * The V2 pulses of a salvo are sized from a FRESH battery read at the salvo's start (user, 2026-12-12; built, NOT run): the once-a-second log reading was often taken during the spin-up at
+     * full power (sagged: 11.71 V in the 14:50 Supremo preload, the longest pulses of the day, pollens 2 to 4 met +25 to +41). false: the once-a-second reading, as before.
+     */
+    public static boolean V2_PULSE_FRESH_VOLTS = true;
+    private double pulseVolts = Double.NaN;
+
+    /** The volts this salvo's pulses are sized from (NaN = the once-a-second reading); set at each salvo's start. */
+    public void setPulseVolts(double volts) {
+        pulseVolts = volts;
+    }
+
+    public double getPulseVolts() {
+        return pulseVolts;
+    }
+
     public static double V2_LOSS_POLLEN = 37.0, V2_LOSS_NECTAR = 37.0, V2_PULSE_GAIN = 0.85, V2_PULSE_MAX_SEC = 0.25, V2_PULSE_END_ABOVE = 30.0;
     private double v2Trim = 0.0, v2AvgErr = 0.0, pulseFraction = 0.0;
     private boolean v2Hold = false, salvoHold = false;
@@ -500,7 +516,8 @@ public class Flywheel {
     /** V2: the length of one element's full-power pulse (s) at the target and battery now: the loss over the extra acceleration full power gives (the characterized model). */
     public double v2PulseSec(boolean nectar) {
         double loss = nectar ? V2_LOSS_NECTAR : V2_LOSS_POLLEN;
-        double headroom = V2_KV * (voltsNow() - V2_DEAD_VOLTS) - targetVelocity;   // the full-power speed less the target
+        double volts = (V2_PULSE_FRESH_VOLTS && pulseVolts >= 5.0) ? pulseVolts : voltsNow();
+        double headroom = V2_KV * (volts - V2_DEAD_VOLTS) - targetVelocity;   // the full-power speed less the target
         if (!(headroom > 1.0)) return V2_PULSE_MAX_SEC;
         return Math.max(0.0, Math.min(V2_PULSE_MAX_SEC, V2_PULSE_GAIN * loss * V2_TAU_SEC / headroom));
     }

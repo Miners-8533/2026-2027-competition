@@ -282,6 +282,22 @@ public final class RunLog {
         return log == null ? Double.NaN : log.voltage;
     }
 
+    /**
+     * A FRESH battery read now (one hub call, 2026-12-12: the V2 pulses of a salvo are sized from it at the salvo's start, Flywheel.V2_PULSE_FRESH_VOLTS); it also becomes the log's reading.
+     * NaN when no log is open or the read failed.
+     */
+    public static double readBatteryNow() {
+        RunLog log = active;
+        if (log == null || log.battery == null) return Double.NaN;
+        try {
+            log.voltage = log.battery.getVoltage();
+        } catch (RuntimeException e) {
+            log.voltage = Double.NaN;
+        }
+        log.voltageAtNs = System.nanoTime();
+        return log.voltage;
+    }
+
     public static boolean isOpen() {
         return active != null;
     }

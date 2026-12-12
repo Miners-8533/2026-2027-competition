@@ -75,6 +75,14 @@ public class ElementTracker {
                 nec[k] = order.get(k) == FlywheelPosition.Element.NECTAR;
                 skip[k] = !MixedSalvo.BOOST_BEFORE_DOWN_STEP && nec[k] && k + 1 < n && order.get(k + 1) == FlywheelPosition.Element.POLLEN;   // a nectar followed by a pollen: no pulse (the target steps down)
             }
+            if (Flywheel.V2_PULSE_FRESH_VOLTS) {
+                double before = fly.getBatteryVolts();
+                double fresh = RunLog.readBatteryNow();
+                fly.setPulseVolts(fresh);
+                RunLog.event(String.format(Locale.US, "PULSE VOLTS fresh %.2f V at the salvo start (the once-a-second reading %.2f V)", fresh, before));
+            } else {
+                fly.setPulseVolts(Double.NaN);
+            }
             pulser.begin(exits, nec, skip);
         }
     }
