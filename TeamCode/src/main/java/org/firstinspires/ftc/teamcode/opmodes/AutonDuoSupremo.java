@@ -35,7 +35,7 @@ import org.firstinspires.ftc.teamcode.util.RunLog;
  *      back off S_TURN_BACKOFF_IN and turn to heading 90 in place; a FAST SLIDE along the rear wall all the way into the corner (herding what it does not swallow); to the shooting spot
  *      (S_SHOOT_X, S_SHOOT_Y) near the start, nearly straight at the rear cell, and a salvo into the REAR cell (whatever came in; autos always launch).
  *   6. NO PARK (S_PARK false, user 2026-12-10 late); the ramp stowed and the flywheel stopped at the end. The estimate: the last salvo ends at about 30.8 s; the user will speed it up.
- * 2026-12-12 (user; built, NOT run): step 3's mixed salvo waits until S_MIXED_NOT_BEFORE_SEC (14.4 s) for the partner's 2nd tip; step 5 is REVERSED (S_REVERSE_GATHER): one leg to the corner end
+ * 2026-12-12 (user; built, NOT run): step 3's mixed salvo waits until S_MIXED_NOT_BEFORE_SEC (15.4 s since the 15:19 run; 14.4 before) for the partner's 2nd tip; step 5 is REVERSED (S_REVERSE_GATHER): one leg to the corner end
  *   of the rear wall at heading -90, a fast slide back along the wall to y S_RG_END_Y near the start, the salvo there (estimate 4.4 s, the salvo done about 28.3 s); skipped when it would start after
  *   S_GATHER_LATEST_START_SEC (25.3 s). Ran 11 times before (to 12-12 14:50) with the seam ram path, finishing at 29.5 to 30.0 s.
  */
@@ -240,7 +240,7 @@ public class AutonDuoSupremo extends AutonDuoBase {
                 ready(m),
                 k.readyWhenClose(k.launchLeg("rear launch spot (straight from the swoop)", drive, rearSpot, DuoAutos.D2_LONG_LEG_POWER), drive, m, rearSpot,
                         DuoAutos.D2_READY_AIM_SEC, DuoAutos.D2_READY_MOVE_SEC, DuoAutos.D2_READY_BUFFER_SEC),   // the arm to launch-ready as late as the predicted arrival allows (user)
-                k.waitUntil("mixed salvo (the partner's 2nd tip)", DuoAutos.S_MIXED_NOT_BEFORE_SEC),   // 2026-12-12 (user): not before 14.4 s, so the partner's second tip has landed
+                k.waitUntil("mixed salvo (the partner's 2nd tip)", DuoAutos.S_MIXED_NOT_BEFORE_SEC),   // 2026-12-12 (user): not before 15.4 s (14.4 until the 15:19 run), so the partner's second tip has landed
                 new InstantAction(() -> m.setMixedSalvoAllowed(true)),   // the pusher check is off from INIT (D2_PUSHER_CHECK)
                 k.launchOnGrid(drive, m, rearCell, blue, "MIXED " + DuoAutos.S_ASSUMED_LOAD + " (kept pollen + nectar)", DuoAutos.D_REAR_TRIM_DEG),
                 new InstantAction(() -> m.setMixedSalvoAllowed(false)),
@@ -286,7 +286,7 @@ public class AutonDuoSupremo extends AutonDuoBase {
                                 new InstantAction(fullGuard::finish))),
                                 new InstantAction(fullGuard::release),
                                 new InstantAction(() -> m.setMixedSalvoAllowed(DuoAutos.S_GATHER_MIXED)),
-                                k.launchOnGrid(drive, m, rearCell, blue, "blind gather (reversed, rear cell" + (DuoAutos.S_GATHER_MIXED ? ", mixed allowed)" : ")"), DuoAutos.S_SHOOT_TRIM_DEG),
+                                k.launchOnGrid(drive, m, rearCell, blue, "blind gather (reversed, rear cell" + (DuoAutos.S_GATHER_MIXED ? ", mixed allowed)" : ")"), DuoAutos.S_SHOOT_TRIM_DEG, DuoAutos.S_RG_AIM_TIMEOUT_SEC),
                                 new InstantAction(() -> m.setMixedSalvoAllowed(false))))
                         : DuoAutos.S_OPEN_GATHER
                         ? new SequentialAction(

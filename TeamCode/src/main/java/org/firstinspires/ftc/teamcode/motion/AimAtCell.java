@@ -59,6 +59,14 @@ public final class AimAtCell implements Action {
     private boolean firstLoop = true;
 
     /** (2026-12-10, Daryl; built, NOT run) This aim's aligned window instead of ALIGNED_DEG. NaN keeps ALIGNED_DEG. */
+    private double timeoutSec = Double.NaN;
+
+    /** This aim's own time limit (s) instead of TIMEOUT_SEC (Supremo's reversed gather, 2026-12-12: a 92 deg turn timed out at 0.65 s); NaN = TIMEOUT_SEC. */
+    public AimAtCell withTimeout(double sec) {
+        timeoutSec = sec;
+        return this;
+    }
+
     public AimAtCell withAlignedDeg(double deg) {
         alignedDegOverride = deg;
         return this;
@@ -142,7 +150,7 @@ public final class AimAtCell implements Action {
         if (!near) held.reset();
         packet.put("aim/err_deg", lock.errorDeg());
         boolean aligned = near && held.seconds() >= HOLD_SEC;
-        boolean done = aligned || timeout.seconds() >= TIMEOUT_SEC;
+        boolean done = aligned || timeout.seconds() >= (Double.isNaN(timeoutSec) ? TIMEOUT_SEC : timeoutSec);
         if (done) {
             drive.stop();
             RunLog.event(String.format(java.util.Locale.US, "AIM %s at %s after %.2f s: error %+.1f deg (trim %+.1f deg, %d breakaway loops, %s), pose (%.1f, %.1f, %.1f deg)",

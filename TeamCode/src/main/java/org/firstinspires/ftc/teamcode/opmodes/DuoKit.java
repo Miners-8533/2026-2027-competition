@@ -461,6 +461,14 @@ final class DuoKit {
                 timed("launch (wait + salvo): " + label, launchStep(mechanisms)));
     }
 
+    /** As launchOnGrid with the aim's own time limit (Supremo's reversed gather, 2026-12-12). */
+    Action launchOnGrid(MecanumDrive drive, Mechanisms mechanisms, HiveTarget cell, boolean blue, String label, double trimDeg, double aimTimeoutSec) {
+        return new SequentialAction(
+                note("Aim (grid) and launch: " + label),
+                timed("aim: " + label, withLaunchData(new AimAtCell(drive, cell, blue, trimDeg, 0.0)).withTimeout(aimTimeoutSec)),
+                timed("launch (wait + salvo): " + label, launchStep(mechanisms)));
+    }
+
     /**
      * Aim at the cell NOW (the formula aim), rest aimed until notBeforeSec into the auto, then launch at once: first the Flower Side's preload from 2026-11-21 (user; the Flower Side was deleted 2026-12-07), now Blaser's Gambit's preload and Daryl's last salvo, so the robot is aimed, at speed and at the
      * launch-ready position during the wait for the partner's tip and the salvo starts when the time passes. The aim is not repeated after the wait (the drive rests, motors braking): a robot pushed during the

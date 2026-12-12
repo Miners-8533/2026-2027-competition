@@ -254,15 +254,20 @@ public final class DuoAutos {
      * (-63.2, 16.0), and the salvo after an aim turn there. Estimate 4.4 s (leg 1.4, slide 1.5, aim 0.5, salvo 1.0). false: the seam ram path below.
      */
     public static boolean S_REVERSE_GATHER = true;
-    public static double S_RG_START_Y = 54.0, S_RG_START_GAP_IN = 3.0, S_RG_END_Y = 14.0, S_RG_INTO_WALL_IN = 2.0, S_RG_SLIDE_POWER = 1.0, S_RG_SLIDE_MAX_SEC = 2.2;
+    public static double S_RG_START_Y = 54.0, S_RG_START_GAP_IN = 3.0, S_RG_END_Y = 14.0, S_RG_INTO_WALL_IN = 5.0, S_RG_SLIDE_POWER = 0.75, S_RG_SLIDE_MAX_SEC = 2.2;
     /** The blind gather starts only this many seconds into the auto or sooner (user, 2026-12-12): later, it is skipped and the robot stays at the rear launch spot (the salvo must finish before 30 s). */
-    public static double S_GATHER_LATEST_START_SEC = 25.3;
+    public static double S_GATHER_LATEST_START_SEC = 25.8;
+    /**
+     * 2026-12-12 after the 15:19 run (user; built, not run): the slide ended about 1 in off the wall (2 in past it asked; now S_RG_INTO_WALL_IN 5), about 1 new pollen at full power over 38 in in 1.12 s
+     * (now S_RG_SLIDE_POWER 0.75), the 92 deg aim turn timed out at 0.65 s with +3.5 deg (now S_RG_AIM_TIMEOUT_SEC 1.0); the skip time 25.3 -> 25.8 (the gather took 3.5 s, not 4.4). About +0.8 s.
+     */
+    public static double S_RG_AIM_TIMEOUT_SEC = 1.0;
     /**
      * The MIXED salvo from the rear launch spot is not asked for before this many seconds into the auto (user, 2026-12-12: "delay 2 second before our mixed salvo from the loading zone to give the
      * 2nd tip enough time"; the robot arrived at 12.34 and 12.41 s in the 14:33 and 14:50 runs). A time floor, not a fixed wait: a late robot waits less. The robot waits at the spot, the arm at the
      * load's ready angle and the flywheel at speed; the aim runs after the wait. 0 = no wait.
      */
-    public static double S_MIXED_NOT_BEFORE_SEC = 14.4;
+    public static double S_MIXED_NOT_BEFORE_SEC = 15.4;   // 14.4 until 2026-12-12 15:19 (that run: arrived 11.54 s, waited 2.88 s, finished 26.91 s); +1 s (user, 2026-12-12)
     /**
      * The turn hands over to the press S_TURN_TOL_DEG short of heading 90 (2026-12-10 late, after the 23:38 run; 10 before): the press finishes the turn while it closes on the wall. At 20 deg short the
      * robot reaches 9.8 in toward the wall from its centre (12.0 at most, at 35 deg), against 12.9 of room at the turn point (x -58.1). Built, not run.
