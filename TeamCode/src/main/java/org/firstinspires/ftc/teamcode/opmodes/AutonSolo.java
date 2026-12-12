@@ -307,7 +307,7 @@ public class AutonSolo extends LinearOpMode {
     public static double FINAL_PARK_X = 22.0, FINAL_PARK_Y = 55.1, FINAL_PARK_HEADING_DEG = 90.0, FINAL_PARK_OVERSHOOT_IN = 0.0;
     /** The helper point outside the support rails for the trip back across, and the heading it is taken at (along the leg, toward -X). Nudge of the wall flower poses (blue frame, before the alliance turn). */
     public static double FINAL_HELPER_HEADING_DEG = 180.0;
-    public static double FINAL_FLOWER_DX_IN = 3.8, FINAL_FLOWER_DY_IN = 0.0;   // DX 0.0 until 2026-12-11 (user; built, not run): the line x -26.3 left the intake about 3 in off the flower's centre (-23.4; the 12-10 runs touched at -26.0 to -27.1); +3.8 puts it on Daryl's centred line -22.5 (D2_WALL_FLOWER_X)
+    public static double FINAL_FLOWER_DX_IN = 2.9, FINAL_FLOWER_DY_IN = 0.0;   // 2.9 since 2026-12-11 later (user: straight-on approach; the flower centre -23.4, Daryl's line D2_WALL_FLOWER_X -23.4 now; built, not run). DX 0.0 until 2026-12-11 (user; built, not run): the line x -26.3 left the intake about 3 in off the flower's centre (-23.4; the 12-10 runs touched at -26.0 to -27.1); +3.8 puts it on Daryl's centred line -22.5 (D2_WALL_FLOWER_X)
     /**
      * The FULL GUARD on both flower gathers (user, 2026-12-11, from Daryl and Supremo; built, not run): every auto runs the intake IN the whole time (setIntakeAlwaysOn) and, with
      * TELEOP_LOAD_CONTROL, the feed wheel forward with it, so a full robot at a flower keeps pulling a fifth pollen against the stack (Supremo's 23:50 jam). DuoKit.FullGuard with
