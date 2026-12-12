@@ -157,16 +157,23 @@ class Watch:
     def on_connect(self):
         say("HUB PLUGGED IN")
         inst, current = self.check_build()
+        skipped = False
         time.sleep(self.args.pull_delay)
         newest = last_build_line()
         if newest and (datetime.datetime.now() - newest).total_seconds() < self.args.busy:
-            say("LOGS NOT PULLED: a build was made in the last minute (Android Studio may be installing); next plug-in")
+            say("LOGS NOT PULLED yet: a build was made in the last minute (Android Studio may be installing); they are pulled once the install is seen")
+            skipped = True
         elif self.connected:
             pull_and_match(self.adb, self.args)
-        # keep checking the install while plugged in and not current
+        # keep checking the install while plugged in and not current: every --fast s for --fast-for s after a new build appears in builds.csv (Android Studio installs right
+        # after it builds; at 17:12 an install a few seconds before the unplug was missed by the 60 s check), else every --every s
+        last_check = 0.0
         while self.connected:
             newest = last_build_line()
-            if self.checked_build is None or (newest and newest > self.checked_build):
+            fresh = newest is not None and (datetime.datetime.now() - newest).total_seconds() < self.args.fast_for
+            due = time.time() - last_check >= (self.args.fast if fresh else self.args.every)
+            if due and (self.checked_build is None or (newest and newest > self.checked_build)):
+                last_check = time.time()
                 inst2, raw2 = rb.hub_install(self.adb)
                 if inst2 is not None and (inst is None or abs((inst2 - inst).total_seconds()) > 5):
                     say(f"ROBOT PROGRAMMED at {inst2:%H:%M:%S}: {rb.describe(inst2, self.args.window)}")
@@ -174,7 +181,12 @@ class Watch:
                     if newest is not None and inst2 >= newest - datetime.timedelta(seconds=30):
                         self.checked_build = newest
                         say("ROBOT UP TO DATE now")
-            time.sleep(self.args.every)
+                    if skipped and self.connected:
+                        skipped = False
+                        time.sleep(self.args.pull_delay)
+                        if self.connected:
+                            pull_and_match(self.adb, self.args)
+            time.sleep(1.0)
 
     def run(self):
         say("ROBOT WATCH started (adb track-devices)")
@@ -209,9 +221,11 @@ def main():
     ap.add_argument("--team", default="8533")
     ap.add_argument("--season", default="2026")
     ap.add_argument("--every", type=float, default=60.0, help="install checks while plugged in and not current (s)")
+    ap.add_argument("--fast", type=float, default=2.0, help="install checks right after a new build (s)")
+    ap.add_argument("--fast-for", type=float, default=180.0, help="how long after a new build the fast checks run (s)")
     ap.add_argument("--window", type=float, default=15.0)
     ap.add_argument("--pull-delay", type=float, default=10.0)
-    ap.add_argument("--busy", type=float, default=60.0)
+    ap.add_argument("--busy", type=float, default=0.0)
     ap.add_argument("--match-window", type=float, default=90.0, help="a run within this many s of an official start is that match")
     a = ap.parse_args()
     adb_path = find_adb()
