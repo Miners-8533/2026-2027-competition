@@ -35,6 +35,9 @@ import org.firstinspires.ftc.teamcode.util.RunLog;
  *      back off S_TURN_BACKOFF_IN and turn to heading 90 in place; a FAST SLIDE along the rear wall all the way into the corner (herding what it does not swallow); to the shooting spot
  *      (S_SHOOT_X, S_SHOOT_Y) near the start, nearly straight at the rear cell, and a salvo into the REAR cell (whatever came in; autos always launch).
  *   6. NO PARK (S_PARK false, user 2026-12-10 late); the ramp stowed and the flywheel stopped at the end. The estimate: the last salvo ends at about 30.8 s; the user will speed it up.
+ * 2026-12-12 (user; built, NOT run): step 3's mixed salvo waits until S_MIXED_NOT_BEFORE_SEC (14.4 s) for the partner's 2nd tip; step 5 is REVERSED (S_REVERSE_GATHER): one leg to the corner end
+ *   of the rear wall at heading -90, a fast slide back along the wall to y S_RG_END_Y near the start, the salvo there (estimate 4.4 s, the salvo done about 28.3 s); skipped when it would start after
+ *   S_GATHER_LATEST_START_SEC (25.3 s). Ran 11 times before (to 12-12 14:50) with the seam ram path, finishing at 29.5 to 30.0 s.
  */
 @Autonomous(name = "Auton - Supremo", group = "Auto")
 public class AutonDuoSupremo extends AutonDuoBase {
@@ -165,6 +168,9 @@ public class AutonDuoSupremo extends AutonDuoBase {
         Pose2d wallPress = DuoKit.forAlliance(DuoKit.pose(slideFlushX - DuoAutos.S_PRESS_INTO_WALL_IN, DuoAutos.S_SEAM_Y_IN, 90.0), blue);
         Pose2d cornerPress = DuoKit.forAlliance(DuoKit.pose(slideFlushX - DuoAutos.S_SLIDE_INTO_WALL_IN, slideFlushY + AutonSolo.GARDEN_SLIDE_OVERSHOOT_IN, 90.0), blue);
         final DuoKit.FullGuard fullGuard = new DuoKit.FullGuard(m, "blind gather", DuoAutos.S_GATHER_FULL_GUARD, DuoAutos.S_GUARD_TRIP_SEC, DuoAutos.S_GUARD_RELEASE_SEC);
+        // the reversed gather (S_REVERSE_GATHER, 2026-12-12): heading -90 (the intake facing along the rear wall toward the start), the RIGHT side on the rear wall
+        Pose2d rgStart = DuoKit.forAlliance(DuoKit.pose(slideFlushX + DuoAutos.S_RG_START_GAP_IN, DuoAutos.S_RG_START_Y, -90.0), blue);
+        Pose2d rgEnd = DuoKit.forAlliance(DuoKit.pose(slideFlushX - DuoAutos.S_RG_INTO_WALL_IN, DuoAutos.S_RG_END_Y, -90.0), blue);
         Pose2d shootXY = DuoKit.forAlliance(DuoKit.pose(DuoAutos.S_SHOOT_X, DuoAutos.S_SHOOT_Y, 0.0), blue);
         LaunchGridMap.Result shootGrid = DuoKit.launchData(rearCell, shootXY.position.x, shootXY.position.y, blue);
         double shootAim = shootGrid.hasValues()
@@ -234,6 +240,7 @@ public class AutonDuoSupremo extends AutonDuoBase {
                 ready(m),
                 k.readyWhenClose(k.launchLeg("rear launch spot (straight from the swoop)", drive, rearSpot, DuoAutos.D2_LONG_LEG_POWER), drive, m, rearSpot,
                         DuoAutos.D2_READY_AIM_SEC, DuoAutos.D2_READY_MOVE_SEC, DuoAutos.D2_READY_BUFFER_SEC),   // the arm to launch-ready as late as the predicted arrival allows (user)
+                k.waitUntil("mixed salvo (the partner's 2nd tip)", DuoAutos.S_MIXED_NOT_BEFORE_SEC),   // 2026-12-12 (user): not before 14.4 s, so the partner's second tip has landed
                 new InstantAction(() -> m.setMixedSalvoAllowed(true)),   // the pusher check is off from INIT (D2_PUSHER_CHECK)
                 k.launchOnGrid(drive, m, rearCell, blue, "MIXED " + DuoAutos.S_ASSUMED_LOAD + " (kept pollen + nectar)", DuoAutos.D_REAR_TRIM_DEG),
                 new InstantAction(() -> m.setMixedSalvoAllowed(false)),
@@ -263,8 +270,25 @@ public class AutonDuoSupremo extends AutonDuoBase {
                 // no wait for the ramp to stow (user, 2026-12-10: the ramp does not block a shot; the 02:41 run stood 0.39 s here): it stows during the aim and the salvo
                 k.launchOnGrid(drive, m, rearCell, blue, "wall flower pollen (rear cell)", DuoAutos.D_REAR_TRIM_DEG),   // ends once the last pollen is out: the park starts while the arm finishes
 
-                // 7b. the BLIND GATHER (S_OPEN_GATHER): the seam ram, the turn, the slide into the corner, the salvo near the start
-                DuoAutos.S_OPEN_GATHER
+                // 7b. the BLIND GATHER (S_OPEN_GATHER): REVERSED (S_REVERSE_GATHER, 2026-12-12): to the corner end of the rear wall, a fast slide back along it toward the start, the salvo there;
+                // else the seam ram, the turn, the slide into the corner, the salvo near the start. Skipped when it would start after S_GATHER_LATEST_START_SEC.
+                DuoAutos.S_OPEN_GATHER && DuoAutos.S_REVERSE_GATHER
+                        ? k.unlessLate("blind gather (reversed)", DuoAutos.S_GATHER_LATEST_START_SEC, new SequentialAction(
+                                k.note("Blind gather (reversed): to the corner end of the rear wall, the intake facing back along it"),
+                                m.forceIntakeIn(false),
+                                m.setIntake(true),
+                                new ParallelAction(fullGuard, new SequentialAction(
+                                k.passLeg("reversed gather start (corner end of the rear wall)", drive, rgStart),
+                                ready(m),
+                                k.readyWhenClose(k.timed("drive: reversed wall slide (back along the rear wall toward the start)", new DriveToPose(drive, rgEnd).withMaxOutput(DuoAutos.S_RG_SLIDE_POWER)
+                                                .withTolerance(DuoAutos.COARSE_POS_IN, DuoAutos.COARSE_HEADING_DEG).withSettle(0.0).withTimeout(DuoAutos.S_RG_SLIDE_MAX_SEC)), drive, m, rgEnd,
+                                        DuoAutos.D2_READY_AIM_SEC, DuoAutos.D2_READY_MOVE_SEC, DuoAutos.D2_READY_BUFFER_SEC, DuoAutos.D2_POLLEN_READY_DEG),
+                                new InstantAction(fullGuard::finish))),
+                                new InstantAction(fullGuard::release),
+                                new InstantAction(() -> m.setMixedSalvoAllowed(DuoAutos.S_GATHER_MIXED)),
+                                k.launchOnGrid(drive, m, rearCell, blue, "blind gather (reversed, rear cell" + (DuoAutos.S_GATHER_MIXED ? ", mixed allowed)" : ")"), DuoAutos.S_SHOOT_TRIM_DEG),
+                                new InstantAction(() -> m.setMixedSalvoAllowed(false))))
+                        : DuoAutos.S_OPEN_GATHER
                         ? new SequentialAction(
                                 k.note("Blind gather: to the seam ram start, the intake leading toward the rear wall"),
                                 m.forceIntakeIn(false),   // the wall flower's forced intake let go (the 23:50 jam): a full robot stops the intake again

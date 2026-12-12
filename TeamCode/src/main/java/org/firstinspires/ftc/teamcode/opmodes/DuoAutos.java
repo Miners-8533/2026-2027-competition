@@ -247,6 +247,23 @@ public final class DuoAutos {
     public static double S_SEAM_Y_IN = 7.5, S_SEAM_START_X = -46.0, S_RAM_POWER = 0.7, S_RAM_INTO_WALL_IN = 1.5, S_RAM_MAX_SEC = 1.2;
     public static double S_TURN_BACKOFF_IN = 3.0;
     /**
+     * THE REVERSED GATHER (user, 2026-12-12: "a faster third blind pick" after the 2 s wait before the mixed salvo; option A; built, NOT run). Replaces the seam ram, the turn, the press, the slide
+     * into the corner and the long leg back (7.4 to 7.8 s in the 11 runs to 12-12; the beam counted the pickups almost only on the rear wall: the slide 1 to 2, the leg back 0 to 2, the seam ram
+     * usually 0). Now: one leg from the rear launch spot to the corner end of the rear wall at heading -90 (S_RG_START_Y, S_RG_START_GAP_IN off the wall, the intake facing back along the wall), then a
+     * FAST SLIDE back along the wall (the side S_RG_INTO_WALL_IN into it) to y S_RG_END_Y, the front reaching about y 4 (the strip's densest band, y 0 to 11), next to the measured start spot
+     * (-63.2, 16.0), and the salvo after an aim turn there. Estimate 4.4 s (leg 1.4, slide 1.5, aim 0.5, salvo 1.0). false: the seam ram path below.
+     */
+    public static boolean S_REVERSE_GATHER = true;
+    public static double S_RG_START_Y = 54.0, S_RG_START_GAP_IN = 3.0, S_RG_END_Y = 14.0, S_RG_INTO_WALL_IN = 2.0, S_RG_SLIDE_POWER = 1.0, S_RG_SLIDE_MAX_SEC = 2.2;
+    /** The blind gather starts only this many seconds into the auto or sooner (user, 2026-12-12): later, it is skipped and the robot stays at the rear launch spot (the salvo must finish before 30 s). */
+    public static double S_GATHER_LATEST_START_SEC = 25.3;
+    /**
+     * The MIXED salvo from the rear launch spot is not asked for before this many seconds into the auto (user, 2026-12-12: "delay 2 second before our mixed salvo from the loading zone to give the
+     * 2nd tip enough time"; the robot arrived at 12.34 and 12.41 s in the 14:33 and 14:50 runs). A time floor, not a fixed wait: a late robot waits less. The robot waits at the spot, the arm at the
+     * load's ready angle and the flywheel at speed; the aim runs after the wait. 0 = no wait.
+     */
+    public static double S_MIXED_NOT_BEFORE_SEC = 14.4;
+    /**
      * The turn hands over to the press S_TURN_TOL_DEG short of heading 90 (2026-12-10 late, after the 23:38 run; 10 before): the press finishes the turn while it closes on the wall. At 20 deg short the
      * robot reaches 9.8 in toward the wall from its centre (12.0 at most, at 35 deg), against 12.9 of room at the turn point (x -58.1). Built, not run.
      */
