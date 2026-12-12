@@ -169,6 +169,35 @@ public class Flywheel {
         setPower(power, false);
     }
 
+    /**
+     * BRAKE WHILE A LAUNCH WAITS ABOVE THE BAND (user, 2026-12-12 at States; built, NOT run): SEEDED_V2 only. While the opmode allows it (setBrakeAllowed: Mechanisms, a launch queued and no salvo
+     * running) and the speed is more than V2_BRAKE_RELEASE_ABOVE ticks/s over the band's top, the motor is set to BRAKE at power 0; below that it goes back to FLOAT and the law. The Flywheel
+     * Spindown Test of 2026-12-12 16:41: the law's driven power above the band slowed the wheel only 31-35 ticks/s per s, a free coast 165-175, BRAKE 916-1028 (about 0.1 s per 100 ticks/s),
+     * and the brake overran about 45-65 below where it let go (loop lag): so it lets go 50 above the band's top and lands near the top. Tuners, TeleOp and autos alike. false: as before.
+     */
+    public static boolean V2_BRAKE_WHEN_HIGH = true;
+    public static double V2_BRAKE_RELEASE_ABOVE = 50.0;
+    private boolean brakeAllowed = false, braking = false;
+    private int brakeCount = 0;
+
+    /** Mechanisms sets this every loop: true while a launch waits for the band (queued, no salvo running). */
+    public void setBrakeAllowed(boolean allowed) {
+        brakeAllowed = allowed;
+    }
+
+    public boolean isBraking() {
+        return braking;
+    }
+
+    private void setBraking(boolean on, double v) {
+        if (on == braking) return;
+        braking = on;
+        motor.setZeroPowerBehavior(on ? DcMotor.ZeroPowerBehavior.BRAKE : DcMotor.ZeroPowerBehavior.FLOAT);
+        if (on) brakeCount++;
+        org.firstinspires.ftc.teamcode.util.RunLog.event(String.format(java.util.Locale.US, "FLYWHEEL BRAKE %s at %.0f ticks/s (target %.0f, band top %.0f, lets go at %.0f)%s", on ? "ON" : "off", v, targetVelocity,
+                targetVelocity * LAUNCH_BAND_HIGH_FRACTION, targetVelocity * LAUNCH_BAND_HIGH_FRACTION + V2_BRAKE_RELEASE_ABOVE, on ? " #" + brakeCount : ""));
+    }
+
     /** Ticks per second; 0 or less turns the flywheel off. */
     public void setTargetVelocity(double ticksPerSecond) {
         targetVelocity = Math.max(0.0, ticksPerSecond);
@@ -696,6 +725,7 @@ public class Flywheel {
             openLoopTimer.reset();
         }
 
+        if (braking && !(isSeededV2() && targetVelocity > 0.0 && !openLoop)) setBraking(false, velocity);   // never left in BRAKE outside the V2 law
         if (targetVelocity <= 0.0) {
             setPower(0.0);
         } else if (openLoop) {
@@ -703,7 +733,10 @@ public class Flywheel {
         } else if (isSeededBand()) {
             setPower(seededPower(velocity));
         } else if (isSeededV2()) {
-            setPower(seededV2Power(velocity));
+            boolean high = V2_BRAKE_WHEN_HIGH && brakeAllowed && velocity > targetVelocity * LAUNCH_BAND_HIGH_FRACTION + V2_BRAKE_RELEASE_ABOVE;
+            setBraking(high, velocity);
+            double p = seededV2Power(velocity);   // run every loop (its trim and clocks) even while braking
+            setPower(high ? 0.0 : p);
         } else if (isModel()) {
             model.setArmed(boost, boostNectar);
             setPower(model.step(readSeconds, positionTicks, batteryVolts, targetVelocity));

@@ -3707,6 +3707,7 @@ public class Mechanisms {
         if (flywheel != null) {
             flywheel.setCurrentEveryLoop(currentEveryLoop);
             flywheel.setBatteryVolts(seedVolts());
+            flywheel.setBrakeAllowed(launchQueued && !salvoActive);   // Flywheel.V2_BRAKE_WHEN_HIGH (2026-12-12)
             // THE LAUNCH LAW (2026-12-10, LaunchLaw: one switch for the tuners, the TeleOp and the autos). An override some bring-up test set on the flywheel itself is left alone.
             String overrideNow = flywheel.getControlModeOverride();
             if (overrideNow == null || overrideNow.equals(lawOverrideSet)) {

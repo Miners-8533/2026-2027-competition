@@ -1,6 +1,7 @@
 package org.firstinspires.ftc.teamcode.opmodes.bringup;
 
 import com.acmerobotics.dashboard.config.Config;
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.DcMotor;
@@ -44,6 +45,7 @@ import java.util.Locale;
  * so no speed has to be differenced). The times to -50 / -100 / -150 are read from the count speed over DECEL_WINDOW_SEC, against the steady speed just before the mode.
  */
 @Config
+@Disabled   // ran 2026-12-12 16:41 (all 20 trials, 36 s): hidden again for the States opmode list (user)
 @TeleOp(name = "Flywheel Spindown Test", group = "Bringup")
 public class FlywheelSpindownTest extends LinearOpMode {
 
