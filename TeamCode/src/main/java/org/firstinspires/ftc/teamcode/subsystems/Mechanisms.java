@@ -793,6 +793,19 @@ public class Mechanisms {
     private int mixedSalvos = 0;
     private boolean forcedNectar = false;      // the eject (requestEject): the next salvo is launched as a nectar load, one sweep, whatever the sensors read
     private boolean nectarLoad = false;        // the load decided by the counter while idle: true = nectar (position and speed delta)
+    /**
+     * The load type goes back to POLLEN when a launch ends and when an eject is over (user, 2026-12-12 after Q13 at States; built, NOT run): competition TeleOp only (the load keeper allowed). Nothing set it
+     * back before: after a nectar or mixed launch the flywheel stayed at the nectar speed until a confident read (aim lock held or full), so a pollen press then waited for the heavy wheel to coast down
+     * (Q13 118.6 s: 1555 against 1431 for 12.5 s, 0.94 s held). Replay of 558 presses 12-08..12-12 (estimate): 5 stale presses, 3.4 s gained; about 3 nectar presses lose 0.4-0.5 s each; net about +2 s.
+     * Risk: a nectar unseen between CS3 and CS4 is no longer kept at NECTAR by the old type (KEEP_NECTAR_ON_EMPTY_READ). The confident rule still raises it to NECTAR. false: the type stays, as before.
+     */
+    public static boolean RESET_TYPE_AT_LAUNCH_END = true;
+
+    private void resetLoadTypeToPollen(String why) {
+        if (!RESET_TYPE_AT_LAUNCH_END || !keeperAllowed || !nectarLoad || (assumedLoad != null && !assumedLoad.isEmpty())) return;
+        nectarLoad = false;
+        RunLog.event("LOAD TYPE -> POLLEN (" + why + "; RESET_TYPE_AT_LAUNCH_END)");
+    }
     private boolean speedSetByOpMode = false;   // an opmode like the Launch Grid Tuner works the speed out itself: no "launch map empty" warning
     private double manualSetpoint = 1350.0;   // ticks/s; used while the launch map is empty, tuned with the operator's D-pad
     private double speedTrim = 0.0;            // ticks/s added to the launch map's speed, nudged with the operator's D-pad
@@ -2038,6 +2051,7 @@ public class Mechanisms {
     private void logLaunchSummary(String outcome) {
         if (!sumPending) return;
         sumPending = false;
+        resetLoadTypeToPollen("the launch is over");
         RunLog.event(String.format(Locale.US, "LAUNCH SUMMARY #%d [%s]: %s of %s (tracker kinds %s, sensors read %s, CS5 order %s, stack %s, %d held) | gate wait %s, tracker vs sensors %s | pollen-only flag at the press %s, at the start %s | request to start %.2f s | servo %s, setpoint %.0f | sweep %.2f s, lowest flywheel %.0f | after: %s | pusher %s",
                 sumNo, outcome, sumKind, sumLoad.isEmpty() ? "-" : sumLoad, sumKinds.isEmpty() ? "-" : sumKinds, sumSensors.isEmpty() ? "-" : sumSensors, sumOrder.isEmpty() ? "-" : sumOrder, sumStackBefore, sumHeldBefore,
                 Double.isNaN(sumGateSec) ? "none" : String.format(Locale.US, "%.2f s", sumGateSec), sumGateCheck.isEmpty() ? "-" : sumGateCheck, sumFlag.isEmpty() ? "-" : sumFlag, sumFlagStart.isEmpty() ? "-" : sumFlagStart, sumReqToStart, sumServo, sumSetpoint, sumStartClock.seconds(), salvoMinSpeed, heldText(), pusher != null ? pusher.getLastResult() : "-"));
@@ -2950,6 +2964,7 @@ public class Mechanisms {
         if (forcedNectar && !launchQueued && !salvoActive) {
             forcedNectar = false;
             RunLog.event("EJECT over: the load type follows the sensors again" + (slowEject ? " (the auto-eject: the flywheel back to the launch speed)" : ""));
+            resetLoadTypeToPollen("the eject is over");
         }
         if (slowEject && !forcedNectar) {
             slowEject = false;
