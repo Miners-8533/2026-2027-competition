@@ -256,7 +256,7 @@ public final class DuoAutos {
     public static boolean S_REVERSE_GATHER = true;
     public static double S_RG_START_Y = 62.0, S_RG_START_GAP_IN = 3.0, S_RG_END_Y = 12.0, S_RG_INTO_WALL_IN = 5.0, S_RG_SLIDE_POWER = 0.55, S_RG_SLIDE_MAX_SEC = 3.4;
     /** The blind gather starts only this many seconds into the auto or sooner (user, 2026-12-12): later, it is skipped and the robot stays at the rear launch spot (the salvo must finish before 30 s). */
-    public static double S_GATHER_LATEST_START_SEC = 25.6;
+    public static double S_GATHER_LATEST_START_SEC = 99.0;
     /**
      * 2026-12-12 after the 15:19 run (user; built, not run): the slide ended about 1 in off the wall (2 in past it asked; now S_RG_INTO_WALL_IN 5), about 1 new pollen at full power over 38 in in 1.12 s
      * (now S_RG_SLIDE_POWER 0.75), the 92 deg aim turn timed out at 0.65 s with +3.5 deg (now S_RG_AIM_TIMEOUT_SEC 1.0); the skip time 25.3 -> 25.8 (the gather took 3.5 s, not 4.4). About +0.8 s.
@@ -267,7 +267,7 @@ public final class DuoAutos {
     /**
      * 2026-12-12 (user; built, not run): the slide power is chosen when the slide starts so the auto ends near S_RG_FINISH_SEC: the slide gets S_RG_FINISH_SEC - now - S_RG_AFTER_SLIDE_SEC
      * (aim + salvo), power = S_RG_SLIDE_POWER x S_RG_SLIDE_SEC_AT_POWER / that, between S_RG_SLIDE_POWER (0.55, about 2.75 s) and S_RG_SLIDE_POWER_MAX (1.0, about 1.5 s; 0.75 took about 1.9 s in Q13 and Q25);
-     * log SLIDE POWER. The skip time 25.6 s (user: do not skip the grab; only a start too late to finish even at full power skips).
+     * log SLIDE POWER. The skip time 99 s = never (user: we cannot skip the grab and salvo; a late start slides at full power).
      */
     public static double S_RG_FINISH_SEC = 29.25, S_RG_AFTER_SLIDE_SEC = 1.65, S_RG_SLIDE_SEC_AT_POWER = 2.75, S_RG_SLIDE_POWER_MAX = 1.0;
     // 2026-12-12 after Q25 (user; built, not run): the slide starts at y 62 (was 54) to sweep the rear wall up to the corner (the garden slide stopped at y 50.8 in Q13), about +0.4 s; the skip time 25.8 -> 25.4; the slide limit 2.2 -> 2.6 s (a backstop now: 48 in takes about 1.9 s); the end y 14 -> 12 (the front about 2 in short of the centerline y 0, user: closer without going over); the slide slowed to power 0.55 (was 0.75, user: finish near 29.25 s, about 2.75 s for the slide), limit 3.4 s, the skip time 24.5.
