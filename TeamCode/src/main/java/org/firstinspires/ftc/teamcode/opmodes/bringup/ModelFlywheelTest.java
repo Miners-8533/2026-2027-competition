@@ -2,6 +2,7 @@ package org.firstinspires.ftc.teamcode.opmodes.bringup;
 
 import com.acmerobotics.dashboard.config.Config;
 import com.qualcomm.hardware.lynx.LynxModule;
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
@@ -58,6 +59,7 @@ import java.util.Locale;
  * loop time and the thread's stats). The comparison is tools/logs/model_fly_compare.py.
  */
 @Config
+@Disabled   // hidden from the Driver Station for States (2026-12-12, user); remove this line and the import to use it again
 @TeleOp(name = "Model Flywheel Test", group = "Bring-up")
 public class ModelFlywheelTest extends LinearOpMode {
 

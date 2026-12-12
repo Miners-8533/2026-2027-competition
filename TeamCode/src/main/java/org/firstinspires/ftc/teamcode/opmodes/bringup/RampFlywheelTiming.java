@@ -3,6 +3,7 @@ package org.firstinspires.ftc.teamcode.opmodes.bringup;
 import com.acmerobotics.dashboard.FtcDashboard;
 import com.acmerobotics.dashboard.config.Config;
 import com.acmerobotics.dashboard.telemetry.MultipleTelemetry;
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.util.ElapsedTime;
@@ -37,6 +38,7 @@ import java.util.Locale;
  * positions in the Ramp (profile) and FlywheelPosition classes are the saved ones, unchanged here.
  */
 @Config
+@Disabled   // hidden from the Driver Station for States (2026-12-12, user); remove this line and the import to use it again
 @TeleOp(name = "Ramp and Flywheel Timing", group = "Bring-up")
 public class RampFlywheelTiming extends LinearOpMode {
 

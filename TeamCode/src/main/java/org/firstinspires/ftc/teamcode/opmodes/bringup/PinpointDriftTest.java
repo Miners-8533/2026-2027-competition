@@ -5,6 +5,7 @@ import com.acmerobotics.dashboard.config.Config;
 import com.acmerobotics.dashboard.telemetry.MultipleTelemetry;
 import com.acmerobotics.dashboard.telemetry.TelemetryPacket;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
@@ -48,6 +49,7 @@ import java.util.Locale;
  * The legs are in tools/hive/DuoPathCheck.java (the "P" legs) and clear the hive's supports.
  */
 @Config
+@Disabled   // hidden from the Driver Station for States (2026-12-12, user); remove this line and the import to use it again
 @Autonomous(name = "Pinpoint Drift Test", group = "Bringup")
 public class PinpointDriftTest extends LinearOpMode {
 

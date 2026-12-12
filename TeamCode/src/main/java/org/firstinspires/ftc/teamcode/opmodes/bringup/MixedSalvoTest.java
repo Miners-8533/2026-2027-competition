@@ -3,6 +3,7 @@ package org.firstinspires.ftc.teamcode.opmodes.bringup;
 import com.acmerobotics.dashboard.FtcDashboard;
 import com.acmerobotics.dashboard.config.Config;
 import com.acmerobotics.dashboard.telemetry.MultipleTelemetry;
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
@@ -47,6 +48,7 @@ import java.util.Locale;
  * The numbers start at the real speeds since 2026-12-06 (pollen 1450, nectar +100, seeded band and element boost on; they were a slow 750 and +0 so the elements were not yeeted).
  */
 @Config
+@Disabled   // hidden from the Driver Station for States (2026-12-12, user); remove this line and the import to use it again
 @TeleOp(name = "Mixed Salvo Test", group = "Bring-up")
 public class MixedSalvoTest extends LinearOpMode {
 

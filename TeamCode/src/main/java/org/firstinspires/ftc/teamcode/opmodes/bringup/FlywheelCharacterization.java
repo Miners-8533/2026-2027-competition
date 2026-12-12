@@ -1,6 +1,7 @@
 package org.firstinspires.ftc.teamcode.opmodes.bringup;
 
 import com.acmerobotics.dashboard.config.Config;
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.DcMotor;
@@ -58,6 +59,7 @@ import java.util.Locale;
  * not read in part 1 or, with TRACK_IN_SHOT false, during a shot).
  */
 @Config
+@Disabled   // hidden from the Driver Station for States (2026-12-12, user); remove this line and the import to use it again
 @TeleOp(name = "Flywheel Characterization", group = "Bring-up")
 public class FlywheelCharacterization extends LinearOpMode {
 

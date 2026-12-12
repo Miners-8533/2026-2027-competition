@@ -4,6 +4,7 @@ import com.acmerobotics.dashboard.FtcDashboard;
 import com.acmerobotics.dashboard.config.Config;
 import com.acmerobotics.dashboard.telemetry.MultipleTelemetry;
 import com.acmerobotics.dashboard.telemetry.TelemetryPacket;
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.Gamepad;
@@ -57,6 +58,7 @@ import java.util.Locale;
  * the pollen should be in the picture and what the camera reported (ll_new 1 = a picture read for the first time; with several blobs, the one nearest to where the pollen should be in that picture).
  */
 @Config
+@Disabled   // hidden from the Driver Station for States (2026-12-12, user); remove this line and the import to use it again
 @TeleOp(name = "Pollen Camera Calibration", group = "Bring-up")
 public class PollenCameraCalibration extends LinearOpMode {
 
