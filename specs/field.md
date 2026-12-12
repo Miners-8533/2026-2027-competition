@@ -70,6 +70,7 @@ All in the blue frame; red by the rotation.
 |---|---|---|
 | Rear wall | (-63.4, 16.0, 0 deg) | the TeleOp default, Solo, Solo Hat Trick, Daryl (also Triple Tip, Boomerang, Garden Side, Cybugs and Primary, deleted 2026-12-07; history, tag `autos-before-delete-2026-12-07`) |
 | Audience wall | (63.4, 7.5, 180 deg) | Blaser's Gambit (also Flower Side, deleted 2026-12-07; history) |
+| Audience wall, y 8 | (63.4, 8.0, 180 deg) | Flower Side (the new program of 2026-12-11) |
 
 The default TeleOp start for red is (63.4, -16.0, 180 deg).
 

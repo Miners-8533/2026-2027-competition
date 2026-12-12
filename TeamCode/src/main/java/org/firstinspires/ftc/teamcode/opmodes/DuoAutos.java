@@ -292,4 +292,36 @@ public final class DuoAutos {
      * for the Blue Wall flower only, let go after its salvo. CORRECTION 2026-12-11: this has NO EFFECT while the autos call Mechanisms.setIntakeAlwaysOn(true) (every auto since 2026-11-07, user, edc0edf): the intake runs IN the whole auto whatever the count says and nothing stops it at full, forced or not (the autos do not allow the entry-full actions or the keeper). Only an outtake (the full guard) overrides it. Kept, harmless.
      */
     public static boolean D2_FORCED_INTAKE_RELEASE = true;
+
+    // ---- FLOWER SIDE (2026-12-11, the user's design; built, NOT run): the audience-wall start at y 8 (our rear-wall start mirrored across the field, then over y 12), AutonFlowerSide ----
+    /** The start (blue frame): back flush to the audience wall at this y, heading 180 (the user, 2026-12-11: y 8; Blaser's Gambit keeps B_START_Y_IN 7.5). */
+    public static double FS_START_Y_IN = 8.0;
+    /**
+     * The preload waits until this many seconds into the auto (aimed, at speed, at the launch-ready angle meanwhile). The DEFAULT of the wait set in INIT (user, 2026-12-11: 6 s, set in INIT):
+     * gamepad 1 D-pad up / down adds / takes FS_WAIT_STEP_SEC, kept within 0 and FS_WAIT_MAX_SEC; each INIT starts from this default. 0 = launch as soon as aimed and at speed.
+     */
+    public static double FS_PRELOAD_NOT_BEFORE_SEC = 6.0, FS_WAIT_STEP_SEC = 0.5, FS_WAIT_MAX_SEC = 15.0;
+    /** After the preload the robot drives straight off the wall to this x (blue) before it turns to the flower: the back corners are 10.2 in from the centre, and the centre starts 7.6 in from the wall. */
+    public static double FS_CLEAR_X = 56.0;
+    /**
+     * The audience-wall flower CENTRED (user: "do it centered on the flower"): the approach line on the flower's opening centre, blue y 23.4 (specs/field.md section 3; Solo uses 26.3, Daryl 24.3),
+     * straight in at heading 0 (FS_FLOWER_APPROACH_DEG 0: no angled approach; a number turns the pre-position and the ram counterclockwise and caps the ram's turn, as Daryl's 5).
+     */
+    public static double FS_FLOWER_Y = 23.4, FS_FLOWER_APPROACH_DEG = 0.0;
+    /** The flower jostle is cut short at this many seconds into the auto at the latest. */
+    public static double FS_FLOWER_JOSTLE_DEADLINE_SEC = 20.0;
+    /**
+     * The launch spot for the flower salvo AND the nectar salvo (user: "a more centered position on the hive", the same spot for both): blue (49.0, 8.1), a MEASURED good spot of the 2-D grid
+     * (spot-audit 2026-12-11: speed 1375, residual +7.8), 27.9 in from the audience cell, nearly on the cell's axis. (52, 12.75) is the alternative (measured/mirrored, 1378, +6.7).
+     */
+    public static double FS_LAUNCH_X = 49.0, FS_LAUNCH_Y = 8.1, FS_LAUNCH_TRIM_DEG = 0.0, FS_PRELOAD_TRIM_DEG = 0.0;
+    /**
+     * THE NECTAR (user): one nectar at the loading zone corner nearest us, the inner audience-side corner (blue x 46.6, y 59.1). Daryl's swoop mirrored: heading 180 (the intake leading), along
+     * FS_SWOOP_Y from FS_SWOOP_START_X (front 9.9 in ahead of the centre: x 52.1, past the nectar) to FS_SWOOP_END_X at FS_SWOOP_POWER, never stopping. GUESSES: set them from where the nectar really sits.
+     */
+    public static double FS_SWOOP_Y = 61.0, FS_SWOOP_START_X = 62.0, FS_SWOOP_END_X = 36.0, FS_SWOOP_POWER = 0.65, FS_SWOOP_MAX_SEC = 2.5;
+    /** The nectar salvo assumes this load (checked against the track sensors before the launch, as Daryl's; a mixed reading launches as a mixed salvo). */
+    public static String FS_ASSUMED_LOAD = "N";
+    /** The park (user: "on the loading zone side nearest the wall"): the audience-side corner of the loading zone, as the old Flower Side's (40, 55.1), heading 90 (the front toward the Blue Wall). */
+    public static double FS_PARK_X = 40.0, FS_PARK_Y = 55.1, FS_PARK_HEADING_DEG = 90.0;
 }

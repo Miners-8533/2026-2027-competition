@@ -77,6 +77,11 @@ abstract class AutonDuoBase extends LinearOpMode {
     /** One line of INIT text: where to put the robot. */
     protected abstract String placementText(boolean blue);
 
+    /** INIT settings of the auto's own (2026-12-11, Flower Side's preload wait): called every INIT loop with gamepad 1; returns the telemetry lines to show, or null. Default: none. */
+    protected String initSettings(com.qualcomm.robotcore.hardware.Gamepad g) {
+        return null;
+    }
+
     /** The whole sequence for this alliance, ending with the park. */
     protected abstract Action buildAuto(Context c);
 
@@ -146,6 +151,8 @@ abstract class AutonDuoBase extends LinearOpMode {
             telemetry.addData("Preload", mechanisms.counter == null ? "no element counter"
                     : mechanisms.counter.isValid() ? mechanisms.counter.count() + " elements seen (expect 4)   " + mechanisms.counter.stackString()
                     : "counter NOT READING");
+            String own = initSettings(gamepad1);
+            if (own != null) telemetry.addLine(own);
             telemetry.addLine(poseOk ? "Pose OK." : "WARNING: Pinpoint pose does not match the start pose. Do NOT start; restart the opmode.");
             telemetry.addLine("Gamepad 1: D-pad right = BLUE, D-pad left = RED, then press Start on the Driver Station.");
             telemetry.update();
