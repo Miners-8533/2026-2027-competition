@@ -291,23 +291,47 @@ final class DuoKit {
      * so the position tolerance never closed and the slide ran its whole 2.2 s limit).
      */
     Action slideUntilY(String label, MecanumDrive drive, Pose2d target, boolean blue, double blueEndY, double power, double maxSec) {
+        return slideUntilY(label, drive, target, blue, blueEndY, 0.0, power, maxSec, Double.NaN, 0.0, 0);
+    }
+
+    /**
+     * As above, ending also within endTolIn of blueEndY (2026-12-12 after Q25: the robot stopped pressed at y 14.4 and the check y <= 14.0 never came true, 0.7 to 1.1 s standing still), or once
+     * still (after stillMinSec, slower than stillInPerSec for stillLoops loops in a row; NaN = no still check).
+     */
+    Action slideUntilY(String label, MecanumDrive drive, Pose2d target, boolean blue, double blueEndY, double endTolIn, double power, double maxSec,
+                       double stillMinSec, double stillInPerSec, int stillLoops) {
         Action inner = new DriveToPose(drive, target).withMaxOutput(power).withTolerance(0.5, 5.0).withTimeout(maxSec);
         return timed("drive: " + label, new Action() {
             private final ElapsedTime clock = new ElapsedTime();
             private boolean started = false;
+            private double lastT, lastX, lastY;
+            private int still = 0;
 
             @Override
             public boolean run(TelemetryPacket packet) {
                 if (!started) {
                     started = true;
                     clock.reset();
+                    lastT = Double.NaN;
                 }
                 Pose2d p = drive.getPose();
+                double t = clock.seconds();
                 double y = blue ? p.position.y : -p.position.y;
-                if (y <= blueEndY) {
-                    RunLog.event(String.format(Locale.US, "SLIDE (%s) ended at y %.1f (end %.1f) after %.2f s (limit %.2f s), x %.1f", label, y, blueEndY, clock.seconds(), maxSec, p.position.x));
+                if (y <= blueEndY + endTolIn) {
+                    RunLog.event(String.format(Locale.US, "SLIDE (%s) ended at y %.1f (end %.1f, within %.1f) after %.2f s (limit %.2f s), x %.1f", label, y, blueEndY, endTolIn, t, maxSec, p.position.x));
                     return false;
                 }
+                if (!Double.isNaN(stillMinSec) && !Double.isNaN(lastT) && t > lastT) {
+                    double v = Math.hypot(p.position.x - lastX, p.position.y - lastY) / (t - lastT);
+                    still = v < stillInPerSec ? still + 1 : 0;
+                    if (t >= stillMinSec && still >= stillLoops) {
+                        RunLog.event(String.format(Locale.US, "SLIDE (%s) ended still at y %.1f (end %.1f) after %.2f s (%.1f in/s for %d loops; limit %.2f s), x %.1f", label, y, blueEndY, t, v, still, maxSec, p.position.x));
+                        return false;
+                    }
+                }
+                lastT = t;
+                lastX = p.position.x;
+                lastY = p.position.y;
                 return inner.run(packet);
             }
         });

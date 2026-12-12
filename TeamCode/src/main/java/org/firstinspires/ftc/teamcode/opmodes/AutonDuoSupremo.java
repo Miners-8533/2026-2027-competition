@@ -280,8 +280,8 @@ public class AutonDuoSupremo extends AutonDuoBase {
                                 new ParallelAction(fullGuard, new SequentialAction(
                                 k.passLeg("reversed gather start (corner end of the rear wall)", drive, rgStart),
                                 ready(m),
-                                k.readyWhenClose(k.slideUntilY("reversed wall slide (back along the rear wall toward the start)", drive, rgEnd, blue, DuoAutos.S_RG_END_Y,
-                                                DuoAutos.S_RG_SLIDE_POWER, DuoAutos.S_RG_SLIDE_MAX_SEC), drive, m, rgEnd,
+                                k.readyWhenClose(k.slideUntilY("reversed wall slide (back along the rear wall toward the start)", drive, rgEnd, blue, DuoAutos.S_RG_END_Y, DuoAutos.S_RG_END_TOL_IN,
+                                                DuoAutos.S_RG_SLIDE_POWER, DuoAutos.S_RG_SLIDE_MAX_SEC, DuoAutos.S_RG_STILL_MIN_SEC, DuoAutos.S_STILL_IN_PER_S, DuoAutos.S_STILL_LOOPS), drive, m, rgEnd,
                                         DuoAutos.D2_READY_AIM_SEC, DuoAutos.D2_READY_MOVE_SEC, DuoAutos.D2_READY_BUFFER_SEC, DuoAutos.D2_POLLEN_READY_DEG),
                                 new InstantAction(fullGuard::finish))),
                                 new InstantAction(fullGuard::release),

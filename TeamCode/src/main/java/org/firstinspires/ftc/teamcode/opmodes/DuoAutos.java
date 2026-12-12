@@ -254,14 +254,17 @@ public final class DuoAutos {
      * (-63.2, 16.0), and the salvo after an aim turn there. Estimate 4.4 s (leg 1.4, slide 1.5, aim 0.5, salvo 1.0). false: the seam ram path below.
      */
     public static boolean S_REVERSE_GATHER = true;
-    public static double S_RG_START_Y = 54.0, S_RG_START_GAP_IN = 3.0, S_RG_END_Y = 14.0, S_RG_INTO_WALL_IN = 5.0, S_RG_SLIDE_POWER = 0.75, S_RG_SLIDE_MAX_SEC = 2.2;
+    public static double S_RG_START_Y = 62.0, S_RG_START_GAP_IN = 3.0, S_RG_END_Y = 12.0, S_RG_INTO_WALL_IN = 5.0, S_RG_SLIDE_POWER = 0.55, S_RG_SLIDE_MAX_SEC = 3.4;
     /** The blind gather starts only this many seconds into the auto or sooner (user, 2026-12-12): later, it is skipped and the robot stays at the rear launch spot (the salvo must finish before 30 s). */
-    public static double S_GATHER_LATEST_START_SEC = 25.8;
+    public static double S_GATHER_LATEST_START_SEC = 24.5;
     /**
      * 2026-12-12 after the 15:19 run (user; built, not run): the slide ended about 1 in off the wall (2 in past it asked; now S_RG_INTO_WALL_IN 5), about 1 new pollen at full power over 38 in in 1.12 s
      * (now S_RG_SLIDE_POWER 0.75), the 92 deg aim turn timed out at 0.65 s with +3.5 deg (now S_RG_AIM_TIMEOUT_SEC 1.0); the skip time 25.3 -> 25.8 (the gather took 3.5 s, not 4.4). About +0.8 s.
      */
     public static double S_RG_AIM_TIMEOUT_SEC = 1.0;
+    /** 2026-12-12 after Q25 (user; built, not run): the slide also ends within S_RG_END_TOL_IN of S_RG_END_Y (Q13 and Q25 stopped pressed at y 14.4, 0.7 to 1.1 s standing still), or once still after S_RG_STILL_MIN_SEC (S_STILL_IN_PER_S, S_STILL_LOOPS). */
+    public static double S_RG_END_TOL_IN = 1.5, S_RG_STILL_MIN_SEC = 0.5;
+    // 2026-12-12 after Q25 (user; built, not run): the slide starts at y 62 (was 54) to sweep the rear wall up to the corner (the garden slide stopped at y 50.8 in Q13), about +0.4 s; the skip time 25.8 -> 25.4; the slide limit 2.2 -> 2.6 s (a backstop now: 48 in takes about 1.9 s); the end y 14 -> 12 (the front about 2 in short of the centerline y 0, user: closer without going over); the slide slowed to power 0.55 (was 0.75, user: finish near 29.25 s, about 2.75 s for the slide), limit 3.4 s, the skip time 24.5.
     // 2026-12-12 after Q13 (user; built, not run): the slide ends when the robot reaches y S_RG_END_Y (DuoKit.slideUntilY), not by the position tolerance: with the target 5 in into the wall it never closed
     // and the slide ran its whole 2.2 s limit (Q13: on the wall, at y 14, nothing picked up, an empty sweep at 27.9 s). Saves about 1.1 s.
     /**
