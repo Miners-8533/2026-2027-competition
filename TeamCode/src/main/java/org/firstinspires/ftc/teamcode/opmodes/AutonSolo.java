@@ -919,6 +919,7 @@ public class AutonSolo extends LinearOpMode {
         mechanisms.setIntakeAlwaysOn(true);   // the intake runs IN for the whole auto (user, 2026-11-07), whatever the count says; only a reject or an outtake runs it OUT
         mechanisms.setOpenCell(firstCell);
         mechanisms.setJamRetries(Pusher.JAM_RETRIES_AUTO);   // one jam back-off per pusher move: the autos are tight on time
+        PoseStorage.saveNectarCheck("", "no alliance check yet in this auto");   // a new auto: an earlier auto's alliance check is not this match's
         PoseStorage.saveAims(null);   // this auto reset and seeded the Pinpoint: the remembered aims an earlier TeleOp saved corrected the old pose's drift
         mechanisms.setHeldByEntries(Mechanisms.AUTO_PRELOAD_HELD, "the auto's preload");   // CS5 never saw the preload come in: the CS5 count starts at 4, not 0 (2026-11-17); does nothing while CS5 is switched off (EntryCounter.CS5_PRESENT false since 2026-12-06: no entry counter)
         mechanisms.setAutoStopAfterSalvo(false);   // the flywheel stays up between launches ...
@@ -951,6 +952,7 @@ public class AutonSolo extends LinearOpMode {
                     if (!Double.isNaN(S2_PRELOAD_SPEED_WITHIN)) mechanisms.setNextLaunchWithin(S2_PRELOAD_SPEED_WITHIN);
                     if (S2_PRELOAD_FEED_WHEEL_STILL) mechanisms.holdFeedWheelUntilSalvo("the preload: the arm waits at the ready angle");
                     if (S2_PRELOAD_ASSUMED_LOAD != null && !S2_PRELOAD_ASSUMED_LOAD.isEmpty()) mechanisms.setNextSalvoLoad(S2_PRELOAD_ASSUMED_LOAD, "the preload, loaded by hand");
+                    mechanisms.setNextSalvoPulseScale(DuoAutos.PRELOAD_PULSE_SCALE, "the preload (DuoAutos.PRELOAD_PULSE_SCALE)");   // 2026-12-12 (user): pulse 3 shorter, the 4th pollen flew long
                     if (S2_PRELOAD_ARM_AT_START && !mechanisms.requestPollenReadyNow(Pusher.LAUNCH_READY_DEG, "the preload, at Start")) mechanisms.setNextLaunchApproach();
                 }),   // the pusher moves to the LAUNCH-READY position (Pusher.LAUNCH_READY_DEG, 141 deg; 156 on its first day) while the flywheel spins up (2026-11-19, user; it was the 90 deg lock): the preload salvo turns about 259 deg instead of 400
                 new InstantAction(() -> { if (PRELOAD_GRID_SPEED) mechanisms.setLaunchGrid(true, autoName() + ", from Start (the preload: the grid's flywheel speed only; the position and the aim are the formula's)"); }),

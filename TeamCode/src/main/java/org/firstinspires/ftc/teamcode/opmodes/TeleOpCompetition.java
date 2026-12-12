@@ -172,6 +172,10 @@ public class TeleOpCompetition extends LinearOpMode {
     private static final double DRIVE_LOCK_MAX_SEC = 6.0;
 
     /** An auto pose older than this is ignored (a leftover from an earlier run). */
+    /** The auto-eject of a sure opponent nectar (Mechanisms.AUTO_EJECT_OPPONENT, SureNectar; user, 2026-12-12; built, not run). */
+    public static boolean AUTO_EJECT = true;
+    /** The auto's alliance check is used while it is this fresh (saved when the auto's nectar salvo starts, about 15 to 20 s into the auto, so a 30 s limit could expire before the TeleOp's INIT). */
+    public static double NECTAR_CHECK_MAX_AGE_SEC = 90.0;
     public static double AUTO_POSE_MAX_AGE_SEC = 30.0;   // 30 s since 2026-12-10 late (user; 300 before): the AUTO-to-TELEOP transition is a fixed 8 s (manual 10.4), so only a TeleOp INITed right after an auto, or restarted at once, continues its pose
     public static double RESEED_HOLD_SEC = 1.0;
     /** WALL SNAP: how long the driver holds B before it snaps; 0 = instant on the press (user, 2026-12-10 late: "it should be instant"; it was 0.5). */
@@ -512,6 +516,16 @@ public class TeleOpCompetition extends LinearOpMode {
         mechanisms.holdFlywheelPollenAtStart();    // the flywheel position servo: POLLEN, held all match (nothing moved in INIT)
         mechanisms.setOpenCell(blue ? HiveTarget.BLUE_REAR : HiveTarget.RED_AUDIENCE);
         mechanisms.setBlueAlliance(blue);
+        // the auto's ALLIANCE CHECK (2026-12-12, user; built, not run): the colour of the nectar a sure read saw at the auto's own nectar pickup is our nectar's colour; it decides which colour the
+        // auto-eject and the opponent warning treat as the opponent's (a disagreement is shown on the screen; the aim and the pose keep the alliance)
+        String nectarCheck = PoseStorage.nectarCheck(NECTAR_CHECK_MAX_AGE_SEC);
+        if (nectarCheck.isEmpty()) {
+            mechanisms.setOwnNectarColour(null, "no fresh alliance check from an auto (" + (PoseStorage.nectarCheckDetail().isEmpty() ? "none saved" : PoseStorage.nectarCheckDetail()) + ")");
+        } else {
+            boolean checkBlue = nectarCheck.equals("B");
+            mechanisms.setOwnNectarColour(checkBlue, (checkBlue == blue ? "CONFIRMED by the auto: " : "the auto DISAGREES with the alliance " + (blue ? "BLUE" : "RED") + ", the auto's nectar colour is used: ") + PoseStorage.nectarCheckDetail());
+        }
+        mechanisms.setAutoEjectAllowed(AUTO_EJECT);   // a sure opponent nectar on CS2 or CS3 is ejected by itself (Mechanisms.AUTO_EJECT_OPPONENT), 2026-12-12
         mechanisms.setAutoTarget(true);            // the target is the closer of the alliance's own two cells: nothing to pick
         mechanisms.setEntryFullActionsAllowed(FULL_AUTO);   // ... except STOPPED when FULL (4 entered by the CS5 count since the last salvo), OUT to clear a 5th element under CS5, the pusher locked, the auto-launch armed: Mechanisms.ENTRY_FULL_ACTIONS, 2026-11-14
         mechanisms.setIntakeAlwaysOn(true);        // the intake is always IN, whatever the count and the pusher lock say; only the operator's left trigger and a reject run it OUT (and, since 2026-12-05, the load keeper below: it stops it on a full track and runs it OUT for a moment to clear a fourth element that does not fit)

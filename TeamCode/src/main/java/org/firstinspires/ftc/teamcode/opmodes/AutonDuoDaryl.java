@@ -179,6 +179,7 @@ public class AutonDuoDaryl extends AutonDuoBase {
                     // 2026-12-10 (user, after the 19:36-19:39 runs): the wheel still while the arm waits at 141 deg, and the preload's 4 assumed, not counted
                     if (DuoAutos.D_PRELOAD_FEED_WHEEL_STILL) m.holdFeedWheelUntilSalvo("the preload: the arm waits at the ready angle");
                     m.setNextSalvoLoad(DuoAutos.D_PRELOAD_ASSUMED_LOAD, "the preload, loaded by hand");
+                    m.setNextSalvoPulseScale(DuoAutos.PRELOAD_PULSE_SCALE, "the preload (DuoAutos.PRELOAD_PULSE_SCALE)");   // 2026-12-12 (user): pulse 3 shorter, the 4th pollen flew long
                     // the arm to the launch-ready 141 deg AT ONCE with the fast move, during the spin-up and the aim (time review 2026-12-10; was the plain move after the aim); the old approach if refused
                     if (!m.requestPollenReadyNow(Pusher.LAUNCH_READY_DEG, "the preload, at Start")) m.setNextLaunchApproach();
                 }),
@@ -236,6 +237,7 @@ public class AutonDuoDaryl extends AutonDuoBase {
                 // 5. the nectar swoop across the loading zone's inner corner nearest the garden, the intake leading, never stopping
                 // the assumed load from here: the flywheel stays at the POLLEN speed for its first element while the nectar come in (the 02:24 run: it went to the nectar speed and the salvo waited ~0.7 s)
                 new InstantAction(() -> m.setAssumedLoad(DuoAutos.D2_ASSUMED_LOAD, DuoAutos.D2_CHECK_LOAD)),   // checked against the track sensors before the launch (user: trust the sensors)
+                new InstantAction(() -> m.startNectarCheck("nectar swoop")),   // the ALLIANCE CHECK (2026-12-12, user): a sure nectar picked up here is our colour; to the TeleOp by PoseStorage
                 k.note("Nectar swoop: across the loading zone corner, intake ON, not stopping"),
                 new ParallelAction(swoopGuard, new SequentialAction(
                 k.passLeg("nectar swoop start", drive, swoopStart),

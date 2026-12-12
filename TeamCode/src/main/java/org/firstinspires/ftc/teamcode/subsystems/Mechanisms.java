@@ -10,6 +10,7 @@ import com.qualcomm.robotcore.util.ElapsedTime;
 import org.firstinspires.ftc.robotcore.external.Telemetry;
 import org.firstinspires.ftc.teamcode.util.Clock;
 import org.firstinspires.ftc.teamcode.drive.LaunchGridMap;
+import org.firstinspires.ftc.teamcode.drive.PoseStorage;
 import org.firstinspires.ftc.teamcode.drive.LaunchMaps1D;
 import org.firstinspires.ftc.teamcode.math.Pose2d;
 import org.firstinspires.ftc.teamcode.util.LoopProfiler;
@@ -1413,6 +1414,29 @@ public class Mechanisms {
     }
 
     /** The next salvo's load, ASSUMED (pollen letters, first out first, for example "PPPP"): its count and predicted exits, whatever the track sensors read. Used once; null or "" clears it. */
+    private double[] nextPulseScale = null;   // setNextSalvoPulseScale: one-shot, for the next one-sweep salvo's V2 pulses
+
+    /**
+     * The next salvo's V2 element pulses are scaled per element (one-shot, cleared when that salvo starts or the launch is dropped). Used for the autos' preload (DuoAutos.PRELOAD_PULSE_SCALE, user,
+     * 2026-12-12; built, not run): the preload's 4th pollen met the wheel about 25 ticks/s faster than the same TeleOp shot (20 preloads, +18 raw at exit 4 against -7), mostly because the once-a-second
+     * battery reading the V2 law sizes its pulses from was taken in the spin-up's sag, so the pulses ran long; pulse 3 recharges the wheel for pollen 4. text: "1,1,0.5,1" ("" or null = none).
+     */
+    public void setNextSalvoPulseScale(String text, String why) {
+        nextPulseScale = null;
+        if (text != null && !text.trim().isEmpty()) {
+            try {
+                String[] parts = text.split(",");
+                double[] v = new double[parts.length];
+                for (int i = 0; i < parts.length; i++) v[i] = Math.max(0.0, Double.parseDouble(parts[i].trim()));
+                nextPulseScale = v;
+            } catch (NumberFormatException e) {
+                RunLog.event("NEXT SALVO PULSE SCALE '" + text + "' refused (not numbers): the pulses stay as planned");
+                return;
+            }
+        }
+        RunLog.event("NEXT SALVO PULSE SCALE " + (nextPulseScale == null ? "none" : text.trim()) + " (" + why + ")");
+    }
+
     public void setNextSalvoLoad(String letters, String why) {
         nextSalvoLoad = letters == null || letters.isEmpty() ? null : letters.toUpperCase(Locale.US);
         if (nextSalvoLoad != null && !nextSalvoLoad.matches("P+")) {
@@ -1706,6 +1730,109 @@ public class Mechanisms {
      * TeleOp 2026-12-11 18:10 (hub clock), the flywheel jam at 125 s: the operator pressed eject 4 times while a launch fixed as "P" waited with an opponent nectar on the track. false: ignored while queued, as before.
      */
     public static boolean EJECT_TAKES_QUEUED_LAUNCH = true;
+    /**
+     * AUTO-EJECT OF AN OPPONENT NECTAR (user, 2026-12-12; built, NOT run): in the competition TeleOp only (setAutoEjectAllowed), a SURE opponent nectar on CS2 or CS3 (SureNectar: 0 false fires in the
+     * replay of 107 logs; a miss is fine, the operator still ejects by hand with LB + B) starts the eject by itself: the flywheel servo to NECTAR, the flywheel's target AUTO_EJECT_SPEED (500 ticks/s) with
+     * no wait for it (it only coasts down: the speed it reaches is whatever it is, user), the sweep as soon as the servo is there. A queued launch is taken over (as EJECT_TAKES_QUEUED_LAUNCH); a salvo,
+     * a reject or an eject already under way is left alone. The whole track goes. The opponent's colour is the alliance's other colour, or the other colour of the auto's ALLIANCE CHECK
+     * (setOwnNectarColour). false: the sure detection is still worked out and logged (SURE NECTAR lines), nothing acts on it.
+     */
+    public static boolean AUTO_EJECT_OPPONENT = true;
+    public static double AUTO_EJECT_SPEED = 500.0;
+    private boolean autoEjectAllowed = false;
+    private boolean slowEject = false;            // the eject under way is the auto-eject: target AUTO_EJECT_SPEED, no band wait
+    private String autoEjectText = "";
+    private Boolean ownNectarBlue = null;          // null = our nectar is the alliance's colour; else the colour the auto's alliance check saw
+    private final SureNectar sureBlue = new SureNectar(true), sureRed = new SureNectar(false);
+    private long sureSeq = -1L;
+    private boolean nectarCheckOpen = false;      // the auto's alliance check window (startNectarCheck .. the next salvo's start)
+    private String nectarCheckLabel = "";
+    private int nectarCheckBlue = 0, nectarCheckRed = 0;
+
+    /** The competition TeleOp: a sure opponent nectar starts the eject by itself (AUTO_EJECT_OPPONENT). Off by default (autos, tuners). */
+    public void setAutoEjectAllowed(boolean allowed) {
+        autoEjectAllowed = allowed;
+        RunLog.event("AUTO EJECT of a sure opponent nectar " + (allowed && AUTO_EJECT_OPPONENT ? "ON (CS2, CS3; flywheel to " + Math.round(AUTO_EJECT_SPEED) + " ticks/s, no wait)" : "off"));
+    }
+
+    /** Our nectar's colour as the auto's alliance check saw it (null = the alliance's colour). */
+    public void setOwnNectarColour(Boolean blue, String why) {
+        ownNectarBlue = blue;
+        RunLog.event("OWN NECTAR COLOUR " + (blue == null ? "follows the alliance (" + (blueAlliance ? "BLUE" : "RED") + ")" : (blue ? "BLUE" : "RED")) + ": " + why);
+    }
+
+    /** True when our nectar is blue (the alliance's colour unless the auto's alliance check said otherwise). */
+    public boolean ownNectarIsBlue() {
+        return ownNectarBlue != null ? ownNectarBlue : blueAlliance;
+    }
+
+    /**
+     * The autos' ALLIANCE CHECK (user, 2026-12-12; built, not run): from now until the next salvo starts, a SURE nectar (either colour, the same rule) is taken as one picked up at our own nectar
+     * spot, so its colour is our alliance's. The answer goes to PoseStorage for the TeleOp: one colour = that colour; both or none = no answer.
+     */
+    public void startNectarCheck(String label) {
+        nectarCheckOpen = true;
+        nectarCheckLabel = label;
+        nectarCheckBlue = 0;
+        nectarCheckRed = 0;
+        PoseStorage.saveNectarCheck("", "the " + label + " check is open");
+        RunLog.event("ALLIANCE CHECK open: " + label + " (a sure nectar until the next salvo is taken as our colour; the alliance is " + (blueAlliance ? "BLUE" : "RED") + ")");
+    }
+
+    private void closeNectarCheck(String why) {
+        if (!nectarCheckOpen) return;
+        nectarCheckOpen = false;
+        String colour = nectarCheckBlue > 0 && nectarCheckRed == 0 ? "B" : nectarCheckRed > 0 && nectarCheckBlue == 0 ? "R" : "";
+        String detail = String.format(Locale.US, "%s: sure blue %d, sure red %d -> %s (alliance %s)", nectarCheckLabel, nectarCheckBlue, nectarCheckRed,
+                colour.isEmpty() ? "no answer" : colour.equals("B") ? "BLUE" : "RED", blueAlliance ? "BLUE" : "RED");
+        PoseStorage.saveNectarCheck(colour, detail);
+        RunLog.event("ALLIANCE CHECK closed (" + why + "): " + detail + (colour.isEmpty() ? "" : (colour.equals("B") == blueAlliance ? ", AGREES with the alliance" : ", DISAGREES with the alliance")));
+    }
+
+    /** Feeds the sure-nectar rule with the reads the counter just made; logs a fire; counts it for the alliance check; starts the auto-eject. */
+    private void updateSureNectar() {
+        if (counter == null || !counter.isValid() || counter.readSeq() == sureSeq) return;
+        sureSeq = counter.readSeq();
+        double arm = pusher != null && pusher.isCalibrated() ? pusher.getAngleDeg() : Double.NaN;
+        boolean busy = salvoActive || rejectActive || rehoming || (pusherCheck != null && pusherCheck.isActive());
+        double now = RunLog.seconds();
+        for (int k = 0; k < counter.readsMade(); k++) {
+            int s = counter.readMadeSensor(k);
+            double r = counter.lastShare(s, 0), g = counter.lastShare(s, 1), b = counter.lastShare(s, 2), a = counter.lastAlpha(s);
+            boolean sweepRead = busy || counter.madeInSweep(k);
+            for (SureNectar sn : new SureNectar[] {sureBlue, sureRed}) {
+                if (!sn.read(now, s, r, g, b, a, arm, sweepRead)) continue;
+                boolean opponent = sn.isBlue() != ownNectarIsBlue();
+                String ev = String.format(Locale.US, "CS%d %d reads %.2f s, last r %.3f g %.3f b %.3f, arm %.1f deg", s + 1, sn.lastCount(), sn.lastSpan(), r, g, b, arm);
+                RunLog.event(String.format(Locale.US, "SURE NECTAR %s (%s): %s | %s, %s", sn.isBlue() ? "BLUE" : "RED", opponent ? "OPPONENT" : "ours", ev, heldText(),
+                        launchQueued ? "launch queued" : "idle"));
+                if (nectarCheckOpen) {
+                    if (sn.isBlue()) nectarCheckBlue++;
+                    else nectarCheckRed++;
+                }
+                if (opponent && autoEjectAllowed && AUTO_EJECT_OPPONENT) startAutoEject(s + 1, sn.isBlue(), ev);
+            }
+        }
+    }
+
+    private void startAutoEject(int cs, boolean blueNectar, String evidence) {
+        String why = salvoActive ? "a salvo is running" : rejectActive ? "a reject is running" : forcedNectar ? "an eject is already under way"
+                : pusherCheck != null && pusherCheck.isActive() ? "a pusher check runs" : null;
+        if (why != null) {
+            RunLog.event("AUTO EJECT not started (" + why + "): sure opponent nectar at CS" + cs);
+            return;
+        }
+        slowEject = true;
+        autoEjectText = "AUTO EJECT: " + (blueNectar ? "BLUE" : "RED") + " AT CS" + cs;
+        RunLog.event(String.format(Locale.US, "AUTO EJECT: sure opponent %s nectar at CS%d (%s); the flywheel to %.0f ticks/s with no wait, the sweep once the servo is at NECTAR (%s)",
+                blueNectar ? "BLUE" : "RED", cs, evidence, AUTO_EJECT_SPEED, heldText()));
+        requestEject();
+        if (!forcedNectar) {
+            slowEject = false;
+            autoEjectText = "";
+            RunLog.event("AUTO EJECT refused by the eject (see the line above)");
+        }
+    }
 
     /** POLLEN_ONLY_FAST may decide this launch: the TeleOp's gate opmodes, the track sensors read, not an eject or an operator count override. */
     private boolean pollenFastUsable() {
@@ -2229,6 +2356,7 @@ public class Mechanisms {
         if (counter != null) counter.setSweep(false);   // CS4 back to its usual colour rate
         if (flywheel != null) flywheel.stop();
         if (pusher != null) pusher.stopNow();
+        closeNectarCheck("the opmode is ending");
         RunLog.event("STOP ALL: the intake, the flywheel and the pusher are off (the opmode is ending)");
     }
 
@@ -2473,7 +2601,7 @@ public class Mechanisms {
      */
     public enum WarningCode {
         COUNTER_OVERRIDE, COUNTER_NOT_READING, FULL, OPPONENT_NECTAR, LAUNCH_MAP_EMPTY, FLYWHEEL_ENCODER_LOST, FLYWHEEL_OPEN_LOOP, RAMP_NOT_CONFIGURED, BACKUP_MODE, STOW_WAITING,
-        PUSHER_NOT_CALIBRATED, PUSHER_STALLED, PUSHER_JAMMED, PUSHER_ZERO_NOT_VERIFIED, PUSHER_ZERO_UNCERTAIN
+        PUSHER_NOT_CALIBRATED, PUSHER_STALLED, PUSHER_JAMMED, PUSHER_ZERO_NOT_VERIFIED, PUSHER_ZERO_UNCERTAIN, AUTO_EJECT, NECTAR_COLOUR_FROM_AUTO
     }
 
     private final List<WarningCode> warningCodes = new ArrayList<>();   // the codes of the warnings list, in the same order
@@ -2598,6 +2726,7 @@ public class Mechanisms {
                 trackReadSeq = counter.readSeq();
                 for (String line : counter.readLines(pusher != null && pusher.isCalibrated() ? pusher.getAngleDeg() : Double.NaN)) RunLog.event(line);   // two in a sweep loop (CS4 and one of the others)
             }
+            updateSureNectar();   // the sure-nectar rule (AUTO_EJECT_OPPONENT, the alliance check), on every read made
             if (!cs4RateProblemLogged && counter.cs4RateProblem() != null) {
                 cs4RateProblemLogged = true;
                 RunLog.event("SWEEP READING: the colour rate of CS4 could not be set (" + counter.cs4RateProblem() + "): CS4 stays as it was, the rest of the sweep reading goes on");
@@ -2617,7 +2746,7 @@ public class Mechanisms {
                     int shownFull = Math.max(counter.count(), Math.max(carriedShown, fullHeldAtReady && carriedFor(carriedLoad, tracker.decided()) != null ? carriedLoad.length() : 0));   // CARRY_LOAD_AT_READY
                     if (full) warn(WarningCode.FULL, "FULL: " + shownFull + " elements held");
                 }
-                int opponentAt = counter.opponentNectarAt(blueAlliance);
+                int opponentAt = counter.opponentNectarAt(ownNectarIsBlue());   // the alliance's colour, or the auto's alliance check
                 if (opponentAt > 0) warn(WarningCode.OPPONENT_NECTAR, "OPPONENT NECTAR at sensor " + opponentAt + " (CS" + opponentAt + "): reject (operator LB + RB)");
             }
         }
@@ -2829,8 +2958,14 @@ public class Mechanisms {
         }
         if (forcedNectar && !launchQueued && !salvoActive) {
             forcedNectar = false;
-            RunLog.event("EJECT over: the load type follows the sensors again");
+            RunLog.event("EJECT over: the load type follows the sensors again" + (slowEject ? " (the auto-eject: the flywheel back to the launch speed)" : ""));
         }
+        if (slowEject && !forcedNectar) {
+            slowEject = false;
+            autoEjectText = "";
+        }
+        if (slowEject) warn(WarningCode.AUTO_EJECT, autoEjectText);
+        if (ownNectarBlue != null && ownNectarBlue != blueAlliance) warn(WarningCode.NECTAR_COLOUR_FROM_AUTO, "OUR NECTAR IS " + (ownNectarBlue ? "BLUE" : "RED") + " (the auto's alliance check), not the alliance's colour");
         boolean typeConfident = !(trackerOn && LOAD_TYPE_CONFIDENT_ONLY) || (tracker.isFirm() && tracker.size() > 0 && (aimLockHeld || (FULL_BY_FIT ? fullFast : keeper.isWidthFull() || tracker.size() >= ElementCounter.CAPACITY)));
         if (nectarModeOn && !launchQueued && !salvoActive && assumedLoad != null && !assumedLoad.isEmpty()) {
             // an auto's assumed load (setAssumedLoad, 2026-12-10): the flywheel and the servo get ready for its FIRST element from the moment it is set (the 02:24 Daryl run: the nectar read during the swoop sent
@@ -2878,6 +3013,7 @@ public class Mechanisms {
             mixedPollenSp = lastSetpoint;
             mixedNectarSp = lastSetpoint;
         }
+        if (slowEject && forcedNectar && (launchQueued || salvoActive)) lastSetpoint = AUTO_EJECT_SPEED;   // the auto-eject: the flywheel only coasts toward it (user: the speed is whatever it is)
         if (flywheel != null && !mapAvailable && !speedSetByOpMode) warn(WarningCode.LAUNCH_MAP_EMPTY, "Launch map empty: using the manual setpoint");
         if (flywheel != null && flywheel.isEncoderLost()) {
             warn(WarningCode.FLYWHEEL_ENCODER_LOST, String.format(Locale.US, "FLYWHEEL ENCODER LOST: open loop at a fixed power for %.0f ticks/s %+.0f (speed trim); every launch is the same, drive to the same spot", Flywheel.LOST_BASE_SETPOINT, speedTrim));
@@ -3154,6 +3290,7 @@ public class Mechanisms {
             } else if (launchTimer.seconds() > (forcedNectar ? EJECT_TIMEOUT_SEC : LAUNCH_TIMEOUT_SEC)) {
                 launchQueued = false;
                 nextLaunchWithin = Double.NaN;   // the one-shot preload settings belong to this launch only (review, 2026-12-10)
+                nextPulseScale = null;
                 nextLaunchApproach = false;
                 if (keeperAllowed && FIRM_HOLD_ENABLED && readyTried && queuedMixed != null && !pusher.isGaveUp() && !pusher.isStalled()) beginFirmHold(false, "the launch was dropped after the arm went to the launch-ready angle");
                 notice(pusher.isStalled() ? "Launch dropped: the pusher is faulted."
@@ -3172,7 +3309,8 @@ public class Mechanisms {
                     RunLog.event(String.format(Locale.US, "LAUNCH APPROACH: the arm goes to the launch-ready %.0f deg past the HOLD while the flywheel spins up (%.0f of %.0f ticks/s, %s)%s", Pusher.LAUNCH_READY_DEG,
                             flywheel.getFilteredVelocity(), lastSetpoint, heldText(), readyMoving ? "" : ": NOT started"));
                 }
-                if (inBand && !Double.isNaN(nextLaunchWithin) && launchTimer.seconds() < NEXT_LAUNCH_WITHIN_MAX_SEC && flywheel.getFilteredVelocity() < lastSetpoint - nextLaunchWithin) inBand = false;   // setNextLaunchWithin: this launch waits for a truer speed, at most NEXT_LAUNCH_WITHIN_MAX_SEC (then the band alone: never a dropped launch)
+                if (inBand && !Double.isNaN(nextLaunchWithin) && launchTimer.seconds() < NEXT_LAUNCH_WITHIN_MAX_SEC && flywheel.getFilteredVelocity() < lastSetpoint - nextLaunchWithin) inBand = false;
+                if (slowEject && forcedNectar) inBand = true;   // the auto-eject never waits for the flywheel: only for the servo (below) and the arm   // setNextLaunchWithin: this launch waits for a truer speed, at most NEXT_LAUNCH_WITHIN_MAX_SEC (then the band alone: never a dropped launch)
                 if (!inBand && forcedNectar) {
                     String why = flywheel.isEncoderLost() ? "the flywheel is lost (open loop)" : flywheel.isOpenLoop() ? "the flywheel is in open loop" : flyJam == FlyJam.GAVE_UP ? "the flywheel jam could not be freed" : launchTimer.seconds() >= EJECT_SPINUP_MAX_SEC ? "the flywheel did not reach the band in " + EJECT_SPINUP_MAX_SEC + " s" : null;
                     if (why != null) {
@@ -3382,9 +3520,12 @@ public class Mechanisms {
                         if (!mixedLoad && kind != null && launchedNow > 0) {
                             List<FlywheelPosition.Element> sweepLoad = new ArrayList<>();
                             for (int i = 0; i < launchedNow; i++) sweepLoad.add(kind);
-                            sweepElements.begin(sweepLoad, sweepBoost);   // only the law this class set drives the boost (a test's own boost is left alone)
+                            sweepElements.begin(sweepLoad, sweepBoost, nextPulseScale);   // only the law this class set drives the boost (a test's own boost is left alone); the preload's pulse scale (setNextSalvoPulseScale)
+                            if (nextPulseScale != null) RunLog.event("SALVO pulse scale used: " + java.util.Arrays.toString(nextPulseScale) + (sweepBoost ? "" : " (no pulses in this law: nothing changes)"));
                         }
                     }
+                    nextPulseScale = null;   // one-shot
+                    closeNectarCheck("a salvo started");   // the auto's alliance check ends with the salvo that launches what was picked up
                     RunLog.event(String.format(Locale.US, "SALVO started: flywheel %.0f of %.0f ticks/s, %s | %s%s | LAUNCHED %d (the entry count %d, the counter %d): %d in all",
                             flywheel.getFilteredVelocity(), lastSetpoint, heldText(), pusher.getLastCommand(),
                             entries == null ? "" : String.format(Locale.US, " | CS5 shadow count: %d entries since the last salvo started (%d in all, %d peaks rejected by the valley rule)", entriesNow - entriesAtLastSalvo, entriesNow, entries.rejected()),

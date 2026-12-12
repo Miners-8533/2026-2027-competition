@@ -160,6 +160,8 @@ public final class CompetitionScreen {
                 case PUSHER_JAMMED: s.alert(RED, "PUSHER JAMMED"); break;
                 case PUSHER_ZERO_UNCERTAIN: s.alert(YELLOW, "PUSHER ZERO?"); break;
                 case OPPONENT_NECTAR: s.alert(YELLOW, "OPPONENT NECTAR: REJECT"); break;
+                case AUTO_EJECT: s.alert(RED, "AUTO EJECT: OPPONENT"); break;
+                case NECTAR_COLOUR_FROM_AUTO: s.alert(YELLOW, "OUR NECTAR = AUTO'S COLOUR"); break;
                 case COUNTER_NOT_READING: s.alert(YELLOW, "COUNTER NOT READING"); break;
                 case COUNTER_OVERRIDE: s.alert(YELLOW, "COUNTER OVERRIDE"); break;
                 case LAUNCH_MAP_EMPTY: s.alert(YELLOW, "LAUNCH MAP EMPTY"); break;

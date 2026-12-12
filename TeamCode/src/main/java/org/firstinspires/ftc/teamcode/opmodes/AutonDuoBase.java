@@ -185,6 +185,7 @@ abstract class AutonDuoBase extends LinearOpMode {
         mechanisms.setBlueAlliance(isBlue);
         mechanisms.setIntakeAlwaysOn(true);   // the intake runs IN for the whole auto (user, 2026-11-07), whatever the count says; only a reject or an outtake runs it OUT
         mechanisms.setJamRetries(Pusher.JAM_RETRIES_AUTO);   // one jam back-off per pusher move: the autos are tight on time
+        PoseStorage.saveNectarCheck("", "no alliance check yet in this auto");   // a new auto: an earlier auto's alliance check is not this match's
         PoseStorage.saveAims(null);   // this auto reset and seeded the Pinpoint: the remembered aims an earlier TeleOp saved corrected the old pose's drift
         mechanisms.setHeldByEntries(Mechanisms.AUTO_PRELOAD_HELD, "the auto's preload");   // CS5 never saw the preload come in: the CS5 count starts at 4, not 0 (2026-11-17); does nothing while CS5 is switched off (EntryCounter.CS5_PRESENT false since 2026-12-06: no entry counter)
         mechanisms.setAutoStopAfterSalvo(false);   // the flywheel stays up between launches ...

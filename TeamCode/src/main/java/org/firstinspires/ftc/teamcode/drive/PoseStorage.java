@@ -53,7 +53,30 @@ public final class PoseStorage {
         return blue;
     }
 
+    // the autos' ALLIANCE CHECK (2026-12-12, user; built, not run): the colour of the nectar a SURE read saw during the auto's own nectar pickup ("R", "B"), or "" = no answer
+    private static String nectarCheck = "";
+    private static String nectarCheckDetail = "";
+    private static long nectarCheckAtNanos = 0L;
+
+    /** The auto's alliance check: colour "R" or "B" of the nectar picked up at the alliance's own spot ("" = none or both colours), with a line for the log. */
+    public static void saveNectarCheck(String colour, String detail) {
+        nectarCheck = colour == null ? "" : colour;
+        nectarCheckDetail = detail == null ? "" : detail;
+        nectarCheckAtNanos = System.nanoTime();
+    }
+
+    /** The saved alliance check's colour if it was saved no more than maxAgeSec ago, else "". */
+    public static String nectarCheck(double maxAgeSec) {
+        return nectarCheck.isEmpty() || (System.nanoTime() - nectarCheckAtNanos) / 1e9 > maxAgeSec ? "" : nectarCheck;
+    }
+
+    public static String nectarCheckDetail() {
+        return nectarCheckDetail;
+    }
+
     public static void clear() {
+        nectarCheck = "";
+        nectarCheckDetail = "";
         pose = null;
         held = -1;
         heldOrder = "";

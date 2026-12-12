@@ -525,6 +525,11 @@ public class ElementCounter {
         return out;
     }
 
+    /** True when read k of the last update was a sweep read (marked s, f or b in its TR line). */
+    public boolean madeInSweep(int k) {
+        return madeMark[k] != ' ';
+    }
+
     private String lineFor(int i, char mark, double armDeg) {
         StringBuilder s = new StringBuilder(48);
         s.append("TR ").append(i + 1).append(' ').append(symbol(slot[i]))

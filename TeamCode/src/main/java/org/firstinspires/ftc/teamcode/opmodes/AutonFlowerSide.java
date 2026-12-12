@@ -152,6 +152,7 @@ public class AutonFlowerSide extends AutonDuoBase {
                     m.setNextLaunchWithin(DuoAutos.D_PRELOAD_SPEED_WITHIN);
                     if (DuoAutos.D_PRELOAD_FEED_WHEEL_STILL) m.holdFeedWheelUntilSalvo("the preload: the arm waits at the ready angle");
                     m.setNextSalvoLoad(DuoAutos.D_PRELOAD_ASSUMED_LOAD, "the preload, loaded by hand");
+                    m.setNextSalvoPulseScale(DuoAutos.PRELOAD_PULSE_SCALE, "the preload (DuoAutos.PRELOAD_PULSE_SCALE)");   // 2026-12-12 (user): pulse 3 shorter, the 4th pollen flew long
                     if (!m.requestPollenReadyNow(Pusher.LAUNCH_READY_DEG, "the preload, at Start")) m.setNextLaunchApproach();
                 }),
                 k.aimWaitLaunch(drive, m, audCell, blue, "preload", DuoAutos.FS_PRELOAD_TRIM_DEG, "preload wait (set in INIT)", wait, true),
@@ -179,6 +180,7 @@ public class AutonFlowerSide extends AutonDuoBase {
 
                 // 4. one nectar: the swoop toward the Blue Wall through the loading zone's inner audience-side corner, the intake leading, no settle
                 new InstantAction(() -> m.setAssumedLoad(DuoAutos.FS_ASSUMED_LOAD, DuoAutos.D2_CHECK_LOAD)),
+                new InstantAction(() -> m.startNectarCheck("nectar swoop")),   // the ALLIANCE CHECK (2026-12-12, user): a sure nectar picked up here is our colour; to the TeleOp by PoseStorage
                 k.note("Nectar swoop: toward the Blue Wall through the loading zone corner nearest us, intake ON"),
                 new ParallelAction(swoopGuard, new SequentialAction(
                         k.passLeg("nectar swoop start", drive, swoopStart),

@@ -115,6 +115,13 @@ public final class DuoAutos {
     /** Daryl's preload salvo assumes this load (user, 2026-12-10: "it was loaded with 4, we should not count but assume") for its count and predicted exits, whatever the track sensors read;
      *  "" = the sensors decide (as before). Pollen only. Built, not run. */
     public static String D_PRELOAD_ASSUMED_LOAD = "PPPP";
+    /**
+     * PRELOAD PULSE SCALE (user, 2026-12-12; built, not run): every auto's preload (Daryl, Supremo, Flower Side, Solo) scales its V2 element pulses by these factors, pollen 1 to 4. "1,1,0.5,1":
+     * pulse 3, which recharges the wheel for pollen 4, is half as long. The preload's 4th pollen flew long: at exit 4 the wheel read +18 ticks/s over its target in 20 preloads against -7 in the TeleOp
+     * (the same spot and target: +18 against -11, -8, -31), mostly because the battery reading the V2 law sizes its pulses from (read once a second) was taken in the spin-up's sag. Expected about
+     * -15 ticks/s at pollen 4 (range -8 to -22); pollen 1 to 3, later salvos, the TeleOp and the tuner unchanged. "" = off (the pulses as planned).
+     */
+    public static String PRELOAD_PULSE_SCALE = "1,1,0.5,1";
     /** The one long leg from the swoop end to the rear spot (it replaced the via leg at 1.0 and the spot leg at 0.85, 2026-12-10). */
     public static double D2_LONG_LEG_POWER = 1.0;
     /**

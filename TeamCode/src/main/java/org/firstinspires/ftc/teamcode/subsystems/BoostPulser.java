@@ -23,6 +23,7 @@ public class BoostPulser {
     private final Flywheel fly;
     private double[] startDeg = new double[0], startT = new double[0], lengthSec = new double[0], deliveredSec = new double[0];
     private boolean[] nectar = new boolean[0], skip = new boolean[0];
+    private double[] pulseScale = new double[0];
     private int[] state = new int[0];   // 0 waiting, 1 scheduled or on, 2 done
     private String[] endWhy = new String[0];
     private double lastT = Double.NaN, lastAngle = Double.NaN, armDps = Double.NaN, loopSec = Double.NaN, lastFraction = 0.0;
@@ -34,7 +35,14 @@ public class BoostPulser {
 
     /** Starts the pulses of a salvo: the predicted exits (degrees past the HOLD the salvo counts from), the kinds, and the elements that get no pulse. */
     public void begin(double[] exitDeg, boolean[] isNectar, boolean[] noPulse) {
+        begin(exitDeg, isNectar, noPulse, null);
+    }
+
+    /** As above, with each element's pulse length multiplied by scale[k] (null or a missing entry = 1; the autos' preload, Mechanisms.setNextSalvoPulseScale, 2026-12-12). */
+    public void begin(double[] exitDeg, boolean[] isNectar, boolean[] noPulse, double[] scale) {
         int n = exitDeg.length;
+        pulseScale = new double[n];
+        for (int k = 0; k < n; k++) pulseScale[k] = scale != null && k < scale.length && scale[k] >= 0.0 ? scale[k] : 1.0;
         startDeg = new double[n];
         startT = new double[n];
         lengthSec = new double[n];
@@ -91,13 +99,13 @@ public class BoostPulser {
                 if (angleDeg >= startDeg[k]) {
                     state[k] = 1;
                     startT[k] = now;
-                    lengthSec[k] = fly.v2PulseSec(nectar[k]);
+                    lengthSec[k] = fly.v2PulseSec(nectar[k]) * pulseScale[k];
                 } else if (!Double.isNaN(armDps) && armDps >= MIN_SCHEDULE_DPS) {
                     double tCross = now + (startDeg[k] - angleDeg) / armDps;
                     if (tCross < now + horizon) {
                         state[k] = 1;
                         startT[k] = tCross;
-                        lengthSec[k] = fly.v2PulseSec(nectar[k]);
+                        lengthSec[k] = fly.v2PulseSec(nectar[k]) * pulseScale[k];
                     }
                 }
             }

@@ -55,6 +55,11 @@ public class ElementTracker {
 
     /** Starts a record for this load (first out first); drivesBoost false = the per-element lines only, the flywheel's boost and pulses are left alone (2026-12-10: the one-sweep record runs in every law). */
     public void begin(List<FlywheelPosition.Element> load, boolean drivesBoost) {
+        begin(load, drivesBoost, null);
+    }
+
+    /** As above, with each element's V2 pulse length scaled (null = all 1; the autos' preload, 2026-12-12). */
+    public void begin(List<FlywheelPosition.Element> load, boolean drivesBoost, double[] pulseScale) {
         drives = drivesBoost;
         order = new ArrayList<>(load);
         int n = order.size();
@@ -75,7 +80,7 @@ public class ElementTracker {
                 nec[k] = order.get(k) == FlywheelPosition.Element.NECTAR;
                 skip[k] = !MixedSalvo.BOOST_BEFORE_DOWN_STEP && nec[k] && k + 1 < n && order.get(k + 1) == FlywheelPosition.Element.POLLEN;   // a nectar followed by a pollen: no pulse (the target steps down)
             }
-            pulser.begin(exits, nec, skip);
+            pulser.begin(exits, nec, skip, pulseScale);
         }
     }
 
