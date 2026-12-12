@@ -86,9 +86,10 @@ def run_started_pc(path, hub_offset_s):
 def hub_offset(adb_path):
     rc, out = rb.adb(adb_path, "shell", "date", "+%s")
     try:
-        return int(out.strip()) - time.time()
+        off = int(out.strip()) - time.time()
     except ValueError:
-        return None
+        return rb._load_offset()
+    return rb._load_offset() if abs(off) > 6 * 3600 else off   # the hub's clock not set yet (reads 1969 after a power-up): the last good offset
 
 
 def pull_and_match(adb_path, args):

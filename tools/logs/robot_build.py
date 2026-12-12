@@ -44,7 +44,34 @@ def hub_install(adb_path):
         inst = datetime.datetime.strptime(raw + " " + hub_tz, "%Y-%m-%d %H:%M:%S %z").timestamp()
     except ValueError:
         return None, "could not read the hub's clock (" + raw + ")"
+    # the hub has no clock battery: after a power-up it reads 1969 until the Driver Station sets it (2026-12-12 17:42); then use the last good offset
+    if abs(offset) > 6 * 3600:
+        saved = _load_offset()
+        if saved is None:
+            return None, "the hub's clock is not set (it reads 1970; connect the Driver Station once) and no earlier offset is saved"
+        offset = saved
+    else:
+        _save_offset(offset)
     return datetime.datetime.fromtimestamp(inst - offset), raw
+
+
+OFFSET_FILE = os.path.join(ROOT, "robot-logs", "hub_clock_offset.txt")
+
+
+def _load_offset():
+    try:
+        with open(OFFSET_FILE, encoding="utf-8") as f:
+            return float(f.read().strip())
+    except (OSError, ValueError):
+        return None
+
+
+def _save_offset(offset):
+    try:
+        with open(OFFSET_FILE, "w", encoding="utf-8") as f:
+            f.write("%.1f" % offset)
+    except OSError:
+        pass
 
 
 def builds():
