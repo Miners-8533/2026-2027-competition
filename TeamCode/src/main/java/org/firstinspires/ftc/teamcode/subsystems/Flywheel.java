@@ -198,6 +198,36 @@ public class Flywheel {
                 targetVelocity * LAUNCH_BAND_HIGH_FRACTION, targetVelocity * LAUNCH_BAND_HIGH_FRACTION + V2_BRAKE_RELEASE_ABOVE, on ? " #" + brakeCount : ""));
     }
 
+    // COAST ON REQUEST (2026-12-12 at States, user; MixedSalvo.COAST_WHEN_HIGH; built, not run): a request for one loop (set after this loop's update, used and cleared by the next) to put the
+    // motor at power 0 in FLOAT while the raw speed is above the given limit; SEEDED_V2 only. A free coast slows 165-175 ticks/s per s and overruns about 5-15 (Spindown Test 16:41).
+    private double coastAboveRequest = Double.NaN;
+    private boolean coasting = false;
+    private int coastCount = 0;
+    private double coastFrom = 0.0;
+    private final com.qualcomm.robotcore.util.ElapsedTime coastClock = new com.qualcomm.robotcore.util.ElapsedTime();
+
+    /** For the next update only: coast (power 0, FLOAT) while the raw speed is above limit (NaN = no request). */
+    public void requestCoastAbove(double limit) {
+        coastAboveRequest = limit;
+    }
+
+    public boolean isCoasting() {
+        return coasting;
+    }
+
+    private void setCoasting(boolean on, double v, double limit, String why) {
+        if (on == coasting) return;
+        coasting = on;
+        if (on) {
+            coastCount++;
+            coastFrom = v;
+            coastClock.reset();
+            org.firstinspires.ftc.teamcode.util.RunLog.event(String.format(java.util.Locale.US, "FLYWHEEL COAST ON at %.0f ticks/s (target %.0f, until under %.0f) #%d", v, targetVelocity, limit, coastCount));
+        } else {
+            org.firstinspires.ftc.teamcode.util.RunLog.event(String.format(java.util.Locale.US, "FLYWHEEL COAST off at %.0f ticks/s (target %.0f) after %.2f s from %.0f (%s)", v, targetVelocity, coastClock.seconds(), coastFrom, why));
+        }
+    }
+
     /** Ticks per second; 0 or less turns the flywheel off. */
     public void setTargetVelocity(double ticksPerSecond) {
         targetVelocity = Math.max(0.0, ticksPerSecond);
@@ -681,6 +711,8 @@ public class Flywheel {
 
     /** Call once per loop. Reads the encoder once, up front; getVelocity() and the filter use that reading. */
     public void update() {
+        final double coastLimit = coastAboveRequest;   // a one-loop request: used by this update only, the caller asks again every loop
+        coastAboveRequest = Double.NaN;
         long readStart = System.nanoTime();
         velocity = ENCODER_SIGN * motor.getVelocity();
         readSeconds = 0.5e-9 * (readStart + System.nanoTime());
@@ -726,6 +758,7 @@ public class Flywheel {
         }
 
         if (braking && !(isSeededV2() && targetVelocity > 0.0 && !openLoop)) setBraking(false, velocity);   // never left in BRAKE outside the V2 law
+        if (coasting && !(isSeededV2() && targetVelocity > 0.0 && !openLoop)) setCoasting(false, velocity, Double.NaN, "outside the V2 law");
         if (targetVelocity <= 0.0) {
             setPower(0.0);
         } else if (openLoop) {
@@ -733,10 +766,12 @@ public class Flywheel {
         } else if (isSeededBand()) {
             setPower(seededPower(velocity));
         } else if (isSeededV2()) {
-            boolean high = V2_BRAKE_WHEN_HIGH && brakeAllowed && velocity > targetVelocity * LAUNCH_BAND_HIGH_FRACTION + V2_BRAKE_RELEASE_ABOVE;
-            setBraking(high, velocity);
-            double p = seededV2Power(velocity);   // run every loop (its trim and clocks) even while braking
-            setPower(high ? 0.0 : p);
+            boolean coast = !Double.isNaN(coastLimit) && !encoderLost && velocity > coastLimit;
+            setCoasting(coast, velocity, coastLimit, Double.isNaN(coastLimit) ? "no longer asked" : "under the limit");
+            boolean high = !coast && V2_BRAKE_WHEN_HIGH && brakeAllowed && velocity > targetVelocity * LAUNCH_BAND_HIGH_FRACTION + V2_BRAKE_RELEASE_ABOVE;
+            setBraking(high, velocity);   // a coast is never a brake: FLOAT
+            double p = seededV2Power(velocity);   // run every loop (its trim and clocks) even while braking or coasting
+            setPower(high || coast ? 0.0 : p);
         } else if (isModel()) {
             model.setArmed(boost, boostNectar);
             setPower(model.step(readSeconds, positionTicks, batteryVolts, targetVelocity));

@@ -116,6 +116,13 @@ public class MixedSalvo {
      */
     public static double RAW_START_HIGH_FRACTION = 1.02;
     /**
+     * COAST WHEN HIGH (2026-12-12 at States, user; built, not run): while a group waits (WAIT) and the raw speed is above RAW_START_HIGH_FRACTION of the group's speed, the flywheel coasts (power 0,
+     * FLOAT, Flywheel.requestCoastAbove; SEEDED_V2 only), both ways (pollen after nectar, and a nectar after the boost overshot). Q31 auto: the nectar waited 0.89 s, about 0.5 s of it at
+     * 1520-1560 over the 1511 limit with the law holding about 1520; pollen after nectar waits a median 0.62 s (35 since 12-10). A free coast (165-175 ticks/s per s) overruns about 5-15, never
+     * under the target; a BRAKE overran 42-71 (not used). Log FLYWHEEL COAST ON/off. false: as before.
+     */
+    public static boolean COAST_WHEN_HIGH = true;
+    /**
      * NO BOOST ON A NECTAR THAT IS FOLLOWED BY A POLLEN (2026-12-06, user: "specifically a boost on the nectar"): the flywheel target steps down after that nectar and the wheel only coasts down, so the boost on the nectar (the last of its group)
      * would only carry the wheel higher before the step (the 00:38 NPPN pollen met +30 and +42 ticks/s). The pollen elements keep their boost (after a nectar the wheel may be low: NPNN, -58 and -78). BOOST_BEFORE_DOWN_STEP true boosts that nectar too.
      */
@@ -358,6 +365,9 @@ public class MixedSalvo {
             boolean bandOnly = fly.isInLaunchBand();
             boolean rawOk = !RAW_GATE_ENABLED || fly.isOpenLoop() || fly.isEncoderLost() || fly.isManualPower() || (fly.getVelocity() >= RAW_START_FRACTION * ownTarget && (RAW_START_HIGH_FRACTION <= 0.0 || fly.getVelocity() <= RAW_START_HIGH_FRACTION * ownTarget));
             boolean band = bandOnly && rawOk;
+            if (COAST_WHEN_HIGH && RAW_GATE_ENABLED && RAW_START_HIGH_FRACTION > 0.0 && !fly.isOpenLoop() && !fly.isEncoderLost() && !fly.isManualPower()) {
+                fly.requestCoastAbove(RAW_START_HIGH_FRACTION * ownTarget);   // for the next loop; asked again each loop while waiting
+            }
             if (servoReady && (band || waitClock.seconds() > BAND_TIMEOUT_SEC)) {
                 if (group == 0) runClock.reset();
                 moveFromDeg = turned();
