@@ -1692,6 +1692,18 @@ public class Mechanisms {
      * with any nectar sweeps at the NECTAR position and speed (the servo moves first). false: the first element's type, as before.
      */
     public static boolean REFUSED_MIXED_AT_NECTAR = true;
+    /**
+     * A VETOED POLLEN-ONLY FLAG FORBIDS A POLLEN SWEEP (2026-12-11, user; built, NOT run): while the pollen-only flag is VETO (it latched a non-pollen read since the last clean salvo), a ONE-SWEEP launch never goes at the
+     * pollen position and speed: just before the start it becomes a NECTAR sweep (the servo moves first, the flywheel comes to the nectar band). A mixed salvo is left as it is; the launch still happens (autos always launch).
+     * The review of 743 salvos (2026-12-05 to 12-11): all 10 one-sweeps at POLLEN with a nectar aboard jammed, and the flag was already VETO in all 9 with raw reads; replayed, 9 fixed, 1 cheap regression (a PPP at nectar
+     * settings after an unfinished salvo), 525 unchanged. The flag is also cleared after a reject and after an eject (the track has been emptied). false: the type follows the reading at the decision, as before.
+     */
+    public static boolean VETO_FORBIDS_POLLEN = true;
+    /**
+     * AN EJECT PRESSED WHILE A LAUNCH IS QUEUED TAKES THE LAUNCH OVER (2026-12-11, user; built, NOT run): the queued launch becomes the eject (one full sweep at the nectar position and speed) instead of the press being ignored.
+     * TeleOp 2026-12-11 18:10 (hub clock), the flywheel jam at 125 s: the operator pressed eject 4 times while a launch fixed as "P" waited with an opponent nectar on the track. false: ignored while queued, as before.
+     */
+    public static boolean EJECT_TAKES_QUEUED_LAUNCH = true;
 
     /** POLLEN_ONLY_FAST may decide this launch: the TeleOp's gate opmodes, the track sensors read, not an eject or an operator count override. */
     private boolean pollenFastUsable() {
@@ -2037,6 +2049,23 @@ public class Mechanisms {
     public void requestEject() {
         if (flywheel == null || pusher == null || flywheelPosition == null || !flywheelPosition.isConfigured() || !NECTAR_MODE || !useLaunchMap || speedSetByOpMode) {
             notice("Eject ignored: it needs the nectar position servo, nectar mode and the launch map.");
+            return;
+        }
+        if (launchQueued && !salvoActive && EJECT_TAKES_QUEUED_LAUNCH) {
+            if (forcedNectar) {
+                RunLog.event("COMMAND eject ignored: the queued launch is already an eject");
+                return;
+            }
+            // EJECT_TAKES_QUEUED_LAUNCH: the queued launch becomes the eject (one full sweep at the nectar settings); a held start and the band wait go on as before
+            forcedNectar = true;
+            nectarLoad = true;
+            queuedMixed = null;
+            queuedFromAssumed = false;
+            pollenFastLaunch = false;
+            gatePending = false;
+            flywheelPosition.set(FlywheelPosition.Element.NECTAR);   // a ready move under way finishes first; the sweep starts from where it ends
+            launchTimer.reset();
+            RunLog.event("COMMAND eject takes over the queued launch: one full sweep at the nectar position and the nectar speed (track read " + (steadyLetters.isEmpty() ? "-" : steadyLetters) + ", " + heldText() + ")");
             return;
         }
         if (launchQueued || salvoActive) {
@@ -2877,6 +2906,10 @@ public class Mechanisms {
             if (rejectActive && pusherIdle) {
                 rejectActive = false;
                 RunLog.event("REJECT done: " + pusher.getLastResult() + " | " + pusher.getLastSettle());
+                if (VETO_FORBIDS_POLLEN) {
+                    pollenFlag.reset();   // the reject has emptied the track: a veto from what it held ends here (a clean salvo clears it the same way)
+                    pollenFlagShown = null;
+                }
                 resetEntryHeld("a reject finished");
             }
             if (salvoActive && mixedActive && !mixed.isActive()) {
@@ -3242,6 +3275,15 @@ public class Mechanisms {
                     RunLog.event("MIXED SALVO refused (" + mixed.refusal(loadFromLetters(queuedMixed)) + "): the load " + queuedMixed + " has a nectar, so its one sweep goes at the NECTAR position and speed (a pollen there is a miss, a nectar at the pollen gap a jam); the servo moves first");
                     nectarLoad = true;
                     queuedMixed = null;
+                } else if (VETO_FORBIDS_POLLEN && nectarModeOn && !forcedNectar && !nectarLoad && queuedMixed == null && counter != null && counter.isValid()
+                        && pollenFlag.state(RunLog.seconds()) == PollenOnlyFlag.State.VETO) {
+                    // VETO_FORBIDS_POLLEN: the flag has seen a non-pollen since the last clean salvo; a one-sweep never goes at the pollen settings (the servo moves and the flywheel comes to the nectar band first)
+                    nectarLoad = true;
+                    pollenFastLaunch = false;
+                    launchTimer.reset();
+                    RunLog.event(String.format(Locale.US, "LOAD TYPE -> NECTAR (VETO_FORBIDS_POLLEN): the one sweep was to go at the pollen settings, but the pollen-only flag is %s (tracker %s, kinds %s, sensors read %s, stack %s)",
+                            pollenFlag.describe(RunLog.seconds()), tracker.decided().isEmpty() ? "-" : tracker.decided(), tracker.kinds().isEmpty() ? "-" : tracker.kinds(),
+                            counter.sensedLetters().isEmpty() ? "-" : counter.sensedLetters(), counter.slotsCompact()));
                 } else if (inBand && armReadyForStart && flywheelPosition != null && flywheelPosition.isConfigured() && !flywheelPosition.isSettled()) {
                     // the servo was only just commanded (the first launch after the safety net): wait out its travel
                 } else if (inBand && armReadyForStart) {
