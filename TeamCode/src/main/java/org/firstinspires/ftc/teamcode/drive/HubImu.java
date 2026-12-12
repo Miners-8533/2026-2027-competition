@@ -11,8 +11,8 @@ import org.firstinspires.ftc.teamcode.util.RunLog;
 import java.util.Locale;
 
 /**
- * THE CONTROL HUB IMU AS A SECOND HEADING, LOGGED ONLY (2026-12-10, user: "build step 2"; built, NOT run). Nothing reads it: the pose stays the Pinpoint's (no drift model, no correction:
- * the operator's remembered aims are the designed answer). It answers, from the logs, whether the Pinpoint's heading drifts in matches and whether that goes with its faults.
+ * THE CONTROL HUB IMU AS A SECOND HEADING (2026-12-10, user: "build step 2"; logged from 2026-12-10). Logged in every opmode; since 2026-12-12 (user) the competition TeleOp's
+ * {@link HeadingGuard} also reads it to catch a Pinpoint heading jump and, switch on, adopt the hub's heading (TeleOp heading only; the drift ruling lifted for this case by the user). It answers, from the logs, whether the Pinpoint's heading drifts in matches and whether that goes with its faults.
  *
  * The hub IMU (config name {@code imu}, robot_design/hub-configuration.md) is read at most every PERIOD_MS, from the run log's sampler (so only while rows are written), one I2C read of the
  * orientation quaternion. The hub's mounting on the robot is NOT RECORDED, so the quaternion is logged whole (any mounting can be worked out afterwards) beside a yaw worked out with
@@ -60,38 +60,90 @@ public class HubImu {
         }
     }
 
-    /** One sample row of {@link #SAMPLE_COLUMNS}; reads the IMU when PERIOD_MS has passed (imu_read_us is 0 on rows without a read). ppHeadingDeg: the Pinpoint's heading now. */
+    /**
+     * TURN AXIS FITTED (2026-12-12, the Pinpoint study's replay over the 12-10 to 12-12 logs): the robot turns about (0.9975, -0.0096, 0.0701) of the hub frame, 4.06 deg off its x axis.
+     * The turn about it agrees better with the Pinpoint on clean runs (1.9 to 3.2 deg at most over a 2-minute TeleOp, against 1.3 to 4.7 about x). Used by {@link HeadingGuard}; the logged
+     * imu_yaw_deg stays about x so the logs keep one meaning.
+     */
+    private static final double AX = 0.9975, AY = -0.0096, AZ = 0.0701;
+    private double axisYawDeg = Double.NaN;
+    private long lastGoodNs = 0L;
+    private long readSeq = 0L;
+    private int rowReadUs = 0;
+
+    /** True when the IMU was set up. */
+    public boolean isOk() {
+        return ok;
+    }
+
+    /**
+     * Reads the IMU now (one I2C read, about 7 ms), whatever PERIOD_MS says. True on a good read. A read that is all zero or the identity quaternion at exactly 1 (seen at the stop in 10 of
+     * 52 logs) is refused as garbage. Shared by the log's rows and {@link HeadingGuard}, so the two never read twice in one period.
+     */
+    public boolean readNow() {
+        if (!ok) return false;
+        long now = System.nanoTime();
+        lastReadNs = now;
+        try {
+            Quaternion q = imu.getRobotOrientationAsQuaternion();
+            long readUs = (System.nanoTime() - now) / 1000L;
+            rowReadUs += (int) readUs;
+            if (q == null) return false;
+            if ((q.w == 1.0f && q.x == 0.0f && q.y == 0.0f && q.z == 0.0f) || (q.w == 0.0f && q.x == 0.0f && q.y == 0.0f && q.z == 0.0f)) return false;
+            qw = q.w;
+            qx = q.x;
+            qy = q.y;
+            qz = q.z;
+            haveQ = true;
+            if (Double.isNaN(q0w)) {
+                q0w = qw;
+                q0x = qx;
+                q0y = qy;
+                q0z = qz;
+            }
+            yawDeg = turnAboutXDeg(qw, qx, qy, qz);
+            axisYawDeg = turnAboutAxisDeg(qw, qx, qy, qz);
+            lastGoodNs = now;
+            readSeq++;
+            reads++;
+            readUsSum += readUs;
+            readUsMax = Math.max(readUsMax, readUs);
+            return true;
+        } catch (RuntimeException e) {
+            rowReadUs += (int) ((System.nanoTime() - now) / 1000L);
+            return false;
+        }
+    }
+
+    /** Reads when PERIOD_MS has passed since the last read (by anyone). True when a new good read was taken. */
+    public boolean readIfDue() {
+        if (!ok) return false;
+        if (lastReadNs != 0L && (System.nanoTime() - lastReadNs) / 1e6 < PERIOD_MS) return false;
+        return readNow();
+    }
+
+    /** The turn about the fitted axis since the first read (deg, + counter-clockwise; NaN before a good read). */
+    public double axisYawDeg() {
+        return axisYawDeg;
+    }
+
+    /** System.nanoTime of the last good read (0: none). */
+    public long lastGoodReadNs() {
+        return lastGoodNs;
+    }
+
+    /** Counts good reads (a new value means a fresh read). */
+    public long readSeq() {
+        return readSeq;
+    }
+
+    /** One sample row of {@link #SAMPLE_COLUMNS}; reads the IMU when PERIOD_MS has passed (imu_read_us is the read time spent since the last row, 0 without a read). ppHeadingDeg: the Pinpoint's heading now. */
     public String sampleRow(double ppHeadingDeg) {
         if (!ok) return ",,,,,,";
-        long now = System.nanoTime();
-        long readUs = 0L;
-        if (lastReadNs == 0L || (now - lastReadNs) / 1e6 >= PERIOD_MS) {
-            lastReadNs = now;
-            try {
-                Quaternion q = imu.getRobotOrientationAsQuaternion();
-                readUs = (System.nanoTime() - now) / 1000L;
-                if (q != null) {
-                    qw = q.w;
-                    qx = q.x;
-                    qy = q.y;
-                    qz = q.z;
-                    haveQ = true;
-                    if (Double.isNaN(q0w)) {
-                        q0w = qw;
-                        q0x = qx;
-                        q0y = qy;
-                        q0z = qz;
-                    }
-                    yawDeg = turnAboutXDeg(qw, qx, qy, qz);
-                    if (Double.isNaN(offsetDeg) && !Double.isNaN(ppHeadingDeg)) offsetDeg = ppHeadingDeg - yawDeg;   // zeroed at the first read
-                    reads++;
-                    readUsSum += readUs;
-                    readUsMax = Math.max(readUsMax, readUs);
-                }
-            } catch (RuntimeException e) {
-                readUs = (System.nanoTime() - now) / 1000L;
-            }
-        }
+        readIfDue();
+        long readUs = rowReadUs;
+        rowReadUs = 0;
+        if (haveQ && Double.isNaN(offsetDeg) && !Double.isNaN(ppHeadingDeg)) offsetDeg = ppHeadingDeg - yawDeg;   // zeroed at the first read
         if (!haveQ) return String.format(Locale.US, ",,,,,,%d", readUs);
         diffDeg = Double.isNaN(offsetDeg) || Double.isNaN(ppHeadingDeg) ? Double.NaN : wrap(yawDeg + offsetDeg - ppHeadingDeg);
         return String.format(Locale.US, "%.2f,%s,%.5f,%.5f,%.5f,%.5f,%d", yawDeg, Double.isNaN(diffDeg) ? "" : String.format(Locale.US, "%.2f", diffDeg), qw, qx, qy, qz, readUs);
@@ -114,6 +166,21 @@ public class HubImu {
             rx = -rx;
         }
         return wrap(Math.toDegrees(2.0 * Math.atan2(rx, rw)));
+    }
+
+    /** The twist of r = q0^-1 * q about the fitted axis (AX, AY, AZ): 2 atan2(r_vec . a, r_w), wrapped. */
+    private double turnAboutAxisDeg(double w, double x, double y, double z) {
+        double rw = q0w * w + q0x * x + q0y * y + q0z * z;
+        double rx = q0w * x - q0x * w - q0y * z + q0z * y;
+        double ry = q0w * y + q0x * z - q0y * w - q0z * x;
+        double rz = q0w * z - q0x * y + q0y * x - q0z * w;
+        double n = Math.sqrt(AX * AX + AY * AY + AZ * AZ);
+        double p = (rx * AX + ry * AY + rz * AZ) / n;
+        if (rw < 0) {
+            rw = -rw;
+            p = -p;
+        }
+        return wrap(Math.toDegrees(2.0 * Math.atan2(p, rw)));
     }
 
     private static double wrap(double deg) {

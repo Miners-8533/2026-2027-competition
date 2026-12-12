@@ -176,6 +176,11 @@ public final class MecanumDrive {
         healthStartNs = lastHealthNs = System.nanoTime();
     }
 
+    /** The hub IMU set up by startPoseHealthLog (null before, or without it). */
+    public HubImu hubImu() {
+        return hubImu;
+    }
+
     /** One sample row of {@link HubImu#SAMPLE_COLUMNS} (empty without startPoseHealthLog), and the PINPOINT HEALTH line when a minute has passed. Read by the run log's sampler only. */
     public String poseHealthRow() {
         if (hubImu == null) return ",,,,,,";

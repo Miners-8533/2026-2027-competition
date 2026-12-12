@@ -179,7 +179,7 @@ Holding the driver's left bumper and right trigger for 1 s sets the pose to the 
 - The heading snaps to the nearest multiple of 90 deg; refused beyond `MAX_HEADING_ERR_DEG` (35) from one.
 - The face pointing at each wall follows from the snapped heading. A wall counts as touched when the pose puts that face within `MAX_GAP_IN` (10 in) of it; the coordinate across it becomes the wall (`FieldGeometry.HALF_IN`, 71) less the origin's distance to that face (ChassisProfile, ROBOT_1: back 7.598, front 9.88, sides 6.85 in). The coordinate along the wall is kept; in a corner both are set.
 - No wall that close: refused, nothing changes (the hive and the flower stands are not walls). Refused in backup mode.
-- On a snap the remembered aims of every cell are cleared, as a reseed does. The screen shows the result for 5 s; the log has a `WALL SNAP` line with the pose before and after (or the refusal).
+- On a snap the remembered aims of every cell are cleared, as a reseed does. The heading guard re-anchors on a snap, a corner square and a reseed; between them it fixes a Pinpoint heading jump from the hub IMU and shows HEADING JUMP / HEADING FIXED ([drive.md](drive.md), Heading guard, 2026-12-12; built, not run). The screen shows the result for 5 s; the log has a `WALL SNAP` line with the pose before and after (or the refusal).
 - The face distances are CAD (the back one is checked by every start; the sides by the drift test's corner; the front never squared). Check: right after a fresh start, square each face on a wall and snap: the corrections in the `WALL SNAP` lines are each face's error.
 
 ## 10. Backup mode
