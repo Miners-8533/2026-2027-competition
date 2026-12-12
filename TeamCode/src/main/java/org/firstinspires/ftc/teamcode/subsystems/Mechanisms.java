@@ -513,6 +513,41 @@ public class Mechanisms {
     private boolean forcedIntakeIn = false;   // an auto holds the intake IN whatever the count says (forceIntakeIn)
     private boolean intakeAlwaysOn = false;
     private boolean launchQueued = false;
+    /**
+     * FRESH BATTERY READS FOR THE FLYWHEEL'S SEED while a launch waits (user, 2026-12-12 after Q13 at States; built, NOT run): the seed (the power that holds the target) used the log's once-a-second
+     * reading, which when taken during a spin-up at full power reads low (Q13 102 s: 10.81 V against about 12.4 V), so the wheel was driven too hard and sat above the band until the reading refreshed
+     * (12 of 55 ABOVE holds 12-08..12-12 had a stale reading). Now a fresh read (RunLog.readBatteryNow, one hub call) when a launch is queued and every FRESH_VOLTS_PERIOD_SEC while it waits; during
+     * a salvo the last fresh value is kept (the pulses use their own, cd626d0). Every opmode through Mechanisms (tuners, TeleOp, autos alike). false: the once-a-second reading always.
+     */
+    public static boolean FRESH_VOLTS_WHILE_QUEUED = true;
+    public static double FRESH_VOLTS_PERIOD_SEC = 0.25;
+    private long freshVoltsAtNs = 0L;
+    private double freshVolts = Double.NaN;
+    private boolean freshVoltsLogged = false;
+
+    /** The battery volts for the flywheel's seed: fresh while a launch waits or a salvo runs (FRESH_VOLTS_WHILE_QUEUED), else the log's once-a-second reading. */
+    private double seedVolts() {
+        boolean waiting = launchQueued && !salvoActive;
+        if (!FRESH_VOLTS_WHILE_QUEUED || !(waiting || salvoActive)) {
+            freshVolts = Double.NaN;
+            freshVoltsLogged = false;
+            return RunLog.batteryVolts();
+        }
+        long now = System.nanoTime();
+        if (waiting && (Double.isNaN(freshVolts) || now - freshVoltsAtNs >= (long) (FRESH_VOLTS_PERIOD_SEC * 1e9))) {
+            double before = RunLog.batteryVolts();
+            double v = RunLog.readBatteryNow();
+            if (v >= 5.0) {
+                freshVolts = v;
+                freshVoltsAtNs = now;
+                if (!freshVoltsLogged) {
+                    freshVoltsLogged = true;
+                    RunLog.event(String.format(Locale.US, "SEED VOLTS fresh %.2f V while the launch waits (the once-a-second reading %.2f V)", v, before));
+                }
+            }
+        }
+        return Double.isNaN(freshVolts) ? RunLog.batteryVolts() : freshVolts;
+    }
     private boolean bandWaitLogged = false;
     private enum LockState { NONE, LOCKING, LOCKED, UNLOCKING }
 
@@ -3671,7 +3706,7 @@ public class Mechanisms {
         long profiledFlywheel = LoopProfiler.start();
         if (flywheel != null) {
             flywheel.setCurrentEveryLoop(currentEveryLoop);
-            flywheel.setBatteryVolts(RunLog.batteryVolts());
+            flywheel.setBatteryVolts(seedVolts());
             // THE LAUNCH LAW (2026-12-10, LaunchLaw: one switch for the tuners, the TeleOp and the autos). An override some bring-up test set on the flywheel itself is left alone.
             String overrideNow = flywheel.getControlModeOverride();
             if (overrideNow == null || overrideNow.equals(lawOverrideSet)) {
