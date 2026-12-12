@@ -1414,29 +1414,6 @@ public class Mechanisms {
     }
 
     /** The next salvo's load, ASSUMED (pollen letters, first out first, for example "PPPP"): its count and predicted exits, whatever the track sensors read. Used once; null or "" clears it. */
-    private double[] nextPulseScale = null;   // setNextSalvoPulseScale: one-shot, for the next one-sweep salvo's V2 pulses
-
-    /**
-     * The next salvo's V2 element pulses are scaled per element (one-shot, cleared when that salvo starts or the launch is dropped). Used for the autos' preload (DuoAutos.PRELOAD_PULSE_SCALE, user,
-     * 2026-12-12; built, not run): the preload's 4th pollen met the wheel about 25 ticks/s faster than the same TeleOp shot (20 preloads, +18 raw at exit 4 against -7), mostly because the once-a-second
-     * battery reading the V2 law sizes its pulses from was taken in the spin-up's sag, so the pulses ran long; pulse 3 recharges the wheel for pollen 4. text: "1,1,0.5,1" ("" or null = none).
-     */
-    public void setNextSalvoPulseScale(String text, String why) {
-        nextPulseScale = null;
-        if (text != null && !text.trim().isEmpty()) {
-            try {
-                String[] parts = text.split(",");
-                double[] v = new double[parts.length];
-                for (int i = 0; i < parts.length; i++) v[i] = Math.max(0.0, Double.parseDouble(parts[i].trim()));
-                nextPulseScale = v;
-            } catch (NumberFormatException e) {
-                RunLog.event("NEXT SALVO PULSE SCALE '" + text + "' refused (not numbers): the pulses stay as planned");
-                return;
-            }
-        }
-        RunLog.event("NEXT SALVO PULSE SCALE " + (nextPulseScale == null ? "none" : text.trim()) + " (" + why + ")");
-    }
-
     public void setNextSalvoLoad(String letters, String why) {
         nextSalvoLoad = letters == null || letters.isEmpty() ? null : letters.toUpperCase(Locale.US);
         if (nextSalvoLoad != null && !nextSalvoLoad.matches("P+")) {
@@ -3290,7 +3267,6 @@ public class Mechanisms {
             } else if (launchTimer.seconds() > (forcedNectar ? EJECT_TIMEOUT_SEC : LAUNCH_TIMEOUT_SEC)) {
                 launchQueued = false;
                 nextLaunchWithin = Double.NaN;   // the one-shot preload settings belong to this launch only (review, 2026-12-10)
-                nextPulseScale = null;
                 nextLaunchApproach = false;
                 if (keeperAllowed && FIRM_HOLD_ENABLED && readyTried && queuedMixed != null && !pusher.isGaveUp() && !pusher.isStalled()) beginFirmHold(false, "the launch was dropped after the arm went to the launch-ready angle");
                 notice(pusher.isStalled() ? "Launch dropped: the pusher is faulted."
@@ -3520,11 +3496,9 @@ public class Mechanisms {
                         if (!mixedLoad && kind != null && launchedNow > 0) {
                             List<FlywheelPosition.Element> sweepLoad = new ArrayList<>();
                             for (int i = 0; i < launchedNow; i++) sweepLoad.add(kind);
-                            sweepElements.begin(sweepLoad, sweepBoost, nextPulseScale);   // only the law this class set drives the boost (a test's own boost is left alone); the preload's pulse scale (setNextSalvoPulseScale)
-                            if (nextPulseScale != null) RunLog.event("SALVO pulse scale used: " + java.util.Arrays.toString(nextPulseScale) + (sweepBoost ? "" : " (no pulses in this law: nothing changes)"));
+                            sweepElements.begin(sweepLoad, sweepBoost);   // only the law this class set drives the boost (a test's own boost is left alone)
                         }
                     }
-                    nextPulseScale = null;   // one-shot
                     closeNectarCheck("a salvo started");   // the auto's alliance check ends with the salvo that launches what was picked up
                     RunLog.event(String.format(Locale.US, "SALVO started: flywheel %.0f of %.0f ticks/s, %s | %s%s | LAUNCHED %d (the entry count %d, the counter %d): %d in all",
                             flywheel.getFilteredVelocity(), lastSetpoint, heldText(), pusher.getLastCommand(),
