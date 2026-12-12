@@ -300,9 +300,15 @@ final class DuoKit {
      */
     Action slideUntilY(String label, MecanumDrive drive, Pose2d target, boolean blue, double blueEndY, double endTolIn, double power, double maxSec,
                        double stillMinSec, double stillInPerSec, int stillLoops) {
-        Action inner = new DriveToPose(drive, target).withMaxOutput(power).withTolerance(0.5, 5.0).withTimeout(maxSec);
+        return slideUntilY(label, drive, target, blue, blueEndY, endTolIn, () -> power, maxSec, stillMinSec, stillInPerSec, stillLoops);
+    }
+
+    /** As above with the power chosen when the slide starts (2026-12-12: Supremo's slide speeds up when late). */
+    Action slideUntilY(String label, MecanumDrive drive, Pose2d target, boolean blue, double blueEndY, double endTolIn, java.util.function.DoubleSupplier powerAtStart,
+                       double maxSec, double stillMinSec, double stillInPerSec, int stillLoops) {
         return timed("drive: " + label, new Action() {
             private final ElapsedTime clock = new ElapsedTime();
+            private Action inner;
             private boolean started = false;
             private double lastT, lastX, lastY;
             private int still = 0;
@@ -311,6 +317,7 @@ final class DuoKit {
             public boolean run(TelemetryPacket packet) {
                 if (!started) {
                     started = true;
+                    inner = new DriveToPose(drive, target).withMaxOutput(powerAtStart.getAsDouble()).withTolerance(0.5, 5.0).withTimeout(maxSec);
                     clock.reset();
                     lastT = Double.NaN;
                 }

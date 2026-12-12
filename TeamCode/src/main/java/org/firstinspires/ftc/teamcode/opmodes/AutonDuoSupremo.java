@@ -281,7 +281,15 @@ public class AutonDuoSupremo extends AutonDuoBase {
                                 k.passLeg("reversed gather start (corner end of the rear wall)", drive, rgStart),
                                 ready(m),
                                 k.readyWhenClose(k.slideUntilY("reversed wall slide (back along the rear wall toward the start)", drive, rgEnd, blue, DuoAutos.S_RG_END_Y, DuoAutos.S_RG_END_TOL_IN,
-                                                DuoAutos.S_RG_SLIDE_POWER, DuoAutos.S_RG_SLIDE_MAX_SEC, DuoAutos.S_RG_STILL_MIN_SEC, DuoAutos.S_STILL_IN_PER_S, DuoAutos.S_STILL_LOOPS), drive, m, rgEnd,
+                                                () -> {
+                                                    double now = k.autoClock.seconds();
+                                                    double slideSec = DuoAutos.S_RG_FINISH_SEC - now - DuoAutos.S_RG_AFTER_SLIDE_SEC;
+                                                    double pw = slideSec > 0 ? DuoAutos.S_RG_SLIDE_POWER * DuoAutos.S_RG_SLIDE_SEC_AT_POWER / slideSec : DuoAutos.S_RG_SLIDE_POWER_MAX;
+                                                    pw = Math.max(DuoAutos.S_RG_SLIDE_POWER, Math.min(DuoAutos.S_RG_SLIDE_POWER_MAX, pw));
+                                                    RunLog.event(String.format(java.util.Locale.US, "SLIDE POWER %.2f at %.2f s into the auto (%.2f s for the slide to finish by %.2f s; %.2f to %.2f)",
+                                                            pw, now, slideSec, DuoAutos.S_RG_FINISH_SEC, DuoAutos.S_RG_SLIDE_POWER, DuoAutos.S_RG_SLIDE_POWER_MAX));
+                                                    return pw;
+                                                }, DuoAutos.S_RG_SLIDE_MAX_SEC, DuoAutos.S_RG_STILL_MIN_SEC, DuoAutos.S_STILL_IN_PER_S, DuoAutos.S_STILL_LOOPS), drive, m, rgEnd,
                                         DuoAutos.D2_READY_AIM_SEC, DuoAutos.D2_READY_MOVE_SEC, DuoAutos.D2_READY_BUFFER_SEC, DuoAutos.D2_POLLEN_READY_DEG),
                                 new InstantAction(fullGuard::finish))),
                                 new InstantAction(fullGuard::release),
