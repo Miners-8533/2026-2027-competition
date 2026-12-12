@@ -7,6 +7,7 @@
   3. for each new auto / TeleOp log, the OFFICIAL MATCH it most likely is (the FIRST API's start times for --code, team --team, against the
      log's RUN STARTED moved to the PC's clock): "LIKELY Q13 (official start 14:36:40, this run 14:36:41)" or "no official match near it".
      Labelling stays a person's decision: confirm it, then event_day.py label.
+  4. the HEALTH WATCH (tools/logs/health/health_watch.py --brief): one line per WARN against the recent normal of each number, then a summary.
 A new line in builds.csv while plugged in starts the install checks again. One line per event on stdout (for a watcher in Claude Code).
 
     python tools/logs/robot_watch.py --code USMISECMPWF
@@ -99,6 +100,10 @@ def pull_and_match(adb_path, args):
     if p.returncode != 0:
         say(f"LOGS PULL problem (exit {p.returncode}): {(p.stderr or p.stdout).strip().splitlines()[-1:]}")
     runs = [n for n in new if re.search(r"_(auto|teleop)\.log$", n)]
+    if new:   # the health watch (tools/logs/health): one line per WARN and a summary, against the recent normal of each number
+        h = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "logs", "health", "health_watch.py"), "--brief"], cwd=ROOT, capture_output=True, text=True)
+        for line in (h.stdout.strip().splitlines() or [f"HEALTH watch problem (exit {h.returncode}): {(h.stderr or '').strip().splitlines()[-1:]}"]):
+            say(line)
     if not runs:
         return
     matches = official_matches(args.code, args.team, args.season) if args.code else None

@@ -187,6 +187,9 @@ public final class RunLog {
 
     /** dumpConfig false: the CONFIG lines come later, by dumpConfig() (the duo autos from 2026-12-10: the dump takes 0.13 to 0.21 s, and the flywheel spins up meanwhile). */
     public static void started(boolean dumpConfig) {
+        // 2026-12-12 (user, for the health watch): the battery at rest, read fresh at the end of INIT just before anything runs (one hub call)
+        double rest = readBatteryNow();
+        event(String.format(java.util.Locale.US, "BATTERY AT START %.2f V (at rest, the end of INIT, before anything runs)", rest));
         event(MARK_STARTED);
         LoopProfiler.reset();   // the loop profile (LOOP PROFILE lines) counts from Start
         if (dumpConfig) dumpConfig();
