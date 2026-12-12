@@ -1721,6 +1721,15 @@ public class Mechanisms {
     private String autoEjectText = "";
     private Boolean ownNectarBlue = null;          // null = our nectar is the alliance's colour; else the colour the auto's alliance check saw
     private final SureNectar sureBlue = new SureNectar(true), sureRed = new SureNectar(false);
+    /**
+     * The OPPONENT NECTAR warning only from the sure-nectar rule (user, 2026-12-12 after Q13 at States; built, NOT run): it was raised by ONE colour read at any sensor, and in the TeleOps of
+     * 2026-12-10 to 12-12 it fired 115 times with only the 12-12 12:02-12:03 eject tests holding a real opponent nectar (Q13: CS4 read the arm and our nectar, no opponent held). Now it shows for
+     * OPPONENT_WARN_SEC after a SURE opponent fire (CS2 + CS3; 0 false fires in the study, but it catches only about 1 in 5 reds and 3 in 4 blues). false: the single-read warning as before.
+     */
+    public static boolean OPPONENT_WARN_SURE_ONLY = true;
+    public static double OPPONENT_WARN_SEC = 3.0;
+    private double opponentSureUntilSec = Double.NEGATIVE_INFINITY;
+    private int opponentSureCs = 0;
     private long sureSeq = -1L;
     private boolean nectarCheckOpen = false;      // the auto's alliance check window (startNectarCheck .. the next salvo's start)
     private String nectarCheckLabel = "";
@@ -1786,6 +1795,10 @@ public class Mechanisms {
                 if (nectarCheckOpen) {
                     if (sn.isBlue()) nectarCheckBlue++;
                     else nectarCheckRed++;
+                }
+                if (opponent) {
+                    opponentSureUntilSec = now + OPPONENT_WARN_SEC;
+                    opponentSureCs = s + 1;
                 }
                 if (opponent && autoEjectAllowed && AUTO_EJECT_OPPONENT) startAutoEject(s + 1, sn.isBlue(), ev);
             }
@@ -2723,7 +2736,8 @@ public class Mechanisms {
                     int shownFull = Math.max(counter.count(), Math.max(carriedShown, fullHeldAtReady && carriedFor(carriedLoad, tracker.decided()) != null ? carriedLoad.length() : 0));   // CARRY_LOAD_AT_READY
                     if (full) warn(WarningCode.FULL, "FULL: " + shownFull + " elements held");
                 }
-                int opponentAt = counter.opponentNectarAt(ownNectarIsBlue());   // the alliance's colour, or the auto's alliance check
+                int opponentAt = OPPONENT_WARN_SURE_ONLY ? (RunLog.seconds() < opponentSureUntilSec ? opponentSureCs : 0)
+                        : counter.opponentNectarAt(ownNectarIsBlue());   // the alliance's colour, or the auto's alliance check
                 if (opponentAt > 0) warn(WarningCode.OPPONENT_NECTAR, "OPPONENT NECTAR at sensor " + opponentAt + " (CS" + opponentAt + "): reject (operator LB + RB)");
             }
         }
