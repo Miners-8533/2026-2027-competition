@@ -990,10 +990,26 @@ public class Mechanisms {
                 : launchQueued || salvoActive || rejectActive || partialStage != 0 ? "the robot is busy" : pusherCheck != null && pusherCheck.isActive() ? "a pusher check runs"
                 : !pusher.isStopped() ? "the pusher is moving" : null;
         if (no != null) return false;
-        double now = pusher.getAnglePastRestDeg();
-        pusher.startPositionMove(pusher.getNearestRestTicks() + blockDeg * Pusher.TICKS_PER_REV / 360.0, MixedSalvo.MOVE_SPEED_DEG_S, MixedSalvo.MOVE_ACCEL_DEG_S2, MixedSalvo.MOVE_MAX_POWER,
+        return armToPastHold(blockDeg, "CARRY BLOCK", why);
+    }
+
+    /**
+     * The arm to deg past the nearest HOLD (the frame's 0, NOT the -25 rest spot; 2026-12-13: the carry block was measured from the rest spot, so 90 stopped at 65 past HOLD), a position move. Refused
+     * (false) when the pusher is missing, faulted, moving or busy; the caller retries. Used by the carry block (KAOS Pass) and the open track of Supremo's quick blind pick (S_QP_ARM_DEG).
+     */
+    public boolean requestArmPastHold(double deg, String why) {
+        String no = pusher == null || !pusher.isCalibrated() ? "the pusher is missing or not calibrated" : pusher.isStalled() ? "the pusher is faulted"
+                : launchQueued || salvoActive || rejectActive || partialStage != 0 ? "the robot is busy" : pusherCheck != null && pusherCheck.isActive() ? "a pusher check runs"
+                : !pusher.isStopped() ? "the pusher is moving" : null;
+        if (no != null) return false;
+        return armToPastHold(deg, "ARM MOVE", why);
+    }
+
+    private boolean armToPastHold(double deg, String tag, String why) {
+        double now = (pusher.getUnwrappedTicks() - pusher.getNearestHoldTicks()) * 360.0 / Pusher.TICKS_PER_REV;
+        pusher.startPositionMove(pusher.getNearestHoldTicks() + deg * Pusher.TICKS_PER_REV / 360.0, MixedSalvo.MOVE_SPEED_DEG_S, MixedSalvo.MOVE_ACCEL_DEG_S2, MixedSalvo.MOVE_MAX_POWER,
                 MixedSalvo.STOP_TOL_DEG, MixedSalvo.STOP_DONE_SPEED_DEG_S);
-        RunLog.event(String.format(Locale.US, "CARRY BLOCK: the arm goes from %.1f to %.0f deg past the rest spot (%s; %s)", now, blockDeg, heldText(), why));
+        RunLog.event(String.format(Locale.US, "%s: the arm goes from %.1f to %.0f deg past the HOLD (%s; %s)", tag, now, deg, heldText(), why));
         return true;
     }
 

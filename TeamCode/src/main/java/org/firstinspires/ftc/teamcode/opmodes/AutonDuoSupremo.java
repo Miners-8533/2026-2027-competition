@@ -168,6 +168,7 @@ public class AutonDuoSupremo extends AutonDuoBase {
         Pose2d wallPress = DuoKit.forAlliance(DuoKit.pose(slideFlushX - DuoAutos.S_PRESS_INTO_WALL_IN, DuoAutos.S_SEAM_Y_IN, 90.0), blue);
         Pose2d cornerPress = DuoKit.forAlliance(DuoKit.pose(slideFlushX - DuoAutos.S_SLIDE_INTO_WALL_IN, slideFlushY + AutonSolo.GARDEN_SLIDE_OVERSHOOT_IN, 90.0), blue);
         final DuoKit.FullGuard fullGuard = new DuoKit.FullGuard(m, "blind gather", DuoAutos.S_GATHER_FULL_GUARD, DuoAutos.S_GUARD_TRIP_SEC, DuoAutos.S_GUARD_RELEASE_SEC);
+        final DuoKit.FullGuard quickGuard = new DuoKit.FullGuard(m, "quick blind pick", DuoAutos.S_GATHER_FULL_GUARD, DuoAutos.S_GUARD_TRIP_SEC, DuoAutos.S_GUARD_RELEASE_SEC);
         // the reversed gather (S_REVERSE_GATHER, 2026-12-12): heading -90 (the intake facing along the rear wall toward the start), the RIGHT side on the rear wall
         Pose2d rgStart = DuoKit.forAlliance(DuoKit.pose(slideFlushX + DuoAutos.S_RG_START_GAP_IN, DuoAutos.S_RG_START_Y, -90.0), blue);
         Pose2d rgEnd = DuoKit.forAlliance(DuoKit.pose(slideFlushX - DuoAutos.S_RG_INTO_WALL_IN, DuoAutos.S_RG_END_Y, -90.0), blue);
@@ -225,7 +226,7 @@ public class AutonDuoSupremo extends AutonDuoBase {
 
                 // 5. the nectar swoop across the loading zone's inner corner nearest the garden, the intake leading, never stopping
                 // the assumed load from here: the flywheel stays at the POLLEN speed for its first element while the nectar come in (the 02:24 run: it went to the nectar speed and the salvo waited ~0.7 s)
-                new InstantAction(() -> m.setAssumedLoad(DuoAutos.S_ASSUMED_LOAD, DuoAutos.D2_CHECK_LOAD)),   // checked against the track sensors before the launch (user: trust the sensors)
+                new InstantAction(() -> m.setAssumedLoad(DuoAutos.S_QUICK_PICK ? DuoAutos.S_QP_ASSUMED_LOAD : DuoAutos.S_ASSUMED_LOAD, DuoAutos.D2_CHECK_LOAD)),   // checked against the track sensors before the launch (user: trust the sensors)
                 new InstantAction(() -> m.startNectarCheck("nectar swoop")),   // the ALLIANCE CHECK (2026-12-12, user): a sure nectar picked up here is our colour; to the TeleOp by PoseStorage
                 k.note("Nectar swoop: across the loading zone corner, intake ON, not stopping"),
                 k.passLeg("nectar swoop start", drive, swoopStart),
@@ -233,6 +234,22 @@ public class AutonDuoSupremo extends AutonDuoBase {
                         .withTolerance(DuoAutos.COARSE_POS_IN, DuoAutos.COARSE_HEADING_DEG).withSettle(0.0).withTimeout(DuoAutos.D2_SWOOP_MAX_SEC)),
                 // the via point back as a NON-stopping pass at full power (time review 2026-12-10): without it the 02:41 leg ran along x at y 32 and its front corner rode the hive's foot bar (23.15 to 23.6 s)
                 DuoAutos.D2_REAR_VIA ? k.crossPassLeg("rear via point (clear of the hive's foot bar, not stopping)", drive, rearVia, DuoAutos.D2_REAR_VIA_TOL_IN, DuoAutos.D2_LONG_LEG_POWER)
+                        : new InstantAction(() -> { }),
+
+                // 5b. THE QUICK BLIND PICK (S_QUICK_PICK, 2026-12-13, user; built, NOT run): in the wait before the mixed salvo, the seam ram beside the centerline into the rear wall (intake on, at most
+                // one more element fits after PP + N), back off, then on to the rear spot as before. Skipped when the swoop ended after S_QP_LATEST_START_SEC.
+                DuoAutos.S_QUICK_PICK
+                        ? k.unlessLate("quick blind pick", DuoAutos.S_QP_LATEST_START_SEC, new SequentialAction(
+                                k.note("Quick blind pick: the seam ram beside the centerline into the rear wall, then the rear launch spot"),
+                                new ParallelAction(quickGuard, new SequentialAction(
+                                        new ParallelAction(
+                                                k.passLeg("quick pick: seam ram start", drive, seamStart),
+                                                armPastHold(m, DuoAutos.S_QP_ARM_DEG, 2.0, "the quick blind pick: the track opened")),
+                                        k.slideLegUntilStill("quick pick: seam ram (along the seam into the rear wall)", drive, seamRam, DuoAutos.S_RAM_POWER, DuoAutos.S_RAM_MAX_SEC,
+                                                DuoAutos.S_STILL_MIN_SEC, DuoAutos.S_STILL_IN_PER_S, DuoAutos.S_STILL_LOOPS),
+                                        k.backOutPassLeg("quick pick: back off the rear wall (room to turn)", drive, seamBack, DuoAutos.D2_BACKOUT_PASS_TOL_IN),
+                                        new InstantAction(quickGuard::finish))),
+                                new InstantAction(quickGuard::release)))
                         : new InstantAction(() -> { }),
 
                 // 6. the mixed salvo into the rear cell from the rear launch spot, in the ASSUMED order (the kept pollen first, the nectar last)
@@ -344,5 +361,31 @@ public class AutonDuoSupremo extends AutonDuoBase {
     private static Pose2d nudge(Pose2d p) {
         // the approach line on the flower's centre (D2_WALL_FLOWER_X, 2026-12-10 late): the turned audience line is at x -FLOWER_AT_Y, moved to D2_WALL_FLOWER_X
         return new Pose2d(p.position.x + (DuoAutos.D2_WALL_FLOWER_X + DuoAutos.FLOWER_AT_Y) + DuoAutos.WALL_FLOWER_DX_IN, p.position.y + DuoAutos.WALL_FLOWER_DY_IN, p.heading.toDouble());
+    }
+
+    /**
+     * The arm to deg past HOLD once the pusher is still (Mechanisms.requestArmPastHold), polled beside a drive leg so it never holds the auto up; gives up (logged) after maxSec. deg NaN or 0: nothing.
+     * The quick blind pick's open track (S_QP_ARM_DEG 30, user 2026-12-13: forward of HOLD opens the track; the -25 rest spot shrinks it).
+     */
+    private static Action armPastHold(Mechanisms m, double deg, double maxSec, String why) {
+        return new Action() {
+            private final com.qualcomm.robotcore.util.ElapsedTime clock = new com.qualcomm.robotcore.util.ElapsedTime();
+            private boolean started = false;
+
+            @Override
+            public boolean run(com.acmerobotics.dashboard.telemetry.TelemetryPacket packet) {
+                if (Double.isNaN(deg) || deg == 0.0) return false;
+                if (!started) {
+                    started = true;
+                    clock.reset();
+                }
+                if (m.requestArmPastHold(deg, why)) return false;
+                if (clock.seconds() >= maxSec) {
+                    RunLog.event(String.format(java.util.Locale.US, "ARM MOVE to %.0f deg NOT SENT in %.1f s (the pusher was busy or moving): %s", deg, maxSec, why));
+                    return false;
+                }
+                return true;
+            }
+        };
     }
 }

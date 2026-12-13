@@ -286,6 +286,13 @@ public final class DuoAutos {
      * load's ready angle and the flywheel at speed; the aim runs after the wait. 0 = no wait.
      */
     public static double S_MIXED_NOT_BEFORE_SEC = 15.4;   // 14.4 until 2026-12-12 15:19 (that run: arrived 11.54 s, waited 2.88 s, finished 26.91 s); +1 s (user, 2026-12-12)
+    /** THE QUICK BLIND PICK (2026-12-13, user; built, NOT run; ON by default): after the swoop and the via, the seam ram at y S_SEAM_Y_IN from S_SEAM_START_X into the rear wall, the back-off, then the
+     *  rear spot and the wait (estimated arrival 14.3-14.5 s against 15.4; today 12.18). Skipped if it would start after S_QP_LATEST_START_SEC. The mixed salvo then assumes S_QP_ASSUMED_LOAD (sensor-checked). */
+    public static boolean S_QUICK_PICK = true;   // ON (user, 2026-12-13: "default it to on, we want to try it")
+    public static double S_QP_LATEST_START_SEC = 11.0;
+    public static String S_QP_ASSUMED_LOAD = "PPNP";
+    /** The arm this many degrees past HOLD during the quick pick (user, 2026-12-13: 30 forward opens the track, the -25 rest spot shrinks it); it stays there until the early ready move on the last leg. 0: no move. */
+    public static double S_QP_ARM_DEG = 0.0;   // 0 = NO MOVE for now (user, 2026-12-13: measure the track on the robot first, too open can jam); 30 was the proposal
     /**
      * The turn hands over to the press S_TURN_TOL_DEG short of heading 90 (2026-12-10 late, after the 23:38 run; 10 before): the press finishes the turn while it closes on the wall. At 20 deg short the
      * robot reaches 9.8 in toward the wall from its centre (12.0 at most, at 35 deg), against 12.9 of room at the turn point (x -58.1). Built, not run.

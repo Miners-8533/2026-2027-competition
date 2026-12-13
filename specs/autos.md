@@ -175,6 +175,8 @@ The 23.8 s was 30 s less a 2.0 s buffer, 3.2 s for the park (the via point about
 
 **Time estimate before the run** (from Daryl's 20:26 run, 2026-12-10): the wall flower's salvo ends at about 23.5 s; the ram start 1.0 s, the ram 0.8, the back-off and turn 0.6, the slide 2.1, back to the shooting spot 1.5, the aim and salvo 1.3: **the last salvo ends at about 30.8 s**. The user (2026-12-10): keep the slide into the corner (hit the wall: it herds and pushes while gathering) and speed it up (`S_SLIDE_POWER`, `S_RAM_POWER`).
 
+**Quick blind pick** (`S_QUICK_PICK`, user 2026-12-13; built, NOT run; ON by default since 2026-12-13, user). It runs in the wait before the mixed salvo: after the swoop and the via (-20, 44), the seam ram at y 7.5 from x -46 into the rear wall with the intake on (at most one more element fits after PP + N; the full guard stops the intake), a 3 in back-off, then the rear launch spot as before with a turn of about 165 deg. Estimated arrival 14.3-14.5 s against the 15.4 s floor (12.18 s today, so the wait shrinks from about 3.2 s to about 1 s). Skipped if it would start after `S_QP_LATEST_START_SEC` 11.0 s. The mixed salvo assumes `S_QP_ASSUMED_LOAD` PPNP (sensor-checked). The arm can be sent to `S_QP_ARM_DEG` past HOLD while the robot drives to the seam start (0 = no move, the default until the track is measured on the robot; 30 proposed) (user: forward of HOLD opens the track; the -25 rest spot shrinks it) and stays there until the early ready move on the last leg (`Mechanisms.requestArmPastHold`). Picture: robot-logs/plots/supremo/supremo_quick_blind_pick.png.
+
 ## 4b. Auton - Flower Side
 
 **The user's design of 2026-12-11 (`AutonFlowerSide`, values `DuoAutos.FS_*`; built, not run).** Daryl's pieces and switches (the 2-D grid, its aim and release options, the TeleOp load control, the preload's assumed PPPP with the feed wheel still, the full guard); blue frame, red turned 180 deg.
@@ -195,7 +197,7 @@ The 23.8 s was 30 s less a 2.0 s buffer, 3.2 s for the park (the via point about
 1. **Preload** into the rear cell, from Start (as Supremo).
 2. **Garden slide** and jam kick (as Supremo), then one straight leg at full power to the audience spot (56, 36): no east helper (it sat 0.2 in off this line). **All 4** garden pollen into the audience cell (`K_GARDEN_ALL`; Supremo launches 2).
 3. **Nectar carry.**
-   - Once the pusher has stopped after the salvo, the arm goes to `K_GRAB_BLOCK_DEG` (90, user 2026-12-12) past its rest spot, closing the track (`Mechanisms.requestCarryBlock`).
+   - Once the pusher has stopped after the salvo, the arm goes to `K_GRAB_BLOCK_DEG` (90, user 2026-12-12) past HOLD, closing the track (`Mechanisms.requestCarryBlock`; until 2026-12-13 it was measured from the -25 rest spot, so it would have stopped at 65).
    - The intake runs IN at a power scale of `K_GRAB_INTAKE_SCALE` (0.10) with the feed wheel still (`Mechanisms.setCarryMode(HOLD)`).
    - From the grab start (`K_GRAB_X` 30, 44), heading 90, an approach at 0.7 straight at the Blue Wall to y 60, the front about 1 in off the wall (ends within 1 in, `K_GRAB_AT_TOL_IN`, or after 1.5 s), so the wall jams the nectar firmly into the intake (user, 2026-12-12; first y 55 at 0.4). Then back to y 50 at full power (`K_GRAB_BACK_POWER`).
    - The carry along y 50 at heading 180 to x -40 (not stopping), then into the corner at (-57, 57), heading 135, at `K_CARRY_POWER` (0.7).
