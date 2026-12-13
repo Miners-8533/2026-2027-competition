@@ -14,6 +14,7 @@ import org.firstinspires.ftc.teamcode.motion.Action;
 import org.firstinspires.ftc.teamcode.motion.AimAtCell;
 import org.firstinspires.ftc.teamcode.drive.LaunchMaps1D;
 import org.firstinspires.ftc.teamcode.drive.LaunchGridMap;
+import org.firstinspires.ftc.teamcode.drive.TargetLock;
 import org.firstinspires.ftc.teamcode.motion.DriveToPose;
 import org.firstinspires.ftc.teamcode.motion.InstantAction;
 import org.firstinspires.ftc.teamcode.motion.SequentialAction;
@@ -522,6 +523,22 @@ final class DuoKit {
                 note("Aim (grid) and launch: " + label),
                 timed("aim: " + label, withLaunchData(new AimAtCell(drive, cell, blue, trimDeg, 0.0))),
                 timed("launch (wait + salvo): " + label, launchStep(mechanisms)));
+    }
+
+    /**
+     * A launch leg that AIMS WHILE DRIVING (DriveToPose.withLiveHeading; 2026-12-13, for Clover, built, NOT run): within liveWithinIn of the spot the heading target is the aim at the cell from the live pose
+     * (the bearing plus the launch data's residual there, plus trimDeg), so the robot arrives pointing at the cell and the aim that follows is accepted on arrival.
+     */
+    Action launchLegAimed(String label, MecanumDrive drive, Pose2d target, double maxPower, HiveTarget cell, boolean blue, double trimDeg, double liveWithinIn) {
+        return timed("drive: " + label + " (aim while driving)", new DriveToPose(drive, target).withMaxOutput(maxPower)
+                .withDistanceTimeout(DuoAutos.TIMEOUT_BASE_SEC, DuoAutos.TIMEOUT_IN_PER_S * maxPower / 0.6, DuoAutos.TIMEOUT_MIN_SEC, DuoAutos.TIMEOUT_TURN_EXTRA_SEC, DuoAutos.TIMEOUT_MAX_SEC)
+                .withTolerance(DuoAutos.LAUNCH_POS_TOL_IN, DuoAutos.LAUNCH_HEADING_TOL_DEG)
+                .withLiveHeading(p -> {
+                    double x = p.position.x, y = p.position.y;
+                    LaunchGridMap.Result r = launchData(cell, x, y, blue);
+                    double aim = r.hasValues() ? Math.atan2(cell.y - y, cell.x - x) + Math.toRadians(r.residualDeg) : TargetLock.aimHeadingRad(x, y, cell, 0.0);
+                    return aim + Math.toRadians(trimDeg);
+                }, liveWithinIn));
     }
 
     /** As launchOnGrid with the aim's own time limit (Supremo's reversed gather, 2026-12-12). */

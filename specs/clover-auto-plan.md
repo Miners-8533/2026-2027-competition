@@ -1,0 +1,87 @@
+# Auton - Clover (plan and time budget)
+
+Built 2026-12-13 (the user's second auto for playing with team 8646 KAOS); **built, not run**. Code: `AutonDuoClover.java`, switches `DuoAutos.C_*`. See [kaos-auto-plan.md](kaos-auto-plan.md) for KAOS's timing (they launch only into the blue audience cell, on a timer).
+
+## Idea
+
+Same start as KAOS Pass up to the garden salvo of 4 into the audience cell. Then Supremo's nectar swoop, and a **nectar count**: the human player puts out 2 nectar after an early tip 2, else 1. So the count tells which case we are in.
+
+- **EARLY** (2 nectar; tip 2 settles about 10.5 s): the rear cell is up again, so the mixed salvo goes at once.
+- **LATE** (1 nectar; tip 2 from KAOS's flower salvo, about 21.1 s, worst 22.7 s): the mixed salvo waits until 21.5 s.
+
+The blind pick runs straight after the swoop in both cases, because we are not full and would wait anyway.
+
+## Sequence
+
+1. Preload into the rear cell; garden slide and kick; one full-power leg to (56, 36); all 4 garden pollen into the audience cell (as KAOS Pass).
+2. The nectar swoop (as Supremo), with the count running beside it:
+   - the beam break (15 ms thread, merged blocks) counting 2 blocks within 2.0 s of the swoop start means TWO at once;
+   - otherwise TWO if the track reads two nectar letters held 0.5 s;
+   - otherwise ONE.
+   - The count never holds the auto up; it runs beside the swoop, the via and the seam-start legs.
+3. The blind pick on Supremo's seam path: via (-20, 44), seam start (-46, 7.5), ram into the rear wall, back off, turn, press, slide into the corner.
+4. Sideways off the wall to (flush + 7, 50) at heading 90, then the rear spot (-55.6, 26.2), **aiming while driving**. The mixed salvo goes at once when EARLY, not before 21.5 s when LATE. Assumed load NNP / NP, checked by the track sensors.
+5. **Blue Wall flower**: EARLY as Supremo; LATE the fast approach below, the salvo from the rear spot (the closer spot is a switch, off):
+   - ramp requested down at once;
+   - a pass point on the flower line at y 44 (no stop, slowed to ram power within 8 in);
+   - a 0.45 s ram, the jostle, and the extra press only when EARLY;
+   - the back-out, then a pass 5 in along the line at heading 90 (the ramp clears the stand before the turn);
+   - the salvo into the rear cell from the **measured grid spot (-43.1, 34.8)**, aiming while driving.
+6. The park dash (as KAOS Pass, drive FLOAT): via (-20, 44) at 15 deg to (30, 57.4).
+
+## Aim while driving
+
+`DriveToPose.withLiveHeading` and `DuoKit.launchLegAimed`. Within 12 in of the spot (`C_AIM_LIVE_WITHIN_IN`), the heading target is the aim at the cell from the live pose: bearing plus the launch data's residual. The 15 rear-spot arrivals of 12-10 and 12-11 stopped about 1.6 in short and 0.5 to 1.3 deg short of the aim, and the aim then took 0.16 to 0.23 s. Only Clover uses it (`C_AIM_WHILE_DRIVING`). Clover's launch legs run at full power (`C_LAUNCH_LEG_POWER` 1.0).
+
+## Time budget (seconds into the auto)
+
+*est* marks a leg never driven. Each *est* leg could be off by about 0.4 s.
+
+Shared part:
+
+| Time | Step | Source |
+|---|---|---|
+| 0.4-8.2 | Preload, garden slide, straight leg, garden salvo of 4 (audience) | KAOS Pass estimate |
+| 8.2-10.0 | Swoop start 1.03, swoop 0.78 | measured (Supremo) |
+| about 10.0 | **Count known**: TWO by about 9.0-9.2 (beam), ONE at 10.7 | log study |
+| 10.0-12.2 | Via to the seam start | *est* 2.2 |
+| 12.2-15.5 | Ram 0.88, back off 0.3, turn 0.42, press 0.63, slide about 1.1 | measured |
+| 15.5-16.8 | Off the wall and to the rear spot at full power, arriving aimed | *est* 1.3 |
+
+EARLY (2 nectar): the Blue Wall flower exactly as Supremo (`C_EARLY_OLD_FLOWER`), only the aim while driving is new.
+
+| Time | Step |
+|---|---|
+| 16.8-18.4 | Mixed salvo (2 nectar + about 1 pollen), no aim step |
+| 18.4-24.3 to 25.9 | Supremo's flower: pre-position 1.4, ram 0.6, jostle 1.1-2.0, extra press 0-0.66, back-out 0.5, rear spot 1.4, salvo 0.9 (4th pollen out at the end) |
+| 24.3-25.9 to 26.5-28.2 | Park dash from the rear spot (2.2-2.3 measured from there) |
+
+- 1.8 to 3.5 s to spare. Three rear-cell salvos: tip 3 possible.
+
+LATE (1 nectar):
+
+| Time | Step |
+|---|---|
+| 16.8-21.5 | Wait at the rear spot, aimed (about 4.7 s) |
+| 21.5-23.0 | Mixed salvo (1 nectar + up to 3 pollen) |
+| 23.0-28.5 to 29.4 | Fast approach, no extra press, the ORIGINAL rear spot (user, 2026-12-13; `C_LATE_CLOSER_SPOT` off, no turn hold): pass + ram 1.6, jostle 1.1-2.0, back-out 0.5, rear spot 1.4, salvo 0.9 |
+| 28.0-28.9 / 28.5-29.4 | Flower salvo: 1st pollen out / 4th pollen out |
+| after 28.5-29.4 | **No park expected.** The dash still starts (about 2 s needed, 1.0-1.9 s left); it only scores if the coast carries the robot in. |
+
+Salvo timing from the logs: 22 Daryl/Supremo wall flower salvos (2026-12-10 to 12-12), aim start to the 4th pollen out 0.9-1.2 s, the pollen 0.10-0.21 s apart. With the robot arriving aimed, the 4th leaves about 0.9 s after arrival.
+
+## What was cut for the late case (flower cycle 6.1-7.0 s before, 5.1-6.0 now)
+
+| Change | Saves |
+|---|---|
+| Rolling ram: pass at y 44, ram limited to 0.45 s (0.6) | about 0.4 |
+| Closer flower salvo spot (24.2 in from the back-out, 38.4 before) | about 0.3-0.4 |
+| Aim while driving | about 0.2 |
+| Launch legs at 1.0 (0.85) | about 0.1 |
+| No extra press (LATE) | 0-0.66 |
+
+## Open
+
+- Never run. Check the count lines (`CLOVER COUNT ...`), the beam thread in an auto (its first run in an auto), and the rolling ram's contact speed (the straight approach is what gave the better yield).
+- The ramp has not been checked for width: the turn hold assumes it may be as wide as the robot.
+- A LATE tip 2 at 22.7 s (the worst KAOS timing) would mean the 21.5 s mixed salvo goes into a tipping cell (G417); 21.5 is the same floor as KAOS Pass.

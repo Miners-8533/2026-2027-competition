@@ -403,4 +403,35 @@ public final class DuoAutos {
      * (user, 2026-12-12: stop there if there is time, else the coast carries it on); the drive FLOATs from the dash on (K_PARK_FLOAT). */
     public static boolean K_PARK_DASH = true, K_PARK_FLOAT = true;
     public static double K_PARK_HEADING_DEG = 15.0, K_PARK_X = 30.0, K_PARK_Y = 57.4;
+
+    // ---- CLOVER (planned 2026-12-13, the second KAOS auto; NOT built yet): switches built ahead of it ----
+    /** Aim while driving on Clover's launch legs (DuoKit.launchLegAimed; user, 2026-12-13, option 1): within C_AIM_LIVE_WITHIN_IN of the spot the heading target is the aim from the live pose. Built, NOT run; no opmode uses it yet. */
+    public static boolean C_AIM_WHILE_DRIVING = true;
+    public static double C_AIM_LIVE_WITHIN_IN = 12.0;
+    /** Clover's launch legs at full power (the others 0.85). */
+    public static double C_LAUNCH_LEG_POWER = 1.0;
+    /** The 15 ms beam break thread in Clover (the once-per-loop read missed 4 of 33 nectar passes); never run in an auto before. */
+    public static boolean C_BEAM_THREAD = true;
+    /** THE NECTAR COUNT (the 2026-12-12 log study): TWO when the beam counts C_COUNT_TWO_BLOCKS blocks within C_COUNT_WINDOW_SEC of the swoop leg's start (2 known by +0.55 to +0.80 s; "only 1" safe at +2.0 s),
+     *  else TWO when the track reads two nectar letters held C_COUNT_HOLD_SEC (a single nectar can read 2 briefly), else ONE. */
+    public static int C_COUNT_TWO_BLOCKS = 2;
+    public static double C_COUNT_WINDOW_SEC = 2.0, C_COUNT_HOLD_SEC = 0.5;
+    /** The mixed salvo's assumed load (first out first; the swoop nectar are deepest, the blind pollen behind them), checked against the track sensors. */
+    public static String C_ASSUMED_LOAD_EARLY = "NNP", C_ASSUMED_LOAD_LATE = "NP";
+    /** The mixed salvo not before: EARLY (two nectar, tip 2 done, the rear cell up) at once; LATE (one nectar) after tip 2 from KAOS's flower salvo (as K_FLOWER_SALVO_NOT_BEFORE_SEC). */
+    public static double C_MIXED_EARLY_NOT_BEFORE_SEC = 0.0, C_MIXED_LATE_NOT_BEFORE_SEC = 21.5;
+    /** The return after the blind pick: sideways off the rear wall to x = flush + C_RETURN_OFF_WALL_IN at y C_RETURN_Y (heading 90), then the rear spot. */
+    public static double C_RETURN_OFF_WALL_IN = 7.0, C_RETURN_Y = 50.0;
+    /** THE FAST FLOWER: a pass point on the flower's line at y C_PRE_Y (no stop; slowed to the ram power within C_PRE_SLOW_ZONE_IN), the ram limited to C_RAM_SEC (Supremo 0.6 from a stop at y 38). */
+    public static double C_PRE_Y = 44.0, C_PRE_SLOW_ZONE_IN = 8.0, C_PRE_PASS_TOL_IN = 2.5, C_RAM_SEC = 0.45;
+    /** The extra press in the LATE case (off: the press only when EARLY, where there is time). */
+    public static boolean C_LATE_EXTRA_PRESS = false;
+    /** EARLY (time to spare): the Blue Wall flower exactly as Supremo (pre-position stop, 0.6 s ram, extra press, the rear spot); the fast flower only when LATE (user, 2026-12-13). */
+    public static boolean C_EARLY_OLD_FLOWER = true;
+    /** After the back-out a pass point C_TURN_HOLD_IN along the line to the flower salvo spot at heading 90 (the deployed ramp clear of the stand before the turn). */
+    public static double C_TURN_HOLD_IN = 5.0, C_TURN_HOLD_TOL_IN = 2.5;
+    /** The flower salvo spot: a MEASURED launch-grid spot (157135: 1359 ticks/s, residual +9.6 deg), 24.2 in from the back-out against 38.4 to the rear spot. */
+    public static double C_FLOWER_SPOT_X = -43.1, C_FLOWER_SPOT_Y = 34.8;
+    /** The LATE flower salvo from C_FLOWER_SPOT (with the turn hold) instead of the rear spot: OFF (user, 2026-12-13: the fast approach, the original launch spot). */
+    public static boolean C_LATE_CLOSER_SPOT = false;
 }

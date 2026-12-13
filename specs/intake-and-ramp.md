@@ -49,7 +49,13 @@ Hardware: [robot_design/mechanisms.md](../robot_design/mechanisms.md).
 | Name | Value |
 |---|---|
 | Travel time | 0.9 s (0.8 s until 2026-12-07) |
-| Clear distance | 24 in (a placeholder; the real ramp reach was never measured) |
+| Robot length, ramp deployed | **23.6 in** (measured 2026-12-13 from the autos' flower rams, below; 17.5 in stowed) |
+| Ramp reach | 16.0 in ahead of the robot's origin, **6.1 in past the front bumper** (the front is 9.88 in ahead of the origin, the back 7.6 in behind it) |
+| Clear distance | 24 in, origin to a flower center (`Ramp.CLEAR_DISTANCE_IN`; a placeholder chosen before the reach was measured; no competition opmode uses the check) |
 | Flower centers used by the check | (-68.45, -23.4), (-23.4, 68.45), (23.4, -68.45), (68.45, 23.4): the route planner's values since 2026-11-17 ([field.md](field.md); the manual's figures, 68.6 and 24.0, before) |
+
+**The deployed length (measured 2026-12-13).** Each auto flower gather logs the pose where the ram stopped against the wall (`AUTO JOSTLE start at (x, y, heading)`). The wall is at 71 in, so 71 less the origin's distance from it is the ramp's reach. 84 rams in the auto logs from 2026-12-08 to 2026-12-12: the Blue Wall flower 16.0 in (median of 37, 14.4 to 18.7), the Red Wall flower 15.9 in (10, 15.0 to 16.7), the audience flower 16.2 in (33, 15.4 to 17.6). The spread is mostly Pinpoint pose error (about 1 in) and rams that stopped short; no change was seen with the ramp of 2026-12-12 (Blue Wall 16.1 in before, 15.5 in after, 7 rams).
+
+**For flower clearance: the deployed ramp adds 6.1 in at the front.** Any leg driven with the ramp down (a flower approach, a back-out, a turn near a flower stand or a wall) must clear with a front edge 16.0 in ahead of the origin, not the stowed 9.88 in; if the ramp is as wide as the robot (its width is not recorded), its front corners are then about 17.4 in from the origin (with the half width 6.85 in), so the turning radius grows from 12.0 in to about 17.4 in. Path checks and pre-position poses that assume the stowed footprint are 6.1 in short at the front while the ramp is down.
 
 Until 2026-11-17 these centers were read from the manual's figures (68.6 and 24.0), which differ by a fraction of an inch from the CAD values. Since then `Ramp` reads the route planner's constants (`HiveRoute.FLOWER_NORMAL_IN` 68.45 and `FLOWER_OFFSET_IN` 23.4), so the field has one definition of them ([field.md](field.md)).

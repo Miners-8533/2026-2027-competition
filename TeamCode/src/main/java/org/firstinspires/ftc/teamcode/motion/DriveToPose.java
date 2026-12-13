@@ -86,6 +86,8 @@ public final class DriveToPose implements Action {
     private double maxTurnOverride = Double.NaN;     // NaN: the turn is capped only by the max output
     private double dtBaseSec, dtInPerSec, dtMinSec, dtTurnExtraSec, dtMaxSec;
     private boolean stiction = STICTION_ALL_LEGS;
+    private java.util.function.ToDoubleFunction<Pose2d> liveHeading = null;   // withLiveHeading: the heading target from the live pose near the end of the leg
+    private double liveWithinIn = 0.0;
     // the robot's own speed from successive poses, for the stalled test
     private double lastPoseX, lastPoseY, lastPoseH;
     private long lastPoseNs = 0L;
@@ -111,6 +113,17 @@ public final class DriveToPose implements Action {
     }
 
     /** Use this hard cap, seconds, for this drive instead of {@link #TIMEOUT_SEC} (a long leg needs more than the default). */
+    /**
+     * AIM WHILE DRIVING (2026-12-13, the user's option 1 for the Clover auto; built, NOT run): within withinIn of the target the heading target is headingAt(the live pose) instead of the target's own heading,
+     * so a launch leg that stops a little off its spot still ends pointing at the cell (the 15 rear-spot arrivals of 12-10 and 12-11 stopped about 1.6 in short and 0.5 to 1.3 deg short of the aim,
+     * and the aim then took 0.16 to 0.23 s). Off unless a leg calls this.
+     */
+    public DriveToPose withLiveHeading(java.util.function.ToDoubleFunction<Pose2d> headingAt, double withinIn) {
+        this.liveHeading = headingAt;
+        this.liveWithinIn = withinIn;
+        return this;
+    }
+
     public DriveToPose withTimeout(double seconds) {
         timeoutSec = seconds;
         return this;
@@ -217,7 +230,12 @@ public final class DriveToPose implements Action {
 
         double errX = target.position.x - pose.position.x;                 // field frame
         double errY = target.position.y - pose.position.y;                 // field frame
-        double errH = Rotation2d.normalize(target.heading.toDouble() - heading);
+        double targetH = target.heading.toDouble();
+        if (liveHeading != null && Math.hypot(errX, errY) <= liveWithinIn) {
+            double live = liveHeading.applyAsDouble(pose);
+            if (!Double.isNaN(live)) targetH = live;
+        }
+        double errH = Rotation2d.normalize(targetH - heading);
 
         // overshoot: how far the robot has gone PAST the target along the leg's line of travel, and past the target heading in the direction it was turning
         overshootIn = Math.max(overshootIn, -(errX * travelUx + errY * travelUy));
@@ -288,7 +306,7 @@ public final class DriveToPose implements Action {
         packet.put("dtp/h_deg", pose.heading.toDegrees());
         packet.put("dtp/targetX_in", target.position.x);
         packet.put("dtp/targetY_in", target.position.y);
-        packet.put("dtp/targetH_deg", target.heading.toDegrees());
+        packet.put("dtp/targetH_deg", Math.toDegrees(targetH));
 
         if (done) {
             drive.stop();
