@@ -45,6 +45,8 @@ def hub_install(adb_path):
     except ValueError:
         return None, "could not read the hub's clock (" + raw + ")"
     # the hub has no clock battery: after a power-up it reads 1969 until the Driver Station sets it (2026-12-12 17:42); then use the last good offset
+    if abs(offset) > 6 * 3600 and inst < 946684800:   # installed while the clock was unset too (both in 1969/70): the time since the install is still right
+        return datetime.datetime.fromtimestamp(pc_now - (int(hub_now.strip()) - inst)), raw
     if abs(offset) > 6 * 3600:
         saved = _load_offset()
         if saved is None:
