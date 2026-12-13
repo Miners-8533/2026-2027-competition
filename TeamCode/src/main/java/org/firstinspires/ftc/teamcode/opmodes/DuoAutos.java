@@ -365,7 +365,9 @@ public final class DuoAutos {
      * cell's line between two MEASURED good spots of the 2-D grid, (49.0, 8.1) and the start (63.2, 7.5) (spot-audit 2026-12-11: 1399 ticks/s, residual +7.1). The back is 5.4 in from the audience
      * wall at heading 180, the back corners 2.8 in in a turn. It was (49.0, 8.1) when first built.
      */
-    public static double FS_LAUNCH_X = 58.0, FS_LAUNCH_Y = 8.0, FS_LAUNCH_TRIM_DEG = 0.0, FS_PRELOAD_TRIM_DEG = 0.0;
+    // Trims (user, 2026-12-13): -3 deg = 3 deg to the RIGHT (the heading is counterclockwise-positive) for every Flower Side shot: starting on the audience wall instead of the rear wall may throw the
+    // shots off (the 2-D grid's audience side is mostly the rear cell's mirror). Built, not run.
+    public static double FS_LAUNCH_X = 58.0, FS_LAUNCH_Y = 8.0, FS_LAUNCH_TRIM_DEG = -3.0, FS_PRELOAD_TRIM_DEG = -3.0;
     /**
      * THE NECTAR (user): one nectar at the loading zone corner nearest us, the inner audience-side corner (blue x 46.6, y 59.1). The swoop goes TOWARD the Blue Wall (user, 2026-12-11; it went along
      * the wall at first): heading 90 with the intake leading, on x FS_NECTAR_X from y FS_SWOOP_START_Y to FS_SWOOP_END_Y at FS_SWOOP_POWER, no settle (the front is 9.9 in ahead of the centre: at
