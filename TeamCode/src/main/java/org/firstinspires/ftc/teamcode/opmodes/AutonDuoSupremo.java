@@ -42,6 +42,11 @@ import org.firstinspires.ftc.teamcode.util.RunLog;
 @Autonomous(name = "Auton - Supremo", group = "Auto")
 public class AutonDuoSupremo extends AutonDuoBase {
 
+    /** ZERO (S_ZERO_CASE): nothing came in from the swoop, so our preload missed and tip 1 never happened. */
+    private boolean zero = false;
+    private int zeroBeamBase = 0;
+    private boolean zeroUseThread = false;
+
     @Override
     protected boolean launchMaps1D() {
         return DuoAutos.DARYL_LAUNCH_MAPS_1D;
@@ -102,6 +107,11 @@ public class AutonDuoSupremo extends AutonDuoBase {
         m.setManualLoadControl(DuoAutos.D_TELEOP_LOAD_CONTROL);   // 2026-12-10 (parity with Solo): the feed wheel as the TeleOp; no launch-ready requests (ready())
         if (DuoAutos.D_TELEOP_LOAD_CONTROL) RunLog.event("AUTO TeleOp load control (DuoAutos.D_TELEOP_LOAD_CONTROL): feed wheel forward with the intake, the arm at HOLD until each salvo (no launch-ready requests)");
 
+        zero = false;
+        if (DuoAutos.S_ZERO_CASE) {
+            m.setBeamThreadAllowed(true);   // the 15 ms beam reads for the ZERO check (the once-per-loop read misses passes)
+            RunLog.event("AUTO SUPREMO ZERO check ON (DuoAutos.S_ZERO_CASE): nothing in from the swoop = tip 1 never happened: the kept PP into the rear cell, the Blue Wall flower into the audience cell, the park");
+        }
         HiveTarget rearCell = DuoKit.cellForAlliance(HiveTarget.BLUE_REAR, blue);        // blue: rear, red: audience
         HiveTarget audCell = DuoKit.cellForAlliance(HiveTarget.BLUE_AUDIENCE, blue);     // blue: audience, red: rear
         m.setOpenCell(rearCell);
@@ -148,6 +158,8 @@ public class AutonDuoSupremo extends AutonDuoBase {
         Pose2d rearVia = DuoKit.forAlliance(DuoKit.pose(DuoAutos.D_PARK_VIA_X, DuoAutos.D_PARK_VIA_Y, DuoAutos.D2_REAR_VIA_HEADING_DEG), blue);
         Pose2d parkVia = DuoKit.forAlliance(DuoKit.pose(DuoAutos.D_PARK_VIA_X, DuoAutos.D_PARK_VIA_Y, DuoAutos.D_PARK_HEADING_DEG), blue);
         Pose2d park = DuoKit.forAlliance(DuoKit.pose(DuoAutos.D_PARK_X, DuoAutos.D_PARK_Y + DuoAutos.PARK_OVERSHOOT_IN, DuoAutos.D_PARK_HEADING_DEG), blue);
+        Pose2d zeroRgVia = DuoKit.forAlliance(DuoKit.pose(DuoAutos.S_Z_RG_VIA_X, DuoAutos.S_Z_RG_VIA_Y, -90.0), blue);   // ZERO: from the audience spot back past the Blue Wall flower's south side
+        Pose2d zeroAudVia = DuoKit.forAlliance(DuoKit.pose(DuoAutos.S_Z_AUD_VIA_X, DuoAutos.S_Z_AUD_VIA_Y, 0.0), blue);   // ZERO: from the flower to the audience spot, north of the hive's foot bar
 
         // ---- THE 2026-12-10 PLAN (user; built, NOT run): see DuoAutos.D2_* ----
         // the nectar swoop: across the loading zone's inner corner nearest the garden, heading 180 (the intake leading), at limited power, never stopping
@@ -229,12 +241,71 @@ public class AutonDuoSupremo extends AutonDuoBase {
                 new InstantAction(() -> m.setAssumedLoad(DuoAutos.S_QUICK_PICK ? DuoAutos.S_QP_ASSUMED_LOAD : DuoAutos.S_ASSUMED_LOAD, DuoAutos.D2_CHECK_LOAD)),   // checked against the track sensors before the launch (user: trust the sensors)
                 new InstantAction(() -> m.startNectarCheck("nectar swoop")),   // the ALLIANCE CHECK (2026-12-12, user): a sure nectar picked up here is our colour; to the TeleOp by PoseStorage
                 k.note("Nectar swoop: across the loading zone corner, intake ON, not stopping"),
+                new InstantAction(() -> {
+                    if (!DuoAutos.S_ZERO_CASE) return;
+                    zeroUseThread = m.beamThread != null;
+                    zeroBeamBase = zeroBlocks(m);
+                    RunLog.event(String.format(java.util.Locale.US, "SUPREMO ZERO count start: beam %d (%s), track %s", zeroBeamBase, zeroUseThread ? "thread" : "loop read",
+                            m.counter == null ? "-" : m.counter.slotsCompact()));
+                }),
                 k.passLeg("nectar swoop start", drive, swoopStart),
                 k.timed("drive: nectar swoop (through the nectar)", new DriveToPose(drive, swoopEnd).withMaxOutput(DuoAutos.D2_SWOOP_POWER)
                         .withTolerance(DuoAutos.COARSE_POS_IN, DuoAutos.COARSE_HEADING_DEG).withSettle(0.0).withTimeout(DuoAutos.D2_SWOOP_MAX_SEC)),
                 // the via point back as a NON-stopping pass at full power (time review 2026-12-10): without it the 02:41 leg ran along x at y 32 and its front corner rode the hive's foot bar (23.15 to 23.6 s)
                 DuoAutos.D2_REAR_VIA ? k.crossPassLeg("rear via point (clear of the hive's foot bar, not stopping)", drive, rearVia, DuoAutos.D2_REAR_VIA_TOL_IN, DuoAutos.D2_LONG_LEG_POWER)
                         : new InstantAction(() -> { }),
+                DuoAutos.S_ZERO_CASE ? zeroCheck(m, k) : new InstantAction(() -> { }),
+                branch(() -> zero, new SequentialAction(
+                        // ZERO (S_ZERO_CASE, user 2026-12-13; built, NOT run): tip 1 never happened, the rear cell is still up: no quick pick, no wait; the kept PP into the REAR cell at once,
+                        // the Blue Wall flower into the AUDIENCE cell from the audience spot, the park
+                        k.note("ZERO: tip 1 never happened: the kept pollen into the rear cell, then the Blue Wall flower into the audience cell, then the park"),
+                        new InstantAction(() -> {
+                            m.setAssumedLoad(null);
+                            m.setOpenCell(rearCell);
+                        }),
+                        ready(m),
+                        k.readyWhenClose(k.launchLeg("ZERO rear launch spot (the kept pollen)", drive, rearSpot, DuoAutos.D2_LONG_LEG_POWER), drive, m, rearSpot,
+                                DuoAutos.D2_READY_AIM_SEC, DuoAutos.D2_READY_MOVE_SEC, DuoAutos.D2_READY_BUFFER_SEC),
+                        k.launchOnGrid(drive, m, rearCell, blue, "ZERO kept pollen (rear cell: tip 1)", DuoAutos.D_REAR_TRIM_DEG),
+                        new InstantAction(m::requestDeploy),
+                        k.wallPreLegSettle("ZERO wall flower pre-position", drive, wallPre, DuoAutos.D2_PRE_SETTLE_SEC, DuoAutos.WALL_FLOWER_PRE_POS_TOL_IN),
+                        k.timed("ramp deploy (wait)", k.rampTo(m, true)),
+                        m.setIntake(true),
+                        m.forceIntakeIn(true),
+                        new InstantAction(wallGather::mark),
+                        k.flowerRamLeg("ZERO ram the wall flower", drive, wallRam, DuoAutos.D_FLOWER_APPROACH_DEG != 0.0 ? AutonSolo.FLOWER_RAM_MAX_TURN : Double.NaN),
+                        k.timed("ZERO wall flower jostle", new Jostle(drive, DuoAutos.D2_WALL_LEAVE_ON_FOUR
+                                ? k.doneOrFourIn(k.jostleDone(m, DuoAutos.D2_WALL_JOSTLE_DEADLINE_SEC), wallGather, DuoAutos.D2_WALL_FOUR, DuoAutos.D2_WALL_FOUR_QUIET_SEC)
+                                : k.jostleDone(m, DuoAutos.D2_WALL_JOSTLE_DEADLINE_SEC),
+                                () -> m.counter == null ? 0 : m.counter.count(), DuoAutos.FLOWER_PAUSE_MAX_SEC)),
+                        DuoAutos.D2_WALL_LEAVE_ON_FOUR ? k.timed("ZERO wall flower extra press", k.pressUntilFourIn("GATHER wall flower extra press", drive, wallGather, DuoAutos.D2_WALL_FOUR,
+                                DuoAutos.D2_WALL_FOUR_QUIET_SEC, DuoAutos.D2_WALL_EXTRA_PRESS_SEC)) : new InstantAction(() -> { }),
+                        k.backOutPassLeg("ZERO wall flower back-out (straight, not stopping)", drive, wallBack, DuoAutos.D2_BACKOUT_PASS_TOL_IN),
+                        new InstantAction(m::requestStowNow),
+                        m.forceIntakeIn(false),
+                        new InstantAction(() -> m.setOpenCell(audCell)),
+                        k.crossPassLeg("ZERO audience via (north of the hive, not stopping)", drive, zeroAudVia, DuoAutos.D2_PASS_TOL_IN, DuoAutos.D2_LONG_LEG_POWER),
+                        ready(m),
+                        k.readyWhenClose(k.launchLeg("ZERO audience launch spot (wall flower)", drive, audSpot, DuoAutos.D2_LONG_LEG_POWER), drive, m, audSpot,
+                                DuoAutos.D2_READY_AIM_SEC, DuoAutos.D2_READY_MOVE_SEC, DuoAutos.D2_READY_BUFFER_SEC, DuoAutos.D2_POLLEN_READY_DEG,
+                                DuoAutos.D2_WALL_READY_WAITS ? wallGather : null, DuoAutos.D2_WALL_READY_WAIT_MAX_SEC),
+                        k.launchOnGrid(drive, m, audCell, blue, "ZERO wall flower pollen (audience cell)", DuoAutos.D_GRID_TRIM_DEG),
+                        // then the normal blind pick (the reversed slide along the rear wall) at FULL power, no salvo (the load goes to the TeleOp), and the park (user, 2026-12-13)
+                        k.note("ZERO: the reversed blind pick at full power (no salvo), then the park"),
+                        m.setIntake(true),
+                        new ParallelAction(fullGuard, new SequentialAction(
+                                k.crossPassLeg("ZERO blind pick via (clear of the Blue Wall flower, not stopping)", drive, zeroRgVia, DuoAutos.D2_PASS_TOL_IN, DuoAutos.D2_LONG_LEG_POWER),
+                                k.passLeg("ZERO reversed gather start (corner end of the rear wall)", drive, rgStart),
+                                k.slideUntilY("ZERO reversed wall slide (full power)", drive, rgEnd, blue, DuoAutos.S_RG_END_Y, DuoAutos.S_RG_END_TOL_IN,
+                                        () -> DuoAutos.S_Z_RG_SLIDE_POWER, DuoAutos.S_RG_SLIDE_MAX_SEC, DuoAutos.S_RG_STILL_MIN_SEC, DuoAutos.S_STILL_IN_PER_S, DuoAutos.S_STILL_LOOPS),
+                                new InstantAction(fullGuard::finish))),
+                        new InstantAction(fullGuard::release),
+                        new InstantAction(() -> RunLog.event(String.format(java.util.Locale.US, "PARK (Supremo ZERO) at %.2f s into the auto", k.autoClock.seconds()))),
+                        k.crossPassLeg("ZERO park via point (not stopping)", drive, parkVia, DuoAutos.D2_PASS_TOL_IN),
+                        k.parkLeg("ZERO park (full power)", drive, park),
+                        k.timed("ramp stow (final)", k.rampTo(m, false)),
+                        new InstantAction(m::stopFlywheel)),
+                new SequentialAction(
 
                 // 5b. THE QUICK BLIND PICK (S_QUICK_PICK, 2026-12-13, user; built, NOT run): in the wait before the mixed salvo, the seam ram beside the centerline into the rear wall (intake on, at most
                 // one more element fits after PP + N), back off, then on to the rear spot as before. Skipped when the swoop ended after S_QP_LATEST_START_SEC.
@@ -348,8 +419,42 @@ public class AutonDuoSupremo extends AutonDuoBase {
                                 k.parkLeg("park (full power)", drive, park))
                         : k.note("No park (S_PARK off): ramp stow and flywheel stop"),
                 k.timed("ramp stow (final)", k.rampTo(m, false)),
-                new InstantAction(m::stopFlywheel)
+                new InstantAction(m::stopFlywheel)))
         );
+    }
+
+    /** The beam blocks so far (the 15 ms thread's merged count when it runs, else the once-per-loop read). */
+    private int zeroBlocks(Mechanisms m) {
+        if (zeroUseThread && m.beamThread != null) return m.beamThread.mergedCount();
+        return m.beamBreak == null ? 0 : m.beamBreak.count();
+    }
+
+    /**
+     * ZERO CHECK after the rear via (S_ZERO_CASE, user 2026-12-13): no beam block since the swoop started and no nectar letter on the track (the kept PP stay) means nothing came in, so our preload
+     * missed and tip 1 never happened (the human player puts nectar out only after a tip). Logged either way.
+     */
+    private Action zeroCheck(Mechanisms m, DuoKit k) {
+        return new InstantAction(() -> {
+            int beam = zeroBlocks(m) - zeroBeamBase;
+            boolean nectarOnTrack = m.counter != null && m.counter.isValid() && m.counter.sensedLetters().indexOf('N') >= 0;
+            zero = beam == 0 && !nectarOnTrack;
+            RunLog.event(String.format(java.util.Locale.US, "SUPREMO ZERO CHECK after the via: %s (beam %d blocks since the swoop start, track %s); %.2f s into the auto",
+                    zero ? "ZERO: nothing came in, tip 1 never happened: the kept pollen into the rear cell, the flower into the audience cell" : "not zero (as before)",
+                    beam, m.counter == null ? "-" : m.counter.slotsCompact(), k.autoClock.seconds()));
+        });
+    }
+
+    /** Runs a or b, chosen when it starts. */
+    private static Action branch(java.util.function.BooleanSupplier pick, Action a, Action b) {
+        return new Action() {
+            private Action chosen = null;
+
+            @Override
+            public boolean run(com.acmerobotics.dashboard.telemetry.TelemetryPacket packet) {
+                if (chosen == null) chosen = pick.getAsBoolean() ? a : b;
+                return chosen.run(packet);
+            }
+        };
     }
 
     /** The launch-ready request: nothing with D_TELEOP_LOAD_CONTROL (the arm stays at HOLD until the salvo, as in the TeleOp and Solo). */

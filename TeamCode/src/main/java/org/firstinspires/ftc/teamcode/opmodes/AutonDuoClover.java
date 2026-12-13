@@ -88,6 +88,11 @@ public class AutonDuoClover extends AutonDuoBase {
 
     /** The nectar count's answer: null until decided, then TRUE = two nectar (EARLY tip 2), FALSE = one or none (LATE). */
     private Boolean early = null;
+    /** ZERO (user, 2026-12-13; switch C_ZERO_CASE): nothing came in from the swoop, so our preload missed and tip 1 never happened: go back, flower salvo into the 1st (rear) cell, then a blind pick back to the audience spot. */
+    private boolean zero = false;
+    private int countBase = 0;
+    private boolean countUseThread = false;
+    private double countStartSec = Double.NaN;
 
     @Override
     protected Action buildAuto(Context c) {
@@ -98,6 +103,8 @@ public class AutonDuoClover extends AutonDuoBase {
         boolean blue = c.blue;
         ChassisProfile profile = c.profile;
         early = null;
+        zero = false;
+        countStartSec = Double.NaN;
         k.fastLegs(DuoAutos.P_LEG_MAX_POWER, DuoAutos.P_CROSS_MAX_POWER, DuoAutos.P_PASS_SETTLE_SEC);
         m.setPusherCheckAfterSalvo(DuoAutos.D2_PUSHER_CHECK);
         m.setManualLoadControl(DuoAutos.D_TELEOP_LOAD_CONTROL);
@@ -153,6 +160,12 @@ public class AutonDuoClover extends AutonDuoBase {
         Pose2d parkVia = DuoKit.forAlliance(DuoKit.pose(DuoAutos.D_PARK_VIA_X, DuoAutos.D_PARK_VIA_Y, DuoAutos.K_PARK_HEADING_DEG), blue);
         Pose2d parkStop = DuoKit.forAlliance(DuoKit.pose(DuoAutos.K_PARK_X, DuoAutos.K_PARK_Y, DuoAutos.K_PARK_HEADING_DEG), blue);
 
+        // ZERO: the blind pick back along the swoop line, the intake leading toward the audience end (heading 0), east of the Blue Wall flower
+        Pose2d zbVia = DuoKit.forAlliance(DuoKit.pose(DuoAutos.C_ZB_VIA_X, DuoAutos.C_ZB_VIA_Y, 0.0), blue);
+        Pose2d zbStart = DuoKit.forAlliance(DuoKit.pose(DuoAutos.C_ZB_START_X, DuoAutos.D2_SWOOP_Y, 0.0), blue);
+        Pose2d zbEnd = DuoKit.forAlliance(DuoKit.pose(DuoAutos.C_ZB_END_X, DuoAutos.D2_SWOOP_Y, 0.0), blue);
+        final DuoKit.FullGuard zeroGuard = new DuoKit.FullGuard(m, "ZERO blind pick back", DuoAutos.S_GATHER_FULL_GUARD, DuoAutos.S_GUARD_TRIP_SEC, DuoAutos.S_GUARD_RELEASE_SEC);
+
         RunLog.event(String.format(Locale.US, "AUTO CLOVER plan: preload (rear), garden (all 4, audience), the nectar swoop + count, the blind pick (seam path), the mixed salvo (rear) at once if TWO nectar else not before %.1f s, "
                         + "the fast flower (pass at y %.1f, ram %.2f s) and its salvo (rear) from (%.1f, %.1f), the park dash (blue frame)", DuoAutos.C_MIXED_LATE_NOT_BEFORE_SEC, DuoAutos.C_PRE_Y, DuoAutos.C_RAM_SEC,
                 DuoAutos.C_FLOWER_SPOT_X, DuoAutos.C_FLOWER_SPOT_Y));
@@ -195,8 +208,64 @@ public class AutonDuoClover extends AutonDuoBase {
                                         .withTolerance(DuoAutos.COARSE_POS_IN, DuoAutos.COARSE_HEADING_DEG).withSettle(0.0).withTimeout(DuoAutos.D2_SWOOP_MAX_SEC)),
                                 // 3. the BLIND PICK straight after the swoop: via, the seam ram, the turn, the press, the slide into the corner
                                 k.crossPassLeg("rear via point (clear of the hive's foot bar, not stopping)", drive, rearVia, DuoAutos.D2_REAR_VIA_TOL_IN, DuoAutos.D2_LONG_LEG_POWER),
-                                k.passLeg("seam ram start", drive, seamStart)),
+                                zeroCheck(m, k),
+                                branch(() -> zero, new InstantAction(() -> { }), k.passLeg("seam ram start", drive, seamStart))),
                         nectarCount(m, k)),
+                branch(() -> zero, new SequentialAction(
+                        // ZERO: our preload missed, tip 1 never happened (the rear cell is still up): the fast flower into the REAR cell (no wait), then the blind pick back to the audience spot
+                        k.note("ZERO: tip 1 never happened: the Blue Wall flower into the 1st (rear) cell, then the blind pick back and the audience cell"),
+                        new InstantAction(() -> {
+                            m.setAssumedLoad(null);
+                            m.setOpenCell(rearCell);
+                            m.requestDeploy();
+                        }),
+                        k.timed("drive: ZERO wall flower pass (not stopping, slowed to ram speed)", new DriveToPose(drive, prePass).withMaxOutput(DuoAutos.P_LEG_MAX_POWER)
+                                .withSlowZone(DuoAutos.C_PRE_SLOW_ZONE_IN, DuoAutos.FLOWER_RAM_POWER)
+                                .withTolerance(DuoAutos.C_PRE_PASS_TOL_IN, DuoAutos.COARSE_HEADING_DEG).withSettle(0.0).withTimeout(2.5)),
+                        k.timed("ramp deploy (wait)", k.rampTo(m, true)),
+                        m.setIntake(true),
+                        m.forceIntakeIn(true),
+                        new InstantAction(wallGather::mark),
+                        k.timed("drive: ZERO ram the wall flower (short)", new DriveToPose(drive, wallRam).withMaxOutput(DuoAutos.FLOWER_RAM_POWER).withTolerance(0.5, 5.0)
+                                .withTimeout(DuoAutos.C_RAM_SEC).withMaxTurn(AutonSolo.FLOWER_RAM_MAX_TURN)),
+                        k.timed("ZERO wall flower jostle", new Jostle(drive, k.jostleDone(m, DuoAutos.D2_WALL_JOSTLE_DEADLINE_SEC),
+                                () -> m.counter == null ? 0 : m.counter.count(), Math.min(DuoAutos.FLOWER_PAUSE_MAX_SEC, DuoAutos.C_ZERO_JOSTLE_MAX_SEC))),
+                        k.backOutPassLeg("ZERO wall flower back-out (straight, not stopping)", drive, wallBack, DuoAutos.D2_BACKOUT_PASS_TOL_IN),
+                        new InstantAction(m::requestStowNow),
+                        k.crossPassLeg("ZERO turn hold (the ramp clear of the stand before the turn, not stopping)", drive, turnHold, DuoAutos.C_TURN_HOLD_TOL_IN, DuoAutos.D2_LONG_LEG_POWER),
+                        ready(m),
+                        k.readyWhenClose(launchLeg(k, "ZERO flower salvo spot (measured grid spot)", drive, flowerSpot, rearCell, blue, DuoAutos.D_REAR_TRIM_DEG), drive, m, flowerSpot,
+                                DuoAutos.D2_READY_AIM_SEC, DuoAutos.D2_READY_MOVE_SEC, DuoAutos.D2_READY_BUFFER_SEC, DuoAutos.D2_POLLEN_READY_DEG,
+                                DuoAutos.D2_WALL_READY_WAITS ? wallGather : null, DuoAutos.D2_WALL_READY_WAIT_MAX_SEC),
+                        k.launchOnGrid(drive, m, rearCell, blue, "ZERO wall flower pollen (rear cell: tip 1)", DuoAutos.D_REAR_TRIM_DEG),
+                        m.forceIntakeIn(false),
+                        // the blind pick back: east of the flower, along the swoop line toward the audience end, intake on, under a full guard
+                        new InstantAction(() -> m.setOpenCell(audCell)),
+                        m.setIntake(true),
+                        new ParallelAction(zeroGuard, new SequentialAction(
+                                k.crossPassLeg("ZERO blind pick back via (east of the Blue Wall flower, not stopping)", drive, zbVia, DuoAutos.D2_PASS_TOL_IN, DuoAutos.D2_LONG_LEG_POWER),
+                                k.crossPassLeg("ZERO blind pick back start (not stopping)", drive, zbStart, DuoAutos.D2_PASS_TOL_IN, DuoAutos.D2_LONG_LEG_POWER),
+                                k.timed("drive: ZERO blind pick back (along the swoop line)", new DriveToPose(drive, zbEnd).withMaxOutput(DuoAutos.C_ZB_POWER)
+                                        .withTolerance(DuoAutos.COARSE_POS_IN, DuoAutos.COARSE_HEADING_DEG).withSettle(0.0).withTimeout(DuoAutos.C_ZB_MAX_SEC)),
+                                ready(m),
+                                k.readyWhenClose(launchLeg(k, "ZERO audience launch spot", drive, audSpot, audCell, blue, DuoAutos.D_GRID_TRIM_DEG), drive, m, audSpot,
+                                        DuoAutos.D2_READY_AIM_SEC, DuoAutos.D2_READY_MOVE_SEC, DuoAutos.D2_READY_BUFFER_SEC, DuoAutos.D2_POLLEN_READY_DEG),
+                                new InstantAction(zeroGuard::finish))),
+                        new InstantAction(zeroGuard::release),
+                        k.waitUntil("ZERO audience salvo (tip 1 done)", DuoAutos.C_ZERO_AUD_NOT_BEFORE_SEC),
+                        new InstantAction(() -> m.setMixedSalvoAllowed(true)),   // the pick back may get late nectar with the pollen
+                        k.launchOnGrid(drive, m, audCell, blue, "ZERO blind pick back (audience cell)", DuoAutos.D_GRID_TRIM_DEG),
+                        new InstantAction(() -> m.setMixedSalvoAllowed(false)),
+                        // the park: straight into the loading zone
+                        new InstantAction(() -> {
+                            if (DuoAutos.K_PARK_FLOAT) drive.setCoast(true);
+                            m.requestStowNow();
+                            RunLog.event(String.format(Locale.US, "PARK (ZERO) at %.2f s into the auto", k.autoClock.seconds()));
+                        }),
+                        k.parkLeg("ZERO park (straight into the zone)", drive, parkStop),
+                        k.timed("ramp stow (final)", k.rampTo(m, false)),
+                        new InstantAction(m::stopFlywheel)),
+                new SequentialAction(
                 new ParallelAction(fullGuard, new SequentialAction(
                         k.slideLegUntilStill("seam ram (along the middle seam into the rear wall)", drive, seamRam, DuoAutos.S_RAM_POWER, DuoAutos.S_RAM_MAX_SEC,
                                 DuoAutos.S_STILL_MIN_SEC, DuoAutos.S_STILL_IN_PER_S, DuoAutos.S_STILL_LOOPS),
@@ -290,7 +359,7 @@ public class AutonDuoClover extends AutonDuoBase {
                 k.crossPassLeg("park dash via point (not stopping)", drive, parkVia, DuoAutos.D2_PASS_TOL_IN),
                 k.parkLeg("park dash (full power, straight into the zone)", drive, parkStop),
                 k.timed("ramp stow (final)", k.rampTo(m, false)),
-                new InstantAction(m::stopFlywheel)
+                new InstantAction(m::stopFlywheel)))
         );
     }
 
@@ -359,6 +428,33 @@ public class AutonDuoClover extends AutonDuoBase {
         };
     }
 
+    /** The beam blocks so far from the source the count chose (the 15 ms thread's merged count, else the once-per-loop read). */
+    private int countBlocks(Mechanisms m) {
+        if (countUseThread) return m.beamThread.mergedCount();   // blocks closer than BeamBreak.THREAD_MERGE_GAP_MS are one element (no double count from a bounce)
+        return m.beamBreak == null ? 0 : m.beamBreak.count();
+    }
+
+    /**
+     * ZERO CHECK at the rear via (C_ZERO_CASE, user 2026-12-13): no beam block since the swoop leg started and an empty track at least C_ZERO_MIN_SEC after it started means no nectar came in,
+     * which means our preload missed and tip 1 never happened (the human player puts nectar out only after a tip). Waits for C_ZERO_MIN_SEC if the via came sooner. A TWO already counted is never ZERO.
+     */
+    private Action zeroCheck(Mechanisms m, DuoKit k) {
+        return new Action() {
+            @Override
+            public boolean run(TelemetryPacket packet) {
+                if (!DuoAutos.C_ZERO_CASE || Double.isNaN(countStartSec) || isEarly()) return false;
+                double since = k.autoClock.seconds() - countStartSec;
+                if (since < DuoAutos.C_ZERO_MIN_SEC) return true;
+                int beam = countBlocks(m) - countBase;
+                boolean trackEmpty = m.counter == null || !m.counter.isValid() || m.counter.count() == 0;
+                zero = beam == 0 && trackEmpty;
+                RunLog.event(String.format(Locale.US, "CLOVER ZERO CHECK at the via: %s (beam %d blocks, track %s, %.2f s after the swoop started; %.2f s into the auto)", zero ? "ZERO: nothing came in, tip 1 never happened: go back"
+                        : "not zero", beam, m.counter == null ? "-" : m.counter.slotsCompact(), since, k.autoClock.seconds()));
+                return false;
+            }
+        };
+    }
+
     /**
      * THE NECTAR COUNT (runs beside the swoop leg and on through the blind pick; it never holds the auto up): TWO as soon as the beam break (the 15 ms thread when it runs, else the once-per-loop read)
      * counts C_COUNT_TWO_BLOCKS blocks within C_COUNT_WINDOW_SEC of the swoop leg's start; at the window's end TWO if the track has read two nectar letters for C_COUNT_HOLD_SEC; else ONE.
@@ -368,12 +464,8 @@ public class AutonDuoClover extends AutonDuoBase {
             private final ElapsedTime clock = new ElapsedTime();
             private final ElapsedTime twoHeld = new ElapsedTime();
             private boolean started = false, trackTwo = false, trackTwoHeld = false;
-            private int base = 0;
-            private boolean useThread = false;   // the source is chosen once at the start (the thread and the loop read count separately)
-
             private int blocks() {
-                if (useThread) return m.beamThread.mergedCount();   // blocks closer than BeamBreak.THREAD_MERGE_GAP_MS are one element (no double count from a bounce)
-                return m.beamBreak == null ? 0 : m.beamBreak.count();
+                return countBlocks(m);
             }
 
             private int trackNectar() {
@@ -388,12 +480,14 @@ public class AutonDuoClover extends AutonDuoBase {
                 if (!started) {
                     started = true;
                     clock.reset();
-                    useThread = DuoAutos.C_BEAM_THREAD && m.beamThread != null;
-                    base = blocks();
-                    RunLog.event(String.format(Locale.US, "CLOVER COUNT start: beam %d (%s), track %s", base, useThread ? "thread" : "loop read", m.counter == null ? "-" : m.counter.slotsCompact()));
+                    countUseThread = DuoAutos.C_BEAM_THREAD && m.beamThread != null;
+                    countBase = blocks();
+                    countStartSec = k.autoClock.seconds();
+                    RunLog.event(String.format(Locale.US, "CLOVER COUNT start: beam %d (%s), track %s", countBase, countUseThread ? "thread" : "loop read", m.counter == null ? "-" : m.counter.slotsCompact()));
                 }
+                if (zero) return false;   // ZERO decided at the via: the count is over
                 double t = clock.seconds();
-                int beam = blocks() - base;
+                int beam = blocks() - countBase;
                 boolean two = trackNectar() >= 2;
                 if (two && !trackTwo) twoHeld.reset();
                 trackTwo = two;

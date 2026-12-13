@@ -443,4 +443,24 @@ public final class DuoAutos {
     public static boolean C_LATE_CLOSER_SPOT = true;   // ON (user, 2026-12-13 late: the 23.0 s late wait needs the time; off earlier the same night)
     /** LATE only: the wall flower jostle ends after at most this many seconds (user, 2026-12-13: 1.0; it took 1.1-2.0 s), so the flower salvo's 4th pollen leaves by about 29.5 s. */
     public static double C_LATE_JOSTLE_MAX_SEC = 1.0;
+    /**
+     * ZERO (user, 2026-12-13; built, NOT run): no nectar came in from the swoop (beam 0 blocks and an empty track at the rear via, at least C_ZERO_MIN_SEC after the swoop started) means our preload missed
+     * and TIP 1 NEVER HAPPENED (the human player puts nectar out only after a tip). Then: no seam blind pick; the fast Blue Wall flower (jostle capped at C_ZERO_JOSTLE_MAX_SEC) and its salvo into the
+     * 1st (rear) cell from C_FLOWER_SPOT at once (that cell is still up; this makes tip 1); then the BLIND PICK BACK: via (C_ZB_VIA_X, C_ZB_VIA_Y) east of the flower, along the swoop line y D2_SWOOP_Y
+     * from C_ZB_START_X to C_ZB_END_X at C_ZB_POWER (heading 0, the intake leading), intake on under a full guard; the audience spot, not before C_ZERO_AUD_NOT_BEFORE_SEC (tip 1 swung), the salvo
+     * into the audience cell; the park straight into the zone. Estimate: flower salvo 16.2-17.1 s, audience salvo 21-22 s, parked about 23.5 s.
+     */
+    public static boolean C_ZERO_CASE = true;
+    /**
+     * Supremo ZERO (user, 2026-12-13; OFF by default; built, NOT run): after the swoop's via, no beam block since the swoop started and no nectar on the track means our preload missed and tip 1 never
+     * happened. Then: no quick pick and no wait; the kept PP (the partial's remainder) into the REAR cell from the rear spot at once (tip 1); the Blue Wall flower as usual; via
+     * (S_Z_AUD_VIA_X, S_Z_AUD_VIA_Y) north of the hive to the audience spot (56, 36) and its salvo into the AUDIENCE cell; the park (D_PARK_*) straight from there. Estimate: PP salvo about 12.9 s,
+     * flower done about 17.4 s, audience salvo about 20-21 s; then the reversed blind pick at full power and the park, about 29.5 s (tight).
+     */
+    public static boolean S_ZERO_CASE = false;
+    public static double S_Z_AUD_VIA_X = 20.0, S_Z_AUD_VIA_Y = 46.0;
+    /** Supremo ZERO's end (user, 2026-12-13): the reversed blind pick at full power (no salvo) via (S_Z_RG_VIA_X, S_Z_RG_VIA_Y), then the park through D_PARK_VIA; estimate parked about 29.5 s. */
+    public static double S_Z_RG_VIA_X = -40.0, S_Z_RG_VIA_Y = 46.0, S_Z_RG_SLIDE_POWER = 1.0;
+    public static double C_ZERO_MIN_SEC = 1.5, C_ZERO_JOSTLE_MAX_SEC = 1.0, C_ZERO_AUD_NOT_BEFORE_SEC = 19.5;
+    public static double C_ZB_VIA_X = -10.0, C_ZB_VIA_Y = 46.0, C_ZB_START_X = 2.0, C_ZB_END_X = 44.0, C_ZB_POWER = 0.65, C_ZB_MAX_SEC = 2.5;
 }

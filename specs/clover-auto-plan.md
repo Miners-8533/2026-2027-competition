@@ -86,6 +86,27 @@ Salvo timing from the logs: 22 Daryl/Supremo wall flower salvos (2026-12-10 to 1
 | Launch legs at 1.0 (0.85) | about 0.1 |
 | No extra press (LATE) | 0-0.66 |
 
+## ZERO case (user, 2026-12-13; switch `C_ZERO_CASE`, on; built, not run)
+
+Nothing coming in from the nectar swoop means our preload missed and **tip 1 never happened** (the human player puts nectar out only after a tip). Q47 was this case: Clover counted ONE, waited to 23.0 s, launched an empty mixed salvo and never reached the flower salvo.
+
+- **Check** at the rear via (-20, 44): no beam block since the swoop leg started and an empty track, at least `C_ZERO_MIN_SEC` 1.5 s after the swoop started (it waits there if the via comes sooner). A TWO already counted is never ZERO.
+- **ZERO**: no seam blind pick, no wait, no mixed salvo. The fast Blue Wall flower (pass at y `C_PRE_Y`, ram `C_RAM_SEC`, jostle capped at `C_ZERO_JOSTLE_MAX_SEC` 1.0 s, back-out, turn hold) and its salvo into the **1st (rear) cell** from spot 4 (-43.1, 34.8) at once: the rear cell is still up, so this makes tip 1.
+- **Blind pick back**: via (`C_ZB_VIA_X`, `C_ZB_VIA_Y`) = (-10, 46), south and east of the flower; along the swoop line y 61 from x `C_ZB_START_X` 2 to `C_ZB_END_X` 44 at `C_ZB_POWER` 0.65, heading 0 (intake leading), intake on under a full guard; the audience spot (56, 36).
+- **Audience salvo** not before `C_ZERO_AUD_NOT_BEFORE_SEC` 19.5 s (tip 1 swung), mixed allowed (late nectar may come in with the pollen); then the park straight into the zone (no via).
+
+| Time (s) | Step (estimate; legs before 11.3 s measured in Q47) |
+|---|---|
+| about 11.7 | ZERO decided at the via |
+| 11.7-15.2 | Flower: pass, short ram, jostle (cap 1.0), back-out |
+| 15.2-16.2 | Turn hold, spot 4, aiming while driving |
+| 16.2-17.1 | Flower salvo into the rear cell (tip 1) |
+| 17.1-21.0 | Blind pick back to the audience spot |
+| 21.0-22.0 | Salvo into the audience cell |
+| 22.0-23.5 | Park |
+
+The garden salvo (about 8 s) still goes into the audience cell while it is down: Clover cannot know about the missed preload before then. KAOS's first launch (after their tip detector sees our tip 1 at about 17.5-19.5) lands about the time of our audience salvo.
+
 ## Open
 
 - Never run. Check the count lines (`CLOVER COUNT ...`), the beam thread in an auto (its first run in an auto), and the rolling ram's contact speed (the straight approach is what gave the better yield).
