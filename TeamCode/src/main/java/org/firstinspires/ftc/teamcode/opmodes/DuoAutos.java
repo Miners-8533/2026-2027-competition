@@ -452,12 +452,12 @@ public final class DuoAutos {
      */
     public static boolean C_ZERO_CASE = true;
     /**
-     * Supremo ZERO (user, 2026-12-13; OFF by default; built, NOT run): after the swoop's via, no beam block since the swoop started and no nectar on the track means our preload missed and tip 1 never
+     * Supremo ZERO (user, 2026-12-13; ON since 2026-12-13, user; built, NOT run): after the swoop's via, no beam block since the swoop started and no nectar on the track means our preload missed and tip 1 never
      * happened. Then: no quick pick and no wait; the kept PP (the partial's remainder) into the REAR cell from the rear spot at once (tip 1); the Blue Wall flower as usual; via
      * (S_Z_AUD_VIA_X, S_Z_AUD_VIA_Y) north of the hive to the audience spot (56, 36) and its salvo into the AUDIENCE cell; the park (D_PARK_*) straight from there. Estimate: PP salvo about 12.9 s,
      * flower done about 17.4 s, audience salvo about 20-21 s; then the reversed blind pick at full power and the park, about 29.5 s (tight).
      */
-    public static boolean S_ZERO_CASE = false;
+    public static boolean S_ZERO_CASE = true;   // ON (user, 2026-12-13)
     public static double S_Z_AUD_VIA_X = 20.0, S_Z_AUD_VIA_Y = 46.0;
     /** Supremo ZERO's end (user, 2026-12-13): the reversed blind pick at full power (no salvo) via (S_Z_RG_VIA_X, S_Z_RG_VIA_Y), then the park through D_PARK_VIA; estimate parked about 29.5 s. */
     public static double S_Z_RG_VIA_X = -40.0, S_Z_RG_VIA_Y = 46.0, S_Z_RG_SLIDE_POWER = 1.0;
