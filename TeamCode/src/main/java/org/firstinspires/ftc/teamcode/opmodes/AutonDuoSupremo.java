@@ -45,6 +45,7 @@ public class AutonDuoSupremo extends AutonDuoBase {
     /** ZERO (S_ZERO_CASE): nothing came in from the swoop, so our preload missed and tip 1 never happened. */
     private boolean zero = false;
     private int zeroBeamBase = 0;
+    private int zeroCountBase = 0;
     private boolean zeroUseThread = false;
 
     @Override
@@ -245,6 +246,7 @@ public class AutonDuoSupremo extends AutonDuoBase {
                     if (!DuoAutos.S_ZERO_CASE) return;
                     zeroUseThread = m.beamThread != null;
                     zeroBeamBase = zeroBlocks(m);
+                    zeroCountBase = m.counter != null && m.counter.isValid() ? m.counter.count() : 0;
                     RunLog.event(String.format(java.util.Locale.US, "SUPREMO ZERO count start: beam %d (%s), track %s", zeroBeamBase, zeroUseThread ? "thread" : "loop read",
                             m.counter == null ? "-" : m.counter.slotsCompact()));
                 }),
@@ -430,17 +432,21 @@ public class AutonDuoSupremo extends AutonDuoBase {
     }
 
     /**
-     * ZERO CHECK after the rear via (S_ZERO_CASE, user 2026-12-13): no beam block since the swoop started and no nectar letter on the track (the kept PP stay) means nothing came in, so our preload
+     * ZERO CHECK after the rear via (S_ZERO_CASE, user 2026-12-13): no beam block since the swoop started, no nectar letter and no unknown (?) letter on the track, and the count no higher than at the swoop start (the kept PP stay) means nothing came in, so our preload
      * missed and tip 1 never happened (the human player puts nectar out only after a tip). Logged either way.
      */
     private Action zeroCheck(Mechanisms m, DuoKit k) {
         return new InstantAction(() -> {
             int beam = zeroBlocks(m) - zeroBeamBase;
-            boolean nectarOnTrack = m.counter != null && m.counter.isValid() && m.counter.sensedLetters().indexOf('N') >= 0;
-            zero = beam == 0 && !nectarOnTrack;
-            RunLog.event(String.format(java.util.Locale.US, "SUPREMO ZERO CHECK after the via: %s (beam %d blocks since the swoop start, track %s); %.2f s into the auto",
+            boolean valid = m.counter != null && m.counter.isValid();
+            String letters = valid ? m.counter.sensedLetters() : "";
+            boolean nectarOnTrack = letters.indexOf('N') >= 0;
+            boolean unknownOnTrack = letters.indexOf('?') >= 0;   // a nectar's edge often reads OTHER (2 of 15 Supremo swoops): something came in
+            boolean countRose = valid && m.counter.count() > zeroCountBase;
+            zero = beam == 0 && !nectarOnTrack && !unknownOnTrack && !countRose;
+            RunLog.event(String.format(java.util.Locale.US, "SUPREMO ZERO CHECK after the via: %s (beam %d blocks since the swoop start, track %s, letters %s, count %d from %d); %.2f s into the auto",
                     zero ? "ZERO: nothing came in, tip 1 never happened: the kept pollen into the rear cell, the flower into the audience cell" : "not zero (as before)",
-                    beam, m.counter == null ? "-" : m.counter.slotsCompact(), k.autoClock.seconds()));
+                    beam, m.counter == null ? "-" : m.counter.slotsCompact(), letters, valid ? m.counter.count() : -1, zeroCountBase, k.autoClock.seconds()));
         });
     }
 
