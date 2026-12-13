@@ -247,6 +247,15 @@ public class Mechanisms {
      */
     public static boolean READY_MOVE_ENABLED = true;
     /**
+     * READY RECHECK (user, 2026-12-13, after Q57; built, NOT run; the competition TeleOp only, setReadyRecheckAllowed): once the arm has settled at the launch-ready angle of a mixed load fixed at the press
+     * (not an assumed load), the track is read again until it reads the same letters RECHECK_STEADY_LOOPS loops in a row (at most RECHECK_MAX_SEC). At the HOLD rest (-25 deg) CS4 sees the arm, so an element
+     * under it is not counted (Q57 salvo 10: PPNN planned as PNN, the 2nd pollen went at the nectar settings). MORE elements, all definite (P/N) and still mixed: the salvo is re-planned from the new reading.
+     * Anything else (same count, fewer, a ? or an arm letter, one kind only, or no steady reading in time): the plan stays, logged.
+     */
+    public static boolean RECHECK_AFTER_READY = true;
+    public static int RECHECK_STEADY_LOOPS = 3;
+    public static double RECHECK_MAX_SEC = 0.3;
+    /**
      * FIRM HOLD MOVE (2026-12-05, ported from the Mixed Salvo Test): after a mixed salvo that finished (not one that stalled) the arm goes back to the nearest HOLD, and again, up to FIRM_HOLD_TRIES times, until it rests within FIRM_HOLD_TOL_DEG of it;
      * the pusher check waits for that. After a pusher check that left the arm more than the tolerance off the HOLD with the track empty (the check's own return rests 5 to 21 deg past it, 18:31 run) the same move is made. TeleOp only (setLoadKeeperAllowed).
      * FIRM_HOLD_AFTER_EVERY_SALVO also does it after an ordinary one-sweep salvo.
@@ -631,6 +640,10 @@ public class Mechanisms {
     private boolean trackerOn = false;
     private String queuedMixed = null;                 // the steady mixed load at the moment the launch was requested (the arm's own move through the track disturbs the sensors after that)
     private boolean mixedUsableNow = false, readyMoving = false, readyTried = false, lastSalvoMixed = false, lastMixedFailed = false;
+    private boolean readyRecheckAllowed = false, recheckPending = false;
+    private String recheckLetters = "";
+    private int recheckSame = 0;
+    private final ElapsedTime recheckClock = new ElapsedTime();
     private boolean firmHold = false, firmCheckAfter = false;
     private int firmTries = 0;
     private boolean keeperAllowed = false;
@@ -1251,6 +1264,11 @@ public class Mechanisms {
         keeperAllowed = allowed;
     }
 
+    /** True re-reads a mixed load after the launch-ready move (RECHECK_AFTER_READY; the competition TeleOp asks). */
+    public void setReadyRecheckAllowed(boolean allowed) {
+        readyRecheckAllowed = allowed;
+    }
+
     /** True runs the beam break thread and logs its count (BEAM_THREAD_ENABLED is the master switch; the competition TeleOp asks). Nothing acts on it. */
     public void setBeamThreadAllowed(boolean allowed) {
         beamThreadAllowed = allowed;
@@ -1456,6 +1474,7 @@ public class Mechanisms {
         launchQueued = true;
         readyTried = false;
         readyMoving = false;
+        recheckPending = false;
         if (firmHold) {
             firmHold = false;
             RunLog.event("FIRM HOLD dropped: a launch was requested");
@@ -2947,6 +2966,7 @@ public class Mechanisms {
         trackerOn = LoadTracker.ENABLED && keeperAllowed && mixedAllowed && counter != null && counter.isValid();
         // 2026-12-07 (code review): the launch-ready move belongs to a queued launch and readyMoving was cleared only inside the queued-launch block below and by the next launch request. A reject that cancelled
         // the queued launch during the move left it set: the tracker stayed frozen with the old load (FULL and the intake stop with it), and the pre-ready move and the LoadKeeper stayed off, until the next launch.
+        if (recheckPending && !launchQueued) recheckPending = false;
         if (readyMoving && !launchQueued) {
             readyMoving = false;
             RunLog.event("LAUNCH READY move dropped: the launch is no longer queued");
@@ -3470,6 +3490,41 @@ public class Mechanisms {
                 if (readyMoving && !pusher.isPositionMoveActive()) {
                     readyMoving = false;
                     RunLog.event(String.format(Locale.US, "LAUNCH READY reached: the arm is %.1f deg past the HOLD (%s)", pusher.getAnglePastHoldDeg(), pusher.getLastResult()));
+                    if (RECHECK_AFTER_READY && readyRecheckAllowed && queuedMixed != null && !queuedFromAssumed && counter != null && counter.isValid()) {
+                        recheckPending = true;
+                        recheckLetters = "";
+                        recheckSame = 0;
+                        recheckClock.reset();
+                    }
+                }
+                if (recheckPending) {
+                    if (queuedMixed == null || counter == null || !counter.isValid()) {
+                        recheckPending = false;
+                    } else {
+                        String now = counter.sensedLetters();   // first out first; three wide nectars read as NNN
+                        if (now.equals(recheckLetters)) recheckSame++;
+                        else {
+                            recheckLetters = now;
+                            recheckSame = 1;
+                        }
+                        boolean steady = recheckSame >= RECHECK_STEADY_LOOPS;
+                        if (steady || recheckClock.seconds() >= RECHECK_MAX_SEC) {
+                            recheckPending = false;
+                            String plan = queuedMixed;
+                            String decision;
+                            boolean definite = now.matches("[PN]+");
+                            if (!steady) decision = "no steady reading in " + RECHECK_MAX_SEC + " s: the plan stays";
+                            else if (now.length() <= plan.length()) decision = now.length() == plan.length() ? "same count: the plan stays" : "fewer elements read: the plan stays (the arm can cover one)";
+                            else if (!definite) decision = "more elements, but not all definite: the plan stays";
+                            else if (!isMixedLetters(now)) decision = "more elements, but one kind only: the plan stays";
+                            else {
+                                queuedMixed = now;
+                                decision = "MORE elements, all definite: RE-PLANNED as " + now;
+                            }
+                            RunLog.event(String.format(Locale.US, "READY RECHECK at %.1f deg after %.2f s: planned %s, now reads %s (stack %s, %s): %s", pusher.getAnglePastHoldDeg(), recheckClock.seconds(), plan,
+                                    now.isEmpty() ? "-" : now, counter.slotsCompact(), steady ? recheckSame + " loops steady" : "not steady", decision));
+                        }
+                    }
                 }
                 if (!gateHold && queuedMixed != null && READY_MOVE_ENABLED && !readyTried && pusher.isStopped() && !pusher.isGaveUp() && lockState == LockState.NONE) {
                     readyTried = true;
@@ -3518,7 +3573,7 @@ public class Mechanisms {
                     }
                 }
                 boolean armReadyForStart = pusher.isStopped() || (aimApproach && pusher.isApproachRunning());
-                if (readyMoving || gateHold || startHeld || flyJam == FlyJam.RELEASING || flyJam == FlyJam.VERIFY) {
+                if (readyMoving || recheckPending || gateHold || startHeld || flyJam == FlyJam.RELEASING || flyJam == FlyJam.VERIFY) {
                     // the arm is going to the launch-ready angle while the flywheel spins up, or the gate waits for a firm load, or the flywheel is being freed
                 } else if (REFUSED_MIXED_AT_NECTAR && inBand && pusher.isStopped() && mixedUsable && queuedMixed != null && queuedMixed.indexOf('N') >= 0 && !nectarLoad && mixed.refusal(loadFromLetters(queuedMixed)) != null) {
                     // REFUSED_MIXED_AT_NECTAR: the mixed salvo cannot start (the arm rests past the first exit, after a stopped salvo); its one sweep goes at the NECTAR settings, the servo moves first

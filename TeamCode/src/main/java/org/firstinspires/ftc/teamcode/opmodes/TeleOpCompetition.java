@@ -533,6 +533,7 @@ public class TeleOpCompetition extends LinearOpMode {
         mechanisms.setIntakeAlwaysOn(true);        // the intake is always IN, whatever the count and the pusher lock say; only the operator's left trigger and a reject run it OUT (and, since 2026-12-05, the load keeper below: it stops it on a full track and runs it OUT for a moment to clear a fourth element that does not fit)
         mechanisms.setBeamThreadAllowed(true);    // the beam break on its own thread, its count logged only (Mechanisms.BEAM_THREAD_ENABLED), 2026-12-06
         mechanisms.setFullFlagLogAllowed(true);   // the CS1 full flag, logged only (Mechanisms.CS1_FLAG_IGNORE_AFTER_SEC), 2026-12-06
+        mechanisms.setReadyRecheckAllowed(true);   // READY RECHECK: a mixed load read again at the launch-ready angle (Mechanisms.RECHECK_AFTER_READY), 2026-12-13 after Q57
         mechanisms.setManualLoadControl(MANUAL_LOAD_CONTROL);   // 2026-12-09 late (user): the load by hand, the arm at HOLD until a launch, the feed wheel with the intake
         mechanisms.setEmptyPressGuardAllowed(true);   // 2026-12-10 (user): a launch press just after a clean salvo with the track surely empty is ignored (Mechanisms.EMPTY_PRESS_GUARD)
         mechanisms.setNectarDeltaByDistance(NECTAR_DELTA_BY_DISTANCE);   // 2026-12-09 late (user): the nectar speed by the distance (Mechanisms.NECTAR_DELTA_A)
