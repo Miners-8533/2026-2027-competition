@@ -23,6 +23,13 @@ public final class Pp2Watch {
 
     public static boolean ENABLED = true;
     public static double STEP_DEG = 3.0;
+    /** 2026-12-13 (user, after Q47): the step threshold grows with the main turn rate: STEP_DEG + |turn| x STEP_LAG_SEC (the two devices are read a few ms apart, so a fast turn alone
+     *  makes 3-5 deg; Q47 had about 14 such lines at 63-244 deg/s). 0.025 s: 6 deg at 120 deg/s, 9 at 240; Q47's two real jumps (-9.8 at 87 deg/s, -6.4 then -3.2 at 123) still show. */
+    public static double STEP_LAG_SEC = 0.025;
+    /** 2026-12-13 (user, after Q47: pp2 drifted a steady -21 deg over the TeleOp against the hub, about 0.18 deg/s, an uncalibrated gyro): recalibrate pp2's IMU in INIT, when it is
+     *  built (the robot cannot move in INIT); its heading is not trusted until IMU_CAL_SEC later. The main Pinpoint is not touched. */
+    public static boolean RECALIBRATE_AT_INIT = true;
+    public static double IMU_CAL_SEC = 0.5;
     public static double STEP_WINDOW_SEC = 0.5;
     public static int FROZEN_READS = 4;
     public static double FROZEN_TURN_DPS = 30.0;
@@ -43,6 +50,7 @@ public final class Pp2Watch {
     private boolean frozenLogged = false;
     private int steps = 0, freezes = 0, reads = 0, minuteReads = 0;
     private double minuteReadUsSum = 0.0, minuteReadUsMax = 0.0;
+    private long calUntilNs = 0L;
 
     public Pp2Watch(HardwareMap hardwareMap) {
         if (!ENABLED) {
@@ -66,6 +74,11 @@ public final class Pp2Watch {
             loopUs = pp2.getLoopTime();
             RunLog.event(String.format(Locale.US, "PP2 found: status %s, heading %.2f deg, device loop %.0f us, firmware %d (LOG ONLY, heading read every loop)",
                     status, pp2.getHeading(AngleUnit.DEGREES), loopUs, pp2.getDeviceVersion()));
+            if (RECALIBRATE_AT_INIT) {
+                pp2.recalibrateIMU();
+                calUntilNs = System.nanoTime() + (long) (IMU_CAL_SEC * 1e9);
+                RunLog.event(String.format(Locale.US, "PP2 IMU RECALIBRATION started in INIT (the robot must be still; the main Pinpoint is not touched); pp2 not compared for %.1f s", IMU_CAL_SEC));
+            }
         } catch (RuntimeException e) {
             fail("the first read", e);
         }
@@ -86,6 +99,7 @@ public final class Pp2Watch {
     public void update(double mainHeadingDeg, double mainTurnDps) {
         if (failed) return;
         long now = System.nanoTime();
+        if (now < calUntilNs) return;   // pp2's IMU is still calibrating
         double raw;
         try {
             long t0 = System.nanoTime();
@@ -131,10 +145,11 @@ public final class Pp2Watch {
             refNs = now;
         } else {
             double change = wrap(diff - refDiffDeg);
-            if (Math.abs(change) >= STEP_DEG) {
+            double stepDeg = STEP_DEG + (Double.isNaN(mainTurnDps) ? 0.0 : Math.abs(mainTurnDps) * STEP_LAG_SEC);
+            if (Math.abs(change) >= stepDeg) {
                 steps++;
-                RunLog.event(String.format(Locale.US, "PP2 STEP: main Pinpoint minus pp2 changed %+.1f deg in %.2f s (now %+.1f); main %.2f deg, pp2 %.2f deg, main turn %.0f deg/s",
-                        change, (now - refNs) / 1e9, diff, mainHeadingDeg, raw, mainTurnDps));
+                RunLog.event(String.format(Locale.US, "PP2 STEP: main Pinpoint minus pp2 changed %+.1f deg in %.2f s (now %+.1f); main %.2f deg, pp2 %.2f deg, main turn %.0f deg/s (threshold %.1f)",
+                        change, (now - refNs) / 1e9, diff, mainHeadingDeg, raw, mainTurnDps, stepDeg));
                 refDiffDeg = diff;
                 refNs = now;
             } else if (now - refNs >= (long) (STEP_WINDOW_SEC * 1e9)) {
