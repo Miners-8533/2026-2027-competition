@@ -109,3 +109,6 @@ tools/review/reel/
 *.ts.part
 *.part
 *.ytdl
+
+# The family robot guide (MTG): shared as a private page, kept out of git (user, 2026-12-11)
+guide/
