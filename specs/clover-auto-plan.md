@@ -7,7 +7,7 @@ Built 2026-12-13 (the user's second auto for playing with team 8646 KAOS); **bui
 Same start as KAOS Pass up to the garden salvo of 4 into the audience cell. Then Supremo's nectar swoop, and a **nectar count**: the human player puts out 2 nectar after an early tip 2, else 1. So the count tells which case we are in.
 
 - **EARLY** (2 nectar; tip 2 settles about 10.5 s): the rear cell is up again, so the mixed salvo goes at once.
-- **LATE** (1 nectar; tip 2 from KAOS's flower salvo, about 21.1 s, worst 22.7 s): the mixed salvo waits until 21.5 s.
+- **LATE** (1 nectar; tip 2 from KAOS's flower salvo): the mixed salvo waits until **23.0 s** (`C_MIXED_LATE_NOT_BEFORE_SEC`, user 2026-12-13; 21.5 before). KAOS cannot switch off its tip detection, so its first landing is our tip-1 settle (4.8-5.8 s) + 1.6-2.1 s and tip 2 settles 21.0-24.6 s (typical 22.3); 23.0 covers about 69 % of the combinations. With 23.0 the late flower salvo no longer fits before 30 s (see the late table).
 
 The blind pick runs straight after the swoop in both cases, because we are not full and would wait anyway.
 
@@ -62,8 +62,14 @@ LATE (1 nectar):
 
 | Time | Step |
 |---|---|
-| 16.8-21.5 | Wait at the rear spot, aimed (about 4.7 s) |
-| 21.5-23.0 | Mixed salvo (1 nectar + up to 3 pollen) |
+| 16.8-23.0 | Wait at the rear spot, aimed (about 6.2 s; 21.5 until 2026-12-13) |
+| 23.0-24.5 | Mixed salvo (1 nectar + up to 3 pollen) |
+| 24.5-26.1 | Fast flower: pass + ram (the ramp is already down) |
+| 26.1-27.1 | Jostle, capped at 1.0 s (`C_LATE_JOSTLE_MAX_SEC`, user 2026-12-13) |
+| 27.1-27.6 | Back-out |
+| 27.6-28.6 | Turn hold, then the closer flower salvo spot (-43.1, 34.8), aiming while driving (`C_LATE_CLOSER_SPOT` ON since 2026-12-13, user) |
+| 28.6-29.5 | **Flower salvo, 4th pollen out about 29.5 s** (est; thin margin) |
+| (history) | The rows below are the 21.5 s timing with the original rear spot |
 | 23.0-28.5 to 29.4 | Fast approach, no extra press, the ORIGINAL rear spot (user, 2026-12-13; `C_LATE_CLOSER_SPOT` off, no turn hold): pass + ram 1.6, jostle 1.1-2.0, back-out 0.5, rear spot 1.4, salvo 0.9 |
 | 28.0-28.9 / 28.5-29.4 | Flower salvo: 1st pollen out / 4th pollen out |
 | after 28.5-29.4 | **No park expected.** The dash still starts (about 2 s needed, 1.0-1.9 s left); it only scores if the coast carries the robot in. |

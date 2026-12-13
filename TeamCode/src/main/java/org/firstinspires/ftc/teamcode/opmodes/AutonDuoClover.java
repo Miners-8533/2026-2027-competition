@@ -33,7 +33,7 @@ import java.util.Locale;
  *      TWO = EARLY tip 2 (the rear cell is up again), ONE = LATE tip 2 (from KAOS's flower salvo, about 21.1 s).
  *   3. The BLIND PICK straight after the swoop (both cases): via (-20, 44), the seam ram along y 7.5 into the rear wall, the turn, the press, the slide into the corner (Supremo's seam path, S_*).
  *   4. Back one robot-width off the rear wall to the rear spot (-55.6, 26.2), aiming while driving; the MIXED salvo (the nectar + the blind pollen) into the REAR cell: at once when EARLY, not before
- *      C_MIXED_LATE_NOT_BEFORE_SEC (21.5) when LATE.
+ *      C_MIXED_LATE_NOT_BEFORE_SEC (23.0 since 2026-12-13; 21.5 before) when LATE.
  *   5. The FAST FLOWER: the Blue Wall flower through a pass point at y C_PRE_Y (no stop) into a short ram (C_RAM_SEC), the jostle (the extra press only when EARLY unless C_LATE_EXTRA_PRESS), the back-out,
  *      a pass point C_TURN_HOLD_IN along the line (the ramp clear of the stand before the turn), the flower salvo into the REAR cell from the measured grid spot C_FLOWER_SPOT (-43.1, 34.8), aiming while driving.
  *   6. The PARK DASH (as KAOS Pass; always tried): the drive FLOATs, via (-20, 44) at 15 deg to the stop pose (30, 57.4).
@@ -264,7 +264,7 @@ public class AutonDuoClover extends AutonDuoBase {
                                 k.timed("wall flower jostle", new Jostle(drive, DuoAutos.D2_WALL_LEAVE_ON_FOUR
                                         ? k.doneOrFourIn(k.jostleDone(m, DuoAutos.D2_WALL_JOSTLE_DEADLINE_SEC), wallGather, DuoAutos.D2_WALL_FOUR, DuoAutos.D2_WALL_FOUR_QUIET_SEC)
                                         : k.jostleDone(m, DuoAutos.D2_WALL_JOSTLE_DEADLINE_SEC),
-                                        () -> m.counter == null ? 0 : m.counter.count(), DuoAutos.FLOWER_PAUSE_MAX_SEC)),
+                                        () -> m.counter == null ? 0 : m.counter.count(), Math.min(DuoAutos.FLOWER_PAUSE_MAX_SEC, DuoAutos.C_LATE_JOSTLE_MAX_SEC))),
                                 DuoAutos.D2_WALL_LEAVE_ON_FOUR && DuoAutos.C_LATE_EXTRA_PRESS
                                         ? k.timed("wall flower extra press", k.pressUntilFourIn("GATHER wall flower extra press", drive, wallGather, DuoAutos.D2_WALL_FOUR,
                                                 DuoAutos.D2_WALL_FOUR_QUIET_SEC, DuoAutos.D2_WALL_EXTRA_PRESS_SEC))

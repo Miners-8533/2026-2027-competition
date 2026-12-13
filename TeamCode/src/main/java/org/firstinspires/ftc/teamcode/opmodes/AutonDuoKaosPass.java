@@ -2,6 +2,7 @@ package org.firstinspires.ftc.teamcode.opmodes;
 
 import com.acmerobotics.dashboard.telemetry.TelemetryPacket;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
 import org.firstinspires.ftc.teamcode.drive.ChassisProfile;
@@ -38,6 +39,7 @@ import java.util.Locale;
  *   6. The PARK DASH (K_PARK_DASH): the drive FLOATs; through the via (-20, 44) at heading K_PARK_HEADING_DEG, not stopping, straight to the stop pose (K_PARK_X, K_PARK_Y) in the loading zone. If the auto ends
  *      first, the coast carries it on along the same line.
  */
+@Disabled   // user, 2026-12-13: KAOS Pass hidden, Clover is the auto for KAOS (KAOS keeps its tip detection)
 @Autonomous(name = "Auton - KAOS Pass", group = "Auto")
 public class AutonDuoKaosPass extends AutonDuoBase {
 

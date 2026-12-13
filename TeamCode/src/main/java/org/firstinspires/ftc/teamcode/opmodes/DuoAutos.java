@@ -426,7 +426,7 @@ public final class DuoAutos {
     /** The mixed salvo's assumed load (first out first; the swoop nectar are deepest, the blind pollen behind them), checked against the track sensors. */
     public static String C_ASSUMED_LOAD_EARLY = "NNP", C_ASSUMED_LOAD_LATE = "NP";
     /** The mixed salvo not before: EARLY (two nectar, tip 2 done, the rear cell up) at once; LATE (one nectar) after tip 2 from KAOS's flower salvo (as K_FLOWER_SALVO_NOT_BEFORE_SEC). */
-    public static double C_MIXED_EARLY_NOT_BEFORE_SEC = 0.0, C_MIXED_LATE_NOT_BEFORE_SEC = 21.5;
+    public static double C_MIXED_EARLY_NOT_BEFORE_SEC = 0.0, C_MIXED_LATE_NOT_BEFORE_SEC = 23.0;   // 23.0 (user, 2026-12-13: KAOS keeps its tip detection, tip 2 settles 21.0-24.6 s, 23.0 covers about 69 %); was 21.5
     /** The return after the blind pick: sideways off the rear wall to x = flush + C_RETURN_OFF_WALL_IN at y C_RETURN_Y (heading 90), then the rear spot. */
     public static double C_RETURN_OFF_WALL_IN = 7.0, C_RETURN_Y = 50.0;
     /** THE FAST FLOWER: a pass point on the flower's line at y C_PRE_Y (no stop; slowed to the ram power within C_PRE_SLOW_ZONE_IN), the ram limited to C_RAM_SEC (Supremo 0.6 from a stop at y 38). */
@@ -440,5 +440,7 @@ public final class DuoAutos {
     /** The flower salvo spot: a MEASURED launch-grid spot (157135: 1359 ticks/s, residual +9.6 deg), 24.2 in from the back-out against 38.4 to the rear spot. */
     public static double C_FLOWER_SPOT_X = -43.1, C_FLOWER_SPOT_Y = 34.8;
     /** The LATE flower salvo from C_FLOWER_SPOT (with the turn hold) instead of the rear spot: OFF (user, 2026-12-13: the fast approach, the original launch spot). */
-    public static boolean C_LATE_CLOSER_SPOT = false;
+    public static boolean C_LATE_CLOSER_SPOT = true;   // ON (user, 2026-12-13 late: the 23.0 s late wait needs the time; off earlier the same night)
+    /** LATE only: the wall flower jostle ends after at most this many seconds (user, 2026-12-13: 1.0; it took 1.1-2.0 s), so the flower salvo's 4th pollen leaves by about 29.5 s. */
+    public static double C_LATE_JOSTLE_MAX_SEC = 1.0;
 }
