@@ -465,7 +465,10 @@ public final class DuoAutos {
     /** Supremo ZERO's end (user, 2026-12-13): the reversed blind pick at full power (no salvo) via (S_Z_RG_VIA_X, S_Z_RG_VIA_Y), then the park through D_PARK_VIA; estimate parked about 29.5 s. */
     public static double S_Z_RG_VIA_X = -40.0, S_Z_RG_VIA_Y = 46.0, S_Z_RG_SLIDE_POWER = 1.0;
     /** Auton - Volts (user, 2026-12-13; built, NOT run): Supremo's audience spot tucked in 1.0 in from a partner in the audience flower, and the helper raised to keep 1.0 in on the way in (AutonDuoVolts). */
-    public static double V_AUD_X = 56.0, V_AUD_Y = 44.3, V_HELPER_X = 36.0, V_HELPER_Y = 44.0;
+    public static double V_AUD_X = 56.0, V_AUD_Y = 45.3, V_HELPER_X = 36.0, V_HELPER_Y = 44.0;   // V_AUD_Y 44.3 -> 45.3 (user, 2026-12-13: 1 in more toward the loading zone)
+    /** Volts launches ALL the garden pollen at the audience spot (user, 2026-12-13): the mixed salvo then assumes only the swoop (and the quick pick). */
+    public static boolean V_FULL_AUD_SALVO = true;
+    public static String V_ASSUMED_LOAD = "N", V_QP_ASSUMED_LOAD = "NP";
     public static double C_ZERO_MIN_SEC = 1.5, C_ZERO_JOSTLE_MAX_SEC = 1.0, C_ZERO_AUD_NOT_BEFORE_SEC = 19.5;
     public static double C_ZB_VIA_X = -10.0, C_ZB_VIA_Y = 46.0, C_ZB_START_X = 2.0, C_ZB_END_X = 44.0, C_ZB_POWER = 0.65, C_ZB_MAX_SEC = 2.5;
 }

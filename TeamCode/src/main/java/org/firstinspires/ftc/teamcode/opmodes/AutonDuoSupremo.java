@@ -92,6 +92,16 @@ public class AutonDuoSupremo extends AutonDuoBase {
         return DuoAutos.D_LAUNCH_Y;
     }
 
+    /** True launches ALL the garden pollen at the audience spot instead of the partial (Volts). */
+    protected boolean fullAudienceSalvo() {
+        return false;
+    }
+
+    /** The assumed load of the mixed salvo after the swoop (and the quick pick); Volts overrides it (nothing kept from the garden). */
+    protected String mixedAssumedLoad() {
+        return DuoAutos.S_QUICK_PICK ? DuoAutos.S_QP_ASSUMED_LOAD : DuoAutos.S_ASSUMED_LOAD;
+    }
+
     /** The east helper point before the audience spot, blue frame; Volts overrides it. */
     protected double helperX() {
         return DuoAutos.P_EAST_HELPER_X;
@@ -250,14 +260,16 @@ public class AutonDuoSupremo extends AutonDuoBase {
                 ready(m),
                 k.readyWhenClose(k.launchLeg("audience launch spot", drive, audSpot), drive, m, audSpot,
                         DuoAutos.D2_READY_AIM_SEC, DuoAutos.D2_READY_MOVE_SEC, DuoAutos.D2_READY_BUFFER_SEC, DuoAutos.D2_POLLEN_READY_DEG),   // the arm at the HOLD while intaking, to the four-pollen launch-ready as late as possible (user)
-                k.note("Aim (grid) and a PARTIAL salvo of " + DuoAutos.S_GARDEN_PARTIAL_COUNT + " of the garden pollen: the rest stay at the front of the track"),
+                k.note(fullAudienceSalvo() ? "Aim (grid) and a FULL salvo of the garden pollen (Volts)" : "Aim (grid) and a PARTIAL salvo of " + DuoAutos.S_GARDEN_PARTIAL_COUNT + " of the garden pollen: the rest stay at the front of the track"),
                 k.timed("aim: garden pollen (partial)", DuoKit.withLaunchData(new AimAtCell(drive, audCell, blue, DuoAutos.D_GRID_TRIM_DEG, 0.0))),
-                k.timed("partial salvo: garden pollen", m.launchPartial(DuoAutos.S_GARDEN_PARTIAL_COUNT, DuoAutos.D2_PARTIAL_RELEASE_MARGIN_DEG)),
+                fullAudienceSalvo()
+                        ? k.launchOnGrid(drive, m, audCell, blue, "garden pollen (FULL, audience cell)", DuoAutos.D_GRID_TRIM_DEG)
+                        : k.timed("partial salvo: garden pollen", m.launchPartial(DuoAutos.S_GARDEN_PARTIAL_COUNT, DuoAutos.D2_PARTIAL_RELEASE_MARGIN_DEG)),
                 // (no audience flower: the partner takes it)
 
                 // 5. the nectar swoop across the loading zone's inner corner nearest the garden, the intake leading, never stopping
                 // the assumed load from here: the flywheel stays at the POLLEN speed for its first element while the nectar come in (the 02:24 run: it went to the nectar speed and the salvo waited ~0.7 s)
-                new InstantAction(() -> m.setAssumedLoad(DuoAutos.S_QUICK_PICK ? DuoAutos.S_QP_ASSUMED_LOAD : DuoAutos.S_ASSUMED_LOAD, DuoAutos.D2_CHECK_LOAD)),   // checked against the track sensors before the launch (user: trust the sensors)
+                new InstantAction(() -> m.setAssumedLoad(mixedAssumedLoad(), DuoAutos.D2_CHECK_LOAD)),   // checked against the track sensors before the launch (user: trust the sensors)
                 new InstantAction(() -> m.startNectarCheck("nectar swoop")),   // the ALLIANCE CHECK (2026-12-12, user): a sure nectar picked up here is our colour; to the TeleOp by PoseStorage
                 k.note("Nectar swoop: across the loading zone corner, intake ON, not stopping"),
                 new InstantAction(() -> {
@@ -350,7 +362,7 @@ public class AutonDuoSupremo extends AutonDuoBase {
                         DuoAutos.D2_READY_AIM_SEC, DuoAutos.D2_READY_MOVE_SEC, DuoAutos.D2_READY_BUFFER_SEC),   // the arm to launch-ready as late as the predicted arrival allows (user)
                 k.waitUntil("mixed salvo (the partner's 2nd tip)", DuoAutos.S_MIXED_NOT_BEFORE_SEC),   // 2026-12-12 (user): not before 15.4 s (14.4 until the 15:19 run), so the partner's second tip has landed
                 new InstantAction(() -> m.setMixedSalvoAllowed(true)),   // the pusher check is off from INIT (D2_PUSHER_CHECK)
-                k.launchOnGrid(drive, m, rearCell, blue, "MIXED " + DuoAutos.S_ASSUMED_LOAD + " (kept pollen + nectar)", DuoAutos.D_REAR_TRIM_DEG),
+                k.launchOnGrid(drive, m, rearCell, blue, "MIXED " + mixedAssumedLoad() + " (assumed; kept pollen + nectar)", DuoAutos.D_REAR_TRIM_DEG),
                 new InstantAction(() -> m.setMixedSalvoAllowed(false)),
 
                 // 7. the Blue Wall flower, its pollen into the same (rear) cell from the rear launch spot; then the park (step 8)
