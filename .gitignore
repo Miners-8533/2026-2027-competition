@@ -94,3 +94,18 @@ build-history/
 tools/review/clips/
 tools/review/samples/
 tools/review/reel/
+
+# Video files anywhere in the repo (match streams, clips, robot videos): never uploaded
+*.mp4
+*.MP4
+*.mkv
+*.webm
+*.mov
+*.MOV
+*.avi
+*.m4v
+*.flv
+*.wmv
+*.ts.part
+*.part
+*.ytdl
