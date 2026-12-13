@@ -372,4 +372,35 @@ public final class DuoAutos {
      * robot covers x 43.2 to 56.9: 3.4 in of it inside the zone (which ends at x 46.6; only part has to be in), and its rear (y 65.0) is inside the zone's y 59.1 to 70.1. Do not go past about x 52.
      */
     public static double FS_PARK_X = 50.0, FS_PARK_REAR_GAP_IN = 6.0, FS_PARK_HEADING_DEG = 270.0;
+
+    // ---- KAOS PASS (AutonDuoKaosPass, 2026-12-12, user; built, NOT run): for playing with team 8646 KAOS (plan: specs/kaos-auto-plan.md). Blue frame. ----
+    /** The garden salvo: ALL 4 garden pollen into the audience cell (Supremo launches a partial 2). */
+    public static boolean K_GARDEN_ALL = true;
+    /** The nectar carry: the grab start (K_GRAB_X, K_GRAB_START_Y) and the slow approach to K_GRAB_AT_Y at heading 90 (the intake toward the Blue Wall). K_GRAB_X is a first guess: set it from where our 2 nectar sit. */
+    public static double K_GRAB_X = 30.0, K_GRAB_START_Y = 44.0, K_GRAB_AT_Y = 60.0, K_GRAB_BACK_Y = 50.0;   // K_GRAB_AT_Y 55 -> 60 (user, 2026-12-12): the front about 1 in off the Blue Wall, the wall jams the nectar firmly into the intake
+    /** The intake's power scale during the grab, the approach's power, the arm's block angle past the rest spot (90, user 2026-12-12: where the arm closes the track's entrance). */
+    public static double K_GRAB_INTAKE_SCALE = 0.10, K_GRAB_APPROACH_POWER = 0.7, K_GRAB_BLOCK_DEG = 90.0, K_GRAB_APPROACH_MAX_SEC = 1.5;
+    /** The back-off from the wall after the grab (user, 2026-12-12: the approach 0.4 -> 0.7 and a fast back-off, since the wall jams the nectar firmly into the intake). */
+    public static double K_GRAB_BACK_POWER = 1.0;
+    /** The approach ends within this of y K_GRAB_AT_Y (not the coarse 3 in, which could stop the front 4 in off the wall); the approach time limit K_GRAB_APPROACH_MAX_SEC ends it if the nectar stop it short. */
+    public static double K_GRAB_AT_TOL_IN = 1.0;
+    /** The intake's power scale during the carry to the corner, from the end of the grab's back-off (user, 2026-12-12: 0, the intake STOPPED once we have them; its grip holds them). The usual intake rules stay off. */
+    public static double K_CARRY_INTAKE_SCALE = 0.0;
+    /** The carry: along y K_CARRY_Y at heading 180 to x K_CARRY_PASS_X (not stopping), then into the rear/Blue Wall corner at (K_CORNER_X, K_CORNER_Y) at heading 135, at K_CARRY_POWER. */
+    public static double K_CARRY_Y = 50.0, K_CARRY_PASS_X = -40.0, K_CORNER_X = -57.0, K_CORNER_Y = 57.0, K_CARRY_POWER = 0.7, K_CORNER_MAX_SEC = 2.5;
+    /** The release: back off K_RELEASE_BACKOFF_IN along the diagonal (about one nectar) with the intake OUT at K_RELEASE_OUT_SCALE; the outtake runs until the flower pre-position. */
+    public static double K_RELEASE_BACKOFF_IN = 5.0, K_RELEASE_OUT_SCALE = 0.3, K_RELEASE_POWER = 0.4;
+    /** The dwell at the corner after the back-off, the outtake still on (user, 2026-12-12: a nectar drawn far in, up to the blocking arm, has time to come out; the later wait for tip 2 absorbs it). */
+    public static double K_RELEASE_DWELL_SEC = 1.0;
+    /** The flower salvo waits until this time into the auto for tip 2 (KAOS's flower salvo into the audience cell; user, 2026-12-12: 21.5). */
+    public static double K_FLOWER_SALVO_NOT_BEFORE_SEC = 21.5;
+    /** The corner grab: into the corner with the intake on, pressing toward it for K_CORNER_GRAB_SEC (the press target K_CORNER_PRESS_IN further along the diagonal), then the turn to heading -90 in place. */
+    public static boolean K_CORNER_GRAB = true;
+    public static double K_CORNER_GRAB_SEC = 1.0, K_CORNER_PRESS_IN = 3.0, K_CORNER_PRESS_POWER = 0.35;
+    /** The reversed slide's power (user, 2026-12-12: full power, not Supremo's clock rule) and the latest time the blind gather may start (else straight to the park dash). */
+    public static double K_SLIDE_POWER = 1.0, K_GATHER_LATEST_START_SEC = 25.5;
+    /** The park dash: through the via (D_PARK_VIA_X, D_PARK_VIA_Y) at K_PARK_HEADING_DEG, not stopping, then straight along that heading to the stop pose (K_PARK_X, K_PARK_Y) inside the loading zone
+     * (user, 2026-12-12: stop there if there is time, else the coast carries it on); the drive FLOATs from the dash on (K_PARK_FLOAT). */
+    public static boolean K_PARK_DASH = true, K_PARK_FLOAT = true;
+    public static double K_PARK_HEADING_DEG = 15.0, K_PARK_X = 30.0, K_PARK_Y = 57.4;
 }

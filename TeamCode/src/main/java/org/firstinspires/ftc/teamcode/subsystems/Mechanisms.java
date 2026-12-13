@@ -962,6 +962,54 @@ public class Mechanisms {
     }
 
     /**
+     * THE NECTAR CARRY (the KAOS auto, 2026-12-12, user; built, NOT run): HOLD runs the intake IN at a small power scale so the elements stay in the intake's mouth (the arm blocks the track,
+     * {@link #requestCarryBlock}); RELEASE runs it OUT at a small power scale to set them down gently; NONE gives the intake back to the usual rules at full power. While a carry mode is on it wins over
+     * the usual rules (only the jam kick and a reject win over it) and the feed wheel stands still.
+     */
+    public enum CarryMode { NONE, HOLD, RELEASE }
+    private CarryMode carryMode = CarryMode.NONE;
+    private double carryScale = 1.0;
+    private double intakeScaleSet = 1.0;   // the intake power scale last set (Intake starts at 1.0)
+
+    public void setCarryMode(CarryMode mode, double powerScale, String why) {
+        carryMode = mode == null ? CarryMode.NONE : mode;
+        carryScale = carryMode == CarryMode.NONE ? 1.0 : Math.max(0.0, Math.min(1.0, powerScale));
+        RunLog.event(String.format(Locale.US, "CARRY %s at a power scale of %.2f (%s; %s)", carryMode, carryScale, why, heldText()));
+    }
+
+    public CarryMode getCarryMode() {
+        return carryMode;
+    }
+
+    /**
+     * The carry's block (the KAOS auto): sends the arm from its rest spot to blockDeg past it, where it closes the track's entrance, so the elements the intake holds stay in its mouth. Refused (false)
+     * when the pusher is missing, faulted, moving or busy. Unlike {@link #requestPollenReadyNow} it does not look at what the track reads (the elements are not on the track).
+     */
+    public boolean requestCarryBlock(double blockDeg, String why) {
+        String no = pusher == null || !pusher.isCalibrated() ? "the pusher is missing or not calibrated" : pusher.isStalled() ? "the pusher is faulted"
+                : launchQueued || salvoActive || rejectActive || partialStage != 0 ? "the robot is busy" : pusherCheck != null && pusherCheck.isActive() ? "a pusher check runs"
+                : !pusher.isStopped() ? "the pusher is moving" : null;
+        if (no != null) return false;
+        double now = pusher.getAnglePastRestDeg();
+        pusher.startPositionMove(pusher.getNearestRestTicks() + blockDeg * Pusher.TICKS_PER_REV / 360.0, MixedSalvo.MOVE_SPEED_DEG_S, MixedSalvo.MOVE_ACCEL_DEG_S2, MixedSalvo.MOVE_MAX_POWER,
+                MixedSalvo.STOP_TOL_DEG, MixedSalvo.STOP_DONE_SPEED_DEG_S);
+        RunLog.event(String.format(Locale.US, "CARRY BLOCK: the arm goes from %.1f to %.0f deg past the rest spot (%s; %s)", now, blockDeg, heldText(), why));
+        return true;
+    }
+
+    /** The carry's end: the arm back (reversing) to the rest spot it left, so the next gather finds the track open. Refused (false) when the pusher is missing, faulted, moving or busy. */
+    public boolean requestCarryUnblock(String why) {
+        String no = pusher == null || !pusher.isCalibrated() ? "the pusher is missing or not calibrated" : pusher.isStalled() ? "the pusher is faulted"
+                : launchQueued || salvoActive || rejectActive || partialStage != 0 ? "the robot is busy" : !pusher.isStopped() ? "the pusher is moving" : null;
+        if (no != null) return false;
+        double now = pusher.getAnglePastRestDeg();
+        pusher.startPositionMove(pusher.getNearestRestTicks(), MixedSalvo.MOVE_SPEED_DEG_S, MixedSalvo.MOVE_ACCEL_DEG_S2, MixedSalvo.MOVE_MAX_POWER,
+                MixedSalvo.STOP_TOL_DEG, MixedSalvo.STOP_DONE_SPEED_DEG_S);
+        RunLog.event(String.format(Locale.US, "CARRY UNBLOCK: the arm goes back from %.1f deg to the rest spot (%s)", now, why));
+        return true;
+    }
+
+    /**
      * THE INTAKE JAM KICK (2026-12-10, user; built, NOT run): in delaySec from now the intake runs OUT at power (full speed, -1.0) for kickSec, then goes back to whatever it was doing (IN in the
      * autos). It wins over the always-IN intake and the flower's forced IN; under manual load control the feed wheel stands still while it runs. The intake current is logged when it is
      * scheduled, when it starts and checkAfterSec after it ends (to learn what a jam reads and whether the kick freed it). The auto drives on meanwhile: nothing waits for it.
@@ -3676,7 +3724,14 @@ public class Mechanisms {
                 kickCheckPending = false;
                 RunLog.event(String.format(Locale.US, "INTAKE KICK after: intake %.2f A (%s)", intakeAmpsNow(), heldText()));
             }
+            boolean carryOn = carryMode != CarryMode.NONE && !kickActive && !rejectActive;
+            if (carryOn) mode = carryMode == CarryMode.HOLD ? Intake.Mode.IN : Intake.Mode.OUT;   // the KAOS carry (setCarryMode) wins over the usual rules
             if (kickActive) mode = Intake.Mode.OUT;
+            double scaleNow = carryOn ? carryScale : 1.0;
+            if (scaleNow != intakeScaleSet) {   // only on a change: no extra motor write in the other opmodes
+                intake.setPowerScale(scaleNow);
+                intakeScaleSet = scaleNow;
+            }
             intake.setOutPowerOverride(kickActive ? kickPower : Double.NaN);
             intake.setMode(mode);
             if (mode != prevIntakeMode) {
@@ -3690,7 +3745,8 @@ public class Mechanisms {
                 prevIntakeMode = mode;
             }
             double keeperWheel = keeperAllowed && !manualLoadControl ? keeper.feedWheelOverride() : Double.NaN;
-            if (feedWheel != null && manualLoadControl) feedWheel.drive(mode == Intake.Mode.IN, mode == Intake.Mode.OUT, false, feedWheelEnabled, mode != Intake.Mode.IN || feedWheelStillUntilSalvo);   // forward only with the intake IN, still otherwise
+            if (feedWheel != null && carryOn) feedWheel.drive(false, false, false, feedWheelEnabled, true);   // the carry: the wheel stands still (nothing is to go onto the track)
+            else if (feedWheel != null && manualLoadControl) feedWheel.drive(mode == Intake.Mode.IN, mode == Intake.Mode.OUT, false, feedWheelEnabled, mode != Intake.Mode.IN || feedWheelStillUntilSalvo);   // forward only with the intake IN, still otherwise
             else if (feedWheel != null && !Double.isNaN(keeperWheel)) feedWheel.runSigned(keeperWheel);   // a clear: the wheel backward, then stopped
             else if (feedWheel != null) { boolean slowWheel = feedWheelSlow(); feedWheel.drive(mode == Intake.Mode.IN, mode == Intake.Mode.OUT, lockState == LockState.LOCKED, feedWheelEnabled, fifthOut || feedWheelStillUntilSalvo || feedWheelStill() || (slowWheel && feedWheelBiasPower() <= 0.0), slowWheel, feedWheelBiasPower()); }   // the wheel runs all the time toward the hold (reversed while the intake is OUT; it only stops with feedWheelEnabled false or STOP_WHEN_PUSHER_LOCKED)
         }

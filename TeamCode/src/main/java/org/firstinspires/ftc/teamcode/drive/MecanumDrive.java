@@ -225,6 +225,13 @@ public final class MecanumDrive {
         LoopProfiler.count("drive_sent");
     }
 
+    /** True: the drive motors FLOAT at zero power, so the robot coasts on (the KAOS auto's park dash, 2026-12-12; built, NOT run); false: BRAKE, as set at construction. */
+    public void setCoast(boolean coast) {
+        for (DcMotorEx m : new DcMotorEx[]{leftFront, leftBack, rightFront, rightBack}) {
+            m.setZeroPowerBehavior(coast ? DcMotor.ZeroPowerBehavior.FLOAT : DcMotor.ZeroPowerBehavior.BRAKE);
+        }
+    }
+
     public void stop() {
         setDrivePowers(PoseVelocity2d.zero());
     }
