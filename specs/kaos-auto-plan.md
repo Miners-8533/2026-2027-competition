@@ -77,7 +77,7 @@ Times use Q41's step times; legs marked **(new)** are estimates.
 
 ## Open items before or while building
 
-1. **Where the 2N sit:** the swoop sweeps y 61 from x 44 to 14 because they are not in one spot; a perpendicular approach only catches what is in front of the intake. Set `K_GRAB_X` from our videos or add a short sideways sweep.
+1. **Where the 2N sit:** the swoop sweeps y 61 from x 44 to 10 (14 until 2026-12-13) because they are not in one spot; a perpendicular approach only catches what is in front of the intake. Set `K_GRAB_X` from our videos or add a short sideways sweep.
 2. **Holding:** the 2N must stay in the mouth with the intake at 10 % and the pusher blocking, through the turn and the carry. Test on our field.
 3. **Release:** the back-off and outtake power so the 2N stay near the corner instead of being pushed back out.
 4. **Full guard:** the flower stops at 4 held; the blind gather holds 2N + up to 2 pollen.

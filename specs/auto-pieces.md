@@ -33,7 +33,7 @@ Grid status is `spot-audit.cmd` on the table of 2026-12-10 (`LaunchGridData` mad
 | East helper | (36, 40) | Solo, Daryl, Blaser's Gambit, *Cybugs*, *Primary* | pass-through around the outside of the hive on the audience side | |
 | West helper | (-36, 40) | *Primary*, *Cybugs* (park path) | the same, rear side | |
 | Seam pickup (2026-12-08) | pre-position (0, 44), 90 deg; pressed into the wall: the target (0, 63.1), 2 in past the front-flush pose (0, 61.1) | Solo Hat Trick | four pollen in a line along the center tile seam x = 0 from the Blue Wall inward (the user, 2026-12-08: between the Blue Wall flower and the loading zone); four pollen of about 2.8 in end to end reach about y 59.8, so the pre-position's front edge is about 6 in short of the line | not a launch spot |
-| Nectar swoop (2026-12-10) | start (44, 61), end (14, 61), heading 180 deg (the intake leading) | Daryl | 2 nectar side by side along x at the loading zone's inner corner nearest the garden (x 23.9, y 59.1); the line was a guess that picked both up in the runs of 2026-12-10; section 2.8 | not a launch spot |
+| Nectar swoop (2026-12-10) | start (44, 61), end (10, 61) (14 until 2026-12-13), heading 180 deg (the intake leading) | Daryl | 2 nectar side by side along x at the loading zone's inner corner nearest the garden (x 23.9, y 59.1); the line was a guess that picked both up in the runs of 2026-12-10; section 2.8 | not a launch spot |
 | Park via point | (-20, 44) | Daryl, Blaser's Gambit, Solo Hat Trick, *Boomerang*, *Triple Tip*, *Garden Side* | arriving from the rear side | |
 | Park, hive side | (22, 55.1), 90 deg (Solo, from the audience side) or 30 deg (via (-20, 44)) | Solo, Daryl, Blaser's Gambit, Solo Hat Trick | 4 in nearer the center in x and 2 in farther in y than (26, 53.1), the user, 2026-11-20 | |
 | Park, hive side, old | (26, 53.1), 90 deg | *Cybugs*, *Primary* | | |
@@ -159,7 +159,7 @@ Poses are in section 1. **The heading asked for at a pass-through point** (blue 
 Picks up nectar lying on the floor without stopping. Two nectar are placed side by side along x at the loading zone's inner corner nearest the garden (blue x 23.9, y 59.1).
 
 1. A pass-through leg to the swoop start (44, 61) at heading 180, the intake leading.
-2. Along y 61 to the swoop end (14, 61) at heading 180 and power 0.65 (`DuoAutos.D2_SWOOP_POWER`; 0.5 in the first two runs, where the pickup worked), done the moment it is within 3 in and 10 deg, at most 2.5 s (`D2_SWOOP_MAX_SEC`). The intake is on; the ramp is stowed.
+2. Along y 61 to the swoop end (10, 61; 14 until 2026-12-13, user: the leg ends within 3 in of its target, so it stopped at |x| 15-20) at heading 180 and power 0.65 (`DuoAutos.D2_SWOOP_POWER`; 0.5 in the first two runs, where the pickup worked), done the moment it is within 3 in and 10 deg, at most 2.5 s (`D2_SWOOP_MAX_SEC`). The intake is on; the ramp is stowed.
 3. The next leg starts at once from the swoop end: in Daryl, the rear via point (-20, 44) at heading 180, passed at full power within 6 in (built, not run; the 02:41 run's straight leg to the rear spot rode the hive's foot bar).
 
 The assumed load is set before the swoop ([mechanisms.md](mechanisms.md) section 3.1a), so the nectar read on the way in do not move the flywheel to the nectar speed. The line (y 61, x 44 to 14) was set as a guess and picked up both nectar in the runs; in the 02:41 run the swoop start leg took 1.04 s and the swoop 0.83 s.
