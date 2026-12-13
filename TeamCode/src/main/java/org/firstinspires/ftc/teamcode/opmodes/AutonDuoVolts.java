@@ -1,0 +1,47 @@
+package org.firstinspires.ftc.teamcode.opmodes;
+
+import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
+
+import org.firstinspires.ftc.teamcode.util.RunLog;
+
+/**
+ * Auton - Volts (user, 2026-12-13; built, NOT run): Supremo with its audience-cell partial salvo TUCKED IN clear of a partner rammed into the audience flower. The keep-out is an 18 x 18 in robot
+ * centred 9 in from the flower centre (blue x 50.45 to 68.45, y 14.4 to 32.4); at Supremo's spot (56, 36) our corner reaches about 1 in into it. Volts launches from (V_AUD_X, V_AUD_Y) = (56, 44.3):
+ * our nearest corner 1.0 in from the keep-out, aimed at the cell (the 2-D grid there blends the measured (55.8, 35.9) with two ESTIMATED points: 1437 ticks/s, aim correction -0.9 deg). The east
+ * helper moves to (V_HELPER_X, V_HELPER_Y) = (36, 44) so the drive in keeps 1.0 in (0.7 from (36, 40)); the drive out to the swoop start keeps 1.0 in. Everything else is Supremo (its switches).
+ * Picture: robot-logs/plots/flower-side/supremo_tucked_spot.png.
+ */
+@Autonomous(name = "Auton - Volts", group = "Auto")
+public class AutonDuoVolts extends AutonDuoSupremo {
+
+    @Override
+    protected String autoName() {
+        return "Auton - Volts";
+    }
+
+    @Override
+    protected double audLaunchX() {
+        logOnce();
+        return DuoAutos.V_AUD_X;
+    }
+
+    @Override
+    protected double audLaunchY() {
+        return DuoAutos.V_AUD_Y;
+    }
+
+    @Override
+    protected double helperX() {
+        return DuoAutos.V_HELPER_X;
+    }
+
+    @Override
+    protected double helperY() {
+        return DuoAutos.V_HELPER_Y;
+    }
+
+    private void logOnce() {
+        RunLog.event(String.format(java.util.Locale.US, "AUTO VOLTS: Supremo with the audience spot tucked in at (%.1f, %.1f) and the helper at (%.1f, %.1f) (blue frame), clear of a partner in the audience flower",
+                DuoAutos.V_AUD_X, DuoAutos.V_AUD_Y, DuoAutos.V_HELPER_X, DuoAutos.V_HELPER_Y));
+    }
+}

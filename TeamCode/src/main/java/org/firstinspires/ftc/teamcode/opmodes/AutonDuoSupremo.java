@@ -83,6 +83,24 @@ public class AutonDuoSupremo extends AutonDuoBase {
         return "Auton - Supremo";
     }
 
+    /** The audience launch spot of the partial salvo (and the ZERO case's audience salvo), blue frame; Volts overrides it. */
+    protected double audLaunchX() {
+        return DuoAutos.D_LAUNCH_X;
+    }
+
+    protected double audLaunchY() {
+        return DuoAutos.D_LAUNCH_Y;
+    }
+
+    /** The east helper point before the audience spot, blue frame; Volts overrides it. */
+    protected double helperX() {
+        return DuoAutos.P_EAST_HELPER_X;
+    }
+
+    protected double helperY() {
+        return DuoAutos.P_EAST_HELPER_Y;
+    }
+
     @Override
     protected Pose2d blueStart(ChassisProfile profile) {
         return DuoKit.pose(wallStartX(profile, -1.0), DuoAutos.G_START_Y_IN, 0.0);
@@ -119,7 +137,7 @@ public class AutonDuoSupremo extends AutonDuoBase {
 
         // the audience launch spot: the heading is the aim at the audience cell, from the grid below (the solo auto's spot; the far-cell extra is not used in the autos)
         // 2026-11-20 (user): the Solo auto's launch spot, blue (56, 36) / red (-56, -36), one spot for both audience-cell salvos, with the 2-D grid's aim (the bearing plus the grid's residual there) and speed
-        Pose2d audXY = DuoKit.forAlliance(DuoKit.pose(DuoAutos.D_LAUNCH_X, DuoAutos.D_LAUNCH_Y, 0.0), blue);
+        Pose2d audXY = DuoKit.forAlliance(DuoKit.pose(audLaunchX(), audLaunchY(), 0.0), blue);   // Volts (a fork) tucks it in clear of a partner in the audience flower
         LaunchGridMap.Result audGrid = DuoKit.launchData(audCell, audXY.position.x, audXY.position.y, blue);
         double audAim = audGrid.hasValues()
                 ? Math.atan2(audCell.y - audXY.position.y, audCell.x - audXY.position.x) + Math.toRadians(audGrid.residualDeg)
@@ -155,7 +173,7 @@ public class AutonDuoSupremo extends AutonDuoBase {
                 : TargetLock.aimHeadingRad(rearXY.position.x, rearXY.position.y, rearCell, 0.0);
         Pose2d rearSpot = new Pose2d(rearXY.position.x, rearXY.position.y, rearAim + Math.toRadians(DuoAutos.D_REAR_TRIM_DEG));
 
-        Pose2d eastHelper = DuoKit.forAlliance(DuoKit.pose(DuoAutos.P_EAST_HELPER_X, DuoAutos.P_EAST_HELPER_Y, DuoAutos.P_HELPER_HEADING_DEG), blue);
+        Pose2d eastHelper = DuoKit.forAlliance(DuoKit.pose(helperX(), helperY(), DuoAutos.P_HELPER_HEADING_DEG), blue);
         Pose2d rearVia = DuoKit.forAlliance(DuoKit.pose(DuoAutos.D_PARK_VIA_X, DuoAutos.D_PARK_VIA_Y, DuoAutos.D2_REAR_VIA_HEADING_DEG), blue);
         Pose2d parkVia = DuoKit.forAlliance(DuoKit.pose(DuoAutos.D_PARK_VIA_X, DuoAutos.D_PARK_VIA_Y, DuoAutos.D_PARK_HEADING_DEG), blue);
         Pose2d park = DuoKit.forAlliance(DuoKit.pose(DuoAutos.D_PARK_X, DuoAutos.D_PARK_Y + DuoAutos.PARK_OVERSHOOT_IN, DuoAutos.D_PARK_HEADING_DEG), blue);
@@ -194,7 +212,7 @@ public class AutonDuoSupremo extends AutonDuoBase {
 
         return new SequentialAction(
                 // 1. the preload into the rear cell (formula aim, the grid's speed), from HOLD
-                new InstantAction(() -> m.setLaunchGrid(true, "Auton - Supremo, from Start (the preload: the grid's flywheel speed only)")),
+                new InstantAction(() -> m.setLaunchGrid(true, autoName() + ", from Start (the preload: the grid's flywheel speed only)")),
                 ready(m),
                 new InstantAction(() -> {
                     m.setNextLaunchWithin(DuoAutos.D_PRELOAD_SPEED_WITHIN);
