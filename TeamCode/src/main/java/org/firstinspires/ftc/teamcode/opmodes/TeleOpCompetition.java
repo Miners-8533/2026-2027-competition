@@ -1,6 +1,7 @@
 package org.firstinspires.ftc.teamcode.opmodes;
 
 import org.firstinspires.ftc.teamcode.drive.HeadingGuard;
+import org.firstinspires.ftc.teamcode.drive.Pp2Watch;
 import org.firstinspires.ftc.teamcode.drive.HubImu;
 
 import com.acmerobotics.dashboard.FtcDashboard;
@@ -553,10 +554,11 @@ public class TeleOpCompetition extends LinearOpMode {
                 + (assigned(gamepad2) ? "assigned" : "NOT ASSIGNED") + " (" + gamepad2.type() + ")");
         drive.startPoseHealthLog(hardwareMap);   // 2026-12-10: the hub IMU beside the Pinpoint and the PINPOINT HEALTH lines
         final HeadingGuard headingGuard = new HeadingGuard(drive);   // 2026-12-12 (user): a Pinpoint heading jump is flagged and adopted from the hub IMU (HeadingGuard.ADOPT)
-        RunLog.setSampler("x,y,hdg_deg,stick_up,stick_right,cmd_fwd,cmd_left,cmd_turn,drive_mode,lock_err_deg," + Mechanisms.SAMPLE_COLUMNS + ",a_lf,a_lb,a_rb,a_rf,grid_zone,grid_speed,grid_resid_deg," + PinpointLocalizer.SAMPLE_COLUMNS + "," + HubImu.SAMPLE_COLUMNS + ",hg_d_deg", SAMPLE_PERIOD_MS,
+        final Pp2Watch pp2Watch = new Pp2Watch(hardwareMap);   // 2026-12-13 (user): a second Pinpoint "pp2" as a heading witness, LOG ONLY (Pp2Watch.ENABLED turns it all off)
+        RunLog.setSampler("x,y,hdg_deg,stick_up,stick_right,cmd_fwd,cmd_left,cmd_turn,drive_mode,lock_err_deg," + Mechanisms.SAMPLE_COLUMNS + ",a_lf,a_lb,a_rb,a_rf,grid_zone,grid_speed,grid_resid_deg," + PinpointLocalizer.SAMPLE_COLUMNS + "," + HubImu.SAMPLE_COLUMNS + ",hg_d_deg," + Pp2Watch.SAMPLE_COLUMNS, SAMPLE_PERIOD_MS,
                 () -> String.format(Locale.US, "%.2f,%.2f,%.1f,%.2f,%.2f,%.2f,%.2f,%.2f,%s,%.1f,%s,%s", logX, logY, logHeadingDeg, logUp, logRight, cmdForward, cmdLeft,
                         cmdTurn, backupMode ? "backup" : fieldOriented ? "field" : "robot", lockErrDeg, mechanisms.sampleRow() + "," + drive.wheelAmpsRow() + "," + gridColumns(mechanisms) + "," + drive.pinpointRow() + "," + drive.poseHealthRow(),
-                        Double.isNaN(headingGuard.divergenceDeg()) ? "" : String.format(Locale.US, "%.2f", headingGuard.divergenceDeg())));
+                        (Double.isNaN(headingGuard.divergenceDeg()) ? "" : String.format(Locale.US, "%.2f", headingGuard.divergenceDeg())) + "," + pp2Watch.sampleRow(drive.getPose().heading.toDegrees())));
         boolean gamepad1Was = assigned(gamepad1), gamepad2Was = assigned(gamepad2);
 
         boolean reseedDown = false, reseeded = false, backupHeld = false, manualLockOn = false, autoLockSuppressed = false, prevDriverLock = false;
@@ -616,7 +618,8 @@ public class TeleOpCompetition extends LinearOpMode {
                     RunLog.event(String.format(Locale.US, "PINPOINT recovered after %.2f s (a blip, no backup mode)", pinpointBadFor.seconds()));
                 }
             }
-            if (!backupMode && !pinpointBad) headingGuard.update(measured == null ? Double.NaN : measured.angVel);   // may set the heading (HEADING ADOPTED)
+            if (!backupMode && !pinpointBad && headingGuard.update(measured == null ? Double.NaN : measured.angVel)) pp2Watch.reanchor("heading adopted");   // may set the heading (HEADING ADOPTED)
+            pp2Watch.update(drive.getPose().heading.toDegrees(), measured == null ? Double.NaN : Math.toDegrees(measured.angVel));   // log only
             Pose2d pose = drive.getPose();
             if (!backupMode) {
                 PoseStorage.save(pose, blue);
@@ -827,7 +830,7 @@ public class TeleOpCompetition extends LinearOpMode {
                 }
                 if (!reseeded && reseedHold.seconds() >= RESEED_HOLD_SEC) {
                     drive.setPose(defaultStart);
-                    headingGuard.reanchor("the driver's reseed");
+                    headingGuard.reanchor("the driver's reseed"); pp2Watch.reanchor("the driver's reseed");
                     reseeded = true;
                     Arrays.fill(cellNudgeDeg, 0.0);   // the remembered aim corrected the drift of the old pose
                     RunLog.event("DRIVER reseed cleared the remembered aim of every cell");
@@ -853,7 +856,7 @@ public class TeleOpCompetition extends LinearOpMode {
                         WallSnap.Result ws = WallSnap.compute(pose, profile);
                         if (ws.ok()) {
                             drive.setPose(ws.pose);
-                            headingGuard.reanchor("a wall snap");
+                            headingGuard.reanchor("a wall snap"); pp2Watch.reanchor("a wall snap");
                             Arrays.fill(cellNudgeDeg, 0.0);   // the remembered aims corrected the old pose's drift
                             snapText = "WALL SNAP: " + ws.text;
                             RunLog.event(String.format(Locale.US, "WALL SNAP: pose (%.2f, %.2f, %.1f deg) -> (%.2f, %.2f, %.1f deg); %s; the remembered aim of every cell cleared",
@@ -886,7 +889,7 @@ public class TeleOpCompetition extends LinearOpMode {
                         WallSnap.Result cs = WallSnap.computeCorner(pose, profile);
                         if (cs.ok()) {
                             drive.setPose(cs.pose);
-                            headingGuard.reanchor("a corner square");
+                            headingGuard.reanchor("a corner square"); pp2Watch.reanchor("a corner square");
                             Arrays.fill(cellNudgeDeg, 0.0);   // the remembered aims corrected the old pose's error
                             snapText = "CORNER SQUARE: " + cs.text;
                             RunLog.event(String.format(Locale.US, "CORNER SQUARE: pose (%.2f, %.2f, %.1f deg) -> (%.2f, %.2f, %.1f deg); %s; the remembered aim of every cell cleared",
@@ -917,6 +920,7 @@ public class TeleOpCompetition extends LinearOpMode {
             }
             // HEADING GUARD launch gate (2026-12-12, user): a forced hub read at the press; a heading jump found is adopted and the launch waits for the lock to re-align
             boolean gateAdopted = aPress && !backupMode && !pinpointBad && headingGuard.gate(measured == null ? Double.NaN : measured.angVel);
+            if (gateAdopted) pp2Watch.reanchor("heading adopted (gate)");
             if (aPress) {
                 if (LAUNCH_WAITS_FOR_ALIGN && lockOn && (!targetLock.isAligned() || gateAdopted)) {
                     launchWaiting = true;
@@ -1113,6 +1117,7 @@ public class TeleOpCompetition extends LinearOpMode {
         drive.stop();
         drive.logPoseHealthEnd();
         headingGuard.logSummary();
+        pp2Watch.logSummary();
         mechanisms.stopAll();   // the intake, the flywheel and the pusher off, written at once; no update() after it (with the always-IN intake an update wrote the intake IN again)
         RunLog.event("STOPPED by the driver station");
     }
