@@ -92,6 +92,16 @@ public class AutonDuoSupremo extends AutonDuoBase {
         return DuoAutos.D_LAUNCH_Y;
     }
 
+    /** True replaces the quick pick with the FULL blind pick (Clover's seam path into the garden corner) before the mixed salvo (Volts). */
+    protected boolean fullBlindPick() {
+        return false;
+    }
+
+    /** True skips the blind gather and parks after the flower salvo (Volts). */
+    protected boolean parkAfterFlower() {
+        return false;
+    }
+
     /** True launches ALL the garden pollen at the audience spot instead of the partial (Volts). */
     protected boolean fullAudienceSalvo() {
         return false;
@@ -209,6 +219,8 @@ public class AutonDuoSupremo extends AutonDuoBase {
         Pose2d wallPress = DuoKit.forAlliance(DuoKit.pose(slideFlushX - DuoAutos.S_PRESS_INTO_WALL_IN, DuoAutos.S_SEAM_Y_IN, 90.0), blue);
         Pose2d cornerPress = DuoKit.forAlliance(DuoKit.pose(slideFlushX - DuoAutos.S_SLIDE_INTO_WALL_IN, slideFlushY + AutonSolo.GARDEN_SLIDE_OVERSHOOT_IN, 90.0), blue);
         final DuoKit.FullGuard fullGuard = new DuoKit.FullGuard(m, "blind gather", DuoAutos.S_GATHER_FULL_GUARD, DuoAutos.S_GUARD_TRIP_SEC, DuoAutos.S_GUARD_RELEASE_SEC);
+        final DuoKit.FullGuard bpGuard = new DuoKit.FullGuard(m, "full blind pick", DuoAutos.S_GATHER_FULL_GUARD, DuoAutos.S_GUARD_TRIP_SEC, DuoAutos.S_GUARD_RELEASE_SEC);
+        Pose2d bpReturn = DuoKit.forAlliance(DuoKit.pose(slideFlushX + DuoAutos.C_RETURN_OFF_WALL_IN, DuoAutos.C_RETURN_Y, 90.0), blue);   // Volts' full blind pick: off the rear wall (Clover's return)
         final DuoKit.FullGuard quickGuard = new DuoKit.FullGuard(m, "quick blind pick", DuoAutos.S_GATHER_FULL_GUARD, DuoAutos.S_GUARD_TRIP_SEC, DuoAutos.S_GUARD_RELEASE_SEC);
         // the reversed gather (S_REVERSE_GATHER, 2026-12-12): heading -90 (the intake facing along the rear wall toward the start), the RIGHT side on the rear wall
         Pose2d rgStart = DuoKit.forAlliance(DuoKit.pose(slideFlushX + DuoAutos.S_RG_START_GAP_IN, DuoAutos.S_RG_START_Y, -90.0), blue);
@@ -341,7 +353,26 @@ public class AutonDuoSupremo extends AutonDuoBase {
 
                 // 5b. THE QUICK BLIND PICK (S_QUICK_PICK, 2026-12-13, user; built, NOT run): in the wait before the mixed salvo, the seam ram beside the centerline into the rear wall (intake on, at most
                 // one more element fits after PP + N), back off, then on to the rear spot as before. Skipped when the swoop ended after S_QP_LATEST_START_SEC.
-                DuoAutos.S_QUICK_PICK
+                // 5a. THE FULL BLIND PICK (Volts, fullBlindPick(), user 2026-12-13; built, NOT run): Clover's seam path in place of the quick pick: the seam ram, back off, turn, press onto the rear wall,
+                // the slide into the garden corner, the return pass; then the rear spot and the mixed salvo as before
+                fullBlindPick() ? new SequentialAction(
+                        k.note("FULL blind pick: the seam ram, the turn, the press, the slide along the rear wall into the corner, the return pass"),
+                        m.setIntake(true),
+                        new ParallelAction(bpGuard, new SequentialAction(
+                                k.passLeg("blind pick: seam ram start", drive, seamStart),
+                                k.slideLegUntilStill("blind pick: seam ram (along the seam into the rear wall)", drive, seamRam, DuoAutos.S_RAM_POWER, DuoAutos.S_RAM_MAX_SEC,
+                                        DuoAutos.S_STILL_MIN_SEC, DuoAutos.S_STILL_IN_PER_S, DuoAutos.S_STILL_LOOPS),
+                                k.backOutPassLeg("blind pick: back off the rear wall (room to turn)", drive, seamBack, DuoAutos.D2_BACKOUT_PASS_TOL_IN),
+                                k.timed("drive: blind pick: turn to slide along the rear wall", new DriveToPose(drive, seamTurn).withTolerance(DuoAutos.COARSE_POS_IN, DuoAutos.S_TURN_TOL_DEG)
+                                        .withSettle(0.0).withTimeout(1.0)),
+                                k.slideLegUntilStill("blind pick: press onto the rear wall (sideways)", drive, wallPress, DuoAutos.S_PRESS_POWER, DuoAutos.S_PRESS_MAX_SEC,
+                                        DuoAutos.S_STILL_MIN_SEC, DuoAutos.S_STILL_IN_PER_S, DuoAutos.S_STILL_LOOPS),
+                                k.slideLegUntilStill("blind pick: wall slide (along the rear wall into the corner)", drive, cornerPress, DuoAutos.S_SLIDE_POWER, DuoAutos.S_SLIDE_MAX_SEC,
+                                        DuoAutos.S_STILL_MIN_SEC, DuoAutos.S_STILL_IN_PER_S, DuoAutos.S_STILL_LOOPS),
+                                k.crossPassLeg("blind pick: return pass (off the rear wall, not stopping)", drive, bpReturn, DuoAutos.D2_PASS_TOL_IN, DuoAutos.D2_LONG_LEG_POWER),
+                                new InstantAction(bpGuard::finish))),
+                        new InstantAction(bpGuard::release))
+                : DuoAutos.S_QUICK_PICK
                         ? k.unlessLate("quick blind pick", DuoAutos.S_QP_LATEST_START_SEC, new SequentialAction(
                                 k.note("Quick blind pick: the seam ram beside the centerline into the rear wall, then the rear launch spot"),
                                 new ParallelAction(quickGuard, new SequentialAction(
@@ -392,7 +423,8 @@ public class AutonDuoSupremo extends AutonDuoBase {
 
                 // 7b. the BLIND GATHER (S_OPEN_GATHER): REVERSED (S_REVERSE_GATHER, 2026-12-12): to the corner end of the rear wall, a fast slide back along it toward the start, the salvo there;
                 // else the seam ram, the turn, the slide into the corner, the salvo near the start. Skipped when it would start after S_GATHER_LATEST_START_SEC.
-                DuoAutos.S_OPEN_GATHER && DuoAutos.S_REVERSE_GATHER
+                parkAfterFlower() ? k.note("No blind gather (Volts: the park after the flower salvo)")
+                : DuoAutos.S_OPEN_GATHER && DuoAutos.S_REVERSE_GATHER
                         ? k.unlessLate("blind gather (reversed)", DuoAutos.S_GATHER_LATEST_START_SEC, new SequentialAction(
                                 k.note("Blind gather (reversed): to the corner end of the rear wall, the intake facing back along it"),
                                 m.forceIntakeIn(false),
@@ -444,9 +476,10 @@ public class AutonDuoSupremo extends AutonDuoBase {
                         : new InstantAction(() -> { }),
 
                 // 8. the park only with S_PARK (off since 2026-12-10 late, user; Daryl's park): the hive-side corner of the loading zone (22, 55.1) at heading 30 through the via point (-20, 44), not stopping there; full power
-                DuoAutos.S_PARK
+                DuoAutos.S_PARK || parkAfterFlower()
                         ? new SequentialAction(
                                 k.note("Park through the via point (clear of the hive's foot bar), full power"),
+                                new InstantAction(() -> RunLog.event(String.format(java.util.Locale.US, "PARK at %.2f s into the auto", k.autoClock.seconds()))),
                                 k.crossPassLeg("park via point (not stopping)", drive, parkVia, DuoAutos.D2_PASS_TOL_IN),
                                 k.parkLeg("park (full power)", drive, park))
                         : k.note("No park (S_PARK off): ramp stow and flywheel stop"),

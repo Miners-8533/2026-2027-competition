@@ -469,6 +469,9 @@ public final class DuoAutos {
     /** Volts launches ALL the garden pollen at the audience spot (user, 2026-12-13): the mixed salvo then assumes only the swoop (and the quick pick). */
     public static boolean V_FULL_AUD_SALVO = true;
     public static String V_ASSUMED_LOAD = "N", V_QP_ASSUMED_LOAD = "NP";
+    /** Volts (user, 2026-12-13): the FULL blind pick after the swoop (in place of the quick pick) and the park after the flower salvo (no blind gather). Built, not run. */
+    public static boolean V_FULL_BLIND_PICK = true, V_PARK_AFTER_FLOWER = true;
+    public static String V_BP_ASSUMED_LOAD = "NP";
     public static double C_ZERO_MIN_SEC = 1.5, C_ZERO_JOSTLE_MAX_SEC = 1.0, C_ZERO_AUD_NOT_BEFORE_SEC = 19.5;
     public static double C_ZB_VIA_X = -10.0, C_ZB_VIA_Y = 46.0, C_ZB_START_X = 2.0, C_ZB_END_X = 44.0, C_ZB_POWER = 0.65, C_ZB_MAX_SEC = 2.5;
 }
