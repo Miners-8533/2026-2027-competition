@@ -1,0 +1,392 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Salvo review</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root {
+    --bg:#14171c; --panel:#1c2027; --panel2:#232831; --line:#2f3641; --text:#e6e9ee; --dim:#8c95a3;
+    --accent:#f5b800; --ok:#3ecf8e; --bad:#ff6b6b; --warn:#ffb454; --blue:#4da3ff; --red:#ff6f6f;
+  }
+  * { box-sizing:border-box; }
+  html,body { height:100%; margin:0; background:var(--bg); color:var(--text);
+    font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  button { font:inherit; color:inherit; background:var(--panel2); border:1px solid var(--line); border-radius:6px;
+    padding:5px 10px; cursor:pointer; }
+  button:hover { border-color:#4a5463; }
+  button.primary { background:var(--accent); color:#1a1400; border-color:var(--accent); font-weight:600; }
+  button.on { border-color:var(--accent); color:var(--accent); }
+  select { font:inherit; color:inherit; background:var(--panel2); border:1px solid var(--line); border-radius:6px; padding:4px 6px; }
+  kbd { font:12px ui-monospace,Consolas,monospace; background:#0f1217; border:1px solid var(--line); border-bottom-width:2px;
+    border-radius:4px; padding:0 5px; color:var(--dim); }
+
+  #app { display:grid; grid-template-columns:270px 1fr; grid-template-rows:auto 1fr; height:100%; }
+  header { grid-column:1/3; display:flex; align-items:center; gap:12px; padding:8px 14px; background:var(--panel);
+    border-bottom:1px solid var(--line); flex-wrap:wrap; }
+  header h1 { font-size:15px; margin:0 8px 0 0; font-weight:600; }
+  #progress { color:var(--dim); }
+  #progbar { width:140px; height:6px; background:var(--panel2); border-radius:3px; overflow:hidden; }
+  #progbar i { display:block; height:100%; background:var(--ok); width:0; }
+  header .sp { flex:1; }
+
+  #side { background:var(--panel); border-right:1px solid var(--line); overflow:auto; }
+  #side .grp { position:sticky; top:0; background:var(--panel2); padding:5px 12px; font-weight:600; font-size:12px;
+    color:var(--dim); border-bottom:1px solid var(--line); display:flex; justify-content:space-between; z-index:1; }
+  .item { display:flex; align-items:center; gap:8px; padding:5px 12px; cursor:pointer; border-bottom:1px solid #1a1e25; }
+  .item:hover { background:#222730; }
+  .item.cur { background:#2a3140; box-shadow:inset 3px 0 var(--accent); }
+  .dot { width:10px; height:10px; border-radius:50%; border:2px solid #4a5463; flex:none; }
+  .dot.done { background:var(--ok); border-color:var(--ok); }
+  .dot.part { border-color:var(--warn); }
+  .item .nm { flex:1; }
+  .item .meta { color:var(--dim); font-size:12px; }
+  .item .fl { color:var(--warn); }
+
+  #main { display:flex; flex-direction:column; min-width:0; min-height:0; padding:10px 14px; gap:8px; overflow:auto; }
+  #main > * { flex-shrink:0; }
+  #title { display:flex; align-items:baseline; gap:12px; flex-wrap:wrap; }
+  #title b { font-size:18px; }
+  .cell { padding:1px 8px; border-radius:10px; font-size:12px; font-weight:600; border:1px solid; }
+  .cell.BLUE { color:var(--blue); border-color:var(--blue); } .cell.RED { color:var(--red); border-color:var(--red); }
+  #sub { color:var(--dim); }
+
+  #stage { position:relative; background:#000; border:1px solid var(--line); border-radius:6px; overflow:hidden;
+    aspect-ratio:16/9; max-height:62vh; width:min(100%, calc(62vh * 16 / 9)); cursor:grab; user-select:none; }
+  #stage.drag { cursor:grabbing; }
+  #vwrap { position:absolute; inset:0; transform-origin:0 0; }
+  video { width:100%; height:100%; display:block; background:#000; pointer-events:none; }
+  #hud { position:absolute; left:8px; top:8px; background:rgba(0,0,0,.55); padding:2px 8px; border-radius:4px;
+    font:12px ui-monospace,Consolas,monospace; pointer-events:none; }
+  #zoomhud { position:absolute; right:8px; top:8px; display:flex; gap:4px; }
+  #zoomhud button { padding:1px 8px; background:rgba(0,0,0,.55); }
+
+  #tl { position:relative; height:26px; background:var(--panel); border:1px solid var(--line); border-radius:6px;
+    width:min(100%, calc(62vh * 16 / 9)); cursor:pointer; }
+  #tl .band { position:absolute; top:0; bottom:0; background:rgba(245,184,0,.35); border-left:2px solid var(--accent);
+    font-size:11px; padding-left:3px; color:var(--accent); overflow:hidden; }
+  #tl .head { position:absolute; top:-2px; bottom:-2px; width:2px; background:#fff; pointer-events:none; }
+
+  #ctrl { display:flex; gap:6px; flex-wrap:wrap; align-items:center; }
+  #ctrl .sp { flex:1; }
+
+  #form { display:flex; gap:14px; flex-wrap:wrap; align-items:stretch; }
+  .fld { background:var(--panel); border:2px solid var(--line); border-radius:8px; padding:8px 12px; min-width:170px; cursor:pointer; }
+  .fld.active { border-color:var(--accent); }
+  .fld.bad { border-color:var(--bad); }
+  .fld label.t { color:var(--dim); font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
+  .fld .val { font:600 34px/1.1 ui-monospace,Consolas,monospace; display:flex; align-items:center; gap:10px; }
+  .fld .val .pm { display:flex; flex-direction:column; gap:2px; }
+  .fld .val .pm button { padding:0 8px; line-height:1.1; font-size:13px; }
+  .fld .unk { font-size:13px; color:var(--dim); display:flex; gap:6px; align-items:center; margin-top:2px; cursor:pointer; }
+  .fld.unkon .val { color:var(--dim); }
+  #side2 { flex:1; min-width:260px; display:flex; flex-direction:column; gap:6px; }
+  #note { width:100%; background:var(--panel); border:1px solid var(--line); color:var(--text); border-radius:6px;
+    padding:6px 8px; font:inherit; resize:vertical; min-height:36px; }
+  #msg { min-height:20px; color:var(--bad); }
+  #salvos { color:var(--dim); font-size:13px; }
+  #salvos a { color:var(--accent); cursor:pointer; text-decoration:underline dotted; }
+  #help { color:var(--dim); font-size:12px; line-height:1.9; }
+  #banner { background:#3a2f12; color:var(--warn); border:1px solid #6b5420; padding:6px 12px; border-radius:6px; display:none; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>Salvo review</h1>
+    <span id="progress"></span><div id="progbar"><i></i></div>
+    <select id="fMatch" title="match"></select>
+    <select id="fStat" title="status">
+      <option value="all">all clips</option><option value="todo">to do</option><option value="done">done</option>
+      <option value="flag">flagged</option><option value="unk">has can't-tell</option>
+    </select>
+    <button id="bUnrev" title="jump to next clip not fully reviewed (U)">Next to-do</button>
+    <span class="sp"></span>
+    <button id="bLogged" title="show the logged salvo info (H) - hidden by default so it can't bias the count">Logged info: hidden</button>
+    <button id="bHelp">Keys</button>
+    <button id="bCsv" class="primary">Export CSV</button>
+    <button id="bJson">Backup JSON</button>
+    <button id="bImport">Import JSON</button>
+    <input id="fImport" type="file" accept=".json" hidden>
+  </header>
+  <nav id="side"></nav>
+  <section id="main">
+    <div id="banner"></div>
+    <div id="title"></div>
+    <div id="stage"><div id="vwrap"><video id="v" muted playsinline preload="auto" loop></video></div>
+      <div id="hud"></div>
+      <div id="zoomhud"><button id="zOut">-</button><button id="zIn">+</button><button id="zReset">fit</button></div></div>
+    <div id="tl"></div>
+    <div id="ctrl">
+      <button id="bPlay">Pause <kbd>Space</kbd></button>
+      <button id="bRep">Replay <kbd>R</kbd></button>
+      <button id="bPrevF">&#9664;| <kbd>&larr;</kbd></button>
+      <button id="bNextF">|&#9654; <kbd>&rarr;</kbd></button>
+      <span>speed</span>
+      <button class="spd" data-s="0.1">0.1&times;</button><button class="spd" data-s="0.25">0.25&times;</button>
+      <button class="spd" data-s="0.5">0.5&times;</button><button class="spd" data-s="1">1&times;</button>
+      <span class="sp"></span>
+      <button id="bPrev">&laquo; Prev <kbd>P</kbd></button>
+      <button id="bNext">Next &raquo; <kbd>N</kbd></button>
+    </div>
+    <div id="salvos"></div>
+    <div id="form">
+      <div class="fld" id="fL" data-k="launched">
+        <label class="t">Launched (from our robot)</label>
+        <div class="val"><span id="vL">–</span><span class="pm"><button data-d="1">+</button><button data-d="-1">−</button></span></div>
+        <label class="unk"><input type="checkbox" id="uL"> can't tell <kbd>C</kbd></label>
+      </div>
+      <div class="fld" id="fS" data-k="scored">
+        <label class="t">Scored (in the intended cell)</label>
+        <div class="val"><span id="vS">–</span><span class="pm"><button data-d="1">+</button><button data-d="-1">−</button></span></div>
+        <label class="unk"><input type="checkbox" id="uS"> can't tell <kbd>C</kbd></label>
+      </div>
+      <div id="side2">
+        <textarea id="note" placeholder="note (press / to type, Esc to leave)"></textarea>
+        <div><button id="bFlag">Flag <kbd>F</kbd></button> <button id="bClear">Clear this clip</button>
+        <button id="bSave" class="primary">Done, next <kbd>Enter</kbd></button></div>
+        <div id="msg"></div>
+      </div>
+    </div>
+    <div id="help">
+      Type the <b>launched</b> number, <kbd>Enter</kbd>, type the <b>scored</b> number, <kbd>Enter</kbd> (saves and goes to the next clip).
+      Two digits typed quickly make one number. <kbd>C</kbd> = can't tell for the highlighted box. <kbd>Backspace</kbd> clears it.
+      &nbsp;|&nbsp; <kbd>Space</kbd> play/pause &nbsp; <kbd>R</kbd> replay &nbsp; <kbd>&larr;</kbd><kbd>&rarr;</kbd> frame (<kbd>Shift</kbd> = 0.5 s)
+      &nbsp; <kbd>&uarr;</kbd><kbd>&darr;</kbd> speed &nbsp; <kbd>P</kbd>/<kbd>N</kbd> prev/next clip &nbsp; <kbd>U</kbd> next to-do &nbsp;
+      <kbd>F</kbd> flag &nbsp; <kbd>H</kbd> logged info &nbsp; mouse wheel = zoom, drag = pan, double-click = fit.
+      Launched = balls that left our robot in this clip; scored = balls of those that ended in the highlighted cell.
+    </div>
+  </section>
+</div>
+<script src="manifest.js"></script>
+<script>
+(() => {
+const KEY = 'salvoReview.v1.' + MANIFEST.event;
+const clips = MANIFEST.clips;
+const $ = id => document.getElementById(id);
+let reviews = JSON.parse(localStorage.getItem(KEY) || '{}');
+let cur = Math.max(0, clips.findIndex(c => c.id === localStorage.getItem(KEY + '.last')));
+let active = 'launched', lastDigit = 0, showLogged = false, changes = 0, speed = 1;
+const views = JSON.parse(localStorage.getItem(KEY + '.views') || '{}');   // per-match zoom/pan
+let view = {z:1, x:0, y:0};
+const v = $('v');
+
+const rev = id => reviews[id] || (reviews[id] = {launched:null, scored:null, lUnk:false, sUnk:false, flag:false, note:'', ts:null});
+const isDone = r => r && (r.launched != null || r.lUnk) && (r.scored != null || r.sUnk) && !problem(r);
+const isPart = r => r && (r.launched != null || r.lUnk || r.scored != null || r.sUnk);
+function persist() { localStorage.setItem(KEY, JSON.stringify(reviews)); localStorage.setItem(KEY + '.views', JSON.stringify(views)); }
+function problem(r) {
+  if (r.launched != null && r.scored != null && r.scored > r.launched) return 'Scored is more than launched.';
+  return '';
+}
+
+/* ---------- sidebar / filters ---------- */
+const matches = [...new Set(clips.map(c => c.match))];
+$('fMatch').innerHTML = '<option value="">all matches</option>' + matches.map(m => `<option>${m}</option>`).join('');
+function passes(c) {
+  const m = $('fMatch').value, s = $('fStat').value, r = reviews[c.id];
+  if (m && c.match !== m) return false;
+  if (s === 'todo') return !isDone(r);
+  if (s === 'done') return isDone(r);
+  if (s === 'flag') return r && r.flag;
+  if (s === 'unk') return r && (r.lUnk || r.sUnk);
+  return true;
+}
+function buildSide() {
+  let html = '', last = '';
+  clips.forEach((c, i) => {
+    if (!passes(c) && i !== cur) return;
+    if (c.match !== last) {
+      const all = clips.filter(x => x.match === c.match);
+      html += `<div class="grp"><span>${c.match} <span style="font-weight:400">${c.alliance}</span></span><span>${all.filter(x => isDone(reviews[x.id])).length}/${all.length}</span></div>`;
+      last = c.match;
+    }
+    const r = reviews[c.id], st = isDone(r) ? 'done' : isPart(r) ? 'part' : '';
+    html += `<div class="item${i === cur ? ' cur' : ''}" data-i="${i}"><span class="dot ${st}"></span>
+      <span class="nm">burst ${c.burst}</span><span class="fl">${r && r.flag ? '⚑' : ''}</span>
+      <span class="meta">${c.salvos.length} salvo${c.salvos.length > 1 ? 's' : ''}</span></div>`;
+  });
+  $('side').innerHTML = html;
+  const el = $('side').querySelector('.cur'); if (el) el.scrollIntoView({block:'nearest'});
+  const n = clips.filter(c => isDone(reviews[c.id])).length;
+  $('progress').textContent = `${n} / ${clips.length} clips done`;
+  $('progbar').firstElementChild.style.width = (100 * n / clips.length) + '%';
+}
+$('side').onclick = e => { const it = e.target.closest('.item'); if (it) go(+it.dataset.i); };
+$('fMatch').onchange = $('fStat').onchange = () => { buildSide(); const f = clips.findIndex(passes); if (f >= 0 && !passes(clips[cur])) go(f); };
+
+/* ---------- clip loading ---------- */
+const pre = document.createElement('video'); pre.preload = 'auto'; pre.muted = true;
+function go(i) {
+  if (i < 0 || i >= clips.length) return;
+  cur = i; const c = clips[i];
+  localStorage.setItem(KEY + '.last', c.id);
+  v.src = c.file; v.playbackRate = speed; v.play().catch(() => {});
+  if (clips[i + 1]) pre.src = clips[i + 1].file;
+  const sideLabel = x => x.replace(/^(BLUE|RED)_/, '').replace('_', ' ').toLowerCase();
+  const alli = c.alliance === 'blue' ? 'BLUE' : 'RED';
+  $('title').innerHTML = `<b>${c.match} · burst ${c.burst}</b>` +
+    c.cells.map(x => `<span class="cell ${x.startsWith('BLUE') ? 'BLUE' : 'RED'}">intended cell: ${x.replace('_', ' ')}</span>`).join('') +
+    `<span id="sub">8533 ${alli.toLowerCase()} alliance · ${i + 1}/${clips.length} · ${c.duration.toFixed(1)} s</span>`;
+  // timeline bands
+  $('tl').innerHTML = c.salvos.map(s => `<div class="band" style="left:${100 * s.t / c.duration}%;width:${100 * (s.t_end - s.t) / c.duration}%">${s.n}</div>`).join('') + '<div class="head" id="head"></div>';
+  setView(views[c.match] || {z:1, x:0, y:0});
+  renderSalvos(); renderForm(); buildSide();
+}
+function renderSalvos() {
+  const c = clips[cur];
+  $('salvos').innerHTML = `${c.salvos.length} salvo${c.salvos.length > 1 ? 's' : ''} in this clip: ` +
+    c.salvos.map(s => `<a data-t="${s.t}">#${s.n} @ ${s.t.toFixed(1)} s (${s.period})</a>` +
+      (showLogged ? ` <span>[logged: held ${s.held_logged}${s.detector_landing == null ? '' : s.detector_landing ? ', detector saw a landing' : ', detector saw no landing'}]</span>` : '')).join(' &nbsp;·&nbsp; ');
+  $('bLogged').textContent = 'Logged info: ' + (showLogged ? 'shown' : 'hidden'); $('bLogged').classList.toggle('on', showLogged);
+}
+$('salvos').onclick = e => { const a = e.target.closest('a'); if (a) { v.currentTime = Math.max(0, +a.dataset.t - 0.3); v.play(); } };
+
+/* ---------- form ---------- */
+function renderForm() {
+  const r = rev(clips[cur].id);
+  $('vL').textContent = r.lUnk ? '?' : r.launched == null ? '–' : r.launched;
+  $('vS').textContent = r.sUnk ? '?' : r.scored == null ? '–' : r.scored;
+  $('uL').checked = r.lUnk; $('uS').checked = r.sUnk;
+  $('fL').classList.toggle('unkon', r.lUnk); $('fS').classList.toggle('unkon', r.sUnk);
+  $('fL').classList.toggle('active', active === 'launched'); $('fS').classList.toggle('active', active === 'scored');
+  const p = problem(r); $('fS').classList.toggle('bad', !!p); $('msg').textContent = p;
+  $('note').value = r.note; $('bFlag').classList.toggle('on', r.flag); $('bFlag').firstChild.textContent = r.flag ? 'Flagged ' : 'Flag ';
+}
+function touch(r) { r.ts = new Date().toISOString(); persist(); renderForm(); buildSide();
+  if (isDone(r) && ++changes % 20 === 0) banner('You have reviewed 20 more clips since the last prompt. Export a backup (Backup JSON).'); }
+function banner(t) { const b = $('banner'); b.textContent = t; b.style.display = 'block'; setTimeout(() => b.style.display = 'none', 9000); }
+function setVal(k, n) {
+  const r = rev(clips[cur].id);
+  if (k === 'launched') { r.launched = n; if (n != null) r.lUnk = false; } else { r.scored = n; if (n != null) r.sUnk = false; }
+  touch(r);
+}
+function bump(k, d) { const r = rev(clips[cur].id); const n = Math.max(0, (r[k] ?? 0) + d); setVal(k, Math.min(n, 99)); }
+function toggleUnk(k) {
+  const r = rev(clips[cur].id);
+  if (k === 'launched') { r.lUnk = !r.lUnk; if (r.lUnk) r.launched = null; } else { r.sUnk = !r.sUnk; if (r.sUnk) r.scored = null; }
+  touch(r);
+}
+function advance() {
+  const r = rev(clips[cur].id);
+  if (active === 'launched') { active = 'scored'; renderForm(); return; }
+  if (problem(r)) { renderForm(); return; }
+  if (!isDone(r)) { $('msg').textContent = 'Enter a number (or can’t tell) for both boxes first.'; return; }
+  active = 'launched'; go(Math.min(cur + 1, clips.length - 1));
+}
+for (const k of ['fL', 'fS']) {
+  $(k).addEventListener('click', e => {
+    const key = $(k).dataset.k; active = key;
+    const b = e.target.closest('button[data-d]');
+    if (b) bump(key, +b.dataset.d);
+    else if (e.target.id === (k === 'fL' ? 'uL' : 'uS')) { e.preventDefault(); toggleUnk(key); }
+    else renderForm();
+  });
+}
+$('note').oninput = () => { const r = rev(clips[cur].id); r.note = $('note').value; r.ts = new Date().toISOString(); persist(); };
+$('bFlag').onclick = () => { const r = rev(clips[cur].id); r.flag = !r.flag; touch(r); };
+$('bClear').onclick = () => { delete reviews[clips[cur].id]; active = 'launched'; persist(); renderForm(); buildSide(); };
+$('bSave').onclick = () => { const r = rev(clips[cur].id); if (!isDone(r)) { $('msg').textContent = 'Enter a number (or can’t tell) for both boxes first.'; return; } if (problem(r)) return; active = 'launched'; go(Math.min(cur + 1, clips.length - 1)); };
+
+/* ---------- playback ---------- */
+function frame(d, big) { v.pause(); const fps = clips[cur].fps || 30;
+  v.currentTime = Math.min(Math.max(0, v.currentTime + (big ? 0.5 : 1 / fps) * d), v.duration || 1e9); }
+function setSpeed(s) { speed = Math.min(1, Math.max(0.1, s)); v.playbackRate = speed;
+  document.querySelectorAll('.spd').forEach(b => b.classList.toggle('on', +b.dataset.s === speed)); }
+document.querySelectorAll('.spd').forEach(b => b.onclick = () => setSpeed(+b.dataset.s));
+$('bPlay').onclick = () => v.paused ? v.play() : v.pause();
+$('bRep').onclick = () => { v.currentTime = 0; v.play(); };
+$('bPrevF').onclick = () => frame(-1); $('bNextF').onclick = () => frame(1);
+$('bPrev').onclick = () => go(cur - 1); $('bNext').onclick = () => go(cur + 1);
+$('bUnrev').onclick = nextTodo;
+function nextTodo() { for (let k = 1; k <= clips.length; k++) { const i = (cur + k) % clips.length; if (!isDone(reviews[clips[i].id])) { go(i); return; } } banner('Every clip is reviewed.'); }
+$('tl').onclick = e => { const b = $('tl').getBoundingClientRect(); v.currentTime = clips[cur].duration * (e.clientX - b.left) / b.width; };
+v.addEventListener('play', () => $('bPlay').firstChild.textContent = 'Pause ');
+v.addEventListener('pause', () => $('bPlay').firstChild.textContent = 'Play ');
+(function tick() {
+  const c = clips[cur];
+  if (c && v.duration) {
+    $('head') && ($('head').style.left = (100 * v.currentTime / v.duration) + '%');
+    $('hud').textContent = `${v.currentTime.toFixed(2)} s · frame ${Math.round(v.currentTime * (c.fps || 30))} · ${speed}×`;
+  }
+  requestAnimationFrame(tick);
+})();
+
+/* ---------- zoom / pan ---------- */
+const stage = $('stage');
+function setView(w) { view = w; clampView(); $('vwrap').style.transform = `translate(${view.x}px,${view.y}px) scale(${view.z})`; views[clips[cur].match] = view; localStorage.setItem(KEY + '.views', JSON.stringify(views)); }
+function clampView() { const r = stage.getBoundingClientRect(); view.z = Math.min(8, Math.max(1, view.z));
+  view.x = Math.min(0, Math.max(r.width * (1 - view.z), view.x)); view.y = Math.min(0, Math.max(r.height * (1 - view.z), view.y)); }
+function zoomAt(f, cx, cy) { const z = Math.min(8, Math.max(1, view.z * f)); const k = z / view.z;
+  setView({z, x: cx - (cx - view.x) * k, y: cy - (cy - view.y) * k}); }
+stage.addEventListener('wheel', e => { e.preventDefault(); const b = stage.getBoundingClientRect(); zoomAt(e.deltaY < 0 ? 1.25 : 0.8, e.clientX - b.left, e.clientY - b.top); }, {passive:false});
+let drag = null;
+stage.addEventListener('mousedown', e => { drag = {x: e.clientX - view.x, y: e.clientY - view.y}; stage.classList.add('drag'); });
+window.addEventListener('mousemove', e => { if (drag) setView({z: view.z, x: e.clientX - drag.x, y: e.clientY - drag.y}); });
+window.addEventListener('mouseup', () => { drag = null; stage.classList.remove('drag'); });
+stage.addEventListener('dblclick', () => setView({z:1, x:0, y:0}));
+$('zIn').onclick = () => { const b = stage.getBoundingClientRect(); zoomAt(1.5, b.width / 2, b.height / 2); };
+$('zOut').onclick = () => { const b = stage.getBoundingClientRect(); zoomAt(1 / 1.5, b.width / 2, b.height / 2); };
+$('zReset').onclick = () => setView({z:1, x:0, y:0});
+
+/* ---------- keyboard ---------- */
+document.addEventListener('keydown', e => {
+  if (e.target.id === 'note') { if (e.key === 'Escape') e.target.blur(); return; }
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const k = e.key;
+  if (/^[0-9]$/.test(k)) {
+    const r = rev(clips[cur].id), now = Date.now(), f = active === 'launched' ? 'launched' : 'scored';
+    const cur_ = r[f]; const d = +k;
+    setVal(f, (cur_ != null && now - lastDigit < 700 && cur_ * 10 + d <= 99) ? cur_ * 10 + d : d);
+    lastDigit = now; e.preventDefault(); return;
+  }
+  switch (k) {
+    case 'Enter': advance(); break;
+    case 'Backspace': setVal(active, null); { const r = rev(clips[cur].id); if (active === 'launched') r.lUnk = false; else r.sUnk = false; touch(r); } break;
+    case 'c': case 'C': toggleUnk(active); break;
+    case ' ': v.paused ? v.play() : v.pause(); break;
+    case 'r': case 'R': v.currentTime = 0; v.play(); break;
+    case 'ArrowLeft': frame(-1, e.shiftKey); break;
+    case 'ArrowRight': frame(1, e.shiftKey); break;
+    case 'ArrowUp': setSpeed(speed >= 0.5 ? 1 : speed >= 0.25 ? 0.5 : 0.25); break;
+    case 'ArrowDown': setSpeed(speed > 0.5 ? 0.5 : speed > 0.25 ? 0.25 : 0.1); break;
+    case 'p': case 'P': case 'PageUp': go(cur - 1); break;
+    case 'n': case 'N': case 'PageDown': go(cur + 1); break;
+    case 'u': case 'U': nextTodo(); break;
+    case 'f': case 'F': $('bFlag').click(); break;
+    case 'h': case 'H': showLogged = !showLogged; renderSalvos(); break;
+    case '/': e.preventDefault(); $('note').focus(); break;
+    case 'Tab': e.preventDefault(); active = active === 'launched' ? 'scored' : 'launched'; renderForm(); break;
+    default: return;
+  }
+  e.preventDefault();
+});
+$('bLogged').onclick = () => { showLogged = !showLogged; renderSalvos(); };
+$('bHelp').onclick = () => $('help').scrollIntoView({behavior:'smooth'});
+
+/* ---------- export / import ---------- */
+function download(name, text, type) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], {type})); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); }
+const q = s => '"' + String(s ?? '').replace(/"/g, '""') + '"';
+$('bCsv').onclick = () => {
+  const cols = ['clip_id', 'match', 'burst', 'alliance', 'cells', 'n_salvos', 'salvo_start_clip_s', 'periods', 'logged_held_total', 'launched', 'scored',
+    'launched_cant_tell', 'scored_cant_tell', 'flag', 'note', 'reviewed_at'];
+  const rows = clips.map(c => { const r = reviews[c.id] || {};
+    return [c.id, c.match, c.burst, c.alliance, c.cells.join('+'), c.salvos.length, c.salvos.map(s => (c.src_start + s.t).toFixed(2)).join(' '),
+      [...new Set(c.salvos.map(s => s.period))].join('+'), c.salvos.reduce((a, s) => a + s.held_logged, 0),
+      r.launched ?? '', r.scored ?? '', r.lUnk ? 1 : 0, r.sUnk ? 1 : 0, r.flag ? 1 : 0, q(r.note), r.ts ?? ''].join(','); });
+  download(`salvo_review_${MANIFEST.event.replace(/\W+/g, '_')}.csv`, cols.join(',') + '\n' + rows.join('\n') + '\n', 'text/csv');
+};
+$('bJson').onclick = () => download(`salvo_review_backup_${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(reviews, null, 1), 'application/json');
+$('bImport').onclick = () => $('fImport').click();
+$('fImport').onchange = async e => { const f = e.target.files[0]; if (!f) return;
+  try { const j = JSON.parse(await f.text()); let n = 0;
+    for (const id in j) if (clips.some(c => c.id === id)) { reviews[id] = j[id]; n++; }
+    persist(); buildSide(); renderForm(); banner(`Imported ${n} clips.`);
+  } catch (err) { banner('Could not read that file: ' + err.message); } e.target.value = ''; };
+
+setSpeed(1);
+go(cur);
+})();
+</script>
+</body>
+</html>

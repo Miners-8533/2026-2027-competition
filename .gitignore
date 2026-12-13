@@ -89,3 +89,8 @@ tools/dash/*.npy
 
 # Build history written by TeamCode/build.gradle (the diff of every build with uncommitted changes, and one line per build)
 build-history/
+
+# salvo review tool: cut clips (large, rebuildable) and sample experiments
+tools/review/clips/
+tools/review/samples/
+tools/review/reel/
