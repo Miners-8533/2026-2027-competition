@@ -316,6 +316,16 @@ public final class PinpointLocalizer implements Localizer {
         return s;
     }
 
+    /** The raw X pod encoder count at the last update (ticks, as the device reports it). For the Odometry Benchmark's checks. */
+    public int encX() {
+        return rawEncX;
+    }
+
+    /** The raw Y pod encoder count at the last update (ticks). */
+    public int encY() {
+        return rawEncY;
+    }
+
     /** Raw Pinpoint device status - useful for telemetry / fault detection. */
     public GoBildaPinpointDriver.DeviceStatus getDeviceStatus() {
         return pinpoint.getDeviceStatus();

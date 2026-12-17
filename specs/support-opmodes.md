@@ -392,6 +392,8 @@ The script prints PASS, FAIL or "no data" per item and ADOPT CANDIDATE or NOT YE
 
 ### 4.3 Pinpoint Drift Test (`PinpointDriftTest`, 2026-12-08, the user; ran twice that day, 21:37 and 21:40 hub clock, build 6a5c3c1)
 
+**Both runs stopped about 29.5 s after start,** during the 30 s still phase: the Driver Station's 30 s auto timer stops an autonomous opmode. Every DRIFT figure in them is 0.00 and no spin or lap ran (re-read 2026-12-17). The Odometry Benchmark (4.4) is a TeleOp-class opmode for that reason.
+
 **Why.** The five TeleOps of 2026-12-08 19:46 to 20:14 (hub clock) were reseeded at the start wall with heading errors of +1.0, +4.5, +19.5, +1.7, +3.1 and +12.3 deg, all positive, and up to 19 in of position error. All of them had adopted the device from the auto without recalibrating the IMU. Their misses followed the estimated heading drift: 28 % missed under 3 deg, 54 % at 8 deg and more. The test measures the drift against a physical truth. It does not correct the pose (the user's ruling of 2026-11 stands).
 
 **Setup.** An autonomous opmode, group Bring-up, log kind bringup, no mechanisms. The robot starts squared in the corner nearest the TeleOp default start, at the same heading (user): back against the rear wall, left side against the Blue Wall, facing the field; blue frame pose (-63.40, 64.15, 0). The red corner turned 180 deg works the same. In INIT, D-pad left picks **CALIBRATE** (reset the device and recalibrate its IMU, as an auto does) and D-pad right picks **ADOPT** (keep the IMU and write only the corner pose, as the TeleOp after an auto and the D-pad reseed do). Run it once each way.
@@ -408,6 +410,20 @@ The script prints PASS, FAIL or "no data" per item and ADOPT CANDIDATE or NOT YE
 **Summary line** (`DRIFT SUMMARY`): the mode, the rest drift, the two spin errors split into the part that follows the turn direction (a scale error, given in % of the turn) and the part that does not, and each lap's heading and position error with the distance driven and the degrees turned. The sample rows carry the Pinpoint's status, raw pod counts, heading rate and loop figures (`PinpointLocalizer.SAMPLE_COLUMNS`) and the phase. About 2.5 minutes.
 
 **Path check.** The legs and the spin circle are in `tools/hive/DuoPathCheck.java` (the P legs; 58 legs pass). The thinnest are the rear launch spot to the helper, 1.4 in from a support rail, and the east helper to the rear launch spot, 2.0 in, under the check's evenly turning heading.
+
+### 4.4 Odometry Benchmark (`OdometryBenchmark`, 2026-12-17, the user; built, not run)
+
+**Why.** A fixed, unattended benchmark of the main Pinpoint against a physical truth (the robot squared into a field corner), the same every run, so a later odometry setup can run exactly the same script and be compared one to one.
+
+**Setup.** A TeleOp-class opmode (no 30 s auto timer), group Bring-up, log kind bringup, no mechanisms. No leg timeouts and no stop for a pose off the field (the user): the team watches and presses Stop. Gamepad1 A writes a `BENCH MARK` line. INIT: D-pad left CALIBRATE (reset, IMU recalibrated, corner A seeded), D-pad right ADOPT (the device kept, corner A written). The field is kept clear of game elements; the paths avoid the four flowers and the hive. Start squared in corner A: back to the rear wall, left side to the Blue Wall, heading 0.
+
+**Corners** (blue frame, all at heading 0): A blue-rear (back, left side), B red-rear (back, right side), C blue-audience (FRONT, left side), D red-audience (FRONT, right side). The poses come from `FIELD_X_IN`, `FIELD_Y_IN` (tape, inside wall faces; 142 by default), `ROBOT_LENGTH_IN`, `ROBOT_WIDTH_IN` (tape, bumper faces; CAD 17.48 x 13.70 by default) and the tracking centre 7.598 in from the back (CAD), midway between the sides.
+
+**The check.** A leg to 3 in off both walls, a push into the corner (0.3 power, 1.5 s, no turn command), 0.5 s still, a `BENCH CHECK` line in key=value form: the Pinpoint pose against the corner pose, the raw pod ticks and their change since the last reseed, the hub IMU's turn, the distance and the turning since the last check, the power, the device status, the battery. Then the corner pose is written (the IMU is not recalibrated).
+
+**Segments** (`SEGMENTS`, default 01234567): 0 squaring repeatability (5 squares, no reseed: the truth's own spread); 1 still 60 s; 2 five spins each way at (-48, 36); 3 corner tours A, C, D, B, A at 0.5 power along lanes clear of the flowers (y +-55, x -54 and 52; 4.2 in from a flower at the closest), giving each pod's scale from its raw ticks against the true corner-to-corner distance; 4 the drift test's lap at 0.5, 0.8 and 1.0, each forward and reversed; 5 backing into the rear wall at 0.5, 0.8 and 1.0; 6 a fast zigzag at full power between the rear wall and the hive (6.3 in from anything); 7 five laps at 0.8 with no check between. About 8 to 9 minutes in all.
+
+**Logs.** A `BENCH SETUP` line (the benchmark id, the mode, the Pinpoint's connection and version, offsets, directions, pod type and ticks per mm, the yaw scalar (unset), the field and robot sizes, the corner poses, the battery, a free `NOTE`); a sample row every loop (burst) with the pose, the commands, the segment and phase, the Pinpoint's state and raw ticks, and the hub IMU (read every 40 ms here; the setting is put back afterwards). `tools/logs/odo_bench.py <log>` prints the values per segment and writes the checks to `<log>_bench.csv`. The bringup kind keeps the last 10 runs on the hub: pull after each session.
 
 ## 5. Auto Waypoint Marker
 
