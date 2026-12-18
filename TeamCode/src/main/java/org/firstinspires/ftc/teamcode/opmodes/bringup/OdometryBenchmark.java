@@ -95,6 +95,10 @@ public class OdometryBenchmark extends LinearOpMode {
     public static double ZIGZAG_POWER = 1.0;
     public static int LONG_LAPS = 5;
     public static double LONG_POWER = 0.8;
+    /** The approach to a corner (3 in off both walls) only has to be close: the push squares the robot. 2.0 in stalled the first run 2.1 in out (2026-12-17 20:48). */
+    public static double CORNER_TOL_IN = 4.0;
+    /** The drive's static friction term on every leg (DriveToPose.withStiction): a small correction still moves the robot instead of stalling under the dead zone. */
+    public static boolean LEG_STICTION = true;
     public static double LEG_POWER = 0.6, LEG_POS_TOL_IN = 2.0, LEG_HEADING_TOL_DEG = 4.0, PASS_TOL_IN = 4.0, PASS_HEADING_TOL_DEG = 15.0;
     /** The hub IMU is read at most this often (one read is about 7 ms; the TeleOp uses 200). */
     public static double IMU_PERIOD_MS = 40.0;
@@ -215,7 +219,7 @@ public class OdometryBenchmark extends LinearOpMode {
         for (int i = 1; i <= REPEAT_SQUARES && opModeIsActive(); i++) {
             phase = "repeat" + i;
             leg(new Pose2d(cA.position.x + REPEAT_OUT_IN, cA.position.y - REPEAT_OUT_IN, 0.0), "out of A", LEG_POWER, false);
-            leg(pre(cA), "to corner A", LEG_POWER, false);
+            approach(cA, 'A', LEG_POWER);
             square(cA, 'A', "repeat " + i, false);   // no reseed: the spread of these poses is the truth's own repeatability
         }
         reseed(cA);
@@ -335,7 +339,7 @@ public class OdometryBenchmark extends LinearOpMode {
     }
 
     private void toCorner(Pose2d c, char name, String label, double p) {
-        leg(pre(c), "to corner " + name, Math.min(p, LEG_POWER), false);
+        approach(c, name, Math.min(p, LEG_POWER));
         square(c, name, label, true);
     }
 
@@ -387,10 +391,19 @@ public class OdometryBenchmark extends LinearOpMode {
         resetPath();
     }
 
+    /** To 3 in off both walls of the corner, within CORNER_TOL_IN. */
+    private void approach(Pose2d c, char name, double p) {
+        leg(pre(c), "to corner " + name, p, false, CORNER_TOL_IN);
+    }
+
     private void leg(Pose2d target, String label, double p, boolean pass) {
+        leg(target, label, p, pass, pass ? PASS_TOL_IN : LEG_POS_TOL_IN);
+    }
+
+    private void leg(Pose2d target, String label, double p, boolean pass, double tolIn) {
         power = p;
         DriveToPose leg = new DriveToPose(drive, target).withMaxOutput(p).withTimeout(NO_TIMEOUT_SEC)
-                .withTolerance(pass ? PASS_TOL_IN : LEG_POS_TOL_IN, pass ? PASS_HEADING_TOL_DEG : LEG_HEADING_TOL_DEG);
+                .withTolerance(tolIn, pass ? PASS_HEADING_TOL_DEG : LEG_HEADING_TOL_DEG).withStiction(LEG_STICTION);
         if (pass) leg = leg.withSettle(0.0);
         RunLog.event(String.format(Locale.US, "BENCH leg: %s -> (%.1f, %.1f, %.1f deg) at %.2f%s", label, target.position.x, target.position.y, target.heading.toDegrees(), p, pass ? " (passing)" : ""));
         final DriveToPose run = leg;
